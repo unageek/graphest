@@ -175,7 +175,7 @@ pub fn subdivide_t_implicit(sub_bs: &mut Vec<Block>, b: &Block) {
 /// When applied to a set of regions/blocks which form a partition of a pixel,
 /// the results form a partition of the outer boundary of the pixel.
 ///
-/// Precondition: the block is a subpixel.
+/// Precondition: the block is either a pixel or a subpixel.
 pub fn subpixel_outer(r: &Box2D, b: &Block) -> Region {
     let x = b.x.index();
     let y = b.y.index();

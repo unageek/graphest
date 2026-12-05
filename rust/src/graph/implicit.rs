@@ -177,7 +177,7 @@ impl Implicit {
             }
 
             for sub_b in sub_bs.drain(..) {
-                let complete = if !sub_b.x.is_subpixel() {
+                let complete = if sub_b.x.is_superpixel() {
                     self.process_block(&sub_b, &mut args)
                 } else {
                     self.process_subpixel_block(&sub_b, &mut args)
@@ -274,7 +274,7 @@ impl Implicit {
     /// Tries to prove or disprove the existence of a solution in the block
     /// and returns `true` if it is successful.
     ///
-    /// Precondition: the block is either a pixel or a superpixel.
+    /// Precondition: the block is a superpixel.
     fn process_block(&mut self, b: &Block, args: &mut EvalArgs) -> bool {
         let pixels = self.pixels_in_image(b);
         if pixels.iter().all(|p| self.im[p] == PixelState::True) {
@@ -306,7 +306,7 @@ impl Implicit {
     /// Tries to prove or disprove the existence of a solution in the block
     /// and returns `true` if it is successful.
     ///
-    /// Precondition: the block is a subpixel.
+    /// Precondition: the block is either a pixel or a subpixel.
     fn process_subpixel_block(&mut self, b: &Block, args: &mut EvalArgs) -> bool {
         let pixels = self.pixels_in_image(b);
         if pixels.iter().all(|p| self.im[p] == PixelState::True) {
@@ -374,11 +374,12 @@ impl Implicit {
             let x = inter.x();
             let y = inter.y();
             [
-                (simple_fraction(x), simple_fraction(y)),
+                // Test the corners first as their results can be cached already.
                 (x.inf(), y.inf()), // bottom left
                 (x.sup(), y.inf()), // bottom right
                 (x.inf(), y.sup()), // top left
                 (x.sup(), y.sup()), // top right
+                (simple_fraction(x), simple_fraction(y)),
             ]
         };
 
