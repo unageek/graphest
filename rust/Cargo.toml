@@ -16,6 +16,7 @@ arb = ["graphest-flint-sys"]
 bitflags = "2.3"
 inari = "2.0"
 itertools = "0.15"
+kevy-hash = "7.0"
 nom = "8.0"
 
 [dependencies.clap]

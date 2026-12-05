@@ -6,16 +6,17 @@ use crate::{
     vars::VarSet,
 };
 use inari::Interval;
-use std::{collections::HashMap, hash::Hash};
+use kevy_hash::FxHashMap;
+use std::hash::Hash;
 
 enum MultiKeyHashMap<K, V> {
     Zero(Option<V>),
-    One(HashMap<[K; 1], V>),
-    Two(HashMap<[K; 2], V>),
-    Three(HashMap<[K; 3], V>),
-    Four(HashMap<[K; 4], V>),
-    Five(HashMap<[K; 5], V>),
-    Six(HashMap<[K; 6], V>),
+    One(FxHashMap<[K; 1], V>),
+    Two(FxHashMap<[K; 2], V>),
+    Three(FxHashMap<[K; 3], V>),
+    Four(FxHashMap<[K; 4], V>),
+    Five(FxHashMap<[K; 5], V>),
+    Six(FxHashMap<[K; 6], V>),
 }
 
 impl<K, V> MultiKeyHashMap<K, V>
@@ -25,12 +26,12 @@ where
     fn new(n: usize) -> Self {
         match n {
             0 => MultiKeyHashMap::Zero(None),
-            1 => MultiKeyHashMap::One(HashMap::new()),
-            2 => MultiKeyHashMap::Two(HashMap::new()),
-            3 => MultiKeyHashMap::Three(HashMap::new()),
-            4 => MultiKeyHashMap::Four(HashMap::new()),
-            5 => MultiKeyHashMap::Five(HashMap::new()),
-            6 => MultiKeyHashMap::Six(HashMap::new()),
+            1 => MultiKeyHashMap::One(FxHashMap::default()),
+            2 => MultiKeyHashMap::Two(FxHashMap::default()),
+            3 => MultiKeyHashMap::Three(FxHashMap::default()),
+            4 => MultiKeyHashMap::Four(FxHashMap::default()),
+            5 => MultiKeyHashMap::Five(FxHashMap::default()),
+            6 => MultiKeyHashMap::Six(FxHashMap::default()),
             _ => panic!(),
         }
     }
@@ -163,7 +164,7 @@ fn maximal_term_indices(vars: VarSet, terms: &[StaticTerm]) -> Vec<StoreIndex> {
 
 pub struct MaximalTermCache<const N: usize> {
     arg_indices: [usize; N],
-    cache: HashMap<[Interval; N], Vec<Option<TupperIntervalSet>>>,
+    cache: FxHashMap<[Interval; N], Vec<Option<TupperIntervalSet>>>,
     term_indices: Vec<StoreIndex>,
     bytes_allocated_by_values: usize,
 }
@@ -172,7 +173,7 @@ impl<const N: usize> MaximalTermCache<N> {
     fn new(arg_indices: [usize; N], term_indices: Vec<StoreIndex>) -> Self {
         Self {
             arg_indices,
-            cache: HashMap::new(),
+            cache: FxHashMap::default(),
             term_indices,
             bytes_allocated_by_values: 0,
         }
@@ -180,7 +181,7 @@ impl<const N: usize> MaximalTermCache<N> {
 
     /// Clears the cache and releases the allocated memory.
     fn clear(&mut self) {
-        self.cache = HashMap::new();
+        self.cache = FxHashMap::default();
         self.bytes_allocated_by_values = 0;
     }
 

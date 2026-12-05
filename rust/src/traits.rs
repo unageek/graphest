@@ -8,7 +8,7 @@ pub trait BytesAllocated {
     fn bytes_allocated(&self) -> usize;
 }
 
-impl<K, V> BytesAllocated for HashMap<K, V> {
+impl<K, V, S> BytesAllocated for HashMap<K, V, S> {
     fn bytes_allocated(&self) -> usize {
         self.capacity() * (size_of::<u64>() + size_of::<K>() + size_of::<V>())
     }

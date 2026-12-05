@@ -192,6 +192,7 @@ dependencies = [
  "image",
  "inari",
  "itertools",
+ "kevy-hash",
  "nom 8.0.0",
  "rug",
  "smallvec",
@@ -247,6 +248,12 @@ checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
 dependencies = [
  "either",
 ]
+
+[[package]]
+name = "kevy-hash"
+version = "7.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b5b7e95bc81e12bbff9582e9803f1e22d9587c62576232f1b697f401955a64a"
 
 [[package]]
 name = "libc"
