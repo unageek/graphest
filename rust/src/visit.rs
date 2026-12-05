@@ -1158,7 +1158,7 @@ impl VisitMut for Transform {
                     let len = xs.len();
                     // Drop `true`s.
                     xs.retain(|x| !matches!(x, bool_constant!(true)));
-                    self.modified = xs.len() < len;
+                    self.modified |= xs.len() < len;
                 }
             }
             nary!(MaxN, xs) => {
@@ -1177,7 +1177,7 @@ impl VisitMut for Transform {
                         let len = xs.len();
                         // Drop zeros.
                         xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(0.0)));
-                        self.modified = xs.len() < len;
+                        self.modified |= xs.len() < len;
                         if xs.is_empty() {
                             *e = Expr::zero();
                         }
@@ -1200,7 +1200,7 @@ impl VisitMut for Transform {
                         let len = xs.len();
                         // Drop ones.
                         xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(1.0)));
-                        self.modified = xs.len() < len;
+                        self.modified |= xs.len() < len;
                         if xs.is_empty() {
                             *e = Expr::one();
                         }
@@ -1216,7 +1216,7 @@ impl VisitMut for Transform {
                     let len = xs.len();
                     // Drop `false`s.
                     xs.retain(|x| !matches!(x, bool_constant!(false)));
-                    self.modified = xs.len() < len;
+                    self.modified |= xs.len() < len;
                 }
             }
             nary!(Plus, xs) => {
@@ -1264,7 +1264,7 @@ impl VisitMut for Transform {
                     None
                 });
 
-                self.modified = xs.len() < len;
+                self.modified |= xs.len() < len;
             }
             nary!(Times, xs) => {
                 let len = xs.len();
@@ -1346,7 +1346,7 @@ impl VisitMut for Transform {
                     }
                 });
 
-                self.modified = xs.len() < len;
+                self.modified |= xs.len() < len;
             }
             _ => (),
         }
@@ -1404,7 +1404,7 @@ impl VisitMut for FoldConstant {
                         Times => Mul,
                         _ => unreachable!(),
                     };
-                    self.modified = transform_vec(xs, |x, y| {
+                    self.modified |= transform_vec(xs, |x, y| {
                         if let (x @ constant!(_), y @ constant!(_)) = (x, y) {
                             let e = Expr::binary(bin_op, take(x), take(y));
                             let a = e.eval().unwrap();
