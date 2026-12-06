@@ -17,7 +17,7 @@ use nom::{
     Err, Finish, IResult, Input, Mode, OutputMode, PResult, Parser,
 };
 use rug::{Integer, Rational};
-use std::ops::Range;
+use std::{cell::RefCell, collections::HashMap, ops::Range};
 
 #[derive(Clone, Debug)]
 enum ErrorKind<'a> {
@@ -76,6 +76,14 @@ impl<'a, I> ParseError<I> for Error<'a, I> {
 }
 
 type ParseResult<'a, O> = IResult<InputWithContext<'a>, O, Error<'a, InputWithContext<'a>>>;
+
+/// The results of [`expr`] memoized by the input range.
+///
+/// Without memoization, parsing takes exponential time in the number of `|`s,
+/// as an input such as `x = y || x = y || …` is reparsed for each possible pairing of the `|`s
+/// as absolute value bars.
+#[derive(Default)]
+pub struct ParseMemo<'a>(RefCell<HashMap<Range<usize>, ParseResult<'a, Expr>>>);
 
 // Based on `inari::parse::parse_dec_float`.
 fn parse_decimal(mant: &str) -> Option<Rational> {
@@ -534,16 +542,22 @@ fn or_expr(i: InputWithContext) -> ParseResult<Expr> {
 }
 
 fn expr(i: InputWithContext) -> ParseResult<Expr> {
-    or_expr(i)
+    if let Some(r) = i.memo.0.borrow().get(&i.source_range) {
+        return r.clone();
+    }
+    let r = or_expr(i.clone());
+    i.memo.0.borrow_mut().insert(i.source_range, r.clone());
+    r
 }
 
 /// Parses an expression.
 pub fn parse_expr(source: &str, context_stack: &[&Context]) -> Result<Expr, String> {
-    let i = InputWithContext::new(source, context_stack);
-    match all_consuming(delimited(space0, expr, space0))
+    let memo = ParseMemo::default();
+    let i = InputWithContext::new(source, context_stack, &memo);
+    let r = all_consuming(delimited(space0, expr, space0))
         .parse(i.clone())
-        .finish()
-    {
+        .finish();
+    match r {
         Ok((_, x)) => Ok(x),
         Err(e) => Err(convert_error(i, e)),
     }

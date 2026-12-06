@@ -1,5 +1,6 @@
 use crate::{
     ast::{BinaryOp, Expr, TernaryOp, UnaryOp, ValueType},
+    parse::ParseMemo,
     real::Real,
     vars::VarSet,
     visit::{Substitute, VisitMut},
@@ -437,14 +438,16 @@ pub struct InputWithContext<'a> {
     pub source: &'a str,
     pub context_stack: &'a [&'a Context],
     pub source_range: Range<usize>,
+    pub memo: &'a ParseMemo<'a>,
 }
 
 impl<'a> InputWithContext<'a> {
-    pub fn new(source: &'a str, context_stack: &'a [&'a Context]) -> Self {
+    pub fn new(source: &'a str, context_stack: &'a [&'a Context], memo: &'a ParseMemo<'a>) -> Self {
         Self {
             source,
             context_stack,
             source_range: 0..source.len(),
+            memo,
         }
     }
 }
