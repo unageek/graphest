@@ -2,7 +2,7 @@ use crate::{
     block::{Block, BlockQueue, Coordinate, IntegerParameter, RealParameter},
     eval_cache::{EvalCacheLevel, EvalImplicitCache},
     eval_result::EvalArgs,
-    geom::{Box2D, Transform, Transformation2D, TransformationMode},
+    geom::{Box2D, CachedTransformation1D, Transform, Transformation2D, TransformationMode},
     graph::{
         common::*, Graph, GraphingError, GraphingErrorKind, GraphingStatistics, Padding, Ternary,
     },
@@ -32,7 +32,7 @@ pub struct Implicit {
     // Queue blocks that will be subdivided instead of the divided blocks to save memory.
     bs_to_subdivide: BlockQueue,
     // Affine transformation from image coordinates to real coordinates.
-    im_to_real: Transformation2D,
+    im_to_real: Transformation2D<CachedTransformation1D>,
     stats: GraphingStatistics,
     mem_limit: usize,
     cache_eval_on_region: EvalImplicitCache,

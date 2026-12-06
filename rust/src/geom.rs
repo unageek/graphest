@@ -1,5 +1,6 @@
 use crate::region::Region;
 use inari::{interval, Interval};
+use std::cell::Cell;
 
 /// A one-dimensional geometric region that represents a line segment.
 ///
@@ -105,7 +106,7 @@ pub enum TransformationMode {
     Precise,
 }
 
-/// A one-dimensional affine geometric transformation that consists of only scaling and translation.
+/// A one-dimensional affine transformation that consists of scaling and translation.
 #[derive(Clone, Debug)]
 pub enum Transformation1D {
     Fast {
@@ -144,11 +145,40 @@ impl Transformation1D {
     }
 }
 
-/// A two-dimensional affine geometric transformation that consists of only scaling and translation.
-#[derive(Clone, Debug)]
-pub struct Transformation2D(Transformation1D, Transformation1D);
+/// The number of entries in the cache of a [`CachedTransformation1D`], must be a power of two.
+const CACHE_SIZE: usize = 64;
 
-impl Transformation2D {
+/// A cached version of [`Transformation1D`] that holds the images of recently transformed points,
+/// since the same points tend to be transformed repeatedly.
+#[derive(Clone, Debug)]
+pub struct CachedTransformation1D {
+    t: Transformation1D,
+    // The images of recently transformed points, indexed by their hashes.
+    cache: [Cell<(f64, Interval)>; CACHE_SIZE],
+}
+
+impl CachedTransformation1D {
+    pub fn new(t: Transformation1D) -> Self {
+        Self {
+            t,
+            cache: std::array::from_fn(|_| Cell::new((f64::NAN, Interval::EMPTY))),
+        }
+    }
+}
+
+impl From<Transformation1D> for CachedTransformation1D {
+    fn from(t: Transformation1D) -> Self {
+        Self::new(t)
+    }
+}
+
+/// A tensor product of two one-dimensional affine transformations of type `T`.
+///
+/// `T` can be either [`Transformation1D`] or [`CachedTransformation1D`].
+#[derive(Clone, Debug)]
+pub struct Transformation2D<T = Transformation1D>(T, T);
+
+impl<T: From<Transformation1D>> Transformation2D<T> {
     /// Creates a transformation that maps each source point to the corresponding destination point.
     pub fn new(from_points: [Region; 2], to_points: [Region; 2], mode: TransformationMode) -> Self {
         Self(
@@ -156,12 +186,14 @@ impl Transformation2D {
                 [from_points[0].x(), from_points[1].x()],
                 [to_points[0].x(), to_points[1].x()],
                 mode,
-            ),
+            )
+            .into(),
             Transformation1D::new(
                 [from_points[0].y(), from_points[1].y()],
                 [to_points[0].y(), to_points[1].y()],
                 mode,
-            ),
+            )
+            .into(),
         )
     }
 }
@@ -171,8 +203,11 @@ pub trait Transform<T> {
     fn transform(&self, t: &T) -> Self;
 }
 
-impl Transform<Transformation1D> for Box1D {
-    fn transform(&self, t: &Transformation1D) -> Self {
+impl<T> Transform<T> for Box1D
+where
+    Interval: Transform<T>,
+{
+    fn transform(&self, t: &T) -> Self {
         Self {
             l: self.l.transform(t),
             r: self.r.transform(t),
@@ -180,8 +215,11 @@ impl Transform<Transformation1D> for Box1D {
     }
 }
 
-impl Transform<Transformation2D> for Box2D {
-    fn transform(&self, t: &Transformation2D) -> Self {
+impl<T> Transform<Transformation2D<T>> for Box2D
+where
+    Interval: Transform<T>,
+{
+    fn transform(&self, t: &Transformation2D<T>) -> Self {
         Self(self.0.transform(&t.0), self.1.transform(&t.1))
     }
 }
@@ -192,6 +230,25 @@ impl Transform<Transformation1D> for Interval {
             Transformation1D::Fast { s, t } => self.mul_add(s, t),
             Transformation1D::Precise { a0, a01, x0, x01 } => ((*self - a0) / a01).mul_add(x01, x0),
         }
+    }
+}
+
+impl Transform<CachedTransformation1D> for Interval {
+    fn transform(&self, c: &CachedTransformation1D) -> Self {
+        if !self.is_singleton() {
+            return self.transform(&c.t);
+        }
+        let x = self.inf();
+        let i = x.to_bits().wrapping_mul(0x9e3779b97f4a7c15)
+            >> (u64::BITS - CACHE_SIZE.trailing_zeros());
+        let slot = &c.cache[i as usize];
+        let (x0, y0) = slot.get();
+        if x0 == x {
+            return y0;
+        }
+        let y = self.transform(&c.t);
+        slot.set((x, y));
+        y
     }
 }
 
