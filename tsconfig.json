@@ -4,14 +4,15 @@
     "checkJs": true,
     "forceConsistentCasingInFileNames": true,
     "jsx": "react-jsx",
-    "lib": ["dom", "dom.iterable", "es2024"],
+    "lib": ["dom", "es2024"],
     "module": "es2022",
     "moduleResolution": "bundler",
     "sourceMap": true,
     "strict": true,
     // https://compat-table.github.io/compat-table/es2016plus/
     // Run `console.log(process.versions)` in the main process to check the versions of Node.js and Chromium.
-    "target": "es2024"
+    "target": "es2024",
+    "types": ["jest", "node"]
   },
   "include": ["*.js", "build/hooks/*.js", "src/**/*.ts", "src/**/*.tsx"]
 }
