@@ -403,10 +403,10 @@ impl Default for ExpandComplexFunctions {
         v.def_unary(Cos, "cos(x) cosh(y) - i sin(x) sinh(y)");
         v.def_unary(Cosh, "cosh(x) cos(y) + i sinh(x) sin(y)");
         v.def_unary(Exp, "exp(x) cos(y) + i exp(x) sin(y)");
-        v.def_unary(Ln, "1/2 ln(x^2 + y^2) + i atan2(y, x)");
+        v.def_unary(Ln, "1/2 log(x^2 + y^2) + i atan2(y, x)");
         v.def_binary(
             Pow,
-            "if(a = 0 ∧ b = 0 ∧ x > 0, 0, exp((x + i y) ln(a + i b)))",
+            "if(a = 0 ∧ b = 0 ∧ x > 0, 0, exp((x + i y) log(a + i b)))",
         );
         v.def_unary(Recip, "x / (x^2 + y^2) - i y / (x^2 + y^2)");
         v.def_unary(Sin, "sin(x) cosh(y) + i cos(x) sinh(y)");
@@ -415,21 +415,21 @@ impl Default for ExpandComplexFunctions {
         v.def_unary(Tan, "sin(x + i y) / cos(x + i y)");
         v.def_unary(Tanh, "sinh(x + i y) / cosh(x + i y)");
         // http://functions.wolfram.com/01.13.02.0001.01
-        v.def_unary(Acos, "π/2 + i ln(i (x + i y) + sqrt(1 - (x + i y)^2))");
+        v.def_unary(Acos, "π/2 + i log(i (x + i y) + sqrt(1 - (x + i y)^2))");
         // http://functions.wolfram.com/01.26.02.0001.01
         v.def_unary(
             Acosh,
-            "ln((x + i y) + sqrt((x + i y) - 1) sqrt((x + i y) + 1))",
+            "log((x + i y) + sqrt((x + i y) - 1) sqrt((x + i y) + 1))",
         );
         // http://functions.wolfram.com/01.12.02.0001.01
-        v.def_unary(Asin, "-i ln(i (x + i y) + sqrt(1 - (x + i y)^2))");
+        v.def_unary(Asin, "-i log(i (x + i y) + sqrt(1 - (x + i y)^2))");
         // http://functions.wolfram.com/01.25.02.0001.01
-        v.def_unary(Asinh, "ln((x + i y) + sqrt((x + i y)^2 + 1))");
+        v.def_unary(Asinh, "log((x + i y) + sqrt((x + i y)^2 + 1))");
         // http://functions.wolfram.com/01.14.02.0001.01
-        v.def_unary(Atan, "i/2 (ln(1 - i (x + i y)) - ln(1 + i (x + i y)))");
+        v.def_unary(Atan, "i/2 (log(1 - i (x + i y)) - log(1 + i (x + i y)))");
         // http://functions.wolfram.com/01.27.02.0001.01
-        v.def_unary(Atanh, "1/2 (ln(1 + (x + i y)) - ln(1 - (x + i y)))");
-        v.def_binary(Log, "ln(x + i y) / ln(a + i b)");
+        v.def_unary(Atanh, "1/2 (log(1 + (x + i y)) - log(1 - (x + i y)))");
+        v.def_binary(Log, "log(x + i y) / log(a + i b)");
         v
     }
 }

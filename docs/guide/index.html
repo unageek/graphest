@@ -1191,9 +1191,9 @@ Zoom out faster</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>ln(x)</code></p>
+<p><code>log(x)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\ln x = \log_e x\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log x = \log_e x\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(x ≤ 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/NaturalLogarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log/">WFS</a></p></td>
@@ -1202,7 +1202,7 @@ Zoom out faster</p></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>log(b, x)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b x = \dfrac{\ln x}{\ln b}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b x = \dfrac{\log x}{\log b}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(x ≤ 0\), \(b ≤ 0\), and \(b = 1\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Logarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log2/">WFS</a></p></td>
@@ -1234,11 +1234,11 @@ Zoom out faster</p></td>
 <div class="ulist">
 <ul>
 <li>
-<p><code>x^y</code> gives the principal value of \(e^{y \ln x}\) or its limit as \(x → 0\):</p>
+<p><code>x^y</code> gives the principal value of \(e^{y \log x}\) or its limit as \(x → 0\):</p>
 <div class="paragraph">
 <p>\(x^y = \begin{cases}
   0           &amp; \if x = 0 ∧ y &gt; 0, \\
-  e^{y \ln x} &amp; \otherwise.
+  e^{y \log x} &amp; \otherwise.
  \end{cases}\)</p>
 </div>
 </li>
@@ -1724,7 +1724,7 @@ Undefined for \(z = 0\).</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(z^w = \begin{cases}
   0           &amp; \if z = 0 ∧ \Re w &gt; 0, \\
-  e^{w \ln z} &amp; \if z ≠ 0
+  e^{w \log z} &amp; \if z ≠ 0
  \end{cases}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \((z, w)\) if \(z = 0 ∧ \Re w ≤ 0\).<br>
 Branch cuts for a fixed non-integer \(w\): \((−∞, 0)\), continuous from above.</p></td>
@@ -1742,9 +1742,9 @@ Branch cuts for a fixed non-integer \(w\): \((−∞, 0)\), continuous from abov
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>ln(z)</code></p>
+<p><code>log(z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\ln z = \log_e z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log z = \log_e z\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(z = 0\).<br>
 Branch cuts: (−∞, 0), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/NaturalLogarithm.html">MW</a>
@@ -1754,7 +1754,7 @@ Branch cuts: (−∞, 0), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>log(b, z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b z = \dfrac{\ln z}{\ln b}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b z = \dfrac{\log z}{\log b}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(z = 0\), \(b = 0\), and \(b = 1\).<br>
 Branch cuts for a fixed \(b\): \((−∞, 0)\), continuous from above.<br>
 Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
@@ -2095,9 +2095,9 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>lnGamma(x)</code> or <code>lnΓ(x)</code></p>
+<p><code>logGamma(x)</code> or <code>logΓ(x)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\ln Γ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Gamma_function">log-gamma function</a>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/LogGamma/">WFS</a></p></td>
@@ -2325,7 +2325,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-03-22 22:39:33 +0900
+Last updated 2026-12-06 14:14:21 +0900
 </div>
 </div>
 

@@ -706,9 +706,9 @@ mod tests {
         test("erfinv(x)", "(InverseErf x)");
         test("erfcinv(x)", "(InverseErfc x)");
         test("li(x)", "(Li x)");
-        test("ln(x)", "(Ln x)");
-        test("lnGamma(x)", "(LnGamma x)");
-        test("lnΓ(x)", "(LnGamma x)");
+        test("log(x)", "(Ln x)");
+        test("logGamma(x)", "(LnGamma x)");
+        test("logΓ(x)", "(LnGamma x)");
         test("-x", "(Neg x)"); // hyphen-minus
         test("−x", "(Neg x)"); // minus sign
         test("Re(x)", "(Re x)");

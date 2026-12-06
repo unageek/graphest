@@ -357,14 +357,14 @@ https://functions.wolfram.com/ElementaryFunctions/Power/[WFS]
 |https://mathworld.wolfram.com/ExponentialFunction.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Exp/[WFS]
 
-|`ln(x)`
-|stem:[\ln x = \log_e x]
+|`log(x)`
+|stem:[\log x = \log_e x]
 |Undefined for stem:[x ≤ 0].
 |https://mathworld.wolfram.com/NaturalLogarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log/[WFS]
 
 |`log(b, x)`
-|stem:[\log_b x = \dfrac{\ln x}{\ln b}]
+|stem:[\log_b x = \dfrac{\log x}{\log b}]
 |Undefined for stem:[x ≤ 0], stem:[b ≤ 0], and stem:[b = 1].
 |https://mathworld.wolfram.com/Logarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log2/[WFS]
@@ -386,11 +386,11 @@ stem:[0^0] is left undefined.
 
 * For a _non-integer_ stem:[y], they can give different results:
 
-** `x^y` gives the principal value of stem:[e^{y \ln x}] or its limit as stem:[x → 0]:
+** `x^y` gives the principal value of stem:[e^{y \log x}] or its limit as stem:[x → 0]:
 +
 stem:[x^y = \begin{cases}
   0           & \if x = 0 ∧ y > 0, \\
-  e^{y \ln x} & \otherwise.
+  e^{y \log x} & \otherwise.
  \end{cases}]
 +
 
@@ -660,7 +660,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sqrt/[WFS]
 |`z^w`
 |stem:[z^w = \begin{cases}
   0           & \if z = 0 ∧ \Re w > 0, \\
-  e^{w \ln z} & \if z ≠ 0
+  e^{w \log z} & \if z ≠ 0
  \end{cases}]
 |Undefined for stem:[(z, w)] if stem:[z = 0 ∧ \Re w ≤ 0]. +
 Branch cuts for a fixed non-integer stem:[w]: stem:[(−∞, 0)], continuous from above.
@@ -673,15 +673,15 @@ https://functions.wolfram.com/ElementaryFunctions/Power/[WFS]
 |https://mathworld.wolfram.com/ExponentialFunction.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Exp/[WFS]
 
-|`ln(z)`
-|stem:[\ln z = \log_e z]
+|`log(z)`
+|stem:[\log z = \log_e z]
 |Undefined for stem:[z = 0]. +
 Branch cuts: (−∞, 0), continuous from above.
 |https://mathworld.wolfram.com/NaturalLogarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log/[WFS]
 
 |`log(b, z)`
-|stem:[\log_b z = \dfrac{\ln z}{\ln b}]
+|stem:[\log_b z = \dfrac{\log z}{\log b}]
 |Undefined for stem:[z = 0], stem:[b = 0], and stem:[b = 1]. +
 Branch cuts for a fixed stem:[b]: stem:[(−∞, 0)], continuous from above. +
 Branch cuts for a fixed stem:[z]: stem:[(−∞, 0)], continuous from above.
@@ -873,8 +873,8 @@ stem:[a] must be an exact numberfootnote:[A number that can be represented as a 
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma2/[WFS]
 
-|`lnGamma(x)` or `lnΓ(x)`
-|stem:[\ln Γ(x)]
+|`logGamma(x)` or `logΓ(x)`
+|stem:[\log Γ(x)]
 |The https://en.wikipedia.org/wiki/Gamma_function[log-gamma function].
 |https://mathworld.wolfram.com/LogGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogGamma/[WFS]
