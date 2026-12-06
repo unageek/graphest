@@ -93,11 +93,9 @@ impl EvalResultMask {
         match &forms[i].kind {
             Constant(a) => (*a).into(),
             Atomic(_, _) => slf[i],
-            Not(x) => {
-                // `Not` must not be nested inside `And` since the result of the match arm for `And`
-                // uses `certainly_true()`, and negating it can lead to a wrong conclusion.
-                assert!(matches!(forms[*x as usize].kind, Atomic(_, _)));
-                !Self::solution_certainly_exists_impl(slf, forms, *x as usize, locally_zero_mask)
+            Not(_) => {
+                // Sign changes cannot show that the negation has a solution.
+                Ternary::False
             }
             And(x, y) => {
                 if Self::eval_impl(locally_zero_mask, forms, *x as usize).certainly_true() {
@@ -105,7 +103,7 @@ impl EvalResultMask {
                 } else if Self::eval_impl(locally_zero_mask, forms, *y as usize).certainly_true() {
                     Self::solution_certainly_exists_impl(slf, forms, *x as usize, locally_zero_mask)
                 } else {
-                    // Cannot tell the existence of a solution by a normal conjunction.
+                    // Sign changes of the conjuncts cannot show that they have a common solution.
                     Ternary::False
                 }
             }
