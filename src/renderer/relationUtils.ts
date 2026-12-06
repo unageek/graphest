@@ -105,6 +105,7 @@ export const NormalizationRules: [string, string][] = [
   ["\r\n", " "],
   ["\r", " "],
   ["\n", " "],
+  ["ln", "log"],
 ];
 
 const leftBracketToRight = new Map([
