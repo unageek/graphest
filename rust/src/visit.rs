@@ -433,6 +433,8 @@ where
 
 /// Distributes [`UnaryOp::Not`] over [`NaryOp::AndN`] and [`NaryOp::OrN`],
 /// and then eliminates double negations.
+///
+/// Precondition: [`PreTransform`] has been applied to the expression.
 pub struct NormalizeNotExprs;
 
 impl VisitMut for NormalizeNotExprs {
@@ -572,7 +574,7 @@ impl VisitMut for FoldExponents {
 /// z^2 is excluded since its polynomial expansion is continuous everywhere,
 /// whereas z^-2 is expanded via log(z), which has a branch cut.
 ///
-/// Precondition: [`FoldExponents`] and then [`UpdateMetadata`] have been applied to the expression.
+/// Precondition: [`UpdateMetadata`] and then [`FoldExponents`] have been applied to the expression.
 struct RewriteReciprocalPowers;
 
 impl VisitMut for RewriteReciprocalPowers {
@@ -2602,7 +2604,6 @@ impl<'a> Visit<'a> for FindExplicitRelation<'a> {
 pub fn expand_complex_functions(e: &mut Expr) {
     UpdateMetadata.visit_expr_mut(e);
     FoldExponents.visit_expr_mut(e);
-    UpdateMetadata.visit_expr_mut(e);
     RewriteReciprocalPowers.visit_expr_mut(e);
     let mut v = ExpandComplexFunctions::default();
     RewriteFractions { expander: &mut v }.visit_expr_mut(e);

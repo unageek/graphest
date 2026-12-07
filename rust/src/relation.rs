@@ -305,8 +305,8 @@ impl FromStr for Relation {
                 ),
             ));
         }
-        NormalizeNotExprs.visit_expr_mut(&mut e);
         PreTransform.visit_expr_mut(&mut e);
+        NormalizeNotExprs.visit_expr_mut(&mut e);
         expand_complex_functions(&mut e);
         simplify(&mut e);
         let mut param_ranges = ParamRanges::new();
@@ -1119,10 +1119,11 @@ fn normalize_implicit_relation(e: &mut Expr) {
 /// [`RelationType::ExplicitFunctionOfY`], or [`RelationType::Parametric`],
 /// normalizes the explicit part(s) of the relation to the form `(ExplicitRel x f(x))`,
 /// where `x` is a variable and `f(x)` is a function of `x`.
+///
+/// Precondition: [`UpdateMetadata`] has been applied to the expression
+/// and it has not been modified since then.
 fn relation_type(e: &mut Expr) -> RelationType {
     use RelationType::*;
-
-    UpdateMetadata.visit_expr_mut(e);
 
     if normalize_parametric_relation(e) {
         Parametric
@@ -1210,6 +1211,7 @@ mod tests {
         assert_eq!(f("sin(y) = 0"), Implicit);
         assert_eq!(f("!(y = sin(x))"), Implicit);
         assert_eq!(f("!(x = sin(y))"), Implicit);
+        assert_eq!(f("!(!(y = sin(x)) || !(0 < x))"), ExplicitFunctionOfX(Eq));
         assert_eq!(f("y = sin(x) && y = cos(x)"), Implicit);
         assert_eq!(f("y = sin(x) || y = cos(x)"), Implicit);
         assert_eq!(f("r = 1"), Implicit);
