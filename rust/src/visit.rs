@@ -672,34 +672,71 @@ impl Default for ExpandComplexFunctions {
         v.def_unary(Sin, "sin(x) cosh(y) + i cos(x) sinh(y)");
         v.def_unary(Sinh, "sinh(x) cos(y) + i cosh(x) sin(y)");
         v.def_unary(Sqr, "x^2 - y^2 + 2 i x y");
-        // tan(x + i y) = (sin(2x) + i sinh(2y)) / (cos(2x) + cosh(2y)), with both the numerator
-        // and the denominator divided by cosh(2y) so that every term is bounded.
-        // The denominator is evaluated in two ways: the first form gives tighter enclosures
-        // over wide regions, and the second one avoids cancellation near the poles.
+
+        // In the following definitions, `intersect(a, b)` combines two forms of the same value,
+        // each of which is tight where the other is not.
+
+        // tan(x + i y) = (sin(2x) + i sinh(2y)) / (cos(2x) + cosh(2y))
+        //              = (sin(2x) + i sinh(2y)) / (2 (cos(x)^2 + sinh(y)^2))
+        // Every term is divided by cosh(2y) to keep it bounded, and sinh(y)^2 / cosh(2y)
+        // is written as tanh(y)^2 / (1 + tanh(y)^2) to avoid overflow.
+        // The former is tighter over wide regions, and the latter avoids cancellation near the poles.
         v.def_unary(
             Tan,
             "(sin(2x) / cosh(2y) + i tanh(2y)) / intersect(1 + cos(2x) / cosh(2y), 2 (cos(x)^2 / cosh(2y) + tanh(y)^2 / (1 + tanh(y)^2)))",
         );
-        // tanh(x + i y) = (sinh(2x) + i sin(2y)) / (cosh(2x) + cos(2y)), rewritten in the same way.
+        // tanh(x + i y) = (sinh(2x) + i sin(2y)) / (cosh(2x) + cos(2y))
+        //               = (sinh(2x) + i sin(2y)) / (2 (sinh(x)^2 + cos(y)^2))
+        // Evaluated in the same way as tan.
         v.def_unary(
             Tanh,
             "(tanh(2x) + i sin(2y) / cosh(2x)) / intersect(1 + cos(2y) / cosh(2x), 2 (tanh(x)^2 / (1 + tanh(x)^2) + cos(y)^2 / cosh(2x)))",
         );
-        // http://functions.wolfram.com/01.13.02.0001.01
-        v.def_unary(Acos, "π/2 + i log(i (x + i y) + sqrt(1 - (x + i y)^2))");
-        // http://functions.wolfram.com/01.26.02.0001.01
+
+        let z = "(x + i y)";
+        // asin(z) = -i log(i z + sqrt(1 - z^2))
+        //         = i log(sqrt(1 - z^2) - i z)
+        // The arguments of the logarithms are the reciprocals of each other
+        // and never negative real numbers.
+        v.def_unary(
+            Asin,
+            &format!("-i intersect(log(i {z} + sqrt(1 - {z}^2)), -log(sqrt(1 - {z}^2) - i {z}))"),
+        );
+        // acos(z) = π/2 + i log(i z + sqrt(1 - z^2))
+        //         = π/2 - asin(z)
+        v.def_unary(Acos, "π/2 - asin(x + i y)");
+        // acosh(z) = log(z + sqrt(z - 1) sqrt(z + 1))
+        //          = 2 log(sqrt(z + 1) + sqrt(z - 1)) - log(2)
+        // The latter (Kahan) is tight for large |z|. The two forms share the square roots,
+        // and thus their branch cut sites; otherwise, the intersection would have too many branches.
         v.def_unary(
             Acosh,
-            "log((x + i y) + sqrt((x + i y) - 1) sqrt((x + i y) + 1))",
+            &format!("intersect(log({z} + sqrt({z} - 1) sqrt({z} + 1)), 2 log(sqrt({z} + 1) + sqrt({z} - 1)) - log(2))"),
         );
-        // http://functions.wolfram.com/01.12.02.0001.01
-        v.def_unary(Asin, "-i log(i (x + i y) + sqrt(1 - (x + i y)^2))");
-        // http://functions.wolfram.com/01.25.02.0001.01
-        v.def_unary(Asinh, "log((x + i y) + sqrt((x + i y)^2 + 1))");
-        // http://functions.wolfram.com/01.14.02.0001.01
-        v.def_unary(Atan, "i/2 (log(1 - i (x + i y)) - log(1 + i (x + i y)))");
-        // http://functions.wolfram.com/01.27.02.0001.01
-        v.def_unary(Atanh, "1/2 (log(1 + (x + i y)) - log(1 - (x + i y)))");
+        // asinh(z) = log(z + sqrt(z^2 + 1))
+        //          = -log(sqrt(z^2 + 1) - z)
+        // The arguments of the logarithms are the reciprocals of each other
+        // and never negative real numbers.
+        v.def_unary(
+            Asinh,
+            &format!("intersect(log({z} + sqrt({z}^2 + 1)), -log(sqrt({z}^2 + 1) - {z}))"),
+        );
+        // atan(z) = i/2 (log(1 - i z) - log(1 + i z))
+        //         = 1/2 (arg(1 + i z) - arg(1 - i z)) + i/2 (log|1 - i z| - log|1 + i z|)
+        //         = 1/2 (arg(1 + i z) - arg(1 - i z)) - i/2 log|2 / (1 - i z) - 1|
+        // The last form avoids ∞ - ∞ for large |z|.
+        v.def_unary(
+            Atan,
+            &format!("1/2 (arg(1 + i {z}) - arg(1 - i {z})) + i intersect(1/4 (log((1 + y)^2 + x^2) - log((1 - y)^2 + x^2)), -1/2 log(|2 / (1 - i {z}) - 1|))"),
+        );
+        // atanh(z) = 1/2 (log(1 + z) - log(1 - z))
+        //          = 1/2 (log|1 + z| - log|1 - z|) + i/2 (arg(1 + z) - arg(1 - z))
+        //          = 1/2 log|2 / (1 - z) - 1| + i/2 (arg(1 + z) - arg(1 - z))
+        // The last form avoids ∞ - ∞ for large |z|.
+        v.def_unary(
+            Atanh,
+            &format!("intersect(1/4 (log((1 + x)^2 + y^2) - log((1 - x)^2 + y^2)), 1/2 log(|2 / (1 - {z}) - 1|)) + i/2 (arg(1 + {z}) - arg(1 - {z}))"),
+        );
         v.def_binary(Log, "log(x + i y) / log(a + i b)");
         v
     }
@@ -2754,6 +2791,64 @@ mod tests {
         // Near the poles.
         test("tan(π/2 + 0.0000000001 + 0 i)", -1e10, 0.0, 1e6);
         test("tanh(0.0000000001 + π/2 i)", 1e10, 0.0, 1e6);
+
+        test(
+            "asin(0.3 + 0.7 i)",
+            0.2457320061010797,
+            0.6703367429877897,
+            1e-14,
+        );
+        test(
+            "acos(0.3 + 0.7 i)",
+            1.3250643206938169,
+            -0.6703367429877897,
+            1e-14,
+        );
+        test(
+            "asinh(0.3 + 0.7 i)",
+            0.38559098731817487,
+            0.7089034409655052,
+            1e-14,
+        );
+        test(
+            "acosh(-0.3 - 0.7 i)",
+            0.6703367429877897,
+            -1.8165283328959763,
+            1e-14,
+        );
+        test(
+            "acosh(0.3 + 0.7 i)",
+            0.6703367429877897,
+            1.3250643206938169,
+            1e-14,
+        );
+        test(
+            "atan(0.3 + 0.7 i)",
+            0.480035181202844,
+            0.7016804321523099,
+            1e-14,
+        );
+        test(
+            "atanh(0.3 + 0.7 i)",
+            0.19988189602962927,
+            0.6396697661585148,
+            1e-14,
+        );
+        // On the branch cuts.
+        let a = 1.3169578969248166; // acosh(2)
+        let b = 0.5493061443340549; // atanh(1/2)
+        let p = std::f64::consts::FRAC_PI_2;
+        test("asin(2 + 0 i)", p, -a, 1e-14);
+        test("asin(-2 + 0 i)", -p, a, 1e-14);
+        test("acos(2 + 0 i)", 0.0, a, 1e-14);
+        test("acos(-2 + 0 i)", 2.0 * p, -a, 1e-14);
+        test("asinh(2 i)", a, p, 1e-14);
+        test("asinh(-2 i)", -a, -p, 1e-14);
+        test("acosh(0.5 + 0 i)", 0.0, 1.0471975511965979, 1e-14);
+        test("atan(2 i)", p, b, 1e-14);
+        test("atan(-2 i)", -p, -b, 1e-14);
+        test("atanh(2 + 0 i)", b, -p, 1e-14);
+        test("atanh(-2 + 0 i)", -b, p, 1e-14);
     }
 
     #[test]
