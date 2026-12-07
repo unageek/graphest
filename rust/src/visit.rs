@@ -387,7 +387,8 @@ impl ExpandComplexFunctions {
                             ..Default::default()
                         },
                     ),
-                ),
+                )
+                .def("intersect", Def::binary(BinaryOp::Intersect)),
             binary_ops: HashMap::new(),
             unary_ops: HashMap::new(),
         }
@@ -642,6 +643,13 @@ impl VisitMut for ExpandComplexFunctions {
                     ),
                     _ => panic!(), // `x.ty` or `y.ty` is wrong.
                 };
+            }
+            binary!(Intersect, binary!(Complex, a, b), binary!(Complex, x, y)) => {
+                *e = Expr::binary(
+                    Complex,
+                    Expr::binary(Intersect, take(a), take(x)),
+                    Expr::binary(Intersect, take(b), take(y)),
+                );
             }
             binary!(Pow, binary!(Complex, x, y), constant!(a)) if a.to_f64() == Some(-1.0) => {
                 // 1 / (x + i y) = f(x, y) - i f(y, x), where f is `ReRecip`.
@@ -1174,6 +1182,11 @@ impl VisitMut for Transform {
                         }
                     }
                 }
+            }
+            binary!(Intersect, x, y) if x == y => {
+                // intersect(x, x) → x
+                *e = take(x);
+                self.modified = true;
             }
             binary!(Pow | PowRational, x, constant!(a)) if a.to_f64() == Some(1.0) => {
                 // x^1 → x
@@ -1918,6 +1931,7 @@ impl<'a> CollectStatic<'a> {
                         ImSinc => ScalarBinaryOp::ImSinc,
                         ImUndefAt0 => ScalarBinaryOp::ImUndefAt0,
                         ImZeta => ScalarBinaryOp::ImZeta,
+                        Intersect => ScalarBinaryOp::Intersect,
                         LambertW => ScalarBinaryOp::LambertW,
                         Lcm => ScalarBinaryOp::Lcm,
                         Log => ScalarBinaryOp::Log,

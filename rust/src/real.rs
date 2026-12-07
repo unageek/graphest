@@ -319,6 +319,12 @@ impl Real {
     impl_op!(im_zeta(re_x, im_x));
     impl_op!(inverse_erf(x));
     impl_op!(inverse_erfc(x));
+    impl_op!(
+        intersect(x, y),
+        x.intersect(&y),
+        (x == y).then_some(x),
+        (x == y).then_some(x)
+    );
     impl_op!(lambert_w(k, x));
     impl_op!(lcm(x, y), x.lcm(&y, None), rational_ops::lcm(x, y), None);
     impl_op!(li(x));

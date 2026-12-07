@@ -794,6 +794,18 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                 _ => generic_function_period(x, variable),
             }
         }
+        binary!(Intersect, x, y) => {
+            // Both arguments represent the same function,
+            // so a period of either is a period of the result.
+            match (function_period(x, variable), function_period(y, variable)) {
+                (Some(xp), Some(yp)) => match (xp.rational_unit(), yp.rational_unit()) {
+                    (_, Some((r, _))) if r.is_zero() => Some(yp),
+                    (Some((q, q_unit)), Some((r, r_unit))) if q_unit == r_unit && r < q => Some(yp),
+                    _ => Some(xp),
+                },
+                (xp, yp) => xp.or(yp),
+            }
+        }
         _ => generic_function_period(e, variable),
     }
 }

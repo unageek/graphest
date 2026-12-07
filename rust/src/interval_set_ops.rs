@@ -666,6 +666,30 @@ impl TupperIntervalSet {
         rs
     }
 
+    /// Returns the intersection of `self` and `rhs`.
+    ///
+    /// Precondition: `self` and `rhs` are enclosures of the same function over the same domain.
+    /// The decoration of the result is the stronger of the two,
+    /// since a decoration is a property of the function rather than of the enclosure.
+    pub fn intersect(&self, rhs: &Self) -> Self {
+        let mut rs = Self::new();
+        for x in self {
+            for y in rhs {
+                if let Some(g) = x.g.union(y.g) {
+                    let z = x.x.intersection(y.x);
+                    if !z.is_empty() {
+                        rs.insert(TupperInterval::new(
+                            DecInterval::set_dec(z, x.d.max(y.d)),
+                            g,
+                        ));
+                    }
+                }
+            }
+        }
+        rs.normalize(false);
+        rs
+    }
+
     // For x, y ∈ ℚ, the LCM (least common multiple) of x and y is defined as:
     //
     //   lcm(x, y) = | 0                  if x = y = 0,
@@ -2175,6 +2199,48 @@ mod tests {
     }
 
     #[test]
+    fn intersect() {
+        fn set(xs: &[Interval], d: Decoration) -> TupperIntervalSet {
+            let mut xs = xs
+                .iter()
+                .map(|&x| TupperInterval::from(DecInterval::set_dec(x, d)))
+                .collect::<TupperIntervalSet>();
+            xs.normalize(true);
+            xs
+        }
+
+        fn test(x: TupperIntervalSet, y: TupperIntervalSet, expected: TupperIntervalSet) {
+            for (x, y) in [(&x, &y), (&y, &x)] {
+                let mut z = x.intersect(y);
+                z.normalize(true);
+                assert_eq!(z, expected);
+            }
+        }
+
+        test(
+            set(&[i!(0.0, 2.0)], Com),
+            set(&[i!(1.0, 3.0)], Com),
+            set(&[i!(1.0, 2.0)], Com),
+        );
+        // The stronger decoration is taken.
+        test(
+            set(&[i!(0.0, 2.0)], Trv),
+            set(&[i!(1.0, 3.0)], Dac),
+            set(&[i!(1.0, 2.0)], Dac),
+        );
+        test(
+            set(&[i!(f64::NEG_INFINITY, -1.0), i!(1.0, f64::INFINITY)], Trv),
+            set(&[i!(-2.0, 2.0)], Com),
+            set(&[i!(-2.0, -1.0), i!(1.0, 2.0)], Com),
+        );
+        test(
+            set(&[i!(0.0, 1.0)], Com),
+            set(&[i!(1.0, 2.0)], Com),
+            set(&[i!(1.0)], Com),
+        );
+    }
+
+    #[test]
     fn lcm() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
             x.lcm(y, None)
@@ -2852,6 +2918,7 @@ mod tests {
             |x: &_, y: &_| x - y,
             |x: &_, y: &_| x * y,
             TupperIntervalSet::im_undef_at_0,
+            TupperIntervalSet::intersect,
             TupperIntervalSet::max,
             TupperIntervalSet::min,
             TupperIntervalSet::re_undef_at_0,

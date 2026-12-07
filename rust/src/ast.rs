@@ -97,6 +97,7 @@ pub enum BinaryOp {
     ImSinc,
     ImUndefAt0,
     ImZeta,
+    Intersect,
     LambertW,
     Lcm,
     Le,
@@ -504,6 +505,7 @@ impl Expr {
             binary!(ImSinc, re_x, im_x) => Some(re_x.eval()?.im_sinc(im_x.eval()?)),
             binary!(ImUndefAt0, re_x, im_x) => Some(re_x.eval()?.im_undef_at_0(im_x.eval()?)),
             binary!(ImZeta, re_x, im_x) => Some(re_x.eval()?.im_zeta(im_x.eval()?)),
+            binary!(Intersect, x, y) => Some(x.eval()?.intersect(y.eval()?)),
             binary!(LambertW, k, x) => Some(k.eval()?.lambert_w(x.eval()?)),
             binary!(Lcm, x, y) => Some(x.eval()?.lcm(y.eval()?)),
             // Beware the order of arguments.
@@ -626,7 +628,7 @@ impl Expr {
                 x
             ) => x.totally_defined,
             binary!(
-                Add | ImSinc | Max | Min | Mul | ReSignNonnegative | ReSinc | Sub,
+                Add | ImSinc | Intersect | Max | Min | Mul | ReSignNonnegative | ReSinc | Sub,
                 x,
                 y
             ) => x.totally_defined && y.totally_defined,
@@ -712,7 +714,7 @@ impl Expr {
                 x
             ) if complex(x) => ComplexT,
             binary!(Complex, x, y) if real(x) && real(y) => ComplexT,
-            binary!(Add | Div | Log | Mul | Pow | Sub, x, y)
+            binary!(Add | Div | Intersect | Log | Mul | Pow | Sub, x, y)
                 if real_or_complex(x) && real_or_complex(y) && (complex(x) || complex(y)) =>
             {
                 ComplexT
@@ -800,6 +802,7 @@ impl Expr {
                     | ImSinc
                     | ImUndefAt0
                     | ImZeta
+                    | Intersect
                     | LambertW
                     | Lcm
                     | Log

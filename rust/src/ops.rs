@@ -106,6 +106,7 @@ pub enum ScalarBinaryOp {
     ImSinc,
     ImUndefAt0,
     ImZeta,
+    Intersect,
     LambertW,
     Lcm,
     Log,
@@ -322,6 +323,9 @@ impl StaticTerm {
             ),
             Binary(ImZeta, re_x, im_x) => {
                 self.put(ts, ts.get(*re_x).unwrap().im_zeta(ts.get(*im_x).unwrap()))
+            }
+            Binary(Intersect, x, y) => {
+                self.put(ts, ts.get(*x).unwrap().intersect(ts.get(*y).unwrap()))
             }
             Binary(LambertW, k, x) => {
                 self.put(ts, ts.get(*k).unwrap().lambert_w(ts.get(*x).unwrap()))

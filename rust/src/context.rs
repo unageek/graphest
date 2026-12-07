@@ -78,7 +78,7 @@ impl Def {
     }
 
     /// Creates a definition of a binary function.
-    fn binary(op: BinaryOp) -> Self {
+    pub fn binary(op: BinaryOp) -> Self {
         Self::Function {
             arity: 2,
             body: Expr::binary(op, Expr::var("#0"), Expr::var("#1")),
