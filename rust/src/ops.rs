@@ -115,6 +115,7 @@ pub enum ScalarBinaryOp {
     Mul,
     Pow,
     PowRational,
+    ReRecip,
     ReSignNonnegative,
     ReSinc,
     ReUndefAt0,
@@ -347,6 +348,10 @@ impl StaticTerm {
                 ts.get(*x)
                     .unwrap()
                     .pow_rational(ts.get(*y).unwrap(), self.site),
+            ),
+            Binary(ReRecip, x, y) => self.put(
+                ts,
+                ts.get(*x).unwrap().re_recip(ts.get(*y).unwrap(), self.site),
             ),
             Binary(ReSignNonnegative, x, y) => self.put(
                 ts,

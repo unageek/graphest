@@ -110,6 +110,7 @@ pub enum BinaryOp {
     PowRational,
     RankedMax,
     RankedMin,
+    ReRecip,
     ReSignNonnegative,
     ReSinc,
     ReUndefAt0,
@@ -520,6 +521,7 @@ impl Expr {
                 let xs = xs.iter().map(|x| x.eval()).collect::<Option<Vec<_>>>()?;
                 Some(Real::ranked_min(xs, n.eval()?))
             }
+            binary!(ReRecip, x, y) => Some(x.eval()?.re_recip(y.eval()?)),
             binary!(ReSignNonnegative, x, y) => Some(x.eval()?.re_sign_nonnegative(y.eval()?)),
             binary!(ReSinc, re_x, im_x) => Some(re_x.eval()?.re_sinc(im_x.eval()?)),
             binary!(ReUndefAt0, re_x, im_x) => Some(re_x.eval()?.re_undef_at_0(im_x.eval()?)),
@@ -806,6 +808,7 @@ impl Expr {
                     | Mul
                     | Pow
                     | PowRational
+                    | ReRecip
                     | ReSignNonnegative
                     | ReSinc
                     | ReUndefAt0

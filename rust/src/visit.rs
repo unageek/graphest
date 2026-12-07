@@ -331,6 +331,29 @@ impl VisitMut for PreTransform {
     }
 }
 
+/// Replaces the exponent of each power with a constant if it simplifies to one,
+/// so that [`ExpandComplexFunctions`] recognizes powers such as `z^(-1)` and `z^(1 + 1)`.
+///
+/// Precondition: [`PreTransform`] and then [`UpdateMetadata`] have been applied to the expression.
+struct FoldExponents;
+
+impl VisitMut for FoldExponents {
+    fn visit_expr_mut(&mut self, e: &mut Expr) {
+        use BinaryOp::*;
+        traverse_expr_mut(self, e);
+
+        if let binary!(Pow, _, y) = e {
+            if y.vars.is_empty() && !matches!(y, constant!(_)) {
+                let mut a = y.clone();
+                simplify(&mut a);
+                if let constant!(_) = a {
+                    *y = a;
+                }
+            }
+        }
+    }
+}
+
 /// Precondition: [`PreTransform`] and then [`UpdateMetadata`] have been applied
 /// to the expression and it has not been modified since then.
 struct ExpandComplexFunctions {
@@ -408,7 +431,6 @@ impl Default for ExpandComplexFunctions {
             Pow,
             "if(a = 0 ∧ b = 0 ∧ x > 0, 0, exp((x + i y) log(a + i b)))",
         );
-        v.def_unary(Recip, "x / (x^2 + y^2) - i y / (x^2 + y^2)");
         v.def_unary(Sin, "sin(x) cosh(y) + i cos(x) sinh(y)");
         v.def_unary(Sinh, "sinh(x) cos(y) + i cosh(x) sin(y)");
         v.def_unary(Sqr, "x^2 - y^2 + 2 i x y");
@@ -443,6 +465,21 @@ impl VisitMut for ExpandComplexFunctions {
             UnaryOp::*,
             ValueType::{Complex as ComplexT, *},
         };
+
+        if let binary!(Pow, binary!(Pow, z, constant!(a)), constant!(b)) = e {
+            if z.ty == ComplexT
+                && b.to_f64() == Some(-1.0)
+                && a.rational().is_some_and(|q| *q > 0 && *q != 2)
+            {
+                // (z^a)^-1 → z^-a /; a ∈ ℚ ∧ a > 0 ∧ a ≠ 2.
+                // Dividing by z^a loses the argument of z^a near z = 0.
+                // z^2 is excluded since its polynomial expansion is continuous everywhere,
+                // whereas z^-2 is expanded via log(z), which has a branch cut.
+                *e = Expr::binary(Pow, take(z), Expr::constant(-a.clone()));
+                UpdateMetadata.visit_expr_mut(e);
+            }
+        }
+
         traverse_expr_mut(self, e);
 
         match e {
@@ -607,9 +644,15 @@ impl VisitMut for ExpandComplexFunctions {
                 };
             }
             binary!(Pow, binary!(Complex, x, y), constant!(a)) if a.to_f64() == Some(-1.0) => {
-                let mut new_e = self.unary_ops[&Recip].clone();
-                Substitute::new(vec![take(x), take(y)]).visit_expr_mut(&mut new_e);
-                *e = new_e;
+                // 1 / (x + i y) = f(x, y) - i f(y, x), where f is `ReRecip`.
+                *e = Expr::binary(
+                    Complex,
+                    Expr::binary(ReRecip, x.clone(), y.clone()),
+                    Expr::nary(
+                        Times,
+                        vec![Expr::minus_one(), Expr::binary(ReRecip, take(y), take(x))],
+                    ),
+                );
             }
             binary!(Pow, binary!(Complex, x, y), constant!(a)) if a.to_f64() == Some(2.0) => {
                 let mut new_e = self.unary_ops[&Sqr].clone();
@@ -1677,6 +1720,7 @@ impl AssignSite {
                     | PowRational
                     | RankedMax
                     | RankedMin
+                    | ReRecip
                     | ReSignNonnegative,
                 _,
                 _
@@ -1883,6 +1927,7 @@ impl<'a> CollectStatic<'a> {
                         Mul => ScalarBinaryOp::Mul,
                         Pow => ScalarBinaryOp::Pow,
                         PowRational => ScalarBinaryOp::PowRational,
+                        ReRecip => ScalarBinaryOp::ReRecip,
                         ReSignNonnegative => ScalarBinaryOp::ReSignNonnegative,
                         ReSinc => ScalarBinaryOp::ReSinc,
                         ReUndefAt0 => ScalarBinaryOp::ReUndefAt0,
@@ -2020,6 +2065,8 @@ impl<'a> Visit<'a> for FindExplicitRelation<'a> {
 /// Precondition: [`PreTransform`] has been applied to the expression.
 pub fn expand_complex_functions(e: &mut Expr) {
     UpdateMetadata.visit_expr_mut(e);
+    FoldExponents.visit_expr_mut(e);
+    UpdateMetadata.visit_expr_mut(e);
     ExpandComplexFunctions::default().visit_expr_mut(e);
 }
 
@@ -2118,13 +2165,14 @@ mod tests {
                 ),
             );
 
-        let test = |input, expected| {
+        let expand = |input| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
             super::expand_complex_functions(&mut e);
             simplify(&mut e);
-            assert_eq!(format!("{}", e.dump_short()), expected);
+            format!("{}", e.dump_short())
         };
+        let test = |input, expected| assert_eq!(expand(input), expected);
 
         test("|x + i y|", "(Pow (Plus (Pow x 2) (Pow y 2)) 0.5)");
         test("arg(x + i y)", "(Atan2 y x)");
@@ -2147,6 +2195,19 @@ mod tests {
         );
         test("a (x + i y)", "(Complex (Times a x) (Times a y))");
         test("(a + i b) x", "(Complex (Times a x) (Times b x))");
+
+        let test_same = |input, expected| assert_eq!(expand(input), expand(expected));
+        let test_different = |input, expected| assert_ne!(expand(input), expand(expected));
+
+        test_same("1 / sqrt(x + i y)", "(x + i y)^(-1/2)");
+        test_same("1 / (x + i y)^(3/2)", "(x + i y)^(-3/2)");
+        test_same("1 / (x + i y)^3", "(x + i y)^(-3)");
+        test_different("1 / (x + i y)^2", "(x + i y)^(-2)");
+        test_different("1 / (x + i y)^(-1/2)", "(x + i y)^(1/2)");
+        test_different("1 / sqrt(a)", "a^(-1/2)");
+        test_same("(x + i y)^(-1)", "1 / (x + i y)");
+        test_same("(x + i y)^(1 + 1)", "(x + i y)^2");
+        test_same("1 / (x + i y)^(4/2)", "1 / (x + i y)^2");
     }
 
     #[test]

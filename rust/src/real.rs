@@ -377,6 +377,12 @@ impl Real {
         TupperIntervalSet::ranked_min(xs.iter().map(|x| &x.x).collect(), &n.x, None).into()
     }
 
+    impl_op!(
+        re_recip(x, y),
+        x.re_recip(&y, None),
+        rational_ops::re_recip(x, y),
+        None
+    );
     impl_op!(re_sign_nonnegative(x, y), x.re_sign_nonnegative(&y, None));
     impl_op!(re_sinc(re_x, im_x));
     impl_op!(re_undef_at_0(re_x, im_x));

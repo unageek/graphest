@@ -102,6 +102,11 @@ pub fn pow_rational(x: Rational, y: Rational) -> Option<Rational> {
     pow(x, y)
 }
 
+pub fn re_recip(x: Rational, y: Rational) -> Option<Rational> {
+    let d = Rational::from(&x * &x) + Rational::from(&y * &y);
+    div(x, d)
+}
+
 pub fn sin_pi(x: Rational) -> Option<Rational> {
     match modulo(2 * x, 4.into()) {
         Some(r) if r == 0 => Some(0.into()),

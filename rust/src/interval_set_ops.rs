@@ -1123,6 +1123,102 @@ impl TupperIntervalSet {
         }
     });
 
+    // f(x, y) = Re(1 / (x + i y))
+    //         = x / (x^2 + y^2).
+    //
+    // Im(1 / (x + i y)) can be obtained as -f(y, x).
+    impl_op_cut!(re_recip(x, y), {
+        /// Returns an enclosure of x / (x^2 + y^2), or 0 if x or y is infinite.
+        ///
+        /// x^2 + y^2, which can overflow or underflow, is not computed.
+        ///
+        /// Precondition: y ≥ 0 and (x, y) ≠ (0, 0).
+        fn re_recip_point(x: f64, y: f64) -> Interval {
+            if x.is_infinite() || y.is_infinite() {
+                I_ZERO
+            } else if x.abs() >= y {
+                // x / (x^2 + y^2) = 1 / (x + y (y / x)).
+                let x = interval!(x, x).unwrap();
+                let y = interval!(y, y).unwrap();
+                let r = y / x;
+                (x + y * r).recip()
+            } else {
+                // x / (x^2 + y^2) = (x / y) / (y + x (x / y)).
+                let x = interval!(x, x).unwrap();
+                let y = interval!(y, y).unwrap();
+                let r = x / y;
+                r / (y + x * r)
+            }
+        }
+
+        /// Returns an upper bound of sup { x / (x^2 + y^2) | x ∈ [a, b], y ∈ [c, d], (x, y) ≠ (0, 0) },
+        /// where `x` = [a, b] and `y` = [c, d].
+        ///
+        /// Precondition: c ≥ 0 and the set is nonempty.
+        fn re_recip_sup(x: Interval, y: Interval) -> f64 {
+            let a = x.inf();
+            let b = x.sup();
+            let c = y.inf();
+            let d = y.sup();
+            if b > 0.0 {
+                // The supremum is taken over x > 0, where the function is decreasing in y.
+                let a = a.max(0.0);
+                if a == 0.0 && c == 0.0 {
+                    // 1 / x → +∞ as x → +0.
+                    f64::INFINITY
+                } else {
+                    // x / (x^2 + c^2) is increasing for x ≤ c and decreasing for x ≥ c.
+                    re_recip_point(c.clamp(a, b), c).sup()
+                }
+            } else {
+                // The function is increasing in y for x < 0.
+                // x / (x^2 + d^2) is decreasing for x ≤ -d and increasing for x ≥ -d.
+                if b <= -d {
+                    re_recip_point(a, d).sup()
+                } else if a >= -d {
+                    re_recip_point(b, d).sup()
+                } else {
+                    re_recip_point(a, d).sup().max(re_recip_point(b, d).sup())
+                }
+            }
+        }
+
+        /// Returns an enclosure of { x / (x^2 + y^2) | x ∈ [a, b], y ∈ [c, d], (x, y) ≠ (0, 0) },
+        /// where `x` = [a, b] and `y` = [c, d].
+        ///
+        /// Precondition: c ≥ 0 and the set is nonempty.
+        fn re_recip_range(x: Interval, y: Interval) -> Interval {
+            // f(-x, y) = -f(x, y).
+            let inf = -re_recip_sup(-x, y);
+            let sup = re_recip_sup(x, y);
+            interval!(inf, sup).unwrap()
+        }
+
+        let y = y.abs();
+        let dec = if x.contains(0.0) && y.contains(0.0) {
+            Decoration::Trv
+        } else {
+            Decoration::Com
+        }
+        .min(x.decoration())
+        .min(y.decoration());
+        let x = x.interval().unwrap();
+        let y = y.interval().unwrap();
+        if x == I_ZERO && y == I_ZERO {
+            (DecInterval::EMPTY, None)
+        } else if x.inf() < 0.0 && x.sup() > 0.0 && y == I_ZERO {
+            // f(x, 0) = 1 / x.
+            let x0 = interval!(x.inf(), 0.0).unwrap();
+            let x1 = interval!(0.0, x.sup()).unwrap();
+            (
+                DecInterval::set_dec(re_recip_range(x0, y), dec),
+                Some(DecInterval::set_dec(re_recip_range(x1, y), dec)),
+            )
+        } else {
+            (DecInterval::set_dec(re_recip_range(x, y), dec), None)
+        }
+    });
+
     impl_op_cut!(recip(x), {
         let a = x.inf();
         let b = x.sup();
@@ -2524,6 +2620,52 @@ mod tests {
     }
 
     #[test]
+    fn re_recip() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re_recip(y, None)
+        }
+
+        let y = i!(0.0);
+        test!(f, i!(0.0), y, (vec![], Trv));
+        test!(f, @odd i!(1.0), y, (vec![i!(1.0)], Com));
+        test!(f, @odd i!(1.0, 2.0), y, (vec![i!(0.5, 1.0)], Com));
+        test!(f, @odd i!(0.0, 1.0), y, (vec![i!(1.0, f64::INFINITY)], Trv));
+        test!(
+            f,
+            i!(-1.0, 1.0),
+            y,
+            (
+                vec![i!(f64::NEG_INFINITY, -1.0), i!(1.0, f64::INFINITY)],
+                Trv
+            )
+        );
+
+        let y = i!(1.0);
+        test!(f, i!(0.0), @even y, (vec![i!(0.0)], Com));
+        test!(f, @odd i!(1.0), @even y, (vec![i!(0.5)], Com));
+        test!(f, i!(-1.0, 1.0), @even y, (vec![i!(-0.5, 0.5)], Com));
+        test!(f, @odd i!(1.0, f64::INFINITY), @even y, (vec![i!(0.0, 0.5)], Com));
+        test!(f, i!(f64::NEG_INFINITY, f64::INFINITY), @even y, (vec![i!(-0.5, 0.5)], Com));
+
+        let y = i!(1.0, 2.0);
+        test!(f, @odd i!(1.0, 2.0), @even y, (vec![i!(0.19999999999999998, 0.5)], Com));
+
+        let y = i!(1.0, f64::INFINITY);
+        test!(f, @odd i!(1.0), @even y, (vec![i!(0.0, 0.5)], Com));
+
+        let y = i!(-1.0, 1.0);
+        test!(f, i!(0.0), y, (vec![i!(0.0)], Trv));
+        test!(f, @odd i!(0.0, 2.0), y, (vec![i!(0.0, f64::INFINITY)], Trv));
+        test!(f, @odd i!(1.0, 2.0), y, (vec![i!(0.39999999999999997, 1.0)], Com));
+        test!(
+            f,
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            (vec![i!(f64::NEG_INFINITY, f64::INFINITY)], Trv)
+        );
+    }
+
+    #[test]
     fn recip() {
         fn f(x: &TupperIntervalSet) -> TupperIntervalSet {
             x.recip(None)
@@ -2731,6 +2873,7 @@ mod tests {
             TupperIntervalSet::modulo,
             TupperIntervalSet::pow,
             TupperIntervalSet::pow_rational,
+            TupperIntervalSet::re_recip,
             TupperIntervalSet::re_sign_nonnegative,
         ];
         for f in &fs {
