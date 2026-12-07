@@ -24,7 +24,8 @@ use std::{
     iter,
     marker::Sized,
     mem::take,
-    ops::Deref,
+    ops::{Add, Deref, Div, Mul, Sub},
+    slice,
 };
 
 /// A visitor that visits AST nodes in depth-first order.
@@ -157,6 +158,216 @@ impl<'a> VisitMut for Parametrize<'a> {
                 *x = format!("#{}", i);
             }
         }
+    }
+}
+
+/// Expands each product of constants and a single sum, i.e., transforms `(Times a… (Plus x…))`
+/// into `(Plus (Times a… x)…)`, where `a…` are constants.
+/// Products with other non-constant factors, such as `(Times a… (Plus x…) y)`, are left unchanged.
+///
+/// Precondition: the expression has been simplified.
+struct ExpandConstantMultiplesOfSums;
+
+impl VisitMut for ExpandConstantMultiplesOfSums {
+    fn visit_expr_mut(&mut self, e: &mut Expr) {
+        use NaryOp::*;
+        traverse_expr_mut(self, e);
+
+        let nary!(Times, xs) = e else {
+            return;
+        };
+        match &mut xs[..] {
+            // Constants come first in a simplified product.
+            [cs @ .., nary!(Plus, ys)] if cs.iter().all(|c| matches!(c, constant!(_))) => {
+                let terms = take(ys)
+                    .into_iter()
+                    .map(|y| {
+                        let mut t = Expr::nary(Times, [cs.to_vec(), vec![y]].concat());
+                        self.visit_expr_mut(&mut t);
+                        t
+                    })
+                    .collect();
+                *e = Expr::nary(Plus, terms);
+                UpdateMetadata.visit_expr_mut(e);
+            }
+            _ => (),
+        }
+    }
+}
+
+/// A complex number whose real and imaginary parts are [`Real`] constants.
+#[derive(Clone)]
+struct ComplexConstant {
+    re: Real,
+    im: Real,
+}
+
+impl ComplexConstant {
+    fn new(re: Real, im: Real) -> Self {
+        Self { re, im }
+    }
+
+    fn zero() -> Self {
+        Self::new(Real::zero(), Real::zero())
+    }
+
+    /// Returns `true` if the value is exactly zero.
+    fn is_zero(&self) -> bool {
+        self.re.to_f64() == Some(0.0) && self.im.to_f64() == Some(0.0)
+    }
+
+    /// Returns an expression with the value, which is real unless `complex` is `true`.
+    fn to_expr(&self, complex: bool) -> Expr {
+        let re = Expr::constant(self.re.clone());
+        if complex {
+            Expr::binary(BinaryOp::Complex, re, Expr::constant(self.im.clone()))
+        } else {
+            re
+        }
+    }
+}
+
+impl Add for ComplexConstant {
+    type Output = Self;
+
+    fn add(self, rhs: Self) -> Self {
+        Self::new(self.re + rhs.re, self.im + rhs.im)
+    }
+}
+
+impl Sub for ComplexConstant {
+    type Output = Self;
+
+    fn sub(self, rhs: Self) -> Self {
+        Self::new(self.re - rhs.re, self.im - rhs.im)
+    }
+}
+
+impl Mul for ComplexConstant {
+    type Output = Self;
+
+    fn mul(self, rhs: Self) -> Self {
+        let Self { re: a, im: b } = self;
+        let Self { re: c, im: d } = rhs;
+        Self::new(a.clone() * c.clone() - b.clone() * d.clone(), a * d + b * c)
+    }
+}
+
+impl Div for ComplexConstant {
+    type Output = Self;
+
+    fn div(self, rhs: Self) -> Self {
+        let Self { re: a, im: b } = self;
+        let Self { re: c, im: d } = rhs;
+        if d.to_f64() == Some(0.0) {
+            // Avoids c^2, which is not exact if c is a multiple of π.
+            return Self::new(a / c.clone(), b / c);
+        }
+        // (a + i b) / (c + i d) = ((a c + b d) + i (b c - a d)) / (c^2 + d^2).
+        let n = c.clone() * c.clone() + d.clone() * d.clone();
+        Self::new(
+            (a.clone() * c.clone() + b.clone() * d.clone()) / n.clone(),
+            (b * c - a * d) / n,
+        )
+    }
+}
+
+/// A linear combination c + c₁ m₁ + … + cₙ mₙ, where c, c₁, …, cₙ are complex constants
+/// and m₁, …, mₙ are distinct non-constant real expressions.
+struct LinearCombination {
+    constant: ComplexConstant,
+    terms: Vec<(Expr, ComplexConstant)>,
+}
+
+impl LinearCombination {
+    /// Returns the linear combination equal to `e`, which is an expanded expression.
+    fn new(e: &Expr) -> Self {
+        use BinaryOp::*;
+
+        let mut lc = Self {
+            constant: ComplexConstant::zero(),
+            terms: vec![],
+        };
+        match e {
+            binary!(Complex, x, y) => {
+                lc.add(x, false);
+                lc.add(y, true);
+            }
+            _ => lc.add(e, false),
+        }
+        lc
+    }
+
+    /// Adds `e`, which is a real expression, times 1 or i if `imaginary` is `true`.
+    fn add(&mut self, e: &Expr, imaginary: bool) {
+        use NaryOp::*;
+
+        let mut e = e.clone();
+        simplify(&mut e);
+        ExpandConstantMultiplesOfSums.visit_expr_mut(&mut e);
+        simplify(&mut e);
+
+        let terms = match &e {
+            nary!(Plus, xs) => &xs[..],
+            _ => slice::from_ref(&e),
+        };
+        for term in terms {
+            // Split the term into its constant coefficient and the product of the other factors.
+            let (a, m) = match term {
+                constant!(a) => (a.clone(), None),
+                nary!(Times, xs) => match &xs[..] {
+                    [constant!(a), x] => (a.clone(), Some(x.clone())),
+                    [constant!(a), xs @ ..] => (a.clone(), Some(Expr::nary(Times, xs.to_vec()))),
+                    _ => (Real::one(), Some(term.clone())),
+                },
+                _ => (Real::one(), Some(term.clone())),
+            };
+            let c = if imaginary {
+                ComplexConstant::new(Real::zero(), a)
+            } else {
+                ComplexConstant::new(a, Real::zero())
+            };
+            match m {
+                None => self.constant = self.constant.clone() + c,
+                Some(m) => match self.terms.iter_mut().find(|(n, _)| *n == m) {
+                    Some((_, d)) => *d = d.clone() + c,
+                    None => self.terms.push((m, c)),
+                },
+            }
+        }
+    }
+
+    fn coefficient(&self, m: &Expr) -> ComplexConstant {
+        self.terms
+            .iter()
+            .find(|(n, _)| n == m)
+            .map_or_else(ComplexConstant::zero, |(_, c)| c.clone())
+    }
+
+    /// Returns `(q, r)` such that `self` = q `w` + r, where q and r are constants, if they exist.
+    fn divide(&self, w: &Self) -> Option<(ComplexConstant, ComplexConstant)> {
+        // Having the same terms also ensures that `self` and `w` have the same domain.
+        let same_terms = self.terms.len() == w.terms.len()
+            && self
+                .terms
+                .iter()
+                .all(|(m, _)| w.terms.iter().any(|(n, _)| n == m));
+        if !same_terms {
+            return None;
+        }
+
+        let (m, c) = w.terms.iter().find(|(_, c)| !c.is_zero())?;
+        let q = self.coefficient(m) / c.clone();
+        let proportional = w
+            .terms
+            .iter()
+            .all(|(m, c)| (self.coefficient(m) - q.clone() * c.clone()).is_zero());
+        if !proportional {
+            return None;
+        }
+
+        let r = self.constant.clone() - q.clone() * w.constant.clone();
+        Some((q, r))
     }
 }
 
@@ -354,6 +565,32 @@ impl VisitMut for FoldExponents {
     }
 }
 
+/// Transforms `(z^a)^-1` into `z^-a`, where `z` is complex and `a` is a positive rational number
+/// other than 2.
+///
+/// Near z = 0, z^a is enclosed in a small box around 0, whose reciprocal loses the argument of z^a.
+/// z^2 is excluded since its polynomial expansion is continuous everywhere,
+/// whereas z^-2 is expanded via log(z), which has a branch cut.
+///
+/// Precondition: [`FoldExponents`] and then [`UpdateMetadata`] have been applied to the expression.
+struct RewriteReciprocalPowers;
+
+impl VisitMut for RewriteReciprocalPowers {
+    fn visit_expr_mut(&mut self, e: &mut Expr) {
+        use BinaryOp::*;
+        traverse_expr_mut(self, e);
+
+        if let binary!(Pow, binary!(Pow, z, constant!(a)), constant!(b)) = e {
+            if z.ty == ValueType::Complex
+                && b.to_f64() == Some(-1.0)
+                && a.rational().is_some_and(|q| *q > 0 && *q != 2)
+            {
+                *e = Expr::binary(Pow, take(z), Expr::constant(-a.clone()));
+            }
+        }
+    }
+}
+
 /// Precondition: [`PreTransform`] and then [`UpdateMetadata`] have been applied
 /// to the expression and it has not been modified since then.
 struct ExpandComplexFunctions {
@@ -459,6 +696,29 @@ impl Default for ExpandComplexFunctions {
 
 impl VisitMut for ExpandComplexFunctions {
     fn visit_expr_mut(&mut self, e: &mut Expr) {
+        use {BinaryOp::*, NaryOp::*};
+
+        if let nary!(Times, xs) = e {
+            if let [z, binary!(Pow, w, constant!(a))] = &mut xs[..] {
+                // A fraction z / w, where both z and w depend on variables.
+                if a.to_f64() == Some(-1.0) && !z.vars.is_empty() && !w.vars.is_empty() {
+                    self.visit_expr_mut(z);
+                    self.visit_expr_mut(w);
+                    *e = self.expand_fraction(take(z), take(w));
+                    UpdateMetadata.visit_expr_mut(e);
+                    return;
+                }
+            }
+        }
+
+        traverse_expr_mut(self, e);
+        self.expand(e);
+    }
+}
+
+impl ExpandComplexFunctions {
+    /// Expands `e`, whose children have been expanded.
+    fn expand(&mut self, e: &mut Expr) {
         use {
             BinaryOp::{Complex, *},
             NaryOp::*,
@@ -466,22 +726,6 @@ impl VisitMut for ExpandComplexFunctions {
             UnaryOp::*,
             ValueType::{Complex as ComplexT, *},
         };
-
-        if let binary!(Pow, binary!(Pow, z, constant!(a)), constant!(b)) = e {
-            if z.ty == ComplexT
-                && b.to_f64() == Some(-1.0)
-                && a.rational().is_some_and(|q| *q > 0 && *q != 2)
-            {
-                // (z^a)^-1 → z^-a /; a ∈ ℚ ∧ a > 0 ∧ a ≠ 2.
-                // Dividing by z^a loses the argument of z^a near z = 0.
-                // z^2 is excluded since its polynomial expansion is continuous everywhere,
-                // whereas z^-2 is expanded via log(z), which has a branch cut.
-                *e = Expr::binary(Pow, take(z), Expr::constant(-a.clone()));
-                UpdateMetadata.visit_expr_mut(e);
-            }
-        }
-
-        traverse_expr_mut(self, e);
 
         match e {
             unary!(Arg, binary!(Complex, x, y)) => {
@@ -761,6 +1005,34 @@ impl VisitMut for ExpandComplexFunctions {
         }
 
         UpdateMetadata.visit_expr_mut(e);
+    }
+
+    /// Expands `z / w`, where `z` and `w` have been expanded.
+    ///
+    /// If z = q w + r for some constants q and r, returns the intersection of z (1 / w)
+    /// and q + r (1 / w). Where both z and w are large, the former is as wide as ∞ / ∞,
+    /// whereas the latter is tight. Near the zeros of z, the latter suffers from cancellation,
+    /// whereas the former is tight.
+    fn expand_fraction(&mut self, z: Expr, w: Expr) -> Expr {
+        use {BinaryOp::*, NaryOp::*};
+
+        let coefficients = LinearCombination::new(&z).divide(&LinearCombination::new(&w));
+        let complex = z.ty == ValueType::Complex || w.ty == ValueType::Complex;
+        let recip = self.expanded(Expr::binary(Pow, w, Expr::minus_one()));
+        let quotient = self.expanded(Expr::nary(Times, vec![z, recip.clone()]));
+        let Some((q, r)) = coefficients else {
+            return quotient;
+        };
+        let r_recip = self.expanded(Expr::nary(Times, vec![r.to_expr(complex), recip]));
+        let alternative = self.expanded(Expr::nary(Plus, vec![q.to_expr(complex), r_recip]));
+        self.expanded(Expr::binary(Intersect, quotient, alternative))
+    }
+
+    /// Returns `e` expanded, whose children have been expanded.
+    fn expanded(&mut self, mut e: Expr) -> Expr {
+        UpdateMetadata.visit_expr_mut(&mut e);
+        self.expand(&mut e);
+        e
     }
 }
 
@@ -2081,6 +2353,8 @@ pub fn expand_complex_functions(e: &mut Expr) {
     UpdateMetadata.visit_expr_mut(e);
     FoldExponents.visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
+    RewriteReciprocalPowers.visit_expr_mut(e);
+    UpdateMetadata.visit_expr_mut(e);
     ExpandComplexFunctions::default().visit_expr_mut(e);
 }
 
@@ -2209,6 +2483,59 @@ mod tests {
         );
         test("a (x + i y)", "(Complex (Times a x) (Times a y))");
         test("(a + i b) x", "(Complex (Times a x) (Times b x))");
+
+        // z / w → intersect(z (1 / w), q + r (1 / w)), where z = q w + r.
+        test(
+            "(x + 1) / (x - 1)",
+            "(Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1))))",
+        );
+        test(
+            "(x^2 + 1) / (2 - x^2)",
+            "(Intersect (Times (Pow (Plus 2 (Times -1 (Pow x 2))) -1) (Plus 1 (Pow x 2))) (Plus -1 (Times 3 (Pow (Plus 2 (Times -1 (Pow x 2))) -1))))",
+        );
+        test(
+            "((x + 1) / 2) / (x - 1)",
+            "(Intersect (Times 0.5 (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 0.5 (Pow (Plus -1 x) -1)))",
+        );
+        test(
+            "(x y + 1) / (2 x y - 1)",
+            "(Intersect (Times (Pow (Plus -1 (Times 2 x y)) -1) (Plus 1 (Times x y))) (Plus 0.5 (Times 1.5 (Pow (Plus -1 (Times 2 x y)) -1))))",
+        );
+        test(
+            "(sin(x) + 1) / (sin(x) - 1)",
+            "(Intersect (Times (Pow (Plus -1 (Sin x)) -1) (Plus 1 (Sin x))) (Plus 1 (Times 2 (Pow (Plus -1 (Sin x)) -1))))",
+        );
+        test(
+            "(π x + 1) / (x - 1)",
+            "(Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 (Times @ x))) (Plus @ (Times @ (Pow (Plus -1 x) -1))))",
+        );
+        test(
+            "(2 x + i) / (x - 3)",
+            "(Complex (Intersect (Times 2 x (Pow (Plus -3 x) -1)) (Plus 2 (Times 6 (Pow (Plus -3 x) -1)))) (Pow (Plus -3 x) -1))",
+        );
+        test(
+            "(x + i y + 1) / (x + i y - 1)",
+            "(Complex (Intersect (Plus (Times y (ReRecip y (Plus -1 x))) (Times (Plus 1 x) (ReRecip (Plus -1 x) y))) (Plus 1 (Times 2 (ReRecip (Plus -1 x) y)) (Times 0 (ReRecip y (Plus -1 x))))) (Intersect (Plus (Times y (ReRecip (Plus -1 x) y)) (Times -1 (Plus 1 x) (ReRecip y (Plus -1 x)))) (Plus (Times -2 (ReRecip y (Plus -1 x))) (Times 0 (ReRecip (Plus -1 x) y)))))",
+        );
+        test(
+            "(x + i) / (x - i)",
+            "(Complex (Intersect (Plus (Times x (ReRecip x -1)) (ReRecip -1 x)) (Plus 1 (Times 2 (ReRecip -1 x)) (Times 0 (ReRecip x -1)))) (Intersect (Plus (Times -1 x (ReRecip -1 x)) (ReRecip x -1)) (Plus (Times 2 (ReRecip x -1)) (Times 0 (ReRecip -1 x)))))",
+        );
+        test(
+            "((x + i) (x - i)) / (x^2 - 1)",
+            "(Complex (Intersect (Times (Pow (Plus -1 (Pow x 2)) -1) (Plus 1 (Pow x 2))) (Plus 1 (Times 2 (Pow (Plus -1 (Pow x 2)) -1)))) (Times 0 (Pow (Plus -1 (Pow x 2)) -1)))",
+        );
+        // The value is real, but the type is complex.
+        test(
+            "((x + i) + ~(x + i)) / (x - 1)",
+            "(Complex (Intersect (Times 2 x (Pow (Plus -1 x) -1)) (Plus 2 (Times 2 (Pow (Plus -1 x) -1)))) (Times 0 (Pow (Plus -1 x) -1)))",
+        );
+        // Not of the form (q w + r) / w.
+        test(
+            "x / (x + i y)",
+            "(Complex (Times x (ReRecip x y)) (Times -1 x (ReRecip y x)))",
+        );
+        test("x / (x^2 + 1)", "(Times x (Pow (Plus 1 (Pow x 2)) -1))");
 
         let test_same = |input, expected| assert_eq!(expand(input), expand(expected));
         let test_different = |input, expected| assert_ne!(expand(input), expand(expected));
