@@ -188,7 +188,6 @@ impl VisitMut for ExpandConstantMultiplesOfSums {
                     })
                     .collect();
                 *e = Expr::nary(Plus, terms);
-                UpdateMetadata.visit_expr_mut(e);
             }
             _ => (),
         }
@@ -276,7 +275,7 @@ impl Div for ComplexConstant {
 /// and m₁, …, mₙ are distinct non-constant real expressions.
 struct LinearCombination {
     constant: ComplexConstant,
-    terms: Vec<(Expr, ComplexConstant)>,
+    terms: Vec<(ComplexConstant, Expr)>,
 }
 
 impl LinearCombination {
@@ -329,9 +328,9 @@ impl LinearCombination {
             };
             match m {
                 None => self.constant = self.constant.clone() + c,
-                Some(m) => match self.terms.iter_mut().find(|(n, _)| *n == m) {
-                    Some((_, d)) => *d = d.clone() + c,
-                    None => self.terms.push((m, c)),
+                Some(m) => match self.terms.iter_mut().find(|(_, n)| *n == m) {
+                    Some((d, _)) => *d = d.clone() + c,
+                    None => self.terms.push((c, m)),
                 },
             }
         }
@@ -340,8 +339,8 @@ impl LinearCombination {
     fn coefficient(&self, m: &Expr) -> ComplexConstant {
         self.terms
             .iter()
-            .find(|(n, _)| n == m)
-            .map_or_else(ComplexConstant::zero, |(_, c)| c.clone())
+            .find(|(_, n)| n == m)
+            .map_or_else(ComplexConstant::zero, |(c, _)| c.clone())
     }
 
     /// Returns `(q, r)` such that `self` = q `w` + r, where q and r are constants, if they exist.
@@ -351,17 +350,17 @@ impl LinearCombination {
             && self
                 .terms
                 .iter()
-                .all(|(m, _)| w.terms.iter().any(|(n, _)| n == m));
+                .all(|(_, m)| w.terms.iter().any(|(_, n)| n == m));
         if !same_terms {
             return None;
         }
 
-        let (m, c) = w.terms.iter().find(|(_, c)| !c.is_zero())?;
+        let (c, m) = w.terms.iter().find(|(c, _)| !c.is_zero())?;
         let q = self.coefficient(m) / c.clone();
         let proportional = w
             .terms
             .iter()
-            .all(|(m, c)| (self.coefficient(m) - q.clone() * c.clone()).is_zero());
+            .all(|(c, m)| (self.coefficient(m) - q.clone() * c.clone()).is_zero());
         if !proportional {
             return None;
         }
@@ -543,7 +542,8 @@ impl VisitMut for PreTransform {
 }
 
 /// Replaces the exponent of each power with a constant if it simplifies to one,
-/// so that [`ExpandComplexFunctions`] recognizes powers such as `z^(-1)` and `z^(1 + 1)`.
+/// so that [`RewriteFractions`] and [`ExpandComplexFunctions`] recognize powers
+/// such as `z^(-1)` and `z^(1 + 1)`.
 ///
 /// Precondition: [`PreTransform`] and then [`UpdateMetadata`] have been applied to the expression.
 struct FoldExponents;
@@ -591,6 +591,107 @@ impl VisitMut for RewriteReciprocalPowers {
     }
 }
 
+/// Transforms `z 1/w` into `intersect(z 1/w, q + r 1/w)` if z = q w + r for some constants q and r.
+///
+/// Where both z and w are large, z 1/w is as wide as ∞/∞, whereas q + r 1/w is tight.
+/// Near the zeros of z, the latter suffers from cancellation, whereas the former is tight.
+///
+/// z 1/w is sought among the factors of each product, including those of the products nested in it:
+/// 1/w is one of them, and z is either the product of all the others or one of them.
+/// Nested products are visited first, so the fraction in `(z / w) y` is found even if z is a product.
+///
+/// Whether z = q w + r is tested on z and w expanded by [`ExpandComplexFunctions`].
+///
+/// Precondition: [`FoldExponents`] has been applied to the expression.
+struct RewriteFractions<'a> {
+    expander: &'a mut ExpandComplexFunctions,
+}
+
+impl VisitMut for RewriteFractions<'_> {
+    fn visit_expr_mut(&mut self, e: &mut Expr) {
+        traverse_expr_mut(self, e);
+
+        while let Some(new_e) = self.rewrite_fraction(e) {
+            *e = new_e;
+        }
+    }
+}
+
+impl RewriteFractions<'_> {
+    /// Returns `e` with a fraction z 1/w among its factors transformed, if there is any.
+    fn rewrite_fraction(&mut self, e: &Expr) -> Option<Expr> {
+        use {BinaryOp::*, NaryOp::*};
+
+        fn collect_factors<'a>(e: &'a Expr, xs: &mut Vec<&'a Expr>) {
+            match e {
+                nary!(Times, ys) => ys.iter().for_each(|y| collect_factors(y, xs)),
+                _ => xs.push(e),
+            }
+        }
+        let mut xs = vec![];
+        collect_factors(e, &mut xs);
+
+        let with_metadata = |mut e: Expr| {
+            UpdateMetadata.visit_expr_mut(&mut e);
+            e
+        };
+        for j in 0..xs.len() {
+            let w = match xs[j] {
+                binary!(Pow, w, constant!(a)) if a.to_f64() == Some(-1.0) => {
+                    with_metadata(w.clone())
+                }
+                _ => continue,
+            };
+            let others = (0..xs.len()).filter(|&i| i != j).collect::<Vec<_>>();
+            let mut numerators = vec![others.clone()];
+            if others.len() > 1 {
+                numerators.extend(others.iter().map(|&i| vec![i]));
+            }
+            let mut w_lc = None;
+            for zs in numerators {
+                let z = with_metadata(Expr::nary(
+                    Times,
+                    zs.iter().map(|&i| xs[i].clone()).collect(),
+                ));
+                // Skip z with a variable that w does not have,
+                // for which z = q w + r holds only if the variable cancels out.
+                if !w.vars.contains(z.vars) {
+                    continue;
+                }
+                let w_lc = w_lc.get_or_insert_with(|| LinearCombination::new(&self.expanded(&w)));
+                let z_lc = LinearCombination::new(&self.expanded(&z));
+                let Some((q, r)) = z_lc.divide(w_lc) else {
+                    continue;
+                };
+                let complex = z.ty == ValueType::Complex || w.ty == ValueType::Complex;
+                let winv = Expr::binary(Pow, w, Expr::minus_one());
+                let z_winv = Expr::nary(Times, vec![z, winv.clone()]);
+                let r_winv = Expr::nary(Times, vec![r.to_expr(complex), winv]);
+                let q_plus_r_winv = Expr::nary(Plus, vec![q.to_expr(complex), r_winv]);
+                let inter = Expr::binary(Intersect, z_winv, q_plus_r_winv);
+
+                let mut factors = (0..xs.len())
+                    .filter(|i| *i != j && !zs.contains(i))
+                    .map(|i| xs[i].clone())
+                    .collect::<Vec<_>>();
+                factors.push(inter);
+                return Some(Expr::nary(Times, factors));
+            }
+        }
+        None
+    }
+
+    /// Returns a copy of `e` expanded by [`ExpandComplexFunctions`].
+    fn expanded(&mut self, e: &Expr) -> Expr {
+        let mut e = e.clone();
+        UpdateMetadata.visit_expr_mut(&mut e);
+        self.expander.visit_expr_mut(&mut e);
+        e
+    }
+}
+
+/// Replaces each complex-valued expression with `(Complex x y)`, where `x` and `y` are real-valued.
+///
 /// Precondition: [`PreTransform`] and then [`UpdateMetadata`] have been applied
 /// to the expression and it has not been modified since then.
 struct ExpandComplexFunctions {
@@ -744,21 +845,6 @@ impl Default for ExpandComplexFunctions {
 
 impl VisitMut for ExpandComplexFunctions {
     fn visit_expr_mut(&mut self, e: &mut Expr) {
-        use {BinaryOp::*, NaryOp::*};
-
-        if let nary!(Times, xs) = e {
-            if let [z, binary!(Pow, w, constant!(a))] = &mut xs[..] {
-                // A fraction z / w, where both z and w depend on variables.
-                if a.to_f64() == Some(-1.0) && !z.vars.is_empty() && !w.vars.is_empty() {
-                    self.visit_expr_mut(z);
-                    self.visit_expr_mut(w);
-                    *e = self.expand_fraction(take(z), take(w));
-                    UpdateMetadata.visit_expr_mut(e);
-                    return;
-                }
-            }
-        }
-
         traverse_expr_mut(self, e);
         self.expand(e);
     }
@@ -1044,7 +1130,7 @@ impl ExpandComplexFunctions {
                             Expr::nary(Times, vec![a.clone(), take(x)]),
                             Expr::nary(Times, vec![take(a), take(y)]),
                         ),
-                        _ => panic!(), // `e.ty` is wrong.
+                        (x, y) => Expr::nary(Times, vec![take(x), take(y)]),
                     };
                 }
                 *e = x;
@@ -1053,34 +1139,6 @@ impl ExpandComplexFunctions {
         }
 
         UpdateMetadata.visit_expr_mut(e);
-    }
-
-    /// Expands `z / w`, where `z` and `w` have been expanded.
-    ///
-    /// If z = q w + r for some constants q and r, returns the intersection of z (1 / w)
-    /// and q + r (1 / w). Where both z and w are large, the former is as wide as ∞ / ∞,
-    /// whereas the latter is tight. Near the zeros of z, the latter suffers from cancellation,
-    /// whereas the former is tight.
-    fn expand_fraction(&mut self, z: Expr, w: Expr) -> Expr {
-        use {BinaryOp::*, NaryOp::*};
-
-        let coefficients = LinearCombination::new(&z).divide(&LinearCombination::new(&w));
-        let complex = z.ty == ValueType::Complex || w.ty == ValueType::Complex;
-        let recip = self.expanded(Expr::binary(Pow, w, Expr::minus_one()));
-        let quotient = self.expanded(Expr::nary(Times, vec![z, recip.clone()]));
-        let Some((q, r)) = coefficients else {
-            return quotient;
-        };
-        let r_recip = self.expanded(Expr::nary(Times, vec![r.to_expr(complex), recip]));
-        let alternative = self.expanded(Expr::nary(Plus, vec![q.to_expr(complex), r_recip]));
-        self.expanded(Expr::binary(Intersect, quotient, alternative))
-    }
-
-    /// Returns `e` expanded, whose children have been expanded.
-    fn expanded(&mut self, mut e: Expr) -> Expr {
-        UpdateMetadata.visit_expr_mut(&mut e);
-        self.expand(&mut e);
-        e
     }
 }
 
@@ -1847,7 +1905,6 @@ impl VisitMut for FactorIntegerParams {
         if let [x] = &mut xs[..] {
             *e = take(x);
         }
-        UpdateMetadata.visit_expr_mut(e);
     }
 }
 
@@ -1947,7 +2004,6 @@ impl VisitMut for HornerForm {
         if let [x] = &mut xs[..] {
             *e = take(x);
         }
-        UpdateMetadata.visit_expr_mut(e);
     }
 }
 
@@ -2548,8 +2604,10 @@ pub fn expand_complex_functions(e: &mut Expr) {
     FoldExponents.visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
     RewriteReciprocalPowers.visit_expr_mut(e);
+    let mut v = ExpandComplexFunctions::default();
+    RewriteFractions { expander: &mut v }.visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
-    ExpandComplexFunctions::default().visit_expr_mut(e);
+    v.visit_expr_mut(e);
 }
 
 pub fn find_unknown_type_expr(e: &Expr) -> Option<&Expr> {
@@ -2692,6 +2750,38 @@ mod tests {
             "(Intersect (Times 0.5 (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 0.5 (Pow (Plus -1 x) -1)))",
         );
         test(
+            "1 / (x - 1) * (x + 1)",
+            "(Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1))))",
+        );
+        test(
+            "a (x + 1) / (x - 1)",
+            "(Times a (Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1)))))",
+        );
+        test(
+            "(x + 1) / (x - 1) / (a + 2)",
+            "(Times (Pow (Plus 2 a) -1) (Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1)))))",
+        );
+        test(
+            "(x + 1) / (x - 1) / (x - 1)",
+            "(Times (Pow (Plus -1 x) -1) (Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1)))))",
+        );
+        test(
+            "((x + 1) / (x - 1)) ((a + 1) / (a - 1))",
+            "(Times (Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1)))) (Intersect (Times (Pow (Plus -1 a) -1) (Plus 1 a)) (Plus 1 (Times 2 (Pow (Plus -1 a) -1)))))",
+        );
+        test(
+            "((x + 1) (x + 2) / ((x + 1) (x + 2) + 1)) a",
+            "(Times a (Intersect (Times (Pow (Plus 1 (Times (Plus 1 x) (Plus 2 x))) -1) (Plus 1 x) (Plus 2 x)) (Plus 1 (Times -1 (Pow (Plus 1 (Times (Plus 1 x) (Plus 2 x))) -1)))))",
+        );
+        test(
+            "(1 / x) / (1 / x + 1)",
+            "(Intersect (Times (Pow x -1) (Pow (Plus 1 (Pow x -1)) -1)) (Plus 1 (Times -1 (Pow (Plus 1 (Pow x -1)) -1))))",
+        );
+        test(
+            "x y (x + i y + 1) / (x + i y - 1)",
+            "(Complex (Times x y (Intersect (Plus (Times y (ReRecip y (Plus -1 x))) (Times (Plus 1 x) (ReRecip (Plus -1 x) y))) (Plus 1 (Times 2 (ReRecip (Plus -1 x) y)) (Times 0 (ReRecip y (Plus -1 x)))))) (Times x y (Intersect (Plus (Times y (ReRecip (Plus -1 x) y)) (Times -1 (Plus 1 x) (ReRecip y (Plus -1 x)))) (Plus (Times -2 (ReRecip y (Plus -1 x))) (Times 0 (ReRecip (Plus -1 x) y))))))",
+        );
+        test(
             "(x y + 1) / (2 x y - 1)",
             "(Intersect (Times (Pow (Plus -1 (Times 2 x y)) -1) (Plus 1 (Times x y))) (Plus 0.5 (Times 1.5 (Pow (Plus -1 (Times 2 x y)) -1))))",
         );
@@ -2743,6 +2833,8 @@ mod tests {
         test_same("(x + i y)^(-1)", "1 / (x + i y)");
         test_same("(x + i y)^(1 + 1)", "(x + i y)^2");
         test_same("1 / (x + i y)^(4/2)", "1 / (x + i y)^2");
+        test_different("(x + i y) (x + i y) (x + i y)", "(x + i y)^3");
+        test_different("1 / (x + i y) / (x + i y)", "(x + i y)^(-2)");
     }
 
     #[test]
