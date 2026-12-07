@@ -703,6 +703,10 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                     }
                 }
                 Ok(nary!(Times, xs)) => match &xs[..] {
+                    [constant!(a), var!(_)] if a.to_f64() == Some(0.0) => {
+                        // op(… + 0 t + …)
+                        Some(Real::zero())
+                    }
                     [constant!(a), var!(_)] => {
                         // op(… + a t + …)
                         if let Some((q, unit)) = a.rational_unit() {
@@ -723,6 +727,10 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                 _ => generic_function_period(e, variable),
             },
             nary!(Times, xs) => match &xs[..] {
+                [constant!(a), var!(_)] if a.to_f64() == Some(0.0) => {
+                    // op(0 t)
+                    Some(Real::zero())
+                }
                 [constant!(a), var!(_)] => {
                     // op(a t)
                     if let Some((q, unit)) = a.rational_unit() {
@@ -1134,6 +1142,8 @@ mod tests {
         assert_eq!(f("sin(5/6θ) = 0"), const_interval!(0.0, 5.0));
         assert_eq!(f("cos(5/6θ) = 0"), const_interval!(0.0, 5.0));
         assert_eq!(f("tan(5/6θ) = 0"), const_interval!(0.0, 2.0));
+        assert_eq!(f("sin(0 θ) = 0"), const_interval!(0.0, 0.0));
+        assert_eq!(f("tan(0 θ + 1) = 0"), const_interval!(0.0, 0.0));
         assert_eq!(f("sqrt(sin(θ)) = 0"), const_interval!(0.0, 0.0));
         assert_eq!(f("sin(θ) + θ = 0"), Interval::ENTIRE);
         assert_eq!(f("min(sin(θ), θ) = 0"), Interval::ENTIRE);
