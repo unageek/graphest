@@ -1288,6 +1288,14 @@ mod tests {
         assert_eq!(f("cos(x sin(π t)) = 0"), interval!(0.0, 2.0).unwrap());
         assert_eq!(f("cos(y + sin(π t)) = 0"), interval!(0.0, 2.0).unwrap());
         assert_eq!(f("cos(y + x sin(π t)) = 0"), interval!(0.0, 2.0).unwrap());
+        assert_eq!(
+            f("x + i y = tan(t + i)"),
+            interval!(0.0, Interval::PI.sup()).unwrap()
+        );
+        assert_eq!(
+            f("x + i y = tanh(1 + i t)"),
+            interval!(0.0, Interval::PI.sup()).unwrap()
+        );
     }
 
     #[test]

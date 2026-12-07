@@ -672,8 +672,19 @@ impl Default for ExpandComplexFunctions {
         v.def_unary(Sin, "sin(x) cosh(y) + i cos(x) sinh(y)");
         v.def_unary(Sinh, "sinh(x) cos(y) + i cosh(x) sin(y)");
         v.def_unary(Sqr, "x^2 - y^2 + 2 i x y");
-        v.def_unary(Tan, "sin(x + i y) / cos(x + i y)");
-        v.def_unary(Tanh, "sinh(x + i y) / cosh(x + i y)");
+        // tan(x + i y) = (sin(2x) + i sinh(2y)) / (cos(2x) + cosh(2y)), with both the numerator
+        // and the denominator divided by cosh(2y) so that every term is bounded.
+        // The denominator is evaluated in two ways: the first form gives tighter enclosures
+        // over wide regions, and the second one avoids cancellation near the poles.
+        v.def_unary(
+            Tan,
+            "(sin(2x) / cosh(2y) + i tanh(2y)) / intersect(1 + cos(2x) / cosh(2y), 2 (cos(x)^2 / cosh(2y) + tanh(y)^2 / (1 + tanh(y)^2)))",
+        );
+        // tanh(x + i y) = (sinh(2x) + i sin(2y)) / (cosh(2x) + cos(2y)), rewritten in the same way.
+        v.def_unary(
+            Tanh,
+            "(tanh(2x) + i sin(2y) / cosh(2x)) / intersect(1 + cos(2y) / cosh(2x), 2 (tanh(x)^2 / (1 + tanh(x)^2) + cos(y)^2 / cosh(2x)))",
+        );
         // http://functions.wolfram.com/01.13.02.0001.01
         v.def_unary(Acos, "π/2 + i log(i (x + i y) + sqrt(1 - (x + i y)^2))");
         // http://functions.wolfram.com/01.26.02.0001.01
@@ -2695,6 +2706,54 @@ mod tests {
         test_same("(x + i y)^(-1)", "1 / (x + i y)");
         test_same("(x + i y)^(1 + 1)", "(x + i y)^2");
         test_same("1 / (x + i y)^(4/2)", "1 / (x + i y)^2");
+    }
+
+    #[test]
+    fn expand_complex_function_values() {
+        use {inari::Interval, BinaryOp::Complex};
+
+        fn bounds(e: &Expr) -> Interval {
+            let x = e.eval().unwrap();
+            let x = x.interval();
+            assert!(x.decoration() >= Decoration::Def);
+            x.iter()
+                .fold(Interval::EMPTY, |acc, x| acc.convex_hull(x.x))
+        }
+
+        let test = |input, re: f64, im: f64, tol: f64| {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            super::expand_complex_functions(&mut e);
+            simplify(&mut e);
+            let binary!(Complex, x, y) = &e else {
+                panic!("{}", e.dump_short());
+            };
+            for (z, expected) in [(bounds(x), re), (bounds(y), im)] {
+                assert!(
+                    z.inf() - tol <= expected && expected <= z.sup() + tol && z.wid() <= tol,
+                    "{input}: {z:?}"
+                );
+            }
+        };
+
+        test(
+            "tan(0.3 + 0.7 i)",
+            0.18971709151908686,
+            0.63983593026318,
+            1e-14,
+        );
+        test(
+            "tanh(0.3 + 0.7 i)",
+            0.46970516596755807,
+            0.7270371862435199,
+            1e-14,
+        );
+        // cosh(1600) overflows.
+        test("tan(1 + 800 i)", 0.0, 1.0, 1e-14);
+        test("tanh(800 + i)", 1.0, 0.0, 1e-14);
+        // Near the poles.
+        test("tan(π/2 + 0.0000000001 + 0 i)", -1e10, 0.0, 1e6);
+        test("tanh(0.0000000001 + π/2 i)", 1e10, 0.0, 1e6);
     }
 
     #[test]
