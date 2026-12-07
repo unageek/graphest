@@ -1,5 +1,6 @@
 use crate::{real::Real, vars::VarSet};
-use inari::{const_dec_interval, Decoration};
+use inari::Decoration;
+use rug::Rational;
 use std::{
     collections::hash_map::DefaultHasher,
     fmt,
@@ -339,12 +340,12 @@ impl Expr {
 
     /// Creates a constant node with value -1.
     pub fn minus_one() -> Self {
-        Self::constant(const_dec_interval!(-1.0, -1.0).into())
+        Self::constant(Rational::from(-1).into())
     }
 
     /// Creates a constant node with value -1/2.
     pub fn minus_one_half() -> Self {
-        Self::constant(const_dec_interval!(-0.5, -0.5).into())
+        Self::constant(Rational::from((-1, 2)).into())
     }
 
     /// Creates a new expression of kind [`ExprKind::Nary`].
@@ -359,7 +360,7 @@ impl Expr {
 
     /// Creates a constant node with value 1/2.
     pub fn one_half() -> Self {
-        Self::constant(const_dec_interval!(0.5, 0.5).into())
+        Self::constant(Rational::from((1, 2)).into())
     }
 
     /// Creates a constant node with value π.
@@ -389,7 +390,7 @@ impl Expr {
 
     /// Creates a constant node with value 2.
     pub fn two() -> Self {
-        Self::constant(const_dec_interval!(2.0, 2.0).into())
+        Self::constant(Rational::from(2).into())
     }
 
     /// Creates a new expression of kind [`ExprKind::Unary`].
