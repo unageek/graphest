@@ -13,7 +13,7 @@ use crate::{
     pown,
     real::Real,
     rootn, ternary, unary, uninit, var,
-    vars::{VarIndex, VarSet},
+    vars::{VarIndex, VarSet, VarType},
 };
 use inari::Decoration;
 use rug::Rational;
@@ -1757,6 +1757,52 @@ impl VisitMut for FoldConstant {
     }
 }
 
+/// Transforms `a n + b` into `a (n + b / a)`, where `n` is an integer parameter
+/// and `a` and `b` are rational numbers such that b / a ∈ ℤ.
+/// While `a n` is not exact unless `a` is a dyadic rational, the result is exactly zero at n = -b / a,
+/// which can be a pole or a branch point.
+///
+/// Precondition: the expression has been simplified.
+pub struct FactorIntegerParams;
+
+impl VisitMut for FactorIntegerParams {
+    fn visit_expr_mut(&mut self, e: &mut Expr) {
+        use NaryOp::*;
+        traverse_expr_mut(self, e);
+
+        let nary!(Plus, xs) = e else {
+            return;
+        };
+        // Constants come first in a simplified sum.
+        let [constant!(b), ys @ ..] = &mut xs[..] else {
+            return;
+        };
+        let Some(b) = b.rational() else {
+            return;
+        };
+        let Some((n, c)) = ys.iter_mut().find_map(|y| match y {
+            nary!(Times, zs) => match &mut zs[..] {
+                [constant!(a), n @ var!(_)] if n.vars.var_type() == VarType::Integer => {
+                    let a = a.rational().filter(|a| **a != 0)?;
+                    let c = Rational::from(b / a);
+                    (*c.denom() == 1).then_some((n, c))
+                }
+                _ => None,
+            },
+            _ => None,
+        }) else {
+            return;
+        };
+
+        *n = Expr::nary(Plus, vec![Expr::constant(c.into()), take(n)]);
+        xs.remove(0);
+        if let [x] = &mut xs[..] {
+            *e = take(x);
+        }
+        UpdateMetadata.visit_expr_mut(e);
+    }
+}
+
 /// Replaces arithmetic expressions with [`UnaryOp::Neg`], [`BinaryOp::Sub`], [`UnaryOp::Recip`]
 /// and [`BinaryOp::Div`], whenever appropriate.
 pub struct SubDivTransform;
@@ -2549,6 +2595,24 @@ mod tests {
         test_same("(x + i y)^(-1)", "1 / (x + i y)");
         test_same("(x + i y)^(1 + 1)", "(x + i y)^2");
         test_same("1 / (x + i y)^(4/2)", "1 / (x + i y)^2");
+    }
+
+    #[test]
+    fn factor_integer_params() {
+        fn test(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            UpdateMetadata.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            FactorIntegerParams.visit_expr_mut(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
+
+        test("n/3 - 1", "(Times @ (Plus -3 n))");
+        test("x + n/3 - 1", "(Plus x (Times @ (Plus -3 n)))");
+        test("2/3 m + 4", "(Times @ (Plus 6 m))");
+        test("n/3 - 1/2", "(Plus -0.5 (Times @ n))");
+        test("t/3 - 1", "(Plus -1 (Times @ t))");
     }
 
     #[test]

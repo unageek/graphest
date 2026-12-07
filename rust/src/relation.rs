@@ -392,6 +392,7 @@ impl FromStr for Relation {
 
         expand_polar_coords(&mut e);
         simplify(&mut e);
+        FactorIntegerParams.visit_expr_mut(&mut e);
         SubDivTransform.visit_expr_mut(&mut e);
         simplify(&mut e);
         PostTransform.visit_expr_mut(&mut e);
