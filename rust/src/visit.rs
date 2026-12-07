@@ -1803,6 +1803,106 @@ impl VisitMut for FactorIntegerParams {
     }
 }
 
+/// Transforms `a_0 x^k_0 + a_1 x^k_1 + … + a_n x^k_n`, where `a_i` are constants
+/// and 0 < k_0 < k_1 < … < k_n are integers, into its Horner form
+/// `x^k_0 (a_0 + x^(k_1 - k_0) (a_1 + … + x^(k_n - k_(n-1)) a_n))`.
+/// The Horner form can be wider than the original when x is bounded; for example, for x ∈ [-1, 1],
+/// x^2 + x is enclosed in [-1, 2], whereas x (1 + x) is enclosed in [-2, 2].
+///
+/// Precondition: the expression has been simplified.
+pub struct HornerForm;
+
+impl VisitMut for HornerForm {
+    fn visit_expr_mut(&mut self, e: &mut Expr) {
+        use {BinaryOp::*, NaryOp::*};
+        traverse_expr_mut(self, e);
+
+        // Returns `(x, k, a)` if `term` is of the form `a x^k`, where `k` is a positive integer.
+        fn monomial(term: &Expr) -> Option<(&Expr, u32, Expr)> {
+            let (a, x) = match term {
+                constant!(_) => return None,
+                nary!(Times, ys) => match &ys[..] {
+                    [a @ constant!(_), x] => (a.clone(), x),
+                    _ => (Expr::one(), term),
+                },
+                _ => (Expr::one(), term),
+            };
+            match x {
+                binary!(Pow, x, constant!(k))
+                    if k.rational().is_some_and(|k| k.is_integer() && *k > 0) =>
+                {
+                    Some((x, k.rational()?.numer().to_u32()?, a))
+                }
+                _ => Some((x, 1, a)),
+            }
+        }
+
+        // Returns the Horner form of the sum of `terms`, which are monomials in `x`,
+        // if they have at least two terms with distinct degrees.
+        fn horner(x: &Expr, terms: &[&Expr]) -> Option<Expr> {
+            let mut ts = terms
+                .iter()
+                .map(|t| {
+                    let (_, k, a) = monomial(t).unwrap();
+                    (k, a)
+                })
+                .collect::<Vec<_>>();
+            ts.sort_by_key(|(k, _)| *k);
+            if ts.len() < 2 || ts.windows(2).any(|w| w[0].0 == w[1].0) {
+                return None;
+            }
+
+            let pow = |k: u32| match k {
+                1 => x.clone(),
+                _ => Expr::binary(Pow, x.clone(), Expr::constant(Rational::from(k).into())),
+            };
+            let (mut k, mut h) = ts.pop().unwrap();
+            while let Some((k1, a)) = ts.pop() {
+                h = Expr::nary(Plus, vec![a, Expr::nary(Times, vec![pow(k - k1), h])]);
+                k = k1;
+            }
+            Some(Expr::nary(Times, vec![pow(k), h]))
+        }
+
+        let nary!(Plus, xs) = e else {
+            return;
+        };
+        let mut groups: Vec<(&Expr, Vec<usize>)> = vec![];
+        for (i, term) in xs.iter().enumerate() {
+            if let Some((x, _, _)) = monomial(term) {
+                match groups.iter_mut().find(|(y, _)| *y == x) {
+                    Some((_, is)) => is.push(i),
+                    None => groups.push((x, vec![i])),
+                }
+            }
+        }
+        let horners = groups
+            .into_iter()
+            .filter_map(|(x, is)| {
+                let terms = is.iter().map(|&i| &xs[i]).collect::<Vec<_>>();
+                Some((horner(x, &terms)?, is))
+            })
+            .collect::<Vec<_>>();
+        if horners.is_empty() {
+            return;
+        }
+
+        let mut keep = vec![true; xs.len()];
+        for (_, is) in &horners {
+            for &i in is {
+                keep[i] = false;
+            }
+        }
+        let mut keep = keep.into_iter();
+        xs.retain(|_| keep.next().unwrap());
+        xs.extend(horners.into_iter().map(|(h, _)| h));
+        if let [x] = &mut xs[..] {
+            *e = take(x);
+        }
+        UpdateMetadata.visit_expr_mut(e);
+    }
+}
+
 /// Replaces arithmetic expressions with [`UnaryOp::Neg`], [`BinaryOp::Sub`], [`UnaryOp::Recip`]
 /// and [`BinaryOp::Div`], whenever appropriate.
 pub struct SubDivTransform;
@@ -2613,6 +2713,34 @@ mod tests {
         test("2/3 m + 4", "(Times @ (Plus 6 m))");
         test("n/3 - 1/2", "(Plus -0.5 (Times @ n))");
         test("t/3 - 1", "(Plus -1 (Times @ t))");
+    }
+
+    #[test]
+    fn horner_form() {
+        fn test(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            UpdateMetadata.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            HornerForm.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
+
+        test("t^2 - 2 t", "(Times t (Plus -2 t))");
+        test("t^3 - 3 t + 1", "(Plus 1 (Times t (Plus -3 (Pow t 2))))");
+        test(
+            "x^5 - 2 x^3 + x^2",
+            "(Times (Pow x 2) (Plus 1 (Times x (Plus -2 (Pow x 2)))))",
+        );
+        test(
+            "2 x^2 + y - x^2 + 3 y^2",
+            "(Plus (Pow x 2) (Times y (Plus 1 (Times 3 y))))",
+        );
+        test("sin(x)^2 + sin(x)", "(Times (Sin x) (Plus 1 (Sin x)))");
+        test("x^2 - y^2", "(Plus (Pow x 2) (Times -1 (Pow y 2)))");
+        test("x^-1 + x", "(Plus (Pow x -1) x)");
+        test("sqrt(x) + x", "(Plus (Pow x 0.5) x)");
     }
 
     #[test]
