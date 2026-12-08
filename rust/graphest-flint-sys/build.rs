@@ -8,6 +8,9 @@ use std::{
 
 const FLINT_GIT_TAG: &str = "v3.4.0";
 const FLINT_GIT_URL: &str = "https://github.com/flintlib/flint.git";
+// Setting CFLAGS replaces FLINT's default flags, including -O3 and -std=c11.
+// GCC 15 and later default to C23, in which GCC 15.2.0 miscompiles FLINT (flintlib/flint#2340).
+const FLINT_CFLAGS: &str = "-O2 -std=c11 -Wno-error";
 
 struct Environment {
     build_dir: PathBuf,
@@ -20,12 +23,14 @@ struct Environment {
 }
 
 fn main() {
-    let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let build_key = format!("{FLINT_GIT_TAG}{}", FLINT_CFLAGS.replace([' ', '='], ""));
+    // Cargo reuses OUT_DIR when this script changes, so keep the outputs of each build apart.
+    let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(&build_key);
     let pkg_name = env::var("CARGO_PKG_NAME").unwrap();
     let pkg_version = env::var("CARGO_PKG_VERSION").unwrap();
     let env = Environment {
         build_dir: out_dir.join("build"),
-        cache_dir: user_cache_dir().map(|c| c.join(pkg_name).join(pkg_version)),
+        cache_dir: user_cache_dir().map(|c| c.join(pkg_name).join(pkg_version).join(&build_key)),
         gmp_dir: PathBuf::from(env::var_os("DEP_GMP_OUT_DIR").unwrap()),
         include_dir: out_dir.join("include"),
         lib_dir: out_dir.join("lib"),
@@ -92,7 +97,7 @@ fn build_flint(env: &Environment) {
                 ]
                 .join(" "),
             )
-            .env("CFLAGS", "-Wno-error"),
+            .env("CFLAGS", FLINT_CFLAGS),
     );
     execute_or_panic(
         Command::new("make")
@@ -117,6 +122,10 @@ fn build_flint(env: &Environment) {
 
 fn run_arb_bindgen(env: &Environment) {
     let binding_file = env.out_dir.join("arb.rs");
+    println!(
+        "cargo:rustc-env=ARB_BINDINGS={}",
+        binding_file.to_str().unwrap()
+    );
     if binding_file.exists() {
         return;
     }

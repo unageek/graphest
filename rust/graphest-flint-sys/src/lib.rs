@@ -7,4 +7,4 @@
     clippy::all
 )]
 
-include!(concat!(env!("OUT_DIR"), "/arb.rs"));
+include!(env!("ARB_BINDINGS"));
