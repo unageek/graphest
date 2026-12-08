@@ -2182,6 +2182,108 @@ impl<'a> Visit<'a> for FindUnknownTypeExpr<'a> {
     }
 }
 
+/// Finds an expression that requires Arb.
+#[cfg(not(feature = "arb"))]
+#[derive(Default)]
+struct FindArbOnlyExpr<'a> {
+    e: Option<&'a Expr>,
+}
+
+#[cfg(not(feature = "arb"))]
+impl<'a> Visit<'a> for FindArbOnlyExpr<'a> {
+    fn visit_expr(&mut self, e: &'a Expr) {
+        use {BinaryOp::*, UnaryOp::*};
+
+        traverse_expr(self, e);
+
+        if self.e.is_none()
+            && matches!(
+                e,
+                unary!(
+                    AiryAi
+                        | AiryAiPrime
+                        | AiryBi
+                        | AiryBiPrime
+                        | Chi
+                        | Ci
+                        | Ei
+                        | EllipticE
+                        | EllipticK
+                        | Erfi
+                        | FresnelC
+                        | FresnelS
+                        | InverseErf
+                        | InverseErfc
+                        | Li
+                        | LnGamma
+                        | Shi
+                        | Si
+                        | Zeta,
+                    _
+                ) | binary!(
+                    BesselI
+                        | BesselJ
+                        | BesselK
+                        | BesselY
+                        | GammaInc
+                        | ImSinc
+                        | ImZeta
+                        | LambertW
+                        | ReSinc
+                        | ReZeta,
+                    _,
+                    _
+                )
+            )
+        {
+            self.e = Some(e);
+        }
+    }
+}
+
+/// Finds an argument that must be a constant of a specific kind but is not,
+/// and returns it along with the error message.
+///
+/// Precondition: [`FindUnknownTypeExpr`] has found no expression in the expression.
+#[derive(Default)]
+struct FindInvalidArgument<'a> {
+    e: Option<(&'a Expr, &'static str)>,
+}
+
+impl<'a> Visit<'a> for FindInvalidArgument<'a> {
+    fn visit_expr(&mut self, e: &'a Expr) {
+        use BinaryOp::*;
+
+        traverse_expr(self, e);
+
+        if self.e.is_some() {
+            return;
+        }
+
+        let value = |x: &Expr| {
+            let mut x = x.clone();
+            PreTransform.visit_expr_mut(&mut x);
+            simplify(&mut x);
+            x.eval().and_then(|x| x.to_f64())
+        };
+        self.e = match e {
+            binary!(BesselI | BesselJ | BesselK | BesselY, n, _) => match value(n) {
+                Some(n) if n % 0.5 == 0.0 => None,
+                _ => Some((n, "the order must be an integer or a half-integer")),
+            },
+            binary!(GammaInc, a, _) => match value(a) {
+                Some(_) => None,
+                _ => Some((a, "the argument must be an exact number")),
+            },
+            binary!(LambertW, k, _) => match value(k) {
+                Some(k) if k == 0.0 || k == -1.0 => None,
+                _ => Some((k, "the branch index must be either 0 or -1")),
+            },
+            _ => None,
+        };
+    }
+}
+
 /// Updates metadata of the expression recursively.
 pub struct UpdateMetadata;
 
@@ -2604,6 +2706,19 @@ pub fn expand_complex_functions(e: &mut Expr) {
 
 pub fn find_unknown_type_expr(e: &Expr) -> Option<&Expr> {
     let mut v = FindUnknownTypeExpr::default();
+    v.visit_expr(e);
+    v.e
+}
+
+#[cfg(not(feature = "arb"))]
+pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
+    let mut v = FindArbOnlyExpr::default();
+    v.visit_expr(e);
+    v.e
+}
+
+pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
+    let mut v = FindInvalidArgument::default();
     v.visit_expr(e);
     v.e
 }

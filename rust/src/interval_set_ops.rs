@@ -350,10 +350,10 @@ impl TupperIntervalSet {
 
     #[cfg(not(feature = "arb"))]
     pub fn digamma(&self, site: Option<Site>) -> Self {
-        self.digamma_impl(site)
+        self.digamma_impl(digamma_point, site)
     }
 
-    impl_op_cut!(digamma_impl(x), {
+    impl_op_cut!(digamma_impl(x, f: fn(f64) -> Interval), {
         let a = x.inf();
         let b = x.sup();
         let ia = a.ceil();
@@ -364,8 +364,8 @@ impl TupperIntervalSet {
             let x0 = interval!(a, ia).unwrap();
             let x1 = interval!(ia, b).unwrap();
             (
-                DecInterval::set_dec(digamma(x0), dec),
-                Some(DecInterval::set_dec(digamma(x1), dec)),
+                DecInterval::set_dec(digamma(x0, f), dec),
+                Some(DecInterval::set_dec(digamma(x1, f), dec)),
             )
         } else {
             let dec = if ia < ib && a <= 0.0 {
@@ -375,7 +375,7 @@ impl TupperIntervalSet {
                 Decoration::Com.min(x.decoration())
             };
             let x = x.interval().unwrap();
-            (DecInterval::set_dec(digamma(x), dec), None)
+            (DecInterval::set_dec(digamma(x, f), dec), None)
         }
     });
 
@@ -410,11 +410,6 @@ impl TupperIntervalSet {
     }
 
     pub fn gamma_impl(&self, site: Option<Site>) -> Self {
-        // argmin_{x > 0} Γ(x), rounded down/up.
-        const ARGMIN_RD: f64 = 1.4616321449683622;
-        const ARGMIN_RU: f64 = 1.4616321449683625;
-        // min_{x > 0} Γ(x), rounded down.
-        const MIN_RD: f64 = 0.8856031944108886;
         let mut rs = Self::new();
         for x in self {
             let a = x.x.inf();
@@ -429,18 +424,18 @@ impl TupperIntervalSet {
                     let pi = Self::from(DecInterval::PI);
                     let mut xs = Self::new();
                     xs.insert(*x);
-                    let mut sin = (&pi * &xs).sin();
-                    // `a.floor() + 1.0` can be inexact when the first condition is not met.
-                    if x.x.wid() <= 1.0 && b <= a.floor() + 1.0 {
-                        let zero = Self::from(DI_ZERO);
-                        sin = if a.floor() % 2.0 == 0.0 {
-                            // ∃k ∈ ℤ : 2k ≤ x ≤ 2k + 1 ⟹ sin(π x) ≥ 0.
-                            sin.max(&zero)
-                        } else {
-                            // ∃k ∈ ℤ : 2k - 1 ≤ x ≤ 2k ⟹ sin(π x) ≤ 0.
-                            sin.min(&zero)
-                        };
-                    }
+                    let k = a.floor();
+                    // `k + 1.0` can be inexact when the first condition is not met.
+                    let sin = if x.x.wid() <= 1.0 && b <= k + 1.0 {
+                        let mut sin = Self::new();
+                        sin.insert(TupperInterval::new(
+                            DecInterval::set_dec(sin_pi_unit(a, b, k), x.d),
+                            x.g,
+                        ));
+                        sin
+                    } else {
+                        (&pi * &xs).sin()
+                    };
                     let gamma = pi.div(&(&sin * &(&one - &xs).gamma(None)), site);
                     rs.extend(gamma);
                 }
@@ -469,17 +464,7 @@ impl TupperIntervalSet {
                 let dec = if a == 0.0 { Decoration::Trv } else { x.d };
                 // gamma_rd/ru(±0.0) returns ±∞.
                 let a = if a == 0.0 { 0.0 } else { a };
-
-                let y = if b <= ARGMIN_RD {
-                    // b < x0, where x0 = argmin_{x > 0} Γ(x).
-                    interval!(gamma_rd(b), gamma_ru(a)).unwrap()
-                } else if a >= ARGMIN_RU {
-                    // x0 < a.
-                    interval!(gamma_rd(a), gamma_ru(b)).unwrap()
-                } else {
-                    // a < x0 < b.
-                    interval!(MIN_RD, gamma_ru(a).max(gamma_ru(b))).unwrap()
-                };
+                let y = gamma_nonneg(a, b, gamma_rd, gamma_ru);
                 rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), x.g));
             }
         }
@@ -1548,15 +1533,35 @@ macro_rules! mpfr_fn_ui {
     }};
 }
 
-mpfr_fn!(digamma, digamma_rd, digamma_ru);
+#[cfg(not(feature = "arb"))]
 mpfr_fn!(erf, erf_rd, erf_ru);
+#[cfg(not(feature = "arb"))]
 mpfr_fn!(erfc, erfc_rd, erfc_ru);
 mpfr_fn!(gamma, gamma_rd, gamma_ru);
 mpfr_fn_ui!(rootn_ui, rootn_rd, rootn_ru);
+mpfr_fn!(sinpi, sinpi_rd, sinpi_ru);
 mpfr_fn!(tan, tan_rd, tan_ru);
 
-/// `x` must be nonempty.
-pub(crate) fn digamma(x: Interval) -> Interval {
+/// Returns an enclosure of ψ(`x`).
+///
+/// `x` must be finite and must not be a pole.
+pub(crate) fn digamma_point(x: f64) -> Interval {
+    let mut y = Float::with_val(f64::MANTISSA_DIGITS, x);
+    let (inf, sup) = unsafe {
+        let ternary = mpfr::digamma(y.as_raw_mut(), y.as_raw(), mpfr::rnd_t::RNDD);
+        let inf = mpfr::get_d(y.as_raw(), mpfr::rnd_t::RNDD);
+        let sup = if ternary == 0 {
+            mpfr::get_d(y.as_raw(), mpfr::rnd_t::RNDU)
+        } else {
+            inf.next_up()
+        };
+        (inf, sup)
+    };
+    interval!(inf, sup).unwrap()
+}
+
+/// `x` must be nonempty, and `f(x)` must enclose ψ(x) for every x that is not a pole.
+pub(crate) fn digamma(x: Interval, f: fn(f64) -> Interval) -> Interval {
     let a = x.inf();
     let b = x.sup();
     let ia = a.ceil();
@@ -1567,29 +1572,69 @@ pub(crate) fn digamma(x: Interval) -> Interval {
     } else if a < 0.0 && (a < ia && ia <= ib && ib < b || x.wid() >= 1.0) {
         // (∃i ∈ S : a < i < b) ∨ (a < 0 ∧ b - a ≥ 1).
         Interval::ENTIRE
+    } else if x.is_singleton() {
+        f(a)
     } else {
         let inf = if a == ia && a <= 0.0 {
             f64::NEG_INFINITY
         } else {
-            digamma_rd(a)
+            f(a).inf()
         };
-        let sup = if b == ib && b <= 0.0 {
+        let sup = if b == ib && b <= 0.0 || b == f64::INFINITY {
             f64::INFINITY
         } else {
-            digamma_ru(b)
+            f(b).sup()
         };
         interval!(inf, sup).unwrap()
     }
 }
 
 /// `x` must be nonempty.
+#[cfg(not(feature = "arb"))]
 pub(crate) fn erf(x: Interval) -> Interval {
     interval!(erf_rd(x.inf()), erf_ru(x.sup())).unwrap()
 }
 
 /// `x` must be nonempty.
+#[cfg(not(feature = "arb"))]
 pub(crate) fn erfc(x: Interval) -> Interval {
     interval!(erfc_rd(x.sup()), erfc_ru(x.inf())).unwrap()
+}
+
+/// Returns an enclosure of Γ([a, b]), where `a` must be +0.0 or positive.
+///
+/// `rd` and `ru` must return Γ(x) rounded down and up, respectively.
+pub(crate) fn gamma_nonneg(
+    a: f64,
+    b: f64,
+    rd: impl Fn(f64) -> f64,
+    ru: impl Fn(f64) -> f64,
+) -> Interval {
+    // argmin_{x > 0} Γ(x), rounded down/up.
+    const ARGMIN_RD: f64 = 1.4616321449683622;
+    const ARGMIN_RU: f64 = 1.4616321449683625;
+    // min_{x > 0} Γ(x), rounded down.
+    const MIN_RD: f64 = 0.8856031944108886;
+    // The solution of Γ(x) = f64::MAX with x > 2, rounded up.
+    const OVERFLOW_RU: f64 = 171.62437695630274;
+    let rd = |x: f64| if x >= OVERFLOW_RU { f64::MAX } else { rd(x) };
+    let ru = |x: f64| {
+        if x >= OVERFLOW_RU {
+            f64::INFINITY
+        } else {
+            ru(x)
+        }
+    };
+    if b <= ARGMIN_RD {
+        // b < x0, where x0 = argmin_{x > 0} Γ(x).
+        interval!(rd(b), ru(a)).unwrap()
+    } else if a >= ARGMIN_RU {
+        // x0 < a.
+        interval!(rd(a), ru(b)).unwrap()
+    } else {
+        // a < x0 < b.
+        interval!(MIN_RD, ru(a).max(ru(b))).unwrap()
+    }
 }
 
 /// `x` must be nonempty.
@@ -1612,25 +1657,149 @@ pub(crate) fn rootn(x: Interval, n: u32) -> Interval {
     }
 }
 
-/// `x` must be nonempty.
-pub(crate) fn sinc(x: Interval) -> Interval {
-    // argmin_{x > 0} sinc(x), rounded down.
-    const ARGMIN_RD: f64 = 4.493409457909063;
-    // min_{x > 0} sinc(x), rounded down.
-    const MIN_RD: f64 = -0.21723362821122166;
-    let a = x.inf();
-    let b = x.sup();
-    if a <= 0.0 && b >= 0.0 {
-        let b2 = (-a).max(b);
-        if b2 <= ARGMIN_RD {
-            let x2 = interval!(b2, b2).unwrap();
-            interval!((x2.sin() / x2).inf().clamp(MIN_RD, 1.0), 1.0).unwrap()
-        } else {
-            interval!(MIN_RD, 1.0).unwrap()
-        }
+/// Returns an enclosure of sin(π [a, b]), where `k` must be an integer that satisfies
+/// k ≤ a ≤ b ≤ k + 1.
+pub(crate) fn sin_pi_unit(a: f64, b: f64, k: f64) -> Interval {
+    // |sin(π x)| = sin(π r), where r = min(x - k, k + 1 - x) ∈ [0, 1/2] is computed exactly.
+    let r = |x: f64| (x - k).min(k + 1.0 - x);
+    let ra = r(a);
+    let rb = r(b);
+    let r0 = ra.min(rb);
+    let r1 = ra.max(rb);
+    // |sin(π x)| is concave on [k, k + 1] and attains the maximum at k + 1/2.
+    // MPFR is slow at evaluating sin(π/2).
+    let inf = if r0 == 0.5 { 1.0 } else { sinpi_rd(r0) };
+    let sup = if a <= k + 0.5 && k + 0.5 <= b {
+        1.0
+    } else if r1 - r0 <= 1.0 / 32.0 {
+        // To save an MPFR call, we use sin(π r1) ≤ s + c π d - s (π d)^2 / 2,
+        // where s = sin(π r0), c = cos(π r0) and d = r1 - r0, which follows from Taylor's theorem
+        // as sin(π r) is increasing on [0, 1/2]. The overestimation is less than 0.5% of d π c.
+        let s = interval!(inf, inf.next_up()).unwrap();
+        let c = (I_ONE - s.sqr()).sqrt();
+        let pd = Interval::PI * (interval!(r1, r1).unwrap() - interval!(r0, r0).unwrap());
+        (s + c * pd - s * pd.sqr() / const_interval!(2.0, 2.0))
+            .sup()
+            .min(1.0)
     } else {
+        sinpi_ru(r1)
+    };
+    let y = interval!(inf, sup).unwrap();
+    // sin(π x) has the sign of (-1)^k on [k, k + 1].
+    if k % 2.0 == 0.0 {
+        y
+    } else {
+        -y
+    }
+}
+
+// argmin_{x > 0} sinc(x), rounded down.
+const SINC_ARGMIN_RD: f64 = 4.493409457909063;
+// min_{x > 0} sinc(x), rounded down.
+const SINC_MIN_RD: f64 = -0.21723362821122166;
+// The second smallest positive critical point of sinc, denoted by argmax2, rounded down.
+const SINC_ARGMAX2_RD: f64 = 7.725251836937707;
+// max_{x ≥ argmin} sinc(x) = sinc(argmax2), rounded up.
+const SINC_MAX2_RU: f64 = 0.12837455352589916;
+
+/// `x` must be nonempty.
+#[cfg(not(feature = "arb"))]
+pub(crate) fn sinc(x: Interval) -> Interval {
+    sinc_with(x, sinc_point, |x| x.sin() / x, |x| (x.sin(), x.cos()))
+}
+
+/// `x` must be nonnegative and finite.
+#[cfg(not(feature = "arb"))]
+fn sinc_point(x: f64) -> Interval {
+    if x == 0.0 {
+        I_ONE
+    } else if x <= 1.4901161193847656e-8 {
+        // 1 - x^2/6 ≤ sinc(x) < 1, where x^2/6 < 2^-53 since x ≤ 2^-26.
+        const_interval!(0.9999999999999999, 1.0)
+    } else {
+        let x = interval!(x, x).unwrap();
         x.sin() / x
     }
+}
+
+/// Returns an enclosure of sinc(x).
+///
+/// - `sinc_point(t)` must return an enclosure of sinc(t) for any nonnegative finite number t.
+/// - `sinc_x(x)` must return an enclosure of sinc(x) for any bounded `x` that satisfies `x.inf() > 0`.
+/// - `sin_cos(x)` must return enclosures of sin(x) and cos(x) for any bounded `x`.
+///
+/// `x` must be nonempty.
+pub(crate) fn sinc_with(
+    x: Interval,
+    sinc_point: impl Fn(f64) -> Interval,
+    sinc_x: impl Fn(Interval) -> Interval,
+    sin_cos: impl Fn(Interval) -> (Interval, Interval),
+) -> Interval {
+    use std::f64::consts::PI;
+    const RANGE: Interval = const_interval!(SINC_MIN_RD, SINC_MAX2_RU);
+    let a = x.mig();
+    let b = x.mag();
+    if a == b {
+        sinc_point(a)
+    } else if a == 0.0 {
+        if b <= SINC_ARGMIN_RD {
+            // sinc is decreasing on [0, argmin].
+            interval!(sinc_point(b).inf().max(SINC_MIN_RD), 1.0).unwrap()
+        } else {
+            const_interval!(SINC_MIN_RD, 1.0)
+        }
+    } else if b <= SINC_ARGMIN_RD {
+        interval!(sinc_point(b).inf().max(SINC_MIN_RD), sinc_point(a).sup()).unwrap()
+    } else if a <= SINC_ARGMIN_RD {
+        // sinc is decreasing on [a, argmin] and increasing on [argmin, argmax2].
+        let sup_b = if b <= SINC_ARGMAX2_RD {
+            sinc_point(b).sup()
+        } else {
+            SINC_MAX2_RU
+        };
+        interval!(SINC_MIN_RD, sinc_point(a).sup().max(sup_b)).unwrap()
+    } else {
+        let x = interval!(a, b).unwrap();
+        // `sinc_x` tends to give loose enclosures near the critical points of sinc,
+        // which are x_k ≈ (k + 1/2)π - 1/((k + 1/2)π), k = 1, 2, ….
+        let mid = x.mid();
+        let c = ((mid / PI - 0.5).round() + 0.5) * PI;
+        if b - a <= 0.0625 && (mid - (c - 1.0 / c)).abs() <= b - a + 1.0 / a {
+            sinc_taylor(x, sin_cos)
+        } else if b < f64::INFINITY {
+            sinc_x(x)
+        } else {
+            // |sinc(x)| ≤ 1/x.
+            let e = (I_ONE / interval!(a, a).unwrap()).sup();
+            interval!(-e, e).unwrap()
+        }
+        .intersection(RANGE)
+    }
+}
+
+/// Returns an enclosure of sinc(x) using the Taylor expansion at the midpoint of `x`.
+///
+/// `x` must be bounded and satisfy `x.inf() > 0`.
+fn sinc_taylor(x: Interval, sin_cos: impl Fn(Interval) -> (Interval, Interval)) -> Interval {
+    const ONE_HALF: Interval = const_interval!(0.5, 0.5);
+    const SIX: Interval = const_interval!(6.0, 6.0);
+    const TWO: Interval = const_interval!(2.0, 2.0);
+    let mid = x.mid();
+    let m = interval!(mid, mid).unwrap();
+    let (sin_m, cos_m) = sin_cos(m);
+    // sinc′(x) = (cos(x) - sinc(x))/x and sinc″(x) = -sinc(x) - 2sinc′(x)/x.
+    let d0_m = sin_m / m;
+    let d1_m = (cos_m - d0_m) / m;
+    let d2_m = -d0_m - TWO * d1_m / m;
+    // For x > 0, |sinc‴(x)| ≤ min(1/4, 2/x) holds since sinc‴(x) = ∫_0^1 t^3 sin(x t) dt
+    // = -cos(x)/x + 3sin(x)/x^2 + 6cos(x)/x^3 - 6sin(x)/x^4.
+    let a = x.inf();
+    let k = (TWO / interval!(a, a).unwrap()).sup().min(0.25);
+    let h = x - m;
+    let r = h.mag();
+    let r = interval!(r, r).unwrap();
+    let e = (interval!(k, k).unwrap() * r.sqr() * r / SIX).sup();
+    d0_m + d1_m * h + d2_m * h.sqr() * ONE_HALF + interval!(-e, e).unwrap()
 }
 
 #[cfg(test)]
@@ -1992,8 +2161,52 @@ mod tests {
         test!(
             f,
             i!(1.0),
-            @loose_for_arb (vec![i!(-0.5772156649015329, -0.5772156649015328)], Com)
+            (vec![i!(-0.5772156649015329, -0.5772156649015328)], Com)
         );
+        test!(
+            f,
+            i!(-1.0000000000000002),
+            @loose_for_arb (vec![i!(4503599627370496.0, 4503599627370497.0)], Com)
+        );
+
+        test!(
+            f,
+            i!(-1.75, -1.25),
+            @loose_for_arb (vec![i!(-2.322691628614361, 3.714139120213528)], Com)
+        );
+        test!(
+            f,
+            i!(0.5, 2.0),
+            (vec![i!(-1.9635100260214235, 0.4227843350984672)], Com)
+        );
+        test!(
+            f,
+            i!(0.5, f64::INFINITY),
+            (vec![i!(-1.9635100260214235, f64::INFINITY)], Dac)
+        );
+
+        test!(
+            f,
+            i!(0.0, 0.5),
+            (vec![i!(f64::NEG_INFINITY, -1.9635100260214233)], Trv)
+        );
+        test!(
+            f,
+            i!(0.0, 2.0),
+            (vec![i!(f64::NEG_INFINITY, 0.4227843350984672)], Trv)
+        );
+        test!(
+            f,
+            i!(-1.0, -0.5),
+            @loose_for_arb (vec![i!(f64::NEG_INFINITY, 3.648997397857653e-2)], Trv)
+        );
+        test!(
+            f,
+            i!(-1.5, -1.0),
+            @loose_for_arb (vec![i!(0.7031566406452431, f64::INFINITY)], Trv)
+        );
+        test!(f, i!(-2.0, -1.0), (vec![Interval::ENTIRE], Trv));
+        test!(f, i!(-0.5, f64::INFINITY), (vec![Interval::ENTIRE], Trv));
 
         test!(
             f,
@@ -2133,6 +2346,79 @@ mod tests {
         assert!(f(&x).iter().all(|x| x.x.sup() < 0.0));
         let x = TupperIntervalSet::from(dec_interval!("[1e-500]").unwrap());
         assert!(f(&x).iter().all(|x| x.x.inf() > 0.0));
+
+        // Checks that Γ([a, b]) contains `inner` and is contained in `outer`.
+        let check = |a: f64, b: f64, inner: Interval, outer: Interval, dec: Decoration| {
+            let y = f(&TupperIntervalSet::from(DecInterval::new(
+                interval!(a, b).unwrap(),
+            )));
+            let hull = y.iter().fold(Interval::EMPTY, |h, y| h.convex_hull(y.x));
+            assert!(
+                inner.subset(hull) && hull.subset(outer),
+                "{a}, {b}: {hull:?}"
+            );
+            assert!(y.decoration() >= dec);
+        };
+        check(
+            10.0,
+            20.0,
+            i!(362880.0, 1.21645100408832e17),
+            i!(362879.9, 1.2164510040884e17),
+            Com,
+        );
+        check(
+            0.5,
+            170.0,
+            i!(0.88561, 4.269e304),
+            i!(0.8856, 4.2691e304),
+            Com,
+        );
+        check(
+            1e-300,
+            1.0,
+            i!(1.0, 9.9e299),
+            i!(0.9999999, 1.0001e300),
+            Com,
+        );
+        check(-0.52, -0.5, i!(-3.5486, -3.5447), i!(-3.56, -3.54), Com);
+        check(-5.9, -5.1, i!(0.0093246, 0.071367), i!(0.005, 0.0714), Com);
+        check(-200.9, -200.1, Interval::EMPTY, i!(-1e-300, 1e-300), Dac);
+        check(
+            -4503599627370495.5,
+            -4503599627370495.5,
+            Interval::EMPTY,
+            i!(0.0, 1e-300),
+            Dac,
+        );
+        check(
+            171.6243769563027,
+            171.62437695630274,
+            i!(1.7976931348623e308, f64::MAX),
+            i!(1.79769313486222e308, f64::INFINITY),
+            Dac,
+        );
+        check(
+            1e300,
+            f64::INFINITY,
+            i!(f64::MAX),
+            i!(f64::MAX, f64::INFINITY),
+            Dac,
+        );
+
+        let x = sin_pi_unit(-0.52, -0.5, -1.0);
+        assert!(i!(-1.0, -0.9980267284282716).subset(x) && x.subset(i!(-1.0, -0.998)));
+        let x = sin_pi_unit(-5.6, -5.58, -6.0);
+        assert!(i!(0.951056516295154, 0.968583161128631).subset(x) && x.subset(i!(0.951, 0.971)));
+        assert_eq!(sin_pi_unit(-0.5, -0.5, -1.0), i!(-1.0));
+        assert_eq!(sin_pi_unit(-1.0, -0.5, -1.0), i!(-1.0, 0.0));
+        assert_eq!(
+            sin_pi_unit(
+                -4503599627370495.5,
+                -4503599627370495.5,
+                -4503599627370496.0
+            ),
+            i!(1.0)
+        );
     }
 
     #[test]
@@ -2823,6 +3109,119 @@ mod tests {
         let f = |x: &_| rootn(x, 3);
         test!(f, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Com));
         test!(f, @odd i!(8.0, 27.0), (vec![i!(2.0, 3.0)], Com));
+    }
+
+    #[test]
+    fn sinc_constants() {
+        let argmin = interval!("[4.493409457909064175307880927276]").unwrap();
+        let min = interval!("[-0.2172336282112216574082793255625]").unwrap();
+        let argmax2 = interval!("[7.725251836937707164195068933063]").unwrap();
+        let max2 = interval!("[0.1283745535258991366930307782339]").unwrap();
+        assert_eq!(SINC_ARGMIN_RD, argmin.inf());
+        assert_eq!(SINC_MIN_RD, min.inf());
+        assert_eq!(SINC_ARGMAX2_RD, argmax2.inf());
+        assert_eq!(SINC_MAX2_RU, max2.sup());
+    }
+
+    #[test]
+    fn sinc_enclosure() {
+        const INF: f64 = f64::INFINITY;
+        // (x, the range of sinc over x, the maximum allowed overestimation)
+        let cases = [
+            (i!(0.0), "[1]", 0.0),
+            (i!(-0.0, 0.0), "[1]", 0.0),
+            (i!(5e-324), "[1]", 1.2e-16),
+            (i!(0.0, 1.0), "[0.8414709848078965066525023, 1]", 1e-15),
+            (i!(-2.0, 1.0), "[0.4546487134128408476980099, 1]", 1e-15),
+            (i!(-1e-3, 2e-3), "[0.9999993333334666666539405, 1]", 1e-15),
+            (i!(0.0, 4.0), "[-0.1892006238269820628431598, 1]", 1e-15),
+            (i!(-5.0, 3.0), "[-0.2172336282112216574082793, 1]", 1e-15),
+            (
+                i!(1e-3, 2e-3),
+                "[0.9999993333334666666539405, 0.9999998333333416666664613]",
+                1e-15,
+            ),
+            (
+                i!(1e-8, 1e-7),
+                "[0.9999999999999983333333333, 0.9999999999999999833333333]",
+                1e-15,
+            ),
+            (
+                i!(1.0, 2.0),
+                "[0.4546487134128408476980099, 0.8414709848078965066525023]",
+                1e-15,
+            ),
+            (
+                i!(-2.0, -1.0),
+                "[0.4546487134128408476980099, 0.8414709848078965066525023]",
+                1e-15,
+            ),
+            (
+                i!(2.41, 31.69),
+                "[-0.2172336282112216574082793, 0.2772014910441871035470803]",
+                1e-15,
+            ),
+            (
+                i!(4.0, 5.0),
+                "[-0.2172336282112216574082793, -0.1892006238269820628431598]",
+                1e-15,
+            ),
+            (
+                i!(4.49, 4.5),
+                "[-0.2172336282112216574082793, -0.2172289150366882345309189]",
+                1e-15,
+            ),
+            (
+                i!(5.0, 6.0),
+                "[-0.1917848549326276937786309, -0.04656924969982097880192591]",
+                1e-8,
+            ),
+            (
+                i!(7.725, 7.7253),
+                "[0.1283745494549352819326623, 0.1283745535258991366930308]",
+                1e-12,
+            ),
+            (
+                i!(10.0, 20.0),
+                "[-0.09132520282305767214484313, 0.07091345945046215261004402]",
+                0.03,
+            ),
+            (
+                i!(100.0, 100.001),
+                "[-0.005063656411097587936565576, -0.005054980142182451318280173]",
+                1e-10,
+            ),
+            (
+                i!(1.0, INF),
+                "[-0.2172336282112216574082793, 0.8414709848078965066525023]",
+                1e-15,
+            ),
+            (
+                i!(1e-8, INF),
+                "[-0.2172336282112216574082793, 0.9999999999999999833333333]",
+                1e-15,
+            ),
+            (
+                i!(5.0, INF),
+                "[-0.1917848549326276937786309, 0.1283745535258991366930308]",
+                0.03,
+            ),
+            (i!(-INF, INF), "[-0.2172336282112216574082793, 1]", 1e-15),
+        ];
+        for (x, y_exp, tol) in cases {
+            let ys = TupperIntervalSet::from(DecInterval::new(x)).sinc();
+            assert!(ys.decoration() >= Dac);
+            let y = ys
+                .iter()
+                .map(|y| y.x)
+                .fold(Interval::EMPTY, Interval::convex_hull);
+            let y_exp = interval!(y_exp).unwrap();
+            assert!(y_exp.subset(y), "{x:?}: {y:?} ⊉ {y_exp:?}");
+            assert!(
+                y.inf() >= y_exp.inf() - tol && y.sup() <= y_exp.sup() + tol,
+                "{x:?}: {y:?} is too loose"
+            );
+        }
     }
 
     #[test]

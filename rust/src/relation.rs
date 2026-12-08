@@ -304,6 +304,17 @@ impl Relation {
     }
 }
 
+#[cfg(not(feature = "arb"))]
+fn arb_only_error(source: &str, e: &Expr) -> String {
+    // The source range is not available for expressions created by the transformations.
+    let range = if e.source_range.is_empty() {
+        0..source.len()
+    } else {
+        e.source_range.clone()
+    };
+    format_error(source, range, "the function is not available in this build")
+}
+
 impl FromStr for Relation {
     type Err = String;
 
@@ -316,6 +327,14 @@ impl FromStr for Relation {
                 e.source_range.clone(),
                 "cannot interpret the expression",
             ));
+        }
+        // `find_invalid_argument` evaluates constant arguments, which can require Arb.
+        #[cfg(not(feature = "arb"))]
+        if let Some(e) = find_arb_only_expr(&e) {
+            return Err(arb_only_error(s, e));
+        }
+        if let Some((e, message)) = find_invalid_argument(&e) {
+            return Err(format_error(s, e.source_range.clone(), message));
         }
         if e.ty != ValueType::Boolean {
             return Err(format_error(
@@ -332,6 +351,10 @@ impl FromStr for Relation {
         NormalizeNotExprs.visit_expr_mut(&mut e);
         add_magnitude_relation(&mut e);
         expand_complex_functions(&mut e);
+        #[cfg(not(feature = "arb"))]
+        if let Some(e) = find_arb_only_expr(&e) {
+            return Err(arb_only_error(s, e));
+        }
         simplify(&mut e);
         let mut param_ranges = ParamRanges::new();
         param_ranges.refine_with(&e);
@@ -1314,6 +1337,50 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(feature = "arb"))]
+    fn arb_only_functions() {
+        fn f(rel: &str) -> bool {
+            rel.parse::<Relation>().is_ok()
+        }
+
+        assert!(f("y = erf(x)"));
+        assert!(f("y = sinc(x)"));
+        assert!(!f("y = Ai(x)"));
+        assert!(!f("y = J(0, x)"));
+        assert!(!f("y = zeta(x)"));
+        assert!(!f("sin(x + i y)/(x + i y) = 0"));
+        assert!(!f("y = J(Ai(0), x)"));
+        assert!(!f("y = W(zeta(2), x)"));
+        assert!(!f("y = Gamma(Ai(0), x)"));
+    }
+
+    #[test]
+    #[cfg(feature = "arb")]
+    fn invalid_argument() {
+        fn f(rel: &str) -> bool {
+            rel.parse::<Relation>().is_ok()
+        }
+
+        for name in ["I", "J", "K", "Y"] {
+            assert!(f(&format!("y = {}(0, x)", name)));
+            assert!(f(&format!("y = {}(-3/2, x)", name)));
+            assert!(!f(&format!("y = {}(1/3, x)", name)));
+            assert!(!f(&format!("y = {}(sqrt(2)^2, x)", name)));
+            assert!(!f(&format!("y = {}(x, 1)", name)));
+            assert!(!f(&format!("y = {}(n, x)", name)));
+        }
+        assert!(f("y = Γ(1.5, x)"));
+        assert!(!f("y = Γ(1/3, x)"));
+        assert!(!f("y = Γ(x, 1)"));
+        assert!(f("y = W(x)"));
+        assert!(f("y = W(0, x)"));
+        assert!(f("y = W(-1, x)"));
+        assert!(!f("y = W(1, x)"));
+        assert!(!f("y = W(1, 2)"));
+        assert!(!f("y = W(x, 1)"));
+    }
+
+    #[test]
     fn magnitude_relation() {
         fn f(rel: &str) -> bool {
             rel.parse::<Relation>()
@@ -1377,6 +1444,7 @@ mod tests {
         assert_eq!(f("!(x = sin(y))"), Implicit);
         assert_eq!(f("!(!(y = sin(x)) || !(0 < x))"), ExplicitFunctionOfX(Eq));
         assert_eq!(f("y = sin(x) && y = cos(x)"), Implicit);
+        #[cfg(feature = "arb")]
         assert_eq!(f("sin(x + i y)/(x + i y) + 1 = 0"), Implicit);
         assert_eq!(f("y = sin(x) || y = cos(x)"), Implicit);
         assert_eq!(f("r = 1"), Implicit);

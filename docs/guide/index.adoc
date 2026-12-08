@@ -843,7 +843,7 @@ stem:[x] and/or stem:[y] can be either real or complex.
 
 === Special Functions
 
-All functions accept only real inputs at the moment.
+All functions accept only real inputs at the moment, unless otherwise noted.
 
 [cols="3a,3,3,1"]
 |===
@@ -1024,7 +1024,9 @@ https://functions.wolfram.com/EllipticIntegrals/EllipticE/[WFS]
 
 |`zeta(s)` or `ζ(s)`
 |stem:[ζ(s)]
-|The https://en.wikipedia.org/wiki/Riemann_zeta_function[Riemann zeta function].
+|The https://en.wikipedia.org/wiki/Riemann_zeta_function[Riemann zeta function]. +
+stem:[s] can be complex. +
+Undefined for stem:[s = 1].
 |https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[WFS]
 |===
