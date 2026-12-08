@@ -668,9 +668,11 @@ impl TupperIntervalSet {
 
     /// Returns the intersection of `self` and `rhs`.
     ///
-    /// Precondition: `self` and `rhs` are enclosures of the same function over the same domain.
     /// The decoration of the result is the stronger of the two,
     /// since a decoration is a property of the function rather than of the enclosure.
+    ///
+    /// Precondition: `self` and `rhs` are enclosures of the same function over the same domain,
+    /// evaluated with the same branch cuts.
     pub fn intersect(&self, rhs: &Self) -> Self {
         let mut rs = Self::new();
         for x in self {

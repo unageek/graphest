@@ -570,9 +570,14 @@ impl VisitMut for FoldExponents {
 /// Transforms `(z^a)^-1` into `z^-a`, where `z` is complex and `a` is a positive rational number
 /// other than 2.
 ///
-/// Near z = 0, z^a is enclosed in a small box around 0, whose reciprocal loses the argument of z^a.
-/// z^2 is excluded since its polynomial expansion is continuous everywhere,
-/// whereas z^-2 is expanded via log(z), which has a branch cut.
+/// Near z = 0, z^a is enclosed in a small box around 0, whose reciprocal loses the argument of z^a,
+/// whereas z^-a, which is expanded via log(z), keeps it. Depending on `a`:
+///
+/// - a = 2: excluded, since z^2 is expanded as a polynomial, which is continuous everywhere,
+///   whereas z^-2 is expanded via log(z), which has a branch cut.
+/// - a = 3, 4: transformed, although z^a is also expanded as a polynomial,
+///   since z^-a has been enclosed better.
+/// - Other positive rational numbers: transformed, since z^a is expanded via log(z) anyway.
 ///
 /// Precondition: [`UpdateMetadata`] and then [`FoldExponents`] have been applied to the expression.
 struct RewriteReciprocalPowers;
@@ -776,8 +781,8 @@ impl Default for ExpandComplexFunctions {
         v.def_unary(Sinh, "sinh(x) cos(y) + i cosh(x) sin(y)");
         v.def_unary(Sqr, "x^2 - y^2 + 2 i x y");
 
-        // In the following definitions, `intersect(a, b)` combines two forms of the same value,
-        // each of which is tight where the other is not.
+        // In the following definitions, `intersect(a, b)` combines two forms of the same value
+        // with the same branch cuts, each of which is tight where the other is not.
 
         // tan(x + i y) = (sin(2x) + i sinh(2y)) / (cos(2x) + cosh(2y))
         //              = (sin(2x) + i sinh(2y)) / (2 (cos(x)^2 + sinh(y)^2))
@@ -1045,6 +1050,22 @@ impl ExpandComplexFunctions {
             binary!(Pow, binary!(Complex, x, y), constant!(a)) if a.to_f64() == Some(2.0) => {
                 let mut new_e = self.unary_ops[&Sqr].clone();
                 Substitute::new(vec![take(x), take(y)]).visit_expr_mut(&mut new_e);
+                *e = new_e;
+            }
+            binary!(Pow, z @ binary!(Complex, _, _), constant!(a))
+                if a.to_f64() == Some(3.0) || a.to_f64() == Some(4.0) =>
+            {
+                // z^2 z and (z^2)^2 have no branch cut, unlike the expansion via log.
+                // Higher powers are expanded via log, as products lose the signs of the parts for large |z|.
+                let mut z2 = Expr::binary(Pow, z.clone(), Expr::two());
+                self.expand(&mut z2);
+                let mut new_e = if a.to_f64() == Some(3.0) {
+                    Expr::nary(Times, vec![z2, take(z)])
+                } else {
+                    Expr::binary(Pow, z2, Expr::two())
+                };
+                UpdateMetadata.visit_expr_mut(&mut new_e);
+                self.expand(&mut new_e);
                 *e = new_e;
             }
             binary!(op, x, y) if e.ty == ComplexT => {
@@ -2834,7 +2855,9 @@ mod tests {
         test_same("(x + i y)^(-1)", "1 / (x + i y)");
         test_same("(x + i y)^(1 + 1)", "(x + i y)^2");
         test_same("1 / (x + i y)^(4/2)", "1 / (x + i y)^2");
-        test_different("(x + i y) (x + i y) (x + i y)", "(x + i y)^3");
+        test_same("(x + i y) (x + i y) (x + i y)", "(x + i y)^3");
+        test_same("(x + i y)^4", "((x + i y)^2)^2");
+        test_different("(x + i y)^5", "(x + i y)^4 (x + i y)");
         test_different("1 / (x + i y) / (x + i y)", "(x + i y)^(-2)");
     }
 
