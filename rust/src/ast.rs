@@ -710,6 +710,7 @@ impl Expr {
                     | Sqrt
                     | Tan
                     | Tanh
+                    | UndefAt0
                     | Zeta,
                 x
             ) if complex(x) => ComplexT,

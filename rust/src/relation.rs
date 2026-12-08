@@ -1377,6 +1377,7 @@ mod tests {
         assert_eq!(f("!(x = sin(y))"), Implicit);
         assert_eq!(f("!(!(y = sin(x)) || !(0 < x))"), ExplicitFunctionOfX(Eq));
         assert_eq!(f("y = sin(x) && y = cos(x)"), Implicit);
+        assert_eq!(f("sin(x + i y)/(x + i y) + 1 = 0"), Implicit);
         assert_eq!(f("y = sin(x) || y = cos(x)"), Implicit);
         assert_eq!(f("r = 1"), Implicit);
         assert_eq!(f("x = θ"), Implicit);
