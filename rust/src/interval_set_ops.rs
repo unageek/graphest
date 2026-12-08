@@ -329,7 +329,16 @@ impl TupperIntervalSet {
         match (has_zero, has_one) {
             (true, false) => *self = TupperIntervalSet::from(DI_ZERO),
             (false, true) => *self = TupperIntervalSet::from(DI_ONE),
-            _ => (),
+            // Both values are taken, possibly on different branches, so the function is discontinuous.
+            _ => {
+                *self = self
+                    .iter()
+                    .map(|x| {
+                        let d = x.d.min(Decoration::Def);
+                        TupperInterval::new(DecInterval::set_dec(x.x, d), x.g)
+                    })
+                    .collect()
+            }
         };
     }
 
@@ -1956,6 +1965,18 @@ mod tests {
         test_boole_op(f, i!(-1.0, 0.0), Uncertain);
         test_boole_op(f, i!(0.0, 1.0), False);
         test_boole_op(f, i!(-1.0, 1.0), Uncertain);
+
+        // floor(x) < 0 over x ∈ [-1/2, 1/2] is decided on each branch, but not continuous.
+        let x = [(i!(-1.0), 0), (i!(0.0), 1)]
+            .into_iter()
+            .map(|(x, b)| {
+                TupperInterval::new(
+                    DecInterval::set_dec(x, Def),
+                    BranchMap::new().inserted(Site::new(0), Branch::new(b)),
+                )
+            })
+            .collect::<TupperIntervalSet>();
+        assert_eq!(f(&x).decoration(), Def);
     }
 
     #[test]
