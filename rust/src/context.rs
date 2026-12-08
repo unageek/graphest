@@ -267,6 +267,17 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
             ),
         )
         .def(
+            "<|x + i y|>",
+            Def::var(
+                "<|x + i y|>",
+                VarProps {
+                    totally_defined: true,
+                    ty: ValueType::Real,
+                    vars: VarSet::X | VarSet::Y,
+                },
+            ),
+        )
+        .def(
             "<n-theta>",
             Def::var(
                 "<n-theta>",

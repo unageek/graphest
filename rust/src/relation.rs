@@ -56,6 +56,7 @@ pub struct Relation {
     eval_count: usize,
     x_explicit: Option<StoreIndex>,
     y_explicit: Option<StoreIndex>,
+    magnitude_explicit: Option<StoreIndex>,
     term_to_eval: Vec<bool>,
     m_range: Interval,
     n_range: Interval,
@@ -172,6 +173,16 @@ impl Relation {
         })
     }
 
+    /// Evaluates |f(m, n, t) + i g(m, n, t)| of the parametric relation x = f(m, n, t) ∧ y = g(m, n, t),
+    /// if the relation has the term.
+    pub fn eval_parametric_magnitude(&mut self, args: &EvalArgs) -> Option<&TupperIntervalSet> {
+        assert_eq!(self.relation_type, RelationType::Parametric);
+
+        let i = self.magnitude_explicit?;
+        self.eval_terms(args, &mut [], Some(i));
+        self.ts.get(i)
+    }
+
     pub fn forms(&self) -> &Vec<StaticForm> {
         &self.forms
     }
@@ -224,6 +235,24 @@ impl Relation {
         args: &EvalArgs,
         univariate_caches: &mut [MaximalTermCache<1>],
     ) -> EvalResult {
+        self.eval_terms(args, univariate_caches, None);
+
+        EvalResult(
+            self.forms[..self.n_atom_forms]
+                .iter()
+                .map(|f| f.eval(&self.ts))
+                .collect(),
+        )
+    }
+
+    /// Evaluates the terms that are needed for evaluating the relation,
+    /// or only the term `root` and its dependencies if it is given.
+    fn eval_terms(
+        &mut self,
+        args: &EvalArgs,
+        univariate_caches: &mut [MaximalTermCache<1>],
+        root: Option<StoreIndex>,
+    ) {
         let ts = &mut self.ts;
 
         for t in &self.terms {
@@ -237,7 +266,10 @@ impl Relation {
         }
 
         for t in &self.terms {
-            let to_eval = self.term_to_eval[t.store_index.get()];
+            let to_eval = match root {
+                Some(i) => t.store_index == i,
+                None => self.term_to_eval[t.store_index.get()],
+            };
 
             match t.kind {
                 StaticTermKind::Var(i, ty) => {
@@ -254,18 +286,9 @@ impl Relation {
             }
         }
 
-        let r = EvalResult(
-            self.forms[..self.n_atom_forms]
-                .iter()
-                .map(|f| f.eval(ts))
-                .collect(),
-        );
-
         for cache in univariate_caches.iter_mut() {
             cache.store(args, ts);
         }
-
-        r
     }
 
     fn initialize(&mut self) {
@@ -307,6 +330,7 @@ impl FromStr for Relation {
         }
         PreTransform.visit_expr_mut(&mut e);
         NormalizeNotExprs.visit_expr_mut(&mut e);
+        add_magnitude_relation(&mut e);
         expand_complex_functions(&mut e);
         simplify(&mut e);
         let mut param_ranges = ParamRanges::new();
@@ -446,6 +470,10 @@ impl FromStr for Relation {
         v.visit_expr(&e);
         let y_explicit = v.get();
 
+        let mut v = FindExplicitRelation::new(&collector, VarSet::X | VarSet::Y);
+        v.visit_expr(&e);
+        let magnitude_explicit = v.get();
+
         let mut term_to_eval = vec![false; n_terms];
         for f in &forms {
             if let StaticFormKind::Atomic(_, i) = &f.kind {
@@ -468,6 +496,7 @@ impl FromStr for Relation {
             eval_count: 0,
             x_explicit,
             y_explicit,
+            magnitude_explicit,
             term_to_eval,
             m_range,
             n_range,
@@ -994,10 +1023,93 @@ fn normalize_explicit_relation_impl(
     }
 }
 
+/// The parameters of parametric relations.
+const PARAMS: VarSet = vars!(VarSet::M | VarSet::N | VarSet::T);
+
 struct ParametricRelationParts {
     xt: Option<Expr>, // x = f(m, n, t)
-    yt: Option<Expr>, // y = f(m, n, t)
+    yt: Option<Expr>, // y = g(m, n, t)
+    rt: Option<Expr>, // |x + i y| = r(m, n, t)
     pt: Vec<Expr>,    // P(m, n, t)
+}
+
+/// If `e` is of the form `x + i y = f(m, n, t) ∧ P(m, n, t)`, adds the redundant relation
+/// `(ExplicitRel <|x + i y|> |f(m, n, t)|)`, so that parametric graphing can discard
+/// parameter blocks that are mapped outside the image.
+///
+/// Precondition: `e` has been pre-transformed.
+fn add_magnitude_relation(e: &mut Expr) {
+    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+
+    fn collect_conjuncts(e: &Expr) -> Vec<&Expr> {
+        match e {
+            nary!(AndN, xs) => xs.iter().flat_map(collect_conjuncts).collect(),
+            _ => vec![e],
+        }
+    }
+
+    let ctx = Context::builtin();
+    let mut x_plus_i_y = parse_expr("x + i y", &[ctx]).unwrap();
+    PreTransform.visit_expr_mut(&mut x_plus_i_y);
+    simplify(&mut x_plus_i_y);
+    let is_x_plus_i_y = |e: &Expr| {
+        let mut e = e.clone();
+        simplify(&mut e);
+        e == x_plus_i_y
+    };
+
+    UpdateMetadata.visit_expr_mut(e);
+    // The conjuncts that depend on x or y.
+    let conjuncts = collect_conjuncts(e)
+        .into_iter()
+        .filter(|c| c.vars.intersects(VarSet::X | VarSet::Y))
+        .collect::<Vec<_>>();
+    let f = match conjuncts[..] {
+        [binary!(Eq, z, f)] | [binary!(Eq, f, z)]
+            if PARAMS.contains(f.vars) && is_x_plus_i_y(z) =>
+        {
+            f
+        }
+        _ => return,
+    };
+
+    let mut magnitude = distributed_magnitude(f);
+    simplify(&mut magnitude);
+    let nonconstant_factors = match &magnitude {
+        nary!(Times, xs) => xs.iter().filter(|x| !x.vars.is_empty()).collect(),
+        _ => vec![&magnitude],
+    };
+    if let [unary!(Abs, _)] = nonconstant_factors[..] {
+        // A constant multiple of plain |g| is computed from the same parts as x and y,
+        // and can discard few, if any, more blocks.
+        return;
+    }
+
+    let rel = Expr::binary(
+        ExplicitRel(ExplicitRelOp::Eq),
+        ctx.get_constant("<|x + i y|>").unwrap(),
+        magnitude,
+    );
+    *e = Expr::nary(AndN, vec![take(e), rel]);
+}
+
+/// Returns |e| distributed over complex-valued powers with positive bases (including exp(w))
+/// or real exponents, and products, so that it is enclosed tightly even where arg(e) varies widely.
+fn distributed_magnitude(e: &Expr) -> Expr {
+    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+
+    match e {
+        _ if e.ty == ValueType::Real => Expr::unary(Abs, e.clone()),
+        unary!(Exp, x) => Expr::unary(Exp, Expr::unary(Re, x.clone())),
+        binary!(Pow, x @ constant!(a), y) if a.interval().iter().all(|a| a.x.inf() > 0.0) => {
+            Expr::binary(Pow, x.clone(), Expr::unary(Re, y.clone()))
+        }
+        binary!(Pow, x, y) if y.ty == ValueType::Real => {
+            Expr::binary(Pow, distributed_magnitude(x), y.clone())
+        }
+        nary!(Times, xs) => Expr::nary(Times, xs.iter().map(distributed_magnitude).collect()),
+        _ => Expr::unary(Abs, e.clone()),
+    }
 }
 
 /// Tries to identify `e` as a parametric relation.
@@ -1007,6 +1119,7 @@ fn normalize_parametric_relation(e: &mut Expr) -> bool {
     let mut parts = ParametricRelationParts {
         xt: None,
         yt: None,
+        rt: None,
         pt: vec![],
     };
 
@@ -1031,7 +1144,9 @@ fn normalize_parametric_relation(e: &mut Expr) -> bool {
             }
         }
 
-        *e = Expr::nary(AndN, vec![take(xt), take(yt)]);
+        let mut es = vec![take(xt), take(yt)];
+        es.extend(parts.rt);
+        *e = Expr::nary(AndN, es);
         true
     } else {
         false
@@ -1040,8 +1155,6 @@ fn normalize_parametric_relation(e: &mut Expr) -> bool {
 
 fn normalize_parametric_relation_impl(e: &mut Expr, parts: &mut ParametricRelationParts) -> bool {
     use {BinaryOp::*, NaryOp::*};
-
-    const PARAMS: VarSet = vars!(VarSet::M | VarSet::N | VarSet::T);
 
     match e {
         binary!(Eq, x @ var!(_), e) | binary!(Eq, e, x @ var!(_))
@@ -1065,6 +1178,13 @@ fn normalize_parametric_relation_impl(e: &mut Expr, parts: &mut ParametricRelati
                     take(y),
                     take(e),
                 ));
+                true
+            }
+        }
+        binary!(ExplicitRel(_), _, _) => {
+            // Added by `add_magnitude_relation`.
+            parts.rt.is_none() && {
+                parts.rt = Some(take(e));
                 true
             }
         }
@@ -1168,6 +1288,50 @@ mod tests {
         assert_eq!(f("sin(3θ/5 + 2) = 0"), const_interval!(0.0, 4.0));
         assert_eq!(f("sin(θ/2) + cos(θ/3) = 0"), const_interval!(0.0, 5.0));
         assert_eq!(f("min(sin(θ/2), cos(θ/3)) = 0"), const_interval!(0.0, 5.0));
+    }
+
+    #[test]
+    fn distributed_magnitude() {
+        fn f(e: &str) -> String {
+            let mut e = parse_expr(e, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            UpdateMetadata.visit_expr_mut(&mut e);
+            format!("{}", super::distributed_magnitude(&e).dump_short())
+        }
+
+        assert_eq!(
+            f("t exp(i t)"),
+            "(Times (Abs t) (Exp (Re (Times (Complex 0 1) t))))"
+        );
+        assert_eq!(
+            f("t e^(i t)"),
+            "(Times (Abs t) (Pow @ (Re (Times (Complex 0 1) t))))"
+        );
+        assert_eq!(
+            f("(t + i)^3 / (t + 2)"),
+            "(Times (Pow (Abs (Plus t (Complex 0 1))) 3) (Abs (Pow (Plus t 2) -1)))"
+        );
+    }
+
+    #[test]
+    fn magnitude_relation() {
+        fn f(rel: &str) -> bool {
+            rel.parse::<Relation>()
+                .unwrap()
+                .magnitude_explicit
+                .is_some()
+        }
+
+        assert!(f("x + i y = (t + i)^3"));
+        assert!(f("x + i y = t exp(i t)"));
+        assert!(f("x + i y = (t + i)^3 && t > 0 && t > 1"));
+        assert!(f("t > 0 && t > 1 && x + i y = (t + i)^3"));
+        assert!(!f("x + i y = t + i/t"));
+        assert!(!f("x + i y = -(t + i/t)"));
+        assert!(!f("x + i y = (t + i/t)/2"));
+        assert!(!f("x + i y = t^3"));
+        assert!(!f("x + i y = i t^3"));
+        assert!(!f("x = t^3 && y = t^2"));
     }
 
     #[test]

@@ -2,7 +2,7 @@ use crate::{
     block::{Block, BlockQueue, IntegerParameter, RealParameter},
     eval_cache::{EvalCacheLevel, EvalParametricCache},
     eval_result::EvalArgs,
-    geom::{Box2D, Transformation1D, TransformationMode},
+    geom::{Box2D, Transform, Transformation1D, TransformationMode},
     graph::{
         common::*, Graph, GraphingError, GraphingErrorKind, GraphingStatistics, Padding, Ternary,
     },
@@ -37,6 +37,8 @@ pub struct Parametric {
     /// The affine transformation from real coordinates to image coordinates.
     real_to_im_x: Transformation1D,
     real_to_im_y: Transformation1D,
+    /// The range of |x + i y| over the image, in real coordinates.
+    im_magnitude: Interval,
     stats: GraphingStatistics,
     mem_limit: usize,
     no_cache: EvalParametricCache,
@@ -61,6 +63,32 @@ impl Parametric {
             .filter(|&d| vars.contains(d))
             .collect();
 
+        let real_x = [region.left(), region.right()];
+        let real_y = [region.bottom(), region.top()];
+        let im_x = [
+            point_interval(padding.left as f64),
+            point_interval((im_width - padding.right) as f64),
+        ];
+        let im_y = [
+            point_interval(padding.bottom as f64),
+            point_interval((im_height - padding.top) as f64),
+        ];
+        // The ranges of x and y over the image, in real coordinates.
+        let x = interval!(0.0, im_width as f64)
+            .unwrap()
+            .transform(&Transformation1D::new(
+                im_x,
+                real_x,
+                TransformationMode::Precise,
+            ));
+        let y = interval!(0.0, im_height as f64)
+            .unwrap()
+            .transform(&Transformation1D::new(
+                im_y,
+                real_y,
+                TransformationMode::Precise,
+            ));
+
         let mut g = Self {
             rel,
             var_indices,
@@ -71,22 +99,9 @@ impl Parametric {
                 interval!(0.0, im_width as f64).unwrap(),
                 interval!(0.0, im_height as f64).unwrap(),
             ),
-            real_to_im_x: Transformation1D::new(
-                [region.left(), region.right()],
-                [
-                    point_interval(padding.left as f64),
-                    point_interval((im_width - padding.right) as f64),
-                ],
-                TransformationMode::Precise,
-            ),
-            real_to_im_y: Transformation1D::new(
-                [region.bottom(), region.top()],
-                [
-                    point_interval(padding.bottom as f64),
-                    point_interval((im_height - padding.top) as f64),
-                ],
-                TransformationMode::Precise,
-            ),
+            real_to_im_x: Transformation1D::new(real_x, im_x, TransformationMode::Precise),
+            real_to_im_y: Transformation1D::new(real_y, im_y, TransformationMode::Precise),
+            im_magnitude: (x.sqr() + y.sqr()).sqrt(),
             stats: GraphingStatistics {
                 eval_count: 0,
                 pixels: im_width as usize * im_height as usize,
@@ -267,6 +282,19 @@ impl Parametric {
             .clone();
 
         if xs.is_empty() || ys.is_empty() {
+            return;
+        }
+
+        // |f(…) + i g(…)| is likely to tell more than f(…) and g(…) where they are wider than the image.
+        let wide = xs.iter().any(|x| x.x.wid() > self.im.width() as f64)
+            || ys.iter().any(|y| y.x.wid() > self.im.height() as f64);
+        if wide
+            && self
+                .rel
+                .eval_parametric_magnitude(args)
+                .is_some_and(|rs| rs.iter().all(|r| r.x.disjoint(self.im_magnitude)))
+        {
+            // f(…) + i g(…) is outside the image.
             return;
         }
 
