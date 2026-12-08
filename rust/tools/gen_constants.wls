@@ -88,6 +88,11 @@ def["ZERO_RU", ru[root[ExpIntegralEi[x] == 0, {x, 0.37}]]];
 section["erfi"];
 def["X_LIMIT", Ceiling[overflowPoint[Erfi, 26.7]]];
 
+section["exp, cosh, sinh"];
+def["EXP_OVERFLOW_X", Ceiling[Log[maxF64]]];
+def["EXP_UNDERFLOW_X", Floor[Log[2^-1074]]];
+def["SINH_OVERFLOW_X", Ceiling[ArcSinh[maxF64]]];
+
 section["lambert_w"];
 def["FRAC_M_ONE_E_RD", rd[-1/E]];
 def["FRAC_M_ONE_E_RU", ru[-1/E]];

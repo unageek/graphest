@@ -575,8 +575,9 @@ impl VisitMut for FoldExponents {
 ///
 /// - a = 2: excluded, since z^2 is expanded as a polynomial, which is continuous everywhere,
 ///   whereas z^-2 is expanded via log(z), which has a branch cut.
-/// - a = 3, 4: transformed, although z^a is also expanded as a polynomial,
-///   since z^-a has been enclosed better.
+/// - a = 3, 4: transformed into `intersect(z^-a, (z^a)^-1)`, since z^a is also expanded
+///   as a polynomial. z^-a is enclosed better in general, whereas (z^a)^-1 is continuous across
+///   the branch cut of log(z) and exact on the axes.
 /// - Other positive rational numbers: transformed, since z^a is expanded via log(z) anyway.
 ///
 /// Precondition: [`UpdateMetadata`] and then [`FoldExponents`] have been applied to the expression.
@@ -592,9 +593,67 @@ impl VisitMut for RewriteReciprocalPowers {
                 && b.to_f64() == Some(-1.0)
                 && a.rational().is_some_and(|q| *q > 0 && *q != 2)
             {
-                *e = Expr::binary(Pow, take(z), Expr::constant(-a.clone()));
+                let z_neg_a = Expr::binary(Pow, z.clone(), Expr::constant(-a.clone()));
+                *e = if matches!(a.to_f64(), Some(3.0 | 4.0)) {
+                    Expr::binary(Intersect, z_neg_a, take(e))
+                } else {
+                    z_neg_a
+                };
             }
         }
+    }
+}
+
+/// Transforms `|1/z|` into `1/|z|`, and `|w_1 … w_n|` into `intersect(|w_1 … w_n|, |w_1| … |w_n|)`
+/// if one of the w_i is `1/z`, where `z` is complex.
+///
+/// Near z = 0, the real and imaginary parts of 1/z are enclosed independently and either can be 0,
+/// thus |1/z| is enclosed by [0, ∞], whereas 1/|z| is tight.
+/// The product is kept, since |w_i| = sqrt(Re(w_i)^2 + Im(w_i)^2) overflows where it exceeds
+/// sqrt(f64::MAX) ≈ 1.3e154, even if the product is moderate.
+/// The transformed expressions are undefined exactly where the original ones are,
+/// such as at z = 0.
+///
+/// Precondition: [`UpdateMetadata`] has been applied to the expression.
+struct RewriteAbsOfReciprocals;
+
+impl RewriteAbsOfReciprocals {
+    fn is_reciprocal(e: &Expr) -> bool {
+        matches!(e, binary!(BinaryOp::Pow, z, constant!(a))
+            if z.ty == ValueType::Complex && a.to_f64() == Some(-1.0))
+    }
+
+    fn rewrite(e: &mut Expr) {
+        use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+        match e {
+            unary!(Abs, binary!(Pow, z, constant!(a)))
+                if z.ty == ValueType::Complex && a.to_f64() == Some(-1.0) =>
+            {
+                *e = Expr::binary(Pow, Expr::unary(Abs, take(z)), Expr::minus_one());
+            }
+            unary!(Abs, nary!(Times, xs)) if xs.iter().any(Self::is_reciprocal) => {
+                // |w_1 … w_n| = |w_1| … |w_n|.
+                let prod = Expr::nary(
+                    Times,
+                    xs.iter()
+                        .map(|x| {
+                            let mut x = Expr::unary(Abs, x.clone());
+                            Self::rewrite(&mut x);
+                            x
+                        })
+                        .collect(),
+                );
+                *e = Expr::binary(Intersect, take(e), prod);
+            }
+            _ => (),
+        }
+    }
+}
+
+impl VisitMut for RewriteAbsOfReciprocals {
+    fn visit_expr_mut(&mut self, e: &mut Expr) {
+        traverse_expr_mut(self, e);
+        Self::rewrite(e);
     }
 }
 
@@ -1723,10 +1782,11 @@ impl VisitMut for Transform {
                             && test_rationals(x2, y2, |a, b| {
                                 *a.denom() == 1
                                     && *b.denom() == 1
-                                    && (*a < 0 && *b < 0 || *a >= 0 && *b >= 0)
+                                    && (*a < 0 && *b < 0 || *a > 0 && *b > 0)
                             }) =>
                         {
-                            // x^a x^b /; a, b ∈ ℤ ∧ (a, b < 0 ∨ a, b ≥ 0) → x^(a + b)
+                            // x^a x^b /; a, b ∈ ℤ ∧ (a, b < 0 ∨ a, b > 0) → x^(a + b)
+                            // x^0 is excluded since it is undefined at x = 0.
                             Some(Expr::binary(
                                 Pow,
                                 take(x1),
@@ -1734,9 +1794,9 @@ impl VisitMut for Transform {
                             ))
                         }
                         (x, binary!(Pow, y1, y2 @ constant!(_)))
-                            if x == y1 && test_rational(y2, |a| *a.denom() == 1 && *a >= 0) =>
+                            if x == y1 && test_rational(y2, |a| *a.denom() == 1 && *a > 0) =>
                         {
-                            // x x^a /; a ∈ ℤ ∧ a ≥ 0 → x^(1 + a)
+                            // x x^a /; a ∈ ℤ ∧ a > 0 → x^(1 + a)
                             Some(Expr::binary(
                                 Pow,
                                 take(x),
@@ -2085,36 +2145,51 @@ impl VisitMut for PostTransform {
         traverse_expr_mut(self, e);
 
         match e {
-            binary!(Pow, x, constant!(a)) => {
-                if let Some(a) = a.to_f64() {
-                    if a == -1.0 {
-                        *e = Expr::unary(Recip, take(x));
-                    } else if a == 0.5 {
-                        *e = Expr::unary(Sqrt, take(x));
-                    } else if a == 1.0 {
-                        *e = take(x);
-                    } else if a == 2.0 {
-                        *e = Expr::unary(Sqr, take(x));
-                    } else if a as i32 as f64 == a {
-                        *e = Expr::pown(take(x), a as i32);
-                    }
-                }
-            }
-            binary!(PowRational, x, constant!(a)) => {
-                if let Some(a) = a.rational() {
-                    if let (Some(n), Some(d)) = (a.numer().to_i32(), a.denom().to_u32()) {
-                        let root = match d {
-                            1 => take(x),
-                            2 => Expr::unary(Sqrt, take(x)),
-                            _ => Expr::rootn(take(x), d),
+            binary!(op @ (Pow | PowRational), x, constant!(a)) => {
+                let q = a
+                    .rational()
+                    .cloned()
+                    .or_else(|| a.to_f64().and_then(Rational::from_f64));
+                if let Some(q) = q {
+                    if let Some(d) = q.denom().to_u32() {
+                        // For x < 0, x^q is undefined unless q ∈ ℤ, whereas x^^q is defined if d is odd.
+                        let x = if *op == Pow && d % 2 == 1 && d != 1 {
+                            Expr::unary(UndefLt0, take(x))
+                        } else {
+                            take(x)
                         };
-                        *e = match n {
-                            -1 => Expr::unary(Recip, root),
-                            1 => root,
-                            2 => Expr::unary(Sqr, root),
-                            _ => Expr::pown(root, n),
+                        let root = match d {
+                            1 => x,
+                            2 => Expr::unary(Sqrt, x),
+                            _ => Expr::rootn(x, d),
+                        };
+                        *e = match q.numer().to_i32() {
+                            Some(-1) => Expr::unary(Recip, root),
+                            Some(1) => root,
+                            Some(2) => Expr::unary(Sqr, root),
+                            Some(n) => Expr::pown(root, n),
+                            _ => Expr::binary(
+                                Pow,
+                                root,
+                                Expr::constant(Rational::from(q.numer()).into()),
+                            ),
+                        };
+                    } else if *op == PowRational {
+                        if q.denom().is_even() {
+                            // x^^q = x^q.
+                            *op = Pow;
+                        } else if q.numer().is_even() {
+                            // x^^q = |x|^q.
+                            *e = Expr::binary(
+                                Pow,
+                                Expr::unary(Abs, take(x)),
+                                Expr::constant(take(a)),
+                            );
                         }
                     }
+                } else if *op == PowRational && a.rational_pi().is_some_and(|q| *q != 0) {
+                    // x^^a = x^a since a is irrational.
+                    *op = Pow;
                 }
             }
             nary!(op @ (AndN | MaxN | MinN | OrN | Plus), xs) => {
@@ -2148,17 +2223,23 @@ impl VisitMut for PostTransform {
     }
 }
 
-/// Combines [`BinaryOp::Mul`] and [`BinaryOp::Add`] into [`TernaryOp::MulAdd`].
+/// Combines [`BinaryOp::Mul`] and [`BinaryOp::Add`] or [`BinaryOp::Sub`] into [`TernaryOp::MulAdd`].
 pub struct FuseMulAdd;
 
 impl VisitMut for FuseMulAdd {
     fn visit_expr_mut(&mut self, e: &mut Expr) {
-        use {BinaryOp::*, TernaryOp::*};
+        use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
         match e {
             binary!(Add, binary!(Mul, x, y), z) | binary!(Add, z, binary!(Mul, x, y)) => {
                 *e = Expr::ternary(MulAdd, take(x), take(y), take(z))
+            }
+            binary!(Sub, z, binary!(Mul, x, y)) => {
+                *e = Expr::ternary(MulAdd, Expr::unary(Neg, take(x)), take(y), take(z))
+            }
+            binary!(Sub, binary!(Mul, x, y), z) => {
+                *e = Expr::ternary(MulAdd, take(x), take(y), Expr::unary(Neg, take(z)))
             }
             _ => (),
         }
@@ -2517,6 +2598,7 @@ impl<'a> CollectStatic<'a> {
                         Tan => ScalarUnaryOp::Tan,
                         Tanh => ScalarUnaryOp::Tanh,
                         UndefAt0 => ScalarUnaryOp::UndefAt0,
+                        UndefLt0 => ScalarUnaryOp::UndefLt0,
                         Zeta => ScalarUnaryOp::Zeta,
                         Arg | Boole | Conj | Im | Re | Not | Sign => return None,
                     })
@@ -2698,6 +2780,8 @@ pub fn expand_complex_functions(e: &mut Expr) {
     UpdateMetadata.visit_expr_mut(e);
     FoldExponents.visit_expr_mut(e);
     RewriteReciprocalPowers.visit_expr_mut(e);
+    UpdateMetadata.visit_expr_mut(e);
+    RewriteAbsOfReciprocals.visit_expr_mut(e);
     let mut v = ExpandComplexFunctions::default();
     RewriteFractions { expander: &mut v }.visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
@@ -2933,7 +3017,8 @@ mod tests {
 
         test_same("1 / sqrt(x + i y)", "(x + i y)^(-1/2)");
         test_same("1 / (x + i y)^(3/2)", "(x + i y)^(-3/2)");
-        test_same("1 / (x + i y)^3", "(x + i y)^(-3)");
+        test_different("1 / (x + i y)^3", "(x + i y)^(-3)");
+        test_same("1 / (x + i y)^5", "(x + i y)^(-5)");
         test_different("1 / (x + i y)^2", "(x + i y)^(-2)");
         test_different("1 / (x + i y)^(-1/2)", "(x + i y)^(1/2)");
         test_different("1 / sqrt(u)", "u^(-1/2)");
@@ -3377,5 +3462,113 @@ mod tests {
 
         test("x y + z", "(MulAdd x y z)");
         test("z + x y", "(MulAdd x y z)");
+    }
+
+    #[test]
+    fn fuse_mul_sub() {
+        let ctx = Context::new().def("z", Def::var("z", VarProps::default()));
+
+        let test = |input, expected| {
+            let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            UpdateMetadata.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            SubDivTransform.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            PostTransform.visit_expr_mut(&mut e);
+            FuseMulAdd.visit_expr_mut(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        };
+
+        test("z - x y", "(MulAdd (Neg x) y z)");
+        test("x y - z", "(MulAdd x y (Neg z))");
+        test("z - x sin(x y)", "(MulAdd (Neg x) (Sin (Mul x y)) z)");
+        test("z - sin(z) x y", "(MulAdd (Neg (Mul x y)) (Sin z) z)");
+    }
+
+    #[test]
+    fn rewrite_abs_of_reciprocals() {
+        let expand = |input| {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            super::expand_complex_functions(&mut e);
+            simplify(&mut e);
+            e
+        };
+        let test =
+            |input, expected| assert_eq!(format!("{}", expand(input).dump_short()), expected);
+        let test_same = |input, expected| assert_eq!(expand(input), expand(expected));
+        let test_value = |input, expected: &[f64]| {
+            let x = expand(input).eval().unwrap();
+            let x = x.interval();
+            assert_eq!(x.len(), expected.len(), "{input}");
+            for (x, &y) in x.iter().zip(expected) {
+                assert!(x.x.contains(y) && x.x.wid() < 1e-15, "{input}: {:?}", x.x);
+            }
+        };
+
+        test_same("|(x + i y)^-1|", "|x + i y|^-1");
+        test(
+            "|x / (x + i y)|",
+            "(Intersect (Pow (Plus (Pow (Times x (ReRecip x y)) 2) (Pow (Times -1 x (ReRecip y x)) 2)) 0.5) (Times (Pow (Pow (Plus (Pow x 2) (Pow y 2)) 0.5) -1) (Abs x)))",
+        );
+        test("|x / y|", "(Abs (Times x (Pow y -1)))");
+
+        test_value("|(3 + 4 i)^-1|", &[0.2]);
+        test_value("|2 i / (3 + 4 i)|", &[0.4]);
+        test_value("|(0 + 0 i)^-1|", &[]);
+        test_value("|1 / (0 + 0 i)|", &[]);
+    }
+
+    #[test]
+    fn simplify_pow() {
+        fn test(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
+
+        // x^(1/3) is undefined for x < 0.
+        test("0 x^(1/3)", "(Times 0 (Pow x @))");
+        test("x^(1/3) - x^(1/3)", "(Times 0 (Pow x @))");
+        // x^0 is undefined at x = 0.
+        test("0 x^0", "(Times 0 (Pow x 0))");
+        test("x x^0", "(Times x (Pow x 0))");
+        test("x^0 x^2", "(Times (Pow x 2) (Pow x 0))");
+        test("0 x^^0", "(Times 0 (PowRational x 0))");
+        test("0 x^^(-1/3)", "(Times 0 (PowRational x @))");
+        test("0 x^^(1/3)", "0");
+        test("0 x^3", "0");
+    }
+
+    #[test]
+    fn post_transform_pow() {
+        fn test(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            PostTransform.visit_expr_mut(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
+
+        test("x^(1/3)", "(Rootn (UndefLt0 x) 3)");
+        test("x^(-2/3)", "(Pown (Rootn (UndefLt0 x) 3) -2)");
+        test("x^(3/2)", "(Pown (Sqrt x) 3)");
+        test("x^1.5", "(Pown (Sqrt x) 3)");
+        test("x^0.25", "(Rootn x 4)");
+        test("x^5000000001", "(Pow x 5000000001)");
+        test(
+            "x^(5000000002/3)",
+            "(Pow (Rootn (UndefLt0 x) 3) 5000000002)",
+        );
+        test("x^^(5000000002/3)", "(Pow (Rootn x 3) 5000000002)");
+        test("x^^pi", "(Pow x @)");
+        test("x^^(-pi/2)", "(Pow x @)");
+        test("x^^sqrt(2)", "(PowRational x @)");
+        // 1/10^10, 1/5^14 and 2/5^14, whose denominators exceed `u32::MAX`.
+        test("x^^0.0000000001", "(Pow x @)");
+        test("x^^0.00000000016384", "(PowRational x @)");
+        test("x^^0.00000000032768", "(Pow (Abs x) @)");
     }
 }

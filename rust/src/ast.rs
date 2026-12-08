@@ -74,6 +74,7 @@ pub enum UnaryOp {
     Tan,
     Tanh,
     UndefAt0,
+    UndefLt0,
     Zeta,
 }
 
@@ -489,6 +490,7 @@ impl Expr {
             unary!(Tan, x) => Some(x.eval()?.tan()),
             unary!(Tanh, x) => Some(x.eval()?.tanh()),
             unary!(UndefAt0, x) => Some(x.eval()?.undef_at_0()),
+            unary!(UndefLt0, x) => Some(x.eval()?.undef_lt_0()),
             unary!(Zeta, x) => Some(x.eval()?.zeta()),
             unary!(
                 Arg | Boole | Conj | Im | Neg | Not | Re | Recip | Sign | Sqr | Sqrt,
@@ -633,15 +635,17 @@ impl Expr {
                 y
             ) => x.totally_defined && y.totally_defined,
             binary!(Pow, x, constant!(y)) => {
-                x.totally_defined
-                    && matches!(y.rational(), Some(q) if *q >= 0 && q.denom().is_odd())
+                x.totally_defined && matches!(y.rational(), Some(q) if *q > 0 && q.is_integer())
+            }
+            binary!(PowRational, x, constant!(y)) => {
+                x.totally_defined && matches!(y.rational(), Some(q) if *q > 0 && q.denom().is_odd())
             }
             ternary!(IfThenElse, _, t, f) => t.totally_defined && f.totally_defined,
             ternary!(MulAdd, x, y, z) => {
                 x.totally_defined && y.totally_defined && z.totally_defined
             }
             nary!(MaxN | MinN | Plus | Times, xs) => xs.iter().all(|x| x.totally_defined),
-            pown!(x, n) => x.totally_defined && *n >= 0,
+            pown!(x, n) => x.totally_defined && *n > 0,
             rootn!(x, n) => x.totally_defined && n % 2 == 1,
             uninit!() => panic!(),
             _ => false,
@@ -788,6 +792,7 @@ impl Expr {
                     | Tan
                     | Tanh
                     | UndefAt0
+                    | UndefLt0
                     | Zeta,
                 x
             ) if real(x) => Real,

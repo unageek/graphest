@@ -1,5 +1,5 @@
 use crate::{
-    interval_set::{Site, TupperInterval, TupperIntervalSet},
+    interval_set::{BranchMap, Site, TupperInterval, TupperIntervalSet},
     interval_set_ops, Ternary,
 };
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
@@ -51,15 +51,19 @@ macro_rules! impl_arb_op {
             for x in self {
                 let $x = x.x;
                 let def = $def;
-                if def.possibly_true() {
+                let y = if def.possibly_true() {
                     let dec = if def.certainly_true() {
                         // Assuming the restriction of f to x is continuous.
                         Decoration::Dac.min(x.d)
                     } else {
                         Decoration::Trv
                     };
-                    rs.insert(TupperInterval::new(DecInterval::set_dec($result, dec), x.g));
-                }
+                    DecInterval::set_dec($result, dec)
+                } else {
+                    // Lowers the decoration to Trv, since f is undefined on x.
+                    DecInterval::EMPTY
+                };
+                rs.insert(TupperInterval::new(y, x.g));
             }
             rs.normalize(false);
             rs
@@ -75,15 +79,18 @@ macro_rules! impl_arb_op {
                         let $x = x.x;
                         let $y = y.x;
                         let def = $def;
-                        if def.possibly_true() {
+                        let z = if def.possibly_true() {
                             let dec = if def.certainly_true() {
                                 // Assuming the restriction of f to x × y is continuous.
                                 Decoration::Dac.min(x.d).min(y.d)
                             } else {
                                 Decoration::Trv
                             };
-                            rs.insert(TupperInterval::new(DecInterval::set_dec($result, dec), g));
-                        }
+                            DecInterval::set_dec($result, dec)
+                        } else {
+                            DecInterval::EMPTY
+                        };
+                        rs.insert(TupperInterval::new(z, g));
                     }
                 }
             }
@@ -98,8 +105,15 @@ fn i(x: f64) -> Interval {
 }
 
 // Arb's sin/cos return relatively wide intervals around extrema.
-// In that case, we should use the MPFR's functions instead.
-const USE_MPFR_SIN_COS_ABOVE: f64 = 0.999999;
+// In that case, we evaluate them at the endpoints instead.
+const USE_ENDPOINTS_FOR_SIN_COS_ABOVE: f64 = 0.999999;
+
+// Arb overestimates the range of a function on a wide ball, sometimes to [-∞, +∞].
+// A monotone function is evaluated on the ball only if its width relative to the scale
+// on which the function varies is at most this, and at the endpoints, which costs
+// twice as much, otherwise. The range is then overestimated by a factor of at most 1.5,
+// or 2.2 for atanh on intervals containing 0.
+const MAX_REL_WID_FOR_BALL: f64 = 0.5;
 
 const M_ONE_TO_ONE: Interval = const_interval!(-1.0, 1.0);
 const N_INF_TO_ZERO: Interval = const_interval!(f64::NEG_INFINITY, 0.0);
@@ -115,7 +129,8 @@ impl TupperIntervalSet {
     impl_arb_op!(
         acos(x),
         if x.interior(M_ONE_TO_ONE) {
-            arb_acos(x)
+            // acos(x) = atan2(√(1 - x²), x).
+            arb_acos(x).intersection(atan2_quadrant_range(ZERO_TO_INF, x))
         } else {
             x.acos()
         },
@@ -124,10 +139,21 @@ impl TupperIntervalSet {
 
     impl_arb_op!(
         acosh(x),
-        if x.inf() > 1.0 && x.sup() < f64::INFINITY {
-            arb_acosh(x)
-        } else {
-            x.acosh()
+        {
+            let x = x.intersection(ONE_TO_INF);
+            let a = x.inf();
+            let b = x.sup();
+            if x.wid() <= MAX_REL_WID_FOR_BALL * (a - 1.0) {
+                arb_acosh_accurate(x)
+            } else {
+                // acosh is increasing.
+                let sup = if b == f64::INFINITY {
+                    b
+                } else {
+                    arb_acosh_accurate(i(b)).sup()
+                };
+                interval!(arb_acosh_accurate(i(a)).inf(), sup).unwrap()
+            }
         },
         ge!(x, 1.0)
     );
@@ -221,26 +247,42 @@ impl TupperIntervalSet {
     impl_arb_op!(
         asin(x),
         if x.interior(M_ONE_TO_ONE) {
-            arb_asin(x)
+            // asin(x) has the same sign as x.
+            arb_asin(x).intersection(sign_range(x))
         } else {
             x.asin()
         },
         ge!(x, -1.0) & le!(x, 1.0)
     );
 
-    impl_arb_op!(
-        asinh(x),
-        if x.is_common_interval() {
+    impl_arb_op!(asinh(x), {
+        let a = x.inf();
+        let b = x.sup();
+        let y = if x.is_common_interval() && x.wid() <= MAX_REL_WID_FOR_BALL * x.mag().max(1.0) {
             arb_asinh(x)
         } else {
-            x.asinh()
-        }
-    );
+            // asinh is increasing.
+            let inf = if a == f64::NEG_INFINITY {
+                a
+            } else {
+                arb_asinh(i(a)).inf()
+            };
+            let sup = if b == f64::INFINITY {
+                b
+            } else {
+                arb_asinh(i(b)).sup()
+            };
+            interval!(inf, sup).unwrap()
+        };
+        // asinh(x) lies between 0 and x, since asinh(0) = 0 and 0 < asinh'(x) ≤ 1.
+        y.intersection(x.convex_hull(ZERO))
+    });
 
     impl_arb_op!(
         atan(x),
         if x.is_common_interval() {
-            arb_atan(x)
+            // atan(x) has the same sign as x.
+            arb_atan(x).intersection(sign_range(x))
         } else {
             x.atan()
         }
@@ -261,7 +303,7 @@ impl TupperIntervalSet {
                     if let Some(g) = x.g.union(y.g) {
                         let (y, x) = (x, y);
                         let dec = Decoration::Com.min(x.d).min(y.d);
-                        let z = arb_atan2(y.x, x.x);
+                        let z = arb_atan2(y.x, x.x).intersection(atan2_quadrant_range(y.x, x.x));
                         rs.insert(TupperInterval::new(DecInterval::set_dec(z, dec), g));
                     }
                 }
@@ -276,7 +318,26 @@ impl TupperIntervalSet {
     impl_arb_op!(
         atanh(x),
         if x.interior(M_ONE_TO_ONE) {
-            arb_atanh(x)
+            let a = x.inf();
+            let b = x.sup();
+            let y = if x.wid() <= MAX_REL_WID_FOR_BALL * (1.0 - x.mag()) {
+                arb_atanh_accurate(x)
+            } else {
+                // atanh is increasing.
+                interval!(
+                    arb_atanh_accurate(i(a)).inf(),
+                    arb_atanh_accurate(i(b)).sup()
+                )
+                .unwrap()
+            };
+            // atanh(x) has the same sign as x.
+            if a >= 0.0 {
+                y.intersection(ZERO_TO_INF)
+            } else if b <= 0.0 {
+                y.intersection(N_INF_TO_ZERO)
+            } else {
+                y
+            }
         } else {
             x.atanh()
         },
@@ -678,21 +739,27 @@ impl TupperIntervalSet {
 
     impl_arb_op!(cos(x), {
         let y = arb_cos(x);
-        if y.abs().inf() > USE_MPFR_SIN_COS_ABOVE {
-            x.cos()
+        if y.abs().inf() > USE_ENDPOINTS_FOR_SIN_COS_ABOVE && !x.is_singleton() {
+            cos_from_endpoints(x)
         } else {
             y
         }
     });
 
-    impl_arb_op!(
-        cosh(x),
-        if x.is_common_interval() {
+    impl_arb_op!(cosh(x), {
+        let a = x.inf();
+        let b = x.sup();
+        // cosh is decreasing on (-∞, 0] and increasing on [0, ∞), and cosh(0) = 1.
+        if a <= 0.0 && b >= 0.0 {
+            interval!(1.0, cosh_ru(b.max(-a))).unwrap()
+        } else if a > -SINH_OVERFLOW_X && b < SINH_OVERFLOW_X && exp_ball_is_tight(a, b) {
             arb_cosh(x)
+        } else if a > 0.0 {
+            interval!(cosh_rd(a), cosh_ru(b)).unwrap()
         } else {
-            x.cosh()
+            interval!(cosh_rd(b), cosh_ru(a)).unwrap()
         }
-    );
+    });
 
     pub fn digamma(&self, site: Option<Site>) -> Self {
         self.digamma_impl(arb_digamma_point, site)
@@ -874,14 +941,17 @@ impl TupperIntervalSet {
         }
     });
 
-    impl_arb_op!(
-        exp(x),
-        if x.is_common_interval() {
+    impl_arb_op!(exp(x), {
+        let a = x.inf();
+        let b = x.sup();
+        // exp is increasing, and exp(0) = 1.
+        let y = if a > EXP_UNDERFLOW_X && b < EXP_OVERFLOW_X && exp_ball_is_tight(a, b) {
             arb_exp(x)
         } else {
-            x.exp()
-        }
-    );
+            interval!(exp_rd(a), exp_ru(b)).unwrap()
+        };
+        clamp_increasing(a, b, y, 0.0, 1.0)
+    });
 
     impl_arb_op!(fresnel_c(x), fresnel(x, arb_fresnel_c, 1));
 
@@ -1111,10 +1181,22 @@ impl TupperIntervalSet {
 
     impl_arb_op!(
         ln(x),
-        if x.inf() > 0.0 && x.sup() < f64::INFINITY {
-            arb_ln(x)
-        } else {
-            x.ln()
+        {
+            let a = x.inf();
+            let b = x.sup();
+            if a > 0.0 && b < f64::INFINITY {
+                // The ball is cheaper, but measured on plots, it is noticeably looser
+                // unless x is narrow relative to its magnitude.
+                let y = if b - a <= a / 16.0 {
+                    arb_ln(x)
+                } else {
+                    interval!(arb_ln_rd(i(a)), arb_ln_ru(i(b))).unwrap()
+                };
+                // ln is increasing, and ln(1) = 0.
+                clamp_increasing(a, b, y, 1.0, 0.0)
+            } else {
+                x.ln()
+            }
         },
         gt!(x, 0.0)
     );
@@ -1186,13 +1268,52 @@ impl TupperIntervalSet {
             for y in rhs {
                 if let Some(g) = x.g.union(y.g) {
                     let dec = Decoration::Com.min(x.d).min(y.d);
-                    let z = arb_pow(x.x, y.x);
+                    let z = Self::pow_positive(x.x, y.x);
                     rs.insert(TupperInterval::new(DecInterval::set_dec(z, dec), g));
                 }
             }
         }
         rs.normalize(false);
         rs
+    }
+
+    /// Returns an enclosure of x^y.
+    ///
+    /// Precondition: x ⊆ (0, +∞) and y is bounded.
+    fn pow_positive(x: Interval, y: Interval) -> Interval {
+        let a = x.inf();
+        let b = x.sup();
+        let c = y.inf();
+        let d = y.sup();
+        if b - a <= a / 64.0 && d - c <= 1.0 / 64.0 {
+            // For such narrow boxes, Arb is nearly as tight as evaluating at the corners.
+            return arb_pow(x, y);
+        }
+        // For wider boxes, Arb can be much wider, e.g., [-9.8e-4, 1.4e6] for [1e-12, 1]^[2, 3],
+        // whose range is [1e-36, 1]. Instead, evaluate x^y = exp(y ln(x)) at the corners
+        // where y ln(x), a bilinear function of (ln(x), y), takes its extrema.
+        let rd = |x: f64, y: f64| arb_pow_rd(i(x), i(y));
+        let ru = |x: f64, y: f64| arb_pow_ru(i(x), i(y));
+        if d <= 0.0 {
+            if b <= 1.0 {
+                interval!(rd(b, d), ru(a, c))
+            } else if a >= 1.0 {
+                interval!(rd(b, c), ru(a, d))
+            } else {
+                interval!(rd(b, c), ru(a, c))
+            }
+        } else if c >= 0.0 {
+            if b <= 1.0 {
+                interval!(rd(a, d), ru(b, c))
+            } else if a >= 1.0 {
+                interval!(rd(a, c), ru(b, d))
+            } else {
+                interval!(rd(a, d), ru(b, d))
+            }
+        } else {
+            interval!(rd(a, d).min(rd(b, c)), ru(a, c).max(ru(b, d)))
+        }
+        .unwrap()
     }
 
     impl_arb_op!(shi(x), {
@@ -1235,8 +1356,8 @@ impl TupperIntervalSet {
 
     impl_arb_op!(sin(x), {
         let y = arb_sin(x);
-        if y.abs().inf() > USE_MPFR_SIN_COS_ABOVE {
-            x.sin()
+        if y.abs().inf() > USE_ENDPOINTS_FOR_SIN_COS_ABOVE && !x.is_singleton() {
+            sin_from_endpoints(x)
         } else {
             y
         }
@@ -1260,14 +1381,17 @@ impl TupperIntervalSet {
         )
     }
 
-    impl_arb_op!(
-        sinh(x),
-        if x.is_common_interval() {
+    impl_arb_op!(sinh(x), {
+        let a = x.inf();
+        let b = x.sup();
+        // sinh is increasing, and sinh(0) = 0.
+        let y = if a > -SINH_OVERFLOW_X && b < SINH_OVERFLOW_X && exp_ball_is_tight(a, b) {
             arb_sinh(x)
         } else {
-            x.sinh()
-        }
-    );
+            interval!(sinh_rd(a), sinh_ru(b)).unwrap()
+        };
+        clamp_increasing(a, b, y, 0.0, 0.0)
+    });
 
     pub fn tan(&self, site: Option<Site>) -> Self {
         if self.iter().all(|x| {
@@ -1284,6 +1408,8 @@ impl TupperIntervalSet {
             for x in self {
                 let dec = Decoration::Dac.min(x.d);
                 let y = arb_tan(x.x);
+                // Arb's enclosure can be unbounded if an endpoint of `x.x` is close to a pole.
+                let y = if y.is_common_interval() { y } else { x.x.tan() };
                 rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), x.g));
             }
             rs.normalize(false);
@@ -1296,7 +1422,16 @@ impl TupperIntervalSet {
     impl_arb_op!(
         tanh(x),
         if x.is_common_interval() {
-            arb_tanh(x)
+            let a = x.inf();
+            let b = x.sup();
+            // Measured: the ball is about (1 + rad(x)) times as wide as the range.
+            let y = if b - a <= 1.0 / 16.0 {
+                arb_tanh(x)
+            } else {
+                interval!(arb_tanh_rd(i(a)), arb_tanh_ru(i(b))).unwrap()
+            };
+            // tanh is increasing, and tanh(0) = 0.
+            clamp_increasing(a, b, y, 0.0, 0.0)
         } else {
             x.tanh()
         }
@@ -1310,11 +1445,7 @@ impl TupperIntervalSet {
             } else {
                 Decoration::Trv
             };
-            for y in zeta_pieces(x.x) {
-                if !y.is_empty() {
-                    rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), x.g));
-                }
-            }
+            rs.insert_pieces(zeta_pieces(x.x), dec, x.g);
         }
         rs.normalize(false);
         rs
@@ -1352,16 +1483,25 @@ impl TupperIntervalSet {
                     } else {
                         Decoration::Trv
                     };
-                    for y in f(re_x.x, im_x.x) {
-                        if !y.is_empty() {
-                            rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), g));
-                        }
-                    }
+                    rs.insert_pieces(f(re_x.x, im_x.x), dec, g);
                 }
             }
         }
         rs.normalize(false);
         rs
+    }
+
+    /// Inserts the nonempty intervals in `ys` with the decoration `d`, or an empty interval
+    /// if all of them are empty, i.e., the function is undefined, to lower the decoration to Trv.
+    fn insert_pieces(&mut self, ys: [Interval; 2], d: Decoration, g: BranchMap) {
+        if ys.iter().all(|y| y.is_empty()) {
+            self.insert(TupperInterval::new(DecInterval::EMPTY, g));
+        }
+        for y in ys {
+            if !y.is_empty() {
+                self.insert(TupperInterval::new(DecInterval::set_dec(y, d), g));
+            }
+        }
     }
 }
 
@@ -1451,6 +1591,19 @@ arb_fn!(
     arb_acosh(x, x, f64::MANTISSA_DIGITS.into()),
     ZERO_TO_INF
 );
+
+/// Returns an enclosure of acosh(x), where x ⊆ [1, +∞) is bounded.
+fn arb_acosh_accurate(x: Interval) -> Interval {
+    if x.sup() <= 1.0 + 1.0 / 256.0 {
+        // Arb computes log(x + √(x² - 1)), where x² - 1 cancels near x = 1. Instead, use
+        // acosh(x) = asinh(√((x - 1)(x + 1))), where x - 1 is exact (Sterbenz).
+        let one = const_interval!(1.0, 1.0);
+        arb_asinh(((x - one) * (x + one)).sqrt()).intersection(ZERO_TO_INF)
+    } else {
+        arb_acosh(x)
+    }
+}
+
 arb_fn!(
     arb_airy_ai(x),
     arb_hypgeom_airy(x, null(), null(), null(), x, f64::MANTISSA_DIGITS.into()),
@@ -1557,11 +1710,64 @@ arb_fn!(
     arb_atan2(y, y, x, f64::MANTISSA_DIGITS.into()),
     const_interval!(-3.1415926535897936, 3.1415926535897936) // [-π, π]
 );
+
+// Since `Arb::from_interval` rounds up the radius to 30 bits, the ball can contain numbers
+// of the opposite sign if |x.inf()| ≪ |x.sup()| or vice versa; e.g., the ball of [1, 10^15]
+// contains -3 × 10^5. The following functions are used to recover the sign of the result.
+
+/// Returns `[0, +∞]` if `x ≥ 0`, `[-∞, 0]` if `x ≤ 0`, or `[-∞, +∞]` otherwise.
+fn sign_range(x: Interval) -> Interval {
+    if x.inf() >= 0.0 {
+        ZERO_TO_INF
+    } else if x.sup() <= 0.0 {
+        N_INF_TO_ZERO
+    } else {
+        Interval::ENTIRE
+    }
+}
+
+/// Returns an enclosure of {atan2(y', x') | (y', x') ∈ `y` × `x` \ {(0, 0)}}
+/// that only depends on the closed quadrants that `y` × `x` meets.
+fn atan2_quadrant_range(y: Interval, x: Interval) -> Interval {
+    let pi = Interval::PI;
+    let pi_2 = Interval::FRAC_PI_2;
+    if x.inf() >= 0.0 {
+        (-pi_2).convex_hull(pi_2).intersection(sign_range(y))
+    } else if y.inf() >= 0.0 {
+        // This includes atan2(0, x') = π for x' < 0.
+        if x.sup() <= 0.0 {
+            pi_2.convex_hull(pi)
+        } else {
+            ZERO.convex_hull(pi)
+        }
+    } else if y.sup() < 0.0 {
+        if x.sup() <= 0.0 {
+            -pi_2.convex_hull(pi)
+        } else {
+            -ZERO.convex_hull(pi)
+        }
+    } else {
+        Interval::ENTIRE
+    }
+}
+
 arb_fn!(
     arb_atanh(x),
     arb_atanh(x, x, f64::MANTISSA_DIGITS.into()),
     Interval::ENTIRE
 );
+
+/// Returns an enclosure of atanh(x), where x ⊆ (-1, 1).
+fn arb_atanh_accurate(x: Interval) -> Interval {
+    // Arb computes log1p(-2x / (x - 1)) / 2, which cancels near x = -1 and overestimates
+    // the range for x < 0. Since atanh is odd, evaluate it on balls centered at x ≥ 0 instead.
+    if x.mid() < 0.0 {
+        -arb_atanh(-x)
+    } else {
+        arb_atanh(x)
+    }
+}
+
 arb_fn!(
     arb_bessel_i(n, x),
     arb_hypgeom_bessel_i(n, n, x, f64::MANTISSA_DIGITS.into()),
@@ -1844,11 +2050,60 @@ arb_fn!(
     arb_cos(x, x, f64::MANTISSA_DIGITS.into()),
     M_ONE_TO_ONE
 );
+// With 64 bits, the enclosure at a point is as tight as the correctly rounded one in most cases.
+arb_fn!(arb_cos_64(x), arb_cos(x, x, 64), M_ONE_TO_ONE);
+
+/// Returns an enclosure of cos(`x`) computed from enclosures at the endpoints,
+/// in the same way as [`Interval::cos`].
+fn cos_from_endpoints(x: Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    let q_nowrap = (x / Interval::PI).floor();
+    let qa = q_nowrap.inf();
+    let qb = q_nowrap.sup();
+    let n = if a == b { 0.0 } else { qb - qa };
+    let q = qa.rem_euclid(2.0);
+
+    // cos is decreasing on [2kπ, (2k + 1)π] and increasing on [(2k + 1)π, (2k + 2)π].
+    if n == 0.0 && q == 0.0 {
+        interval!(arb_cos_64(i(b)).inf(), arb_cos_64(i(a)).sup()).unwrap()
+    } else if n == 0.0 && q == 1.0 {
+        interval!(arb_cos_64(i(a)).inf(), arb_cos_64(i(b)).sup()).unwrap()
+    } else if n == 1.0 && q == 0.0 {
+        interval!(-1.0, arb_cos_64(i(a)).sup().max(arb_cos_64(i(b)).sup())).unwrap()
+    } else if n == 1.0 && q == 1.0 {
+        interval!(arb_cos_64(i(a)).inf().min(arb_cos_64(i(b)).inf()), 1.0).unwrap()
+    } else {
+        M_ONE_TO_ONE
+    }
+}
+
 arb_fn!(
     arb_cosh(x),
     arb_cosh(x, x, f64::MANTISSA_DIGITS.into()),
-    ONE_TO_INF
+    ONE_TO_INF,
+    arb_cosh_rd,
+    arb_cosh_ru
 );
+
+/// Returns a lower bound of cosh(`x`), where `x` is not NaN.
+fn cosh_rd(x: f64) -> f64 {
+    if x.abs() >= SINH_OVERFLOW_X {
+        f64::MAX
+    } else {
+        arb_cosh_rd(i(x))
+    }
+}
+
+/// Returns an upper bound of cosh(`x`), where `x` is not NaN.
+fn cosh_ru(x: f64) -> f64 {
+    if x.abs() >= SINH_OVERFLOW_X {
+        f64::INFINITY
+    } else {
+        arb_cosh_ru(i(x))
+    }
+}
+
 /// Returns an enclosure of ψ(`x`).
 ///
 /// `x` must be finite and must not be a pole.
@@ -1968,8 +2223,62 @@ arb_fn!(
 arb_fn!(
     arb_exp(x),
     arb_exp(x, x, f64::MANTISSA_DIGITS.into()),
-    ZERO_TO_INF
+    ZERO_TO_INF,
+    arb_exp_rd,
+    arb_exp_ru
 );
+
+/// exp(x) > f64::MAX for x ≥ `EXP_OVERFLOW_X` (exp(710) ≈ 2.2e308), and
+/// 0 < exp(x) < 2^-1074 for x ≤ `EXP_UNDERFLOW_X` (exp(-745) ≈ 2.8e-324).
+/// These also keep Arb's arguments within |x| ≤ 2^128, beyond which it gives up.
+const EXP_OVERFLOW_X: f64 = 710.0;
+const EXP_UNDERFLOW_X: f64 = -745.0;
+
+/// |sinh(x)| > f64::MAX and cosh(x) > f64::MAX for |x| ≥ `SINH_OVERFLOW_X` (sinh(711) ≈ 3.0e308).
+const SINH_OVERFLOW_X: f64 = 711.0;
+
+/// Returns a lower bound of exp(`x`), where `x` is not NaN.
+fn exp_rd(x: f64) -> f64 {
+    if x <= EXP_UNDERFLOW_X {
+        0.0
+    } else if x >= EXP_OVERFLOW_X {
+        f64::MAX
+    } else {
+        arb_exp_rd(i(x))
+    }
+}
+
+/// Returns an upper bound of exp(`x`), where `x` is not NaN.
+fn exp_ru(x: f64) -> f64 {
+    if x <= EXP_UNDERFLOW_X {
+        f64::from_bits(1)
+    } else if x >= EXP_OVERFLOW_X {
+        f64::INFINITY
+    } else {
+        arb_exp_ru(i(x))
+    }
+}
+
+/// Returns `true` if evaluating exp, sinh or cosh over the ball enclosing [`a`, `b`]
+/// is about as tight as at the endpoints and cheaper.
+/// Over wider inputs, the ball can lose the lower bound entirely: e.g., it gives [0, +∞]
+/// for exp([0, 709.78]).
+fn exp_ball_is_tight(a: f64, b: f64) -> bool {
+    b - a <= 1.0
+}
+
+/// Returns `y`, an enclosure of f([`a`, `b`]), tightened by the bound f(`c`) = `v`,
+/// where f is increasing.
+fn clamp_increasing(a: f64, b: f64, y: Interval, c: f64, v: f64) -> Interval {
+    if a >= c {
+        interval!(y.inf().max(v), y.sup().max(v)).unwrap()
+    } else if b <= c {
+        interval!(y.inf().min(v), y.sup().min(v)).unwrap()
+    } else {
+        y
+    }
+}
+
 arb_fn!(
     arb_fresnel_c(x),
     arb_hypgeom_fresnel(null(), x, x, 1, f64::MANTISSA_DIGITS.into()),
@@ -2097,12 +2406,16 @@ arb_fn!(
 arb_fn!(
     arb_ln(x),
     arb_log(x, x, f64::MANTISSA_DIGITS.into()),
-    Interval::ENTIRE
+    Interval::ENTIRE,
+    arb_ln_rd,
+    arb_ln_ru
 );
 arb_fn!(
     arb_pow(x, y),
     arb_pow(x, x, y, f64::MANTISSA_DIGITS.into()),
-    Interval::ENTIRE
+    ZERO_TO_INF,
+    arb_pow_rd,
+    arb_pow_ru
 );
 arb_fn!(
     arb_shi(x),
@@ -2119,6 +2432,34 @@ arb_fn!(
     arb_sin(x, x, f64::MANTISSA_DIGITS.into()),
     M_ONE_TO_ONE
 );
+// See `arb_cos_64`.
+arb_fn!(arb_sin_64(x), arb_sin(x, x, 64), M_ONE_TO_ONE);
+
+/// Returns an enclosure of sin(`x`) computed from enclosures at the endpoints,
+/// in the same way as [`Interval::sin`].
+fn sin_from_endpoints(x: Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    let q_nowrap = (x / Interval::FRAC_PI_2).floor();
+    let qa = q_nowrap.inf();
+    let qb = q_nowrap.sup();
+    let n = if a == b { 0.0 } else { qb - qa };
+    let q = qa.rem_euclid(4.0);
+
+    // sin is increasing on [(2k - 1/2)π, (2k + 1/2)π] and decreasing on [(2k + 1/2)π, (2k + 3/2)π].
+    if q == 0.0 && n < 1.0 || q == 3.0 && n < 2.0 {
+        interval!(arb_sin_64(i(a)).inf(), arb_sin_64(i(b)).sup()).unwrap()
+    } else if q == 1.0 && n < 2.0 || q == 2.0 && n < 1.0 {
+        interval!(arb_sin_64(i(b)).inf(), arb_sin_64(i(a)).sup()).unwrap()
+    } else if q == 0.0 && n < 3.0 || q == 3.0 && n < 4.0 {
+        interval!(arb_sin_64(i(a)).inf().min(arb_sin_64(i(b)).inf()), 1.0).unwrap()
+    } else if q == 1.0 && n < 4.0 || q == 2.0 && n < 3.0 {
+        interval!(-1.0, arb_sin_64(i(a)).sup().max(arb_sin_64(i(b)).sup())).unwrap()
+    } else {
+        M_ONE_TO_ONE
+    }
+}
+
 arb_fn!(
     arb_sinc(x),
     arb_sinc(x, x, f64::MANTISSA_DIGITS.into()),
@@ -2152,8 +2493,33 @@ fn arb_sin_cos(x: Interval) -> (Interval, Interval) {
 arb_fn!(
     arb_sinh(x),
     arb_sinh(x, x, f64::MANTISSA_DIGITS.into()),
-    Interval::ENTIRE
+    Interval::ENTIRE,
+    arb_sinh_rd,
+    arb_sinh_ru
 );
+
+/// Returns a lower bound of sinh(`x`), where `x` is not NaN.
+fn sinh_rd(x: f64) -> f64 {
+    if x <= -SINH_OVERFLOW_X {
+        f64::NEG_INFINITY
+    } else if x >= SINH_OVERFLOW_X {
+        f64::MAX
+    } else {
+        arb_sinh_rd(i(x))
+    }
+}
+
+/// Returns an upper bound of sinh(`x`), where `x` is not NaN.
+fn sinh_ru(x: f64) -> f64 {
+    if x <= -SINH_OVERFLOW_X {
+        f64::MIN
+    } else if x >= SINH_OVERFLOW_X {
+        f64::INFINITY
+    } else {
+        arb_sinh_ru(i(x))
+    }
+}
+
 arb_fn!(
     arb_tan(x),
     arb_tan(x, x, f64::MANTISSA_DIGITS.into()),
@@ -2162,7 +2528,9 @@ arb_fn!(
 arb_fn!(
     arb_tanh(x),
     arb_tanh(x, x, f64::MANTISSA_DIGITS.into()),
-    M_ONE_TO_ONE
+    M_ONE_TO_ONE,
+    arb_tanh_rd,
+    arb_tanh_ru
 );
 arb_fn!(
     arb_zeta(x),
@@ -4368,5 +4736,568 @@ mod tests {
             iv(-1e-15, f64::INFINITY),
             Decoration::Trv,
         );
+    }
+
+    fn branched_set(xs: [f64; 2], d: Decoration) -> TupperIntervalSet {
+        use crate::interval_set::Branch;
+        xs.into_iter()
+            .enumerate()
+            .map(|(i, x)| {
+                TupperInterval::new(
+                    DecInterval::set_dec(interval!(x, x).unwrap(), d),
+                    BranchMap::new().inserted(Site::new(0), Branch::new(i as u8)),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn undefined_piece_lowers_decoration() {
+        // The second piece is outside the domain of each function.
+        let xs = branched_set([0.5, 1.5], Decoration::Def);
+        for ys in [xs.acos(), xs.asin(), xs.atanh()] {
+            assert_eq!(ys.len(), 1);
+            assert_eq!(ys.decoration(), Decoration::Trv);
+        }
+        let xs = branched_set([1.0, -1.0], Decoration::Def);
+        let ys = xs.ln();
+        assert_eq!(ys.len(), 1);
+        assert_eq!(ys.decoration(), Decoration::Trv);
+        let n = TupperIntervalSet::from(const_dec_interval!(0.0, 0.0));
+        let ys = n.bessel_k(&xs);
+        assert_eq!(ys.len(), 1);
+        assert_eq!(ys.decoration(), Decoration::Trv);
+
+        let xs = branched_set([0.5, -0.5], Decoration::Def);
+        assert_eq!(xs.acos().decoration(), Decoration::Def);
+        let xs = branched_set([1.0, 2.0], Decoration::Def);
+        assert_eq!(n.bessel_k(&xs).decoration(), Decoration::Def);
+    }
+
+    #[test]
+    fn zeta_pole_piece_lowers_decoration() {
+        let im = TupperIntervalSet::from(const_dec_interval!(0.0, 0.0));
+
+        // ζ is undefined at the pole s = 1.
+        let re = branched_set([1.0, 2.0], Decoration::Com);
+        for ys in [re.zeta(), re.re_zeta(&im), re.im_zeta(&im)] {
+            assert_eq!(ys.len(), 1);
+            assert_eq!(ys.decoration(), Decoration::Trv);
+        }
+
+        let re = branched_set([2.0, 3.0], Decoration::Com);
+        assert_eq!(re.zeta().decoration(), Decoration::Dac);
+        assert_eq!(re.re_zeta(&im).decoration(), Decoration::Com);
+        assert_eq!(re.im_zeta(&im).decoration(), Decoration::Com);
+
+        // The unused second piece of sinc must not lower the decoration.
+        let im = TupperIntervalSet::from(const_dec_interval!(1.0, 1.0));
+        assert_eq!(re.re_sinc(&im).decoration(), Decoration::Com);
+        assert_eq!(re.im_sinc(&im).decoration(), Decoration::Com);
+    }
+
+    #[test]
+    fn sin_cos_tan_tightness() {
+        type F = fn(&TupperIntervalSet) -> TupperIntervalSet;
+        let tan: F = |x| x.tan(None);
+        // (f, x, the tightest enclosure of f(x))
+        let cases: [(F, f64, f64, f64, f64); 9] = [
+            (
+                TupperIntervalSet::sin,
+                1.5707962267948965,
+                1.5707964267948966,
+                0.9999999999999949,
+                1.0,
+            ),
+            (
+                TupperIntervalSet::sin,
+                1.5707,
+                1.57079,
+                0.9999999953605743,
+                0.9999999999799859,
+            ),
+            (
+                TupperIntervalSet::sin,
+                -1.5707964267948966,
+                -1.5707962267948965,
+                -1.0,
+                -0.9999999999999949,
+            ),
+            (
+                TupperIntervalSet::sin,
+                1000001.9283594938,
+                1000001.928361494,
+                0.9999999999994998,
+                1.0,
+            ),
+            (
+                TupperIntervalSet::cos,
+                -0.0001,
+                0.0001,
+                0.9999999949999999,
+                1.0,
+            ),
+            (
+                TupperIntervalSet::cos,
+                0.0001,
+                0.0002,
+                0.99999998,
+                0.999999995,
+            ),
+            (
+                TupperIntervalSet::cos,
+                3.14159,
+                3.1416,
+                -1.0,
+                -0.999999999973015,
+            ),
+            (
+                TupperIntervalSet::cos,
+                999997.2159705134,
+                999997.2159710135,
+                -0.9999999999998751,
+                -0.9999999999994998,
+            ),
+            // Arb's enclosure is unbounded.
+            (
+                tan,
+                -11.00557428756428,
+                -10.99557428756428,
+                99.99666664441511,
+                320093487876740.06,
+            ),
+        ];
+        for (f, a, b, inf, sup) in cases {
+            let y = f(&TupperIntervalSet::from(DecInterval::new(
+                interval!(a, b).unwrap(),
+            )));
+            assert_eq!(y.len(), 1);
+            let y = y.iter().next().unwrap().x;
+            assert!(
+                inf.next_down().next_down() <= y.inf() && y.inf() <= inf,
+                "{a}, {b}: {y:?}"
+            );
+            assert!(
+                sup <= y.sup() && y.sup() <= sup.next_up().next_up(),
+                "{a}, {b}: {y:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn acosh() {
+        let f = TupperIntervalSet::acosh;
+        let iv = |a: f64, b: f64| interval!(a, b).unwrap();
+        // Near 1, where Arb's acosh cancels.
+        assert_tight(
+            eval(f, iv(1.0000000000000002, 1.0000000000000002)),
+            2.1073424255447014e-8,
+            2.1073424255447017e-8,
+        );
+        assert_tight(
+            eval(f, iv(1.0000000001, 1.0000000001)),
+            1.414213620867586e-5,
+            1.4142136208675862e-5,
+        );
+        // Wide inputs.
+        assert_tight(
+            eval(f, iv(1.0000000000000002, 2.0)),
+            2.1073424255447014e-8,
+            1.3169578969248168,
+        );
+        assert_tight(
+            eval(f, iv(1.5, 1e10)),
+            0.9624236501192068,
+            23.718998110500404,
+        );
+        assert_tight(eval(f, iv(2.0, 3.0)), 1.3169578969248166, 1.762747174039086);
+        assert_tight(
+            eval(f, iv(1e300, f64::MAX)),
+            691.4686750787736,
+            710.475860073944,
+        );
+        assert_tight(eval(f, iv(0.5, 2.0)), 0.0, 1.3169578969248168);
+        assert_tight(eval(f, iv(1.0, f64::INFINITY)), 0.0, f64::INFINITY);
+    }
+
+    #[test]
+    fn asinh() {
+        let f = TupperIntervalSet::asinh;
+        let iv = |a: f64, b: f64| interval!(a, b).unwrap();
+        // Wide inputs.
+        assert_tight(
+            eval(f, iv(-1.0, 1.0)),
+            -0.881373587019543,
+            0.881373587019543,
+        );
+        assert_tight(eval(f, iv(0.0, 1e10)), 0.0, 23.718998110500404);
+        assert_tight(
+            eval(f, iv(-f64::MAX, f64::MAX)),
+            -710.475860073944,
+            710.475860073944,
+        );
+        assert_tight(eval(f, iv(2.0, 10.0)), 1.4436354751788103, 2.99822295029797);
+        assert_tight(
+            eval(f, iv(f64::NEG_INFINITY, 1.0)),
+            f64::NEG_INFINITY,
+            0.881373587019543,
+        );
+        // The sign of the input is preserved.
+        let y = eval(f, iv(0.0, 1e-3));
+        assert_eq!(y.inf(), 0.0);
+        assert!(0.0009999998333334085 <= y.sup() && y.sup() <= 1e-3);
+    }
+
+    #[test]
+    fn atanh() {
+        let f = TupperIntervalSet::atanh;
+        let iv = |a: f64, b: f64| interval!(a, b).unwrap();
+        // Near -1, where Arb's atanh cancels.
+        assert_tight(
+            eval(f, iv(-0.9999999999999999, -0.9999999999999999)),
+            -18.714973875118524,
+            -18.71497387511852,
+        );
+        // Wide inputs.
+        assert_tight(
+            eval(f, iv(-0.9999, -0.999)),
+            -4.951718775643099,
+            -3.8002011672501994,
+        );
+        assert_tight(
+            eval(f, iv(-0.5, 0.25)),
+            -0.5493061443340549,
+            0.25541281188299536,
+        );
+        assert_tight(
+            eval(f, iv(-0.9, 0.9)),
+            -1.4722194895832204,
+            1.4722194895832204,
+        );
+        // The sign of the input is preserved.
+        let y = eval(f, iv(0.0, 1e-3));
+        assert_eq!(y.inf(), 0.0);
+        assert!(0.0010000003333335335 <= y.sup() && y.sup() <= 1.00001e-3);
+    }
+
+    fn iv(a: f64, b: f64) -> Interval {
+        interval!(a, b).unwrap()
+    }
+
+    /// Asserts that the hull of `y` contains `inner` and is contained in `outer`,
+    /// and that the decoration of `y` is `dec`.
+    fn assert_between(y: TupperIntervalSet, inner: Interval, outer: Interval, dec: Decoration) {
+        let hull = y.iter().fold(Interval::EMPTY, |h, y| h.convex_hull(y.x));
+        assert!(
+            inner.subset(hull) && hull.subset(outer),
+            "{inner:?} ⊆ {hull:?} ⊆ {outer:?}"
+        );
+        assert_eq!(y.decoration(), dec);
+    }
+
+    #[test]
+    fn asin() {
+        let f = |a: f64, b: f64| TupperIntervalSet::from(DecInterval::new(iv(a, b))).asin();
+        let pi_2 = Interval::FRAC_PI_2;
+        assert_tight(
+            eval(TupperIntervalSet::asin, iv(0.5, 0.5)),
+            0.5235987755982988,
+            0.5235987755982989,
+        );
+        // Arb's asin is accurate to several ulps.
+        assert_between(
+            f(-0.3, -0.3),
+            iv(-0.3046926540153975, -0.30469265401539747),
+            iv(-0.304692654015398, -0.304692654015397),
+            Decoration::Dac,
+        );
+        assert_between(
+            f(0.0, 0.9),
+            iv(0.0, 1.1197695149986342),
+            iv(0.0, 1.1198),
+            Decoration::Dac,
+        );
+        assert_between(
+            f(-0.9, 0.0),
+            iv(-1.1197695149986342, 0.0),
+            iv(-1.1198, 0.0),
+            Decoration::Dac,
+        );
+        assert_between(
+            f(-1.0, 1.0),
+            (-pi_2).convex_hull(pi_2),
+            (-pi_2).convex_hull(pi_2),
+            Decoration::Dac,
+        );
+        assert_between(f(1.0, 1.0), pi_2, pi_2, Decoration::Dac);
+        assert_between(
+            f(0.5, 1.5),
+            iv(0.5235987755982989, 1.5707963267948966),
+            iv(0.5235987755982988, 1.5707963267948968),
+            Decoration::Trv,
+        );
+        assert!(f(1.5, 2.0).is_empty());
+    }
+
+    #[test]
+    fn acos() {
+        let f = |a: f64, b: f64| TupperIntervalSet::from(DecInterval::new(iv(a, b))).acos();
+        let pi = Interval::PI;
+        assert_tight(
+            eval(TupperIntervalSet::acos, iv(0.5, 0.5)),
+            1.0471975511965976,
+            1.0471975511965979,
+        );
+        assert_tight(
+            eval(TupperIntervalSet::acos, iv(-0.3, -0.3)),
+            1.875488980810294,
+            1.8754889808102941,
+        );
+        assert_between(
+            f(0.0, 0.9),
+            iv(0.4510268117962624, 1.5707963267948966),
+            iv(0.451, 1.5707963267948968),
+            Decoration::Dac,
+        );
+        assert_between(
+            f(-0.9, 0.0),
+            iv(1.5707963267948968, 2.6905658417935308),
+            iv(1.5707963267948966, 2.6906),
+            Decoration::Dac,
+        );
+        assert_between(
+            f(-1.0, 1.0),
+            ZERO.convex_hull(pi),
+            ZERO.convex_hull(pi),
+            Decoration::Dac,
+        );
+        assert_between(f(-1.0, -1.0), pi, pi, Decoration::Dac);
+        assert_between(
+            f(0.5, 1.5),
+            ZERO,
+            iv(0.0, 1.0471975511965979),
+            Decoration::Trv,
+        );
+        assert!(f(-2.0, -1.5).is_empty());
+    }
+
+    #[test]
+    fn atan() {
+        let f = |a: f64, b: f64| TupperIntervalSet::from(DecInterval::new(iv(a, b))).atan();
+        let pi_2 = Interval::FRAC_PI_2;
+        assert_tight(
+            eval(TupperIntervalSet::atan, iv(1.0, 1.0)),
+            0.7853981633974483,
+            0.7853981633974484,
+        );
+        assert_tight(
+            eval(TupperIntervalSet::atan, iv(-3.0, -3.0)),
+            -1.2490457723982544,
+            -1.2490457723982542,
+        );
+        // The balls of the following intervals contain numbers of the opposite sign.
+        assert_between(
+            f(1.0, 1e15),
+            iv(0.7853981633974484, 1.5707963267948954),
+            ZERO.convex_hull(pi_2),
+            Decoration::Dac,
+        );
+        assert_between(
+            f(-1e15, -1.0),
+            iv(-1.5707963267948954, -0.7853981633974484),
+            (-pi_2).convex_hull(ZERO),
+            Decoration::Dac,
+        );
+        assert_between(
+            f(1e-12, 1e-2),
+            iv(1e-12, 0.009999666686665238),
+            iv(0.0, 0.01),
+            Decoration::Dac,
+        );
+        assert_between(
+            f(1.0, f64::INFINITY),
+            iv(0.7853981633974484, 1.5707963267948966),
+            iv(0.7853981633974483, 1.5707963267948968),
+            Decoration::Dac,
+        );
+        assert_between(
+            f(f64::NEG_INFINITY, f64::INFINITY),
+            (-pi_2).convex_hull(pi_2),
+            (-pi_2).convex_hull(pi_2),
+            Decoration::Dac,
+        );
+    }
+
+    #[test]
+    fn atan2_quadrant() {
+        let f = |c: f64, d: f64, a: f64, b: f64| {
+            let y = TupperIntervalSet::from(DecInterval::new(iv(c, d)));
+            let x = TupperIntervalSet::from(DecInterval::new(iv(a, b)));
+            y.atan2(&x, None)
+        };
+        let pi = Interval::PI;
+        let pi_2 = Interval::FRAC_PI_2;
+        let p40 = 1.0 + 2f64.powi(-40);
+        // The balls of the following intervals contain numbers of the opposite sign.
+        assert_between(
+            f(-1.0, 1.0, 1e-300, p40),
+            iv(-1.5707963267948966, 1.5707963267948966),
+            (-pi_2).convex_hull(pi_2),
+            Decoration::Com,
+        );
+        assert_between(
+            f(1e-300, p40, -2.0, -1.0),
+            iv(2.3561944901918905, 3.141592653589793),
+            pi_2.convex_hull(pi),
+            Decoration::Com,
+        );
+        assert_between(
+            f(-p40, -1e-300, -2.0, -1.0),
+            iv(-3.141592653589793, -2.3561944901918905),
+            -pi_2.convex_hull(pi),
+            Decoration::Com,
+        );
+        assert_between(
+            f(1.0, 1.0, -1e15, -1.0),
+            iv(2.3561944901923453, 3.1415926535897922),
+            pi_2.convex_hull(pi),
+            Decoration::Com,
+        );
+    }
+
+    type SetFn = fn(&TupperIntervalSet) -> TupperIntervalSet;
+    type IntervalFn = fn(Interval) -> Interval;
+
+    #[test]
+    fn exp_ln_hyperbolic_critical_points() {
+        // (f, c, f(c)), where f is increasing.
+        let cases: [(SetFn, f64, f64); 4] = [
+            (TupperIntervalSet::exp, 0.0, 1.0),
+            (TupperIntervalSet::ln, 1.0, 0.0),
+            (TupperIntervalSet::sinh, 0.0, 0.0),
+            (TupperIntervalSet::tanh, 0.0, 0.0),
+        ];
+        for (f, c, v) in cases {
+            for h in [1e-9, 1e-3, 0.03, 0.5, 2.0] {
+                assert_eq!(eval(f, interval!(c, c + h).unwrap()).inf(), v);
+                assert_eq!(eval(f, interval!(c - h, c).unwrap()).sup(), v);
+            }
+            let x = c + 1e-20;
+            assert!(eval(f, interval!(x, x).unwrap()).inf() >= v);
+            let x = c - 1e-20;
+            assert!(eval(f, interval!(x, x).unwrap()).sup() <= v);
+        }
+
+        let f = TupperIntervalSet::cosh;
+        for h in [1e-9, 1e-3, 0.5, 2.0] {
+            let x = interval!(-h, h).unwrap();
+            assert_tight(eval(f, x), 1.0, x.cosh().sup());
+        }
+    }
+
+    #[test]
+    fn exp_ln_hyperbolic_wide() {
+        let fs: [(SetFn, IntervalFn); 5] = [
+            (TupperIntervalSet::exp, Interval::exp),
+            (TupperIntervalSet::ln, Interval::ln),
+            (TupperIntervalSet::sinh, Interval::sinh),
+            (TupperIntervalSet::cosh, Interval::cosh),
+            (TupperIntervalSet::tanh, Interval::tanh),
+        ];
+        // Wide enough to be evaluated at the endpoints.
+        let xs = [
+            const_interval!(-500.0, -3.0),
+            const_interval!(-20.0, 30.0),
+            const_interval!(-1.0, 1.0),
+            const_interval!(-0.1, 1.2),
+            const_interval!(0.0, 10.0),
+            const_interval!(0.5, 2.0),
+            const_interval!(3.0, 500.0),
+            const_interval!(1e-20, 2.0),
+            const_interval!(5e-324, 1e300),
+        ];
+        for (f, g) in fs {
+            for x in xs {
+                let y = g(x);
+                if !y.is_empty() {
+                    assert_tight(eval(f, x), y.inf(), y.sup());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn exp_hyperbolic_huge() {
+        let inf = f64::INFINITY;
+        assert_eq!(
+            eval(TupperIntervalSet::exp, const_interval!(1e39, 1e40)),
+            const_interval!(f64::MAX, f64::INFINITY)
+        );
+        assert_eq!(
+            eval(TupperIntervalSet::sinh, const_interval!(-1e40, -1e39)),
+            const_interval!(f64::NEG_INFINITY, f64::MIN)
+        );
+
+        let fs: [(SetFn, IntervalFn); 4] = [
+            (TupperIntervalSet::exp, Interval::exp),
+            (TupperIntervalSet::sinh, Interval::sinh),
+            (TupperIntervalSet::cosh, Interval::cosh),
+            (TupperIntervalSet::tanh, Interval::tanh),
+        ];
+        let xs = [
+            const_interval!(1e39, 1e40),
+            const_interval!(-1e40, -1e39),
+            const_interval!(-1e40, 1e39),
+            const_interval!(1e300, 1e300),
+            const_interval!(-1e300, -1e300),
+            const_interval!(600.0, 800.0),
+            const_interval!(-800.0, -600.0),
+            const_interval!(709.0, 711.0),
+            const_interval!(709.9, 709.9),
+            const_interval!(710.2, 712.0),
+            const_interval!(-712.0, -710.2),
+            const_interval!(-747.0, -745.0),
+            const_interval!(-745.5, -745.5),
+            interval!(-inf, 0.0).unwrap(),
+            interval!(0.0, inf).unwrap(),
+            Interval::ENTIRE,
+        ];
+        for (f, g) in fs {
+            for x in xs {
+                let y = g(x);
+                assert_tight(eval(f, x), y.inf(), y.sup());
+            }
+        }
+    }
+
+    #[test]
+    fn log_base_near_one() {
+        // ln([1, 2]) ≥ 0, so the division is not cut.
+        let b = TupperIntervalSet::from(const_dec_interval!(1.0, 2.0));
+        let x = TupperIntervalSet::from(const_dec_interval!(2.0, 3.0));
+        let y = x.log(&b, Some(Site::new(0)));
+        assert_eq!(y.len(), 1);
+        let y = y.iter().next().unwrap().x;
+        assert!(0.99 < y.inf() && y.inf() <= 1.0 && y.sup() == f64::INFINITY);
+    }
+
+    #[test]
+    fn pow_positive() {
+        let iv = |a: f64, b: f64| interval!(a, b).unwrap();
+        let pow = |x: Interval, y: Interval| {
+            let x = TupperIntervalSet::from(DecInterval::new(x));
+            let y = TupperIntervalSet::from(DecInterval::new(y));
+            let z = x.pow(&y, None);
+            assert_eq!(z.decoration(), Decoration::Com);
+            assert_eq!(z.len(), 1);
+            z.iter().next().unwrap().x
+        };
+
+        assert_eq!(pow(iv(1.0, 2.0), iv(0.0, 10.0)), iv(1.0, 1024.0));
+        assert_eq!(pow(iv(0.5, 2.0), iv(-1.0, 1.0)), iv(0.5, 2.0));
+        // The minimum 1/2 is attained at the corner (1/4, 1/2).
+        assert_eq!(pow(iv(0.25, 0.3125), iv(0.4375, 0.5)).inf(), 0.5);
+        let z = pow(iv(1e-12, 1.0), iv(2.0, 3.0));
+        assert!(z.inf() >= 0.0 && z.inf() <= 1e-36 && z.sup() == 1.0);
     }
 }

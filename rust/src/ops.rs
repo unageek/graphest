@@ -2,6 +2,7 @@ use crate::{
     interval_set::{DecSignSet, Site, TupperIntervalSet},
     vars::{VarIndex, VarSet, VarType},
 };
+use smallvec::SmallVec;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct StoreIndex(u32);
@@ -89,6 +90,7 @@ pub enum ScalarUnaryOp {
     Tan,
     Tanh,
     UndefAt0,
+    UndefLt0,
     Zeta,
 }
 
@@ -287,6 +289,7 @@ impl StaticTerm {
             Unary(Tan, x) => self.put(ts, ts.get(*x).unwrap().tan(self.site)),
             Unary(Tanh, x) => self.put(ts, ts.get(*x).unwrap().tanh()),
             Unary(UndefAt0, x) => self.put(ts, ts.get(*x).unwrap().undef_at_0()),
+            Unary(UndefLt0, x) => self.put(ts, ts.get(*x).unwrap().undef_lt_0()),
             Unary(Zeta, x) => self.put(ts, ts.get(*x).unwrap().zeta()),
             Binary(Add, x, y) => self.put(ts, ts.get(*x).unwrap() + ts.get(*y).unwrap()),
             Binary(Atan2, y, x) => self.put(
@@ -389,25 +392,19 @@ impl StaticTerm {
             ),
             Pown(x, n) => self.put(ts, ts.get(*x).unwrap().pown(*n, self.site)),
             Rootn(x, n) => self.put(ts, ts.get(*x).unwrap().rootn(*n)),
-            RankedMinMax(RankedMax, xs, n) => {
-                self.put(
-                    ts,
-                    TupperIntervalSet::ranked_max(
-                        xs.iter().map(|x| ts.get(*x).unwrap()).collect(),
-                        ts.get(*n).unwrap(),
-                        self.site,
-                    ),
-                );
-            }
-            RankedMinMax(RankedMin, xs, n) => {
-                self.put(
-                    ts,
-                    TupperIntervalSet::ranked_min(
-                        xs.iter().map(|x| ts.get(*x).unwrap()).collect(),
-                        ts.get(*n).unwrap(),
-                        self.site,
-                    ),
-                );
+            RankedMinMax(op, xs, n) => {
+                let y = {
+                    let xs = xs
+                        .iter()
+                        .map(|x| ts.get(*x).unwrap())
+                        .collect::<SmallVec<[_; 8]>>();
+                    let n = ts.get(*n).unwrap();
+                    match op {
+                        RankedMax => TupperIntervalSet::ranked_max(&xs, n, self.site),
+                        RankedMin => TupperIntervalSet::ranked_min(&xs, n, self.site),
+                    }
+                };
+                self.put(ts, y);
             }
             Var(_, _) => panic!("variables cannot be evaluated"),
         }

@@ -198,14 +198,18 @@ impl TupperIntervalSet {
 
     /// Inserts an interval to the set and weakens the decoration of the intervals
     /// if the interval being inserted has a weaker decoration than that.
-    pub fn insert(&mut self, x: TupperInterval) {
-        if !x.x.is_empty() {
-            self.xs.push(x);
+    pub fn insert(&mut self, mut x: TupperInterval) {
+        if x.d < self.d {
+            self.d = x.d;
+            for y in self.xs.iter_mut() {
+                y.d = self.d;
+            }
+        } else {
+            x.d = self.d;
         }
 
-        self.d = self.d.min(x.d);
-        for x in self.xs.iter_mut() {
-            x.d = self.d;
+        if !x.x.is_empty() {
+            self.xs.push(x);
         }
     }
 
@@ -558,5 +562,21 @@ mod tests {
         if let Some(zero) = xs.to_f64() {
             assert!(zero.is_sign_positive());
         }
+    }
+
+    #[test]
+    fn insert_decoration() {
+        use Decoration::*;
+
+        let mut xs = TupperIntervalSet::new();
+        for (d, expected) in [(Dac, Dac), (Com, Dac), (Def, Def), (Dac, Def), (Trv, Trv)] {
+            xs.insert(TupperInterval::from(DecInterval::set_dec(
+                const_interval!(0.0, 1.0),
+                d,
+            )));
+            assert_eq!(xs.decoration(), expected);
+            assert!(xs.iter().all(|x| x.d == expected));
+        }
+        assert_eq!(xs.len(), 5);
     }
 }

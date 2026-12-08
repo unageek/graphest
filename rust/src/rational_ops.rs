@@ -1,13 +1,15 @@
 use gmp_mpfr_sys::{mpfr, mpfr::rnd_t};
 use inari::{interval, Interval};
-use rug::{Float, Rational};
+use rug::{Float, Integer, Rational};
 
+// By Niven's theorem, cos(x π) for x ∈ ℚ is rational only if it is 0, ±1/2 or ±1.
 pub fn cos_pi(x: Rational) -> Option<Rational> {
-    match modulo(2 * x, 4.into()) {
+    match modulo(6 * x, 12.into()) {
         Some(r) if r == 0 => Some(1.into()),
-        Some(r) if r == 1 => Some(0.into()),
-        Some(r) if r == 2 => Some((-1).into()),
-        Some(r) if r == 3 => Some(0.into()),
+        Some(r) if r == 2 || r == 10 => Some((1, 2).into()),
+        Some(r) if r == 3 || r == 9 => Some(0.into()),
+        Some(r) if r == 4 || r == 8 => Some((-1, 2).into()),
+        Some(r) if r == 6 => Some((-1).into()),
         _ => None,
     }
 }
@@ -64,42 +66,55 @@ pub fn modulo(x: Rational, y: Rational) -> Option<Rational> {
 }
 
 pub fn pow(x: Rational, y: Rational) -> Option<Rational> {
+    pow_impl(x, y, false)
+}
+
+pub fn pow_rational(x: Rational, y: Rational) -> Option<Rational> {
+    pow_impl(x, y, true)
+}
+
+/// Returns x^y if it is a rational number whose numerator and denominator fit in 32 bits;
+/// otherwise, [`None`].
+///
+/// For x < 0 and y ∉ ℤ, the real-valued root of x is taken if `real_roots` is `true`
+/// and the denominator of y is odd; otherwise, [`None`] is returned.
+fn pow_impl(x: Rational, y: Rational, real_roots: bool) -> Option<Rational> {
     let xn = x.numer().to_i32()?;
     let xd = x.denom().to_u32()?;
     let yn = y.numer().to_i32()?;
     let yd = y.denom().to_u32()?;
-    if yd == 1 {
-        // y ∈ ℤ.
-        if yn <= 0 && xn == 0 {
-            // y ≤ 0 ∧ x = 0.
-            None
-        } else if yn >= 0 {
-            // y ≥ 0.
-            let n = yn as u32;
-            let zn = xn.checked_pow(n)?;
-            let zd = xd.checked_pow(n)?;
-            Some((zn, zd).into())
-        } else {
-            // y < 0 ∧ x ≠ 0.
-            let n = -yn as u32;
-            let zn = xd.checked_pow(n)?;
-            let zd = xn.checked_pow(n)?;
-            Some((zn, zd).into())
-        }
+    if xn == 0 {
+        // 0^y is 0 for y > 0 and undefined otherwise.
+        return if yn > 0 { Some(0.into()) } else { None };
+    }
+    // x^y = (x^(1/yd))^yn.
+    let (rn, rd) = if yd == 1 {
+        (xn, xd)
     } else {
-        // y ∉ ℤ.
-        if xn == 0 && yn > 0 {
-            // x = 0 ∧ y > 0.
-            Some(0.into())
-        } else {
-            // x ≠ 0 ∨ y ≤ 0.
-            None
+        if xn < 0 && !(real_roots && yd % 2 == 1) {
+            return None;
         }
+        let rn = exact_root(xn.unsigned_abs(), yd)? as i32;
+        (xn.signum() * rn, exact_root(xd, yd)?)
+    };
+    let n = yn.unsigned_abs();
+    let zn = rn.checked_pow(n)?;
+    let zd = rd.checked_pow(n)?;
+    if yn >= 0 {
+        Some((zn, zd).into())
+    } else {
+        Some((zd, zn).into())
     }
 }
 
-pub fn pow_rational(x: Rational, y: Rational) -> Option<Rational> {
-    pow(x, y)
+/// Returns the `k`th root of `x` if it is an integer; otherwise, [`None`].
+fn exact_root(x: u32, k: u32) -> Option<u32> {
+    let (r, rem) = Integer::from(x).root_rem(Integer::new(), k);
+    if rem == 0 {
+        r.to_u32()
+    } else {
+        None
+    }
 }
 
 pub fn re_recip(x: Rational, y: Rational) -> Option<Rational> {
@@ -107,12 +122,14 @@ pub fn re_recip(x: Rational, y: Rational) -> Option<Rational> {
     div(x, d)
 }
 
+// See `cos_pi`.
 pub fn sin_pi(x: Rational) -> Option<Rational> {
-    match modulo(2 * x, 4.into()) {
-        Some(r) if r == 0 => Some(0.into()),
-        Some(r) if r == 1 => Some(1.into()),
-        Some(r) if r == 2 => Some(0.into()),
-        Some(r) if r == 3 => Some((-1).into()),
+    match modulo(6 * x, 12.into()) {
+        Some(r) if r == 0 || r == 6 => Some(0.into()),
+        Some(r) if r == 1 || r == 5 => Some((1, 2).into()),
+        Some(r) if r == 3 => Some(1.into()),
+        Some(r) if r == 7 || r == 11 => Some((-1, 2).into()),
+        Some(r) if r == 9 => Some((-1).into()),
         _ => None,
     }
 }
@@ -289,8 +306,7 @@ mod tests {
         test!(pow_rational, @odd r!(2 / 3), r!(3), Some(r!(8 / 27)));
         test!(pow_rational, @even r!(2 / 3), r!(4), Some(r!(16 / 81)));
 
-        // The result is rational, but not computed.
-        test!(pow_rational, r!(1), r!(1 / 2), None);
+        test!(pow_rational, r!(1), r!(1 / 2), Some(r!(1)));
     }
 
     #[test]
@@ -316,5 +332,48 @@ mod tests {
         test!(tan_pi, r!(3 / 4), Some(r!(-1)));
         test!(tan_pi, r!(1), Some(r!(0)));
         test!(tan_pi, r!(5 / 4), Some(r!(1)));
+    }
+
+    #[test]
+    fn cos_sin_pi_halves() {
+        use super::{cos_pi, sin_pi};
+        test!(cos_pi, r!(1 / 3), Some(r!(1 / 2)));
+        test!(cos_pi, r!(-1 / 3), Some(r!(1 / 2)));
+        test!(cos_pi, r!(2 / 3), Some(r!(-1 / 2)));
+        test!(cos_pi, r!(4 / 3), Some(r!(-1 / 2)));
+        test!(cos_pi, r!(5 / 3), Some(r!(1 / 2)));
+        test!(cos_pi, r!(7 / 3), Some(r!(1 / 2)));
+        test!(cos_pi, r!(1 / 6), None);
+        test!(cos_pi, r!(1 / 4), None);
+        test!(sin_pi, r!(1 / 6), Some(r!(1 / 2)));
+        test!(sin_pi, r!(5 / 6), Some(r!(1 / 2)));
+        test!(sin_pi, r!(7 / 6), Some(r!(-1 / 2)));
+        test!(sin_pi, r!(11 / 6), Some(r!(-1 / 2)));
+        test!(sin_pi, r!(13 / 6), Some(r!(1 / 2)));
+        test!(sin_pi, r!(-1 / 6), Some(r!(-1 / 2)));
+        test!(sin_pi, r!(1 / 3), None);
+        test!(sin_pi, r!(1 / 4), None);
+    }
+
+    #[test]
+    fn pow_roots() {
+        use super::{pow, pow_rational};
+        test!(pow, r!(8), r!(1 / 3), Some(r!(2)));
+        test!(pow, r!(27 / 8), r!(-2 / 3), Some(r!(4 / 9)));
+        test!(pow, r!(16), r!(3 / 4), Some(r!(8)));
+        test!(pow, r!(-8), r!(1 / 3), None);
+        test!(pow, r!(2), r!(1 / 3), None);
+        test!(pow, r!(8 / 3), r!(1 / 3), None);
+        test!(pow_rational, @odd r!(8), r!(1 / 3), Some(r!(2)));
+        test!(pow_rational, @odd r!(27 / 8), r!(-1 / 3), Some(r!(2 / 3)));
+        test!(pow_rational, @even r!(27 / 8), r!(-2 / 3), Some(r!(4 / 9)));
+        test!(pow_rational, r!(-16), r!(1 / 4), None);
+        test!(pow_rational, r!(-1), r!(1 / 4294967295u32), Some(r!(-1)));
+        test!(pow_rational, r!(4294967296u64), r!(1 / 2), None);
+
+        // No overflow when negating the exponent.
+        test!(pow, r!(2), r!(-2147483648), None);
+        test!(pow, r!(-1), r!(-2147483648), Some(r!(1)));
+        test!(pow_rational, r!(1 / 2), r!(-2147483648), None);
     }
 }

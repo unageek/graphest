@@ -367,20 +367,69 @@ impl Real {
     }
 
     impl_op!(neg(x), -&x, Some(-x), Some(-x));
-    impl_op!(pow(x, y), x.pow(&y, None), rational_ops::pow(x, y), None);
-    impl_op!(
-        pow_rational(x, y),
-        x.pow_rational(&y, None),
-        rational_ops::pow_rational(x, y),
-        None
-    );
+    pub fn pow(self, rhs: Self) -> Self {
+        self.pow_impl(rhs, false)
+    }
+
+    pub fn pow_rational(self, rhs: Self) -> Self {
+        self.pow_impl(rhs, true)
+    }
+
+    /// Returns x^^y if `rational` is `true`; otherwise, x^y.
+    fn pow_impl(self, rhs: Self, rational: bool) -> Self {
+        if let (Some(x), Some(y)) = (self.rational(), rhs.rational()) {
+            let z = if rational {
+                rational_ops::pow_rational(x.clone(), y.clone())
+            } else {
+                rational_ops::pow(x.clone(), y.clone())
+            };
+            if let Some(z) = z {
+                return z.into();
+            }
+        }
+
+        let x = self.x;
+        if let Some(y) = rhs.rational() {
+            if let (Some(p), Some(q)) = (y.numer().to_i32(), y.denom().to_u32()) {
+                // Evaluate x^(p/q) as (x^(1/q))^p, in the same way as `PowRational` is evaluated.
+                // x^(p/q) and x^^(p/q) are the same unless x < 0 and q is odd and greater than 1.
+                if rational || q == 1 || q % 2 == 0 || x.iter().all(|x| x.x.inf() >= 0.0) {
+                    let root = if q == 1 { x } else { x.rootn(q) };
+                    return root.pown(p, None).into();
+                }
+            }
+        }
+
+        let y = &rhs.x;
+        if rational {
+            // Same as `PostTransform`.
+            if rhs.rational_pi().is_some_and(|q| *q != 0) {
+                // x^^y = x^y since y is irrational.
+                return x.pow(y, None).into();
+            }
+            if let Some(q) = rhs.rational() {
+                if q.denom().is_even() {
+                    // x^^q = x^q.
+                    return x.pow(y, None).into();
+                } else if q.numer().is_even() {
+                    // x^^q = |x|^q.
+                    return x.abs().pow(y, None).into();
+                }
+            }
+            x.pow_rational(y, None).into()
+        } else {
+            x.pow(y, None).into()
+        }
+    }
 
     pub fn ranked_max(xs: Vec<Real>, n: Real) -> Self {
-        TupperIntervalSet::ranked_max(xs.iter().map(|x| &x.x).collect(), &n.x, None).into()
+        TupperIntervalSet::ranked_max(&xs.iter().map(|x| &x.x).collect::<Vec<_>>(), &n.x, None)
+            .into()
     }
 
     pub fn ranked_min(xs: Vec<Real>, n: Real) -> Self {
-        TupperIntervalSet::ranked_min(xs.iter().map(|x| &x.x).collect(), &n.x, None).into()
+        TupperIntervalSet::ranked_min(&xs.iter().map(|x| &x.x).collect::<Vec<_>>(), &n.x, None)
+            .into()
     }
 
     impl_op!(
@@ -430,7 +479,14 @@ impl Real {
 
     pub fn tan(self) -> Self {
         let y_q = match self.q {
-            Some((x, RealUnit::Pi)) => rational_ops::tan_pi(x).map(|q| (q, RealUnit::One)),
+            Some((x, RealUnit::Pi)) => {
+                let two_x = Rational::from(2 * &x);
+                if two_x.is_integer() && two_x.numer().is_odd() {
+                    // x π is a pole of tan.
+                    return Self::undefined();
+                }
+                rational_ops::tan_pi(x).map(|q| (q, RealUnit::One))
+            }
             _ => None,
         };
         if let Some(y_q) = y_q {
@@ -443,6 +499,12 @@ impl Real {
 
     impl_op!(tanh(x));
     impl_op!(undef_at_0(x));
+    impl_op!(
+        undef_lt_0(x),
+        x.undef_lt_0(),
+        (x >= 0).then_some(x),
+        (x >= 0).then_some(x)
+    );
     impl_op!(zeta(x));
 }
 
@@ -522,5 +584,54 @@ mod tests {
             ))
         );
         assert_eq!(x.to_f64(), Some(1.5));
+    }
+
+    #[test]
+    fn trig_pi() {
+        let pi = |p: i32, q: u32| Real::from((Rational::from((p, q)), RealUnit::Pi));
+        let r = |p: i32, q: u32| Some(Rational::from((p, q)));
+
+        assert_eq!(pi(1, 3).cos().rational().cloned(), r(1, 2));
+        assert_eq!(pi(2, 3).cos().rational().cloned(), r(-1, 2));
+        assert_eq!(pi(1, 6).sin().rational().cloned(), r(1, 2));
+        assert_eq!(pi(-1, 6).sin().rational().cloned(), r(-1, 2));
+        assert_eq!(pi(1, 4).tan().rational().cloned(), r(1, 1));
+
+        for (p, q) in [(1, 2), (-1, 2), (3, 2), (7, 2)] {
+            let y = pi(p, q).tan();
+            assert!(y.interval().is_empty(), "{p}/{q}");
+        }
+        assert!(!pi(1, 3).tan().interval().is_empty());
+        assert!(!pi(1, 1).tan().interval().is_empty());
+    }
+
+    #[test]
+    fn pow_roots() {
+        let r = |p: i32, q: u32| Real::from(Rational::from((p, q)));
+
+        assert_eq!(r(8, 1).pow_rational(r(1, 3)).rational(), Some(&2.into()));
+        assert_eq!(
+            r(-8, 1).pow_rational(r(1, 3)).rational(),
+            Some(&(-2).into())
+        );
+        assert_eq!(r(1, 8).pow_rational(r(-2, 3)).rational(), Some(&4.into()));
+        assert_eq!(r(8, 1).pow(r(1, 3)).rational(), Some(&2.into()));
+        assert!(r(-8, 1).pow(r(1, 3)).interval().is_empty());
+        assert!(r(-4, 1).pow_rational(r(1, 2)).interval().is_empty());
+
+        // Evaluated in the same way as `PowRational`.
+        let x = TupperIntervalSet::from(DecInterval::set_dec(Interval::PI, Decoration::Dac));
+        let y = Real::pi().pow_rational(r(-2, 3));
+        assert_eq!(*y.interval(), x.rootn(3).pown(-2, None));
+        let y = (-Real::pi()).pow_rational(r(1, 3));
+        assert_eq!(*y.interval(), (-&x).rootn(3));
+        assert!((-Real::pi()).pow(r(1, 3)).interval().is_empty());
+
+        assert_eq!(r(2, 1).pow(r(i32::MIN, 1)).interval().len(), 1);
+        assert_eq!(r(-1, 1).pow(r(i32::MIN, 1)).rational(), Some(&1.into()));
+
+        // x^^y = x^y for irrational y, as `PostTransform` does.
+        assert!(r(-2, 1).pow_rational(Real::pi()).interval().is_empty());
+        assert!(!r(2, 1).pow_rational(Real::pi()).interval().is_empty());
     }
 }
