@@ -487,94 +487,84 @@ impl TupperIntervalSet {
         rs
     }
 
-    // For any x, y ∈ ℚ, the GCD (greatest common divisor) of x and y is defined as an extension
-    // to the integer GCD as:
+    // For x, y ∈ ℚ, the GCD (greatest common divisor) of x and y is defined by extending
+    // that of integers:
     //
     //   gcd(x, y) := gcd(q x, q y) / q,
     //
-    // where q is any positive integer that satisfies q x, q y ∈ ℤ (the trivial one is the product
-    // of the denominators of |x| and |y|).  We leave the function undefined for irrational numbers.
-    // The Euclidean algorithm can be applied to compute the GCD of rational numbers:
+    // where q is any positive integer such that q x, q y ∈ ℤ (e.g., the product of the denominators
+    // of x and y).  The value does not depend on the choice of q, since for any such q and q':
+    //
+    //   gcd(q x, q y) / q = gcd(q q' x, q q' y) / (q q') = gcd(q' x, q' y) / q'.
+    //
+    // We leave the function undefined for irrational numbers.
+    // The Euclidean algorithm works for rational numbers as well:
     //
     //   gcd(x, y) = | |x|              if y = 0,
     //               | gcd(y, x mod y)  otherwise,
     //
-    // which can be seen from a simple observation:
+    // which follows from the one for integers and (q x) mod (q y) = q (x mod y):
     //
-    //   gcd(q x, q y) / q = | |q x| / q                      if y = 0,
-    //                       | gcd(q y, (q x) mod (q y)) / q  otherwise,
-    //                           (the Euclidean algorithm for the integer GCD)
-    //                     = | |x|                            if y = 0,
-    //                       | gcd(y, ((q x) mod (q y)) / q)  otherwise.
-    //                                ^^^^^^^^^^^^^^^^^^^^^ = x mod y
+    //   gcd(x, y) = gcd(q x, q y) / q
+    //             = | |q x| / q                      if y = 0,
+    //               | gcd(q y, (q x) mod (q y)) / q  otherwise,
+    //             = | |x|              if y = 0,
+    //               | gcd(y, x mod y)  otherwise.
     //
-    // We construct an interval extension of the function as follows:
+    // For an interval set 𝒳, we write x ∈ 𝒳 if x ∈ X for some X ∈ 𝒳.
+    // For intervals X and Y, we define:
     //
-    //   R_0(X, Y) := X,
-    //   R_1(X, Y) := Y,
-    //   R_k(X, Y) := R_{k-2}(X, Y) mod R_{k-1}(X, Y) for any k ∈ ℕ_{≥2},
+    //   ℛ_0 := {X},
+    //   ℛ_1 := {Y},
+    //   ℛ_k := ℛ_{k-2} mod ℛ_{k-1}  for k ≥ 2,
     //
-    //   Z_0(X, Y) := ∅,
-    //   Z_k(X, Y) := | Z_{k-1}(X, Y) ∪ |R_{k-1}(X, Y)|  if 0 ∈ R_k(X, Y),
-    //                | Z_{k-1}(X, Y)                    otherwise,
-    //                for any k ∈ ℕ_{≥1},
+    //   𝒵_0 := ∅,
+    //   𝒵_k := | 𝒵_{k-1} ∪ |ℛ_{k-1}|  if 0 ∈ ℛ_k,
+    //          | 𝒵_{k-1}              otherwise,
+    //          for k ≥ 1,
     //
-    //   gcd(X, Y) :=     ⋃      Z_k(X, Y).
-    //                k ∈ ℕ_{≥0}
+    //   gcd(X, Y) := ⋃_{k ≥ 0} 𝒵_k.
     //
-    // We will denote R_k(X, Y) and Z_k(X, Y) just by R_k and Z_k, respectively.
+    // Proposition 1.  gcd(X, Y) is an interval extension of gcd(x, y), i.e.,
+    // gcd(x, y) ∈ gcd(X, Y) for any intervals X and Y and any x ∈ X ∩ ℚ and y ∈ Y ∩ ℚ.
     //
-    // Proposition.  gcd(X, Y) is an interval extension of gcd(x, y).
+    // Proof.  Let r_0 := x, r_1 := y, and r_k := r_{k-2} mod r_{k-1} for k ≥ 2 while r_{k-1} ≠ 0.
+    // Fix q as in the definition of gcd(x, y).  Since (q r_k) is the sequence that the Euclidean
+    // algorithm generates from q x and q y, there is a least n ≥ 1 such that r_n = 0.  Then:
     //
-    // Proof.  Let X and Y be any intervals.  There are two possibilities:
+    //   gcd(x, y) = gcd(r_0, r_1) = gcd(r_1, r_2) = ⋯ = gcd(r_{n-1}, r_n) = |r_{n-1}|.
     //
-    //   (1):  X ∩ ℚ = ∅ ∨ Y ∩ ℚ = ∅,
-    //   (2):  X ∩ ℚ ≠ ∅ ∧ Y ∩ ℚ ≠ ∅.
+    // We show r_k ∈ ℛ_k for 0 ≤ k ≤ n by induction on k.  We have r_0 = x ∈ ℛ_0 and r_1 = y ∈ ℛ_1.
+    // For 2 ≤ k ≤ n, if r_{k-2} ∈ ℛ_{k-2} and r_{k-1} ∈ ℛ_{k-1}, then since 𝒳 mod 𝒴 is
+    // an interval extension of x mod y:
     //
-    // Suppose (1).  Then, gcd[X, Y] = ∅ ⊆ gcd(X, Y).
-    // Suppose (2).  Let x ∈ X ∩ ℚ, y ∈ Y ∩ ℚ.
-    // Let r_0 := x, r_1 := y, r_k := r_{k-2} mod r_{k-1} for k ≥ 2.
-    // Let P(k) :⟺ r_k ∈ R_k.  We show that P(k) holds for every k ≥ 0 by induction on k.
-    // Base cases:  From r_0 = x ∈ X = R_0 and r_1 = y ∈ Y = R_1, P(0) and P(1) holds.
-    // Inductive step:  Let k ≥ 0.  Suppose P(k), P(k + 1).
-    // Since X mod Y is an interval extension of x mod y, the following holds:
+    //   r_k = r_{k-2} mod r_{k-1} ∈ ℛ_{k-2} mod ℛ_{k-1} = ℛ_k.
     //
-    //   r_{k+2} = r_k mod r_{k+1} ∈ R_k mod R_{k+1} = R_{k+2}.
+    // In particular, 0 = r_n ∈ ℛ_n.  Therefore:
     //
-    // Thus, P(k + 2) holds.  Therefore, P(k) holds for every k ∈ ℕ_{≥0}.
-    // Since the Euclidean algorithm halts on any input, there exists n ≥ 1 such that
-    // r_n = 0 ∧ ∀k ∈ {2, …, n-1} : r_k ≠ 0, which leads to |r_{n-1}| = gcd(x, y).
-    // Let n be such a number.  Then from r_n = 0 and r_n ∈ R_n, 0 ∈ R_n.  Therefore:
+    //   gcd(x, y) = |r_{n-1}| ∈ |ℛ_{n-1}| ⊆ 𝒵_n ⊆ gcd(X, Y).  ∎
     //
-    //   gcd(x, y) = |r_{n-1}| ∈ |R_{n-1}| ⊆ Z_n ⊆ gcd(X, Y).
+    // Proposition 2.  Let X and Y be intervals and k ≥ 2.  If there exists i ∈ {1, …, k - 1}
+    // such that:
     //
-    // Therefore, for any intervals X and Y, gcd[X, Y] ⊆ gcd(X, Y).  ∎
+    //   ℛ_{i-1} = ℛ_{k-1},  ℛ_i = ℛ_k,  𝒵_{i-1} = 𝒵_{k-1},
     //
-    // Proposition.  For any intervals X and Y, and any k ≥ 2,
-    // ∃i ∈ {1, …, k - 1} : R_{i-1} = R_{k-1} ∧ R_i = R_k ∧ Z_{i-1} = Z_{k-1} ⟹ gcd(X, Y) = Z_{k-1}.
-    // The statement may look a bit awkward, but it makes the implementation easier.
+    // then gcd(X, Y) = 𝒵_{k-1}.  The condition is stated in the form the implementation checks.
     //
-    // Proof.  For any j ≥ 1, Z_j can be written in the form:
-    //
-    //   Z_j = f(Z_{j-1}, R_{j-1}, R_j),
-    //
-    // where f is common for every j.
-    // Suppose ∃i ∈ {1, …, k - 1} : R_{i-1} = R{k-1} ∧ R_i = R_k ∧ Z_{i-1} = Z_{k-1}.
-    // Let i be such a number.  Let n := k - i.  Then:
-    //
-    //   Z_{i+n} = f(Z_{i+n-1}, R_{i+n-1}, R_{i+n})
-    //           = f(Z_{i-1}, R_{i-1}, R_i)
-    //           = Z_i.
-    //
-    // By repeating the process, we get ∀m ∈ ℕ_{≥0} : Z_{i+mn} = Z_i.
-    // Therefore, ∀j ∈ ℕ_{≥i} : Z_j = Z_i.
-    // Therefore, gcd(X, Y) = Z_i = Z_{k-1}.  ∎
+    // Proof.  Let s_j := (ℛ_{j-1}, ℛ_j, 𝒵_{j-1}) for j ≥ 1.  By definition, s_{j+1} is determined
+    // by s_j alone.  Since s_i = s_k, s_{j+p} = s_j for every j ≥ i, where p := k - i.
+    // In particular, 𝒵_{j+p} = 𝒵_j for every j ≥ i - 1.  On the other hand, from 𝒵_0 ⊆ 𝒵_1 ⊆ ⋯
+    // and 𝒵_{i-1} = 𝒵_{k-1}, we have 𝒵_{i-1} = 𝒵_i = ⋯ = 𝒵_{k-1}.  Combining the two,
+    // 𝒵_j = 𝒵_{k-1} for every j ≥ i - 1.  Also, 𝒵_j ⊆ 𝒵_{i-1} = 𝒵_{k-1} for every j < i - 1.
+    // Therefore, gcd(X, Y) = 𝒵_{k-1}.  ∎
     pub fn gcd(&self, rhs: &Self, site: Option<Site>) -> Self {
         let mut rs = Self::new();
-        // {gcd(x, y) ∣ x ∈ X, y ∈ Y}
-        //   = {gcd(x, y) ∣ x ∈ |X|, y ∈ |Y|}
-        //   = {gcd(max(x, y), min(x, y)) ∣ x ∈ |X|, y ∈ |Y|}
-        //   ⊆ {gcd(x, y) ∣ x ∈ max(|X|, |Y|), y ∈ min(|X|, |Y|)}.
+        // Let x ∈ 𝒳 and y ∈ 𝒴 be rational.  Then |x| ∈ X and |y| ∈ Y for some X ∈ |𝒳| and Y ∈ |𝒴|,
+        // and by Proposition 1:
+        //
+        //   gcd(x, y) = gcd(max(|x|, |y|), min(|x|, |y|)) ∈ gcd(max(X, Y), min(X, Y)).
+        //
+        // We compute the right-hand side for each X ∈ |𝒳| and Y ∈ |𝒴|.
         let xs = &self.abs();
         let ys = &rhs.abs();
         for x in xs {
@@ -593,38 +583,40 @@ impl TupperIntervalSet {
                         Self::from(TupperInterval::new(x.max(y), g)),
                         Self::from(TupperInterval::new(x.min(y), g))
                     ];
+                    // Let ℛ_k and 𝒵_k be those for gcd(max(X, Y), min(X, Y)).
+                    // The k-th iteration (k ≥ 1) starts with, for some j < k:
+                    //
+                    //   `rems` = [ℛ_j, …, ℛ_k],  `zs` = `zs_prev` = 𝒵_j = ⋯ = 𝒵_{k-1}.
                     'outer: loop {
-                        // The iteration starts with k = 1.
-                        let xs = &rems[rems.len() - 2];
-                        let ys = &rems[rems.len() - 1];
-                        // R_{k-1} = `xs`, R_k = `ys`, Z_{k-1} = `zs_prev`.
+                        let xs = &rems[rems.len() - 2]; // ℛ_{k-1}
+                        let ys = &rems[rems.len() - 1]; // ℛ_k
                         for i_prime in 0..rems.len() - 2 {
-                            // `i_prime` is i with some offset subtracted.
-                            // We have  (1): 1 ≤ i < k,  (2): Z_{i-1} = Z_i = … = Z_{k-1}.
+                            // Let i := j + 1 + `i_prime`.  Then `rems[i_prime]` = ℛ_{i-1},
+                            // 1 ≤ i < k, and 𝒵_{i-1} = 𝒵_{k-1}.
                             if &rems[i_prime] == xs && &rems[i_prime + 1] == ys {
-                                // We have R_{i-1} = R_{k-1} ∧ R_i = R_k.
-                                // Therefore, gcd(X, Y) = Z_{k-1}.
+                                // ℛ_{i-1} = ℛ_{k-1} and ℛ_i = ℛ_k.
+                                // By Proposition 2, gcd(X, Y) = 𝒵_{k-1}.
                                 break 'outer;
                             }
                         }
 
-                        // (used later) R_{k+1} = `rem`.
+                        // ℛ_{k+1}
                         let mut rem = xs.modulo(ys, None);
                         rem.normalize(true);
 
                         if ys.iter().any(|y| y.x.contains(0.0)) {
+                            // |ℛ_{k-1}| = ℛ_{k-1}, as every ℛ_k is nonnegative.
                             zs.extend(xs);
                             zs.normalize(true);
-                            // Z_k = `zs`.
+                            // `zs` = 𝒵_k.
                             if zs != zs_prev {
-                                // Z_k ≠ Z_{k-1}.
-                                // Retain only R_k so that both (1) and (2) will hold
-                                // in subsequent iterations.
+                                // 𝒵_k ≠ 𝒵_{k-1}.  Keep only ℛ_k so that the next iteration
+                                // starts with j = k.
                                 rems = rems[rems.len() - 1..].into();
                                 zs_prev = zs.clone();
                             }
                         }
-                        rems.push(rem); // […, R_k, R_{k+1}]
+                        rems.push(rem); // […, ℛ_k, ℛ_{k+1}]
                     }
                     rs.extend(zs_prev);
                 }
@@ -717,36 +709,27 @@ impl TupperIntervalSet {
 
     // For x, y ∈ ℚ, the LCM (least common multiple) of x and y is defined as:
     //
-    //   lcm(x, y) = | 0                  if x = y = 0,
-    //               | |x y| / gcd(x, y)  otherwise.
+    //   lcm(x, y) := | 0                  if x = y = 0,
+    //                | |x y| / gcd(x, y)  otherwise.
     //
     // We leave the function undefined for irrational numbers.
-    // Here is an interval extension of the function:
+    // For intervals X and Y, we define:
     //
-    //   lcm(X, Y) := | {0}                if X = Y = {0},
-    //                | |X Y| / gcd(X, Y)  otherwise.
+    //   lcm(X, Y) := | {[0, 0]}             if X = Y = [0, 0],
+    //                | {|X Y|} / gcd(X, Y)  otherwise.
     //
-    // Proposition.  lcm(X, Y) is an interval extension of lcm(x, y).
+    // Proposition.  lcm(X, Y) is an interval extension of lcm(x, y), i.e.,
+    // lcm(x, y) ∈ lcm(X, Y) for any intervals X and Y and any x ∈ X ∩ ℚ and y ∈ Y ∩ ℚ.
     //
-    // Proof.  Let X and Y be any intervals.  There are five possibilities:
+    // Proof.  If X = Y = [0, 0], then lcm(x, y) = 0 ∈ lcm(X, Y).
+    // Otherwise, lcm(X, Y) = {|X Y|} / gcd(X, Y).  If (x, y) ≠ (0, 0), then gcd(x, y) ≠ 0.
+    // Since |x y| ∈ |X Y| and gcd(x, y) ∈ gcd(X, Y) (Proposition 1 of gcd):
     //
-    //   (1):  X ∩ ℚ = ∅ ∨ Y ∩ ℚ = ∅,
-    //   (2):  X = Y = {0},
-    //   (3):  X = {0} ∧ Y ∩ ℚ∖{0} ≠ ∅,
-    //   (4):  X ∩ ℚ∖{0} ≠ ∅ ∧ Y = {0},
-    //   (5):  X ∩ ℚ∖{0} ≠ ∅ ∧ Y ∩ ℚ∖{0} ≠ ∅.
+    //   lcm(x, y) = |x y| / gcd(x, y) ∈ {|X Y|} / gcd(X, Y) = lcm(X, Y).
     //
-    // Suppose (1).  Then, lcm[X, Y] = ∅ ⊆ lcm(X, Y).
-    // Suppose (2).  Then, lcm[X, Y] = lcm(X, Y) = {0}.
-    // Suppose (3).  As Y ≠ {0}, lcm(X, Y) = |X Y| / gcd(X, Y).
-    // Therefore, from 0 ∈ |X Y| and ∃y ∈ Y ∩ ℚ∖{0} : |y| ∈ gcd(X, Y), 0 ∈ lcm(X, Y).
-    // Therefore, lcm[X, Y] = {0} ⊆ lcm(X, Y).
-    // Suppose (4).  In the same manner, lcm[X, Y] ⊆ lcm(X, Y).
-    // Suppose (5).  Let x ∈ X ∩ ℚ∖{0}, y ∈ Y ∩ ℚ∖{0} ≠ ∅.
-    // Then, |x y| / gcd(x, y) ∈ lcm(X, Y) = |X Y| / gcd(X, Y).
-    // Therefore, lcm[X, Y] ⊆ lcm(X, Y).
-    //
-    // Hence, the result.  ∎
+    // If x = y = 0, either X or Y is an interval other than [0, 0] that contains 0, thus contains
+    // some w ∈ ℚ∖{0}.  By the above, lcm(0, w) ∈ lcm(X, Y) or lcm(w, 0) ∈ lcm(X, Y), and both
+    // are equal to 0 = lcm(x, y).  ∎
     pub fn lcm(&self, rhs: &Self, site: Option<Site>) -> Self {
         let mut rs = TupperIntervalSet::new();
         for x in self {
