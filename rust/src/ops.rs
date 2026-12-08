@@ -90,7 +90,7 @@ pub enum ScalarUnaryOp {
     Tan,
     Tanh,
     UndefAt0,
-    UndefLt0,
+    UndefBelow0,
     Zeta,
 }
 
@@ -289,7 +289,7 @@ impl StaticTerm {
             Unary(Tan, x) => self.put(ts, ts.get(*x).unwrap().tan(self.site)),
             Unary(Tanh, x) => self.put(ts, ts.get(*x).unwrap().tanh()),
             Unary(UndefAt0, x) => self.put(ts, ts.get(*x).unwrap().undef_at_0()),
-            Unary(UndefLt0, x) => self.put(ts, ts.get(*x).unwrap().undef_lt_0()),
+            Unary(UndefBelow0, x) => self.put(ts, ts.get(*x).unwrap().undef_below_0()),
             Unary(Zeta, x) => self.put(ts, ts.get(*x).unwrap().zeta()),
             Binary(Add, x, y) => self.put(ts, ts.get(*x).unwrap() + ts.get(*y).unwrap()),
             Binary(Atan2, y, x) => self.put(

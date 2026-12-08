@@ -1447,7 +1447,7 @@ impl TupperIntervalSet {
         }
     });
 
-    impl_op!(undef_lt_0(x), {
+    impl_op!(undef_below_0(x), {
         if x.inf() < 0.0 {
             let x = x.interval().unwrap();
             DecInterval::set_dec(
@@ -4193,9 +4193,9 @@ mod tests {
     }
 
     #[test]
-    fn undef_lt_0() {
+    fn undef_below_0() {
         fn f(x: &TupperIntervalSet) -> TupperIntervalSet {
-            x.undef_lt_0()
+            x.undef_below_0()
         }
 
         test!(f, i!(-2.0, -1.0), (vec![], Trv));

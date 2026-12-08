@@ -2154,7 +2154,7 @@ impl VisitMut for PostTransform {
                     if let Some(d) = q.denom().to_u32() {
                         // For x < 0, x^q is undefined unless q ∈ ℤ, whereas x^^q is defined if d is odd.
                         let x = if *op == Pow && d % 2 == 1 && d != 1 {
-                            Expr::unary(UndefLt0, take(x))
+                            Expr::unary(UndefBelow0, take(x))
                         } else {
                             take(x)
                         };
@@ -2598,7 +2598,7 @@ impl<'a> CollectStatic<'a> {
                         Tan => ScalarUnaryOp::Tan,
                         Tanh => ScalarUnaryOp::Tanh,
                         UndefAt0 => ScalarUnaryOp::UndefAt0,
-                        UndefLt0 => ScalarUnaryOp::UndefLt0,
+                        UndefBelow0 => ScalarUnaryOp::UndefBelow0,
                         Zeta => ScalarUnaryOp::Zeta,
                         Arg | Boole | Conj | Im | Re | Not | Sign => return None,
                     })
@@ -3552,15 +3552,15 @@ mod tests {
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
 
-        test("x^(1/3)", "(Rootn (UndefLt0 x) 3)");
-        test("x^(-2/3)", "(Pown (Rootn (UndefLt0 x) 3) -2)");
+        test("x^(1/3)", "(Rootn (UndefBelow0 x) 3)");
+        test("x^(-2/3)", "(Pown (Rootn (UndefBelow0 x) 3) -2)");
         test("x^(3/2)", "(Pown (Sqrt x) 3)");
         test("x^1.5", "(Pown (Sqrt x) 3)");
         test("x^0.25", "(Rootn x 4)");
         test("x^5000000001", "(Pow x 5000000001)");
         test(
             "x^(5000000002/3)",
-            "(Pow (Rootn (UndefLt0 x) 3) 5000000002)",
+            "(Pow (Rootn (UndefBelow0 x) 3) 5000000002)",
         );
         test("x^^(5000000002/3)", "(Pow (Rootn x 3) 5000000002)");
         test("x^^pi", "(Pow x @)");

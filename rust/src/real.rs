@@ -500,8 +500,8 @@ impl Real {
     impl_op!(tanh(x));
     impl_op!(undef_at_0(x));
     impl_op!(
-        undef_lt_0(x),
-        x.undef_lt_0(),
+        undef_below_0(x),
+        x.undef_below_0(),
         (x >= 0).then_some(x),
         (x >= 0).then_some(x)
     );
