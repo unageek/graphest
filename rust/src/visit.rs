@@ -781,8 +781,8 @@ impl Default for ExpandComplexFunctions {
         v.def_unary(Sinh, "sinh(x) cos(y) + i cosh(x) sin(y)");
         v.def_unary(Sqr, "x^2 - y^2 + 2 i x y");
 
-        // In the following definitions, `intersect(f, g)` combines two forms of the same value
-        // with the same branch cuts, each of which is tight where the other is not.
+        // In the following definitions, `intersect(f, g)` combines two forms of the same value,
+        // each of which is tight where the other is not.
 
         // tan(x + i y) = (sin(2x) + i sinh(2y)) / (cos(2x) + cosh(2y))
         //              = (sin(2x) + i sinh(2y)) / (2 (cos(x)^2 + sinh(y)^2))
@@ -793,6 +793,7 @@ impl Default for ExpandComplexFunctions {
             Tan,
             "(sin(2x) / cosh(2y) + i tanh(2y)) / intersect(1 + cos(2x) / cosh(2y), 2 (cos(x)^2 / cosh(2y) + tanh(y)^2 / (1 + tanh(y)^2)))",
         );
+
         // tanh(x + i y) = (sinh(2x) + i sin(2y)) / (cosh(2x) + cos(2y))
         //               = (sinh(2x) + i sin(2y)) / (2 (sinh(x)^2 + cos(y)^2))
         // Evaluated in the same way as tan.
@@ -802,33 +803,37 @@ impl Default for ExpandComplexFunctions {
         );
 
         let z = "(x + i y)";
+        // Re(acosh(z)) = acosh((|z + 1| + |z - 1|) / 2), which is tight even where arg(z) varies widely.
+        let re_acosh = format!("acosh((|{z} + 1| + |{z} - 1|) / 2)");
+
         // asin(z) = -i log(i z + sqrt(1 - z^2))
         //         = i log(sqrt(1 - z^2) - i z)
         // The arguments of the logarithms are the reciprocals of each other
         // and never negative real numbers.
+        // |Im(asin(z))| = Re(acosh(z)). Its sign is sgn(y) if y ≠ 0, -sgn(x) otherwise,
+        // written without `if`, which would also yield 0 where y spans 0.
         v.def_unary(
             Asin,
-            &format!("-i intersect(log(i {z} + sqrt(1 - {z}^2)), -log(sqrt(1 - {z}^2) - i {z}))"),
+            &format!("intersect(arg(i {z} + sqrt(1 - {z}^2)), -arg(sqrt(1 - {z}^2) - i {z})) + i intersect(intersect(-log(|i {z} + sqrt(1 - {z}^2)|), log(|sqrt(1 - {z}^2) - i {z}|)), sgn(2 sgn(y) - sgn(x)) {re_acosh})"),
         );
+
         // acos(z) = π/2 + i log(i z + sqrt(1 - z^2))
         //         = π/2 - asin(z)
         v.def_unary(Acos, "π/2 - asin(x + i y)");
+
         // acosh(z) = log(z + sqrt(z - 1) sqrt(z + 1))
         //          = 2 log(sqrt(z + 1) + sqrt(z - 1)) - log(2)
         // The latter (Kahan) is tight for large |z|. The two forms share the square roots,
         // and thus their branch cut sites; otherwise, the intersection would have too many branches.
         v.def_unary(
             Acosh,
-            &format!("intersect(log({z} + sqrt({z} - 1) sqrt({z} + 1)), 2 log(sqrt({z} + 1) + sqrt({z} - 1)) - log(2))"),
+            &format!("intersect(intersect(log(|{z} + sqrt({z} - 1) sqrt({z} + 1)|), 2 log(|sqrt({z} + 1) + sqrt({z} - 1)|) - log(2)), {re_acosh}) + i intersect(arg({z} + sqrt({z} - 1) sqrt({z} + 1)), 2 arg(sqrt({z} + 1) + sqrt({z} - 1)))"),
         );
+
         // asinh(z) = log(z + sqrt(z^2 + 1))
-        //          = -log(sqrt(z^2 + 1) - z)
-        // The arguments of the logarithms are the reciprocals of each other
-        // and never negative real numbers.
-        v.def_unary(
-            Asinh,
-            &format!("intersect(log({z} + sqrt({z}^2 + 1)), -log(sqrt({z}^2 + 1) - {z}))"),
-        );
+        //          = -i asin(i z)
+        v.def_unary(Asinh, "-i asin(i (x + i y))");
+
         // atan(z) = i/2 (log(1 - i z) - log(1 + i z))
         //         = 1/2 (arg(1 + i z) - arg(1 - i z)) + i/2 (log|1 - i z| - log|1 + i z|)
         //         = 1/2 (arg(1 + i z) - arg(1 - i z)) - i/2 log|2 / (1 - i z) - 1|
@@ -837,6 +842,7 @@ impl Default for ExpandComplexFunctions {
             Atan,
             &format!("1/2 (arg(1 + i {z}) - arg(1 - i {z})) + i intersect(1/4 (log((1 + y)^2 + x^2) - log((1 - y)^2 + x^2)), -1/2 log(|2 / (1 - i {z}) - 1|))"),
         );
+
         // atanh(z) = 1/2 (log(1 + z) - log(1 - z))
         //          = 1/2 (log|1 + z| - log|1 - z|) + i/2 (arg(1 + z) - arg(1 - z))
         //          = 1/2 log|2 / (1 - z) - 1| + i/2 (arg(1 + z) - arg(1 - z))
@@ -845,6 +851,7 @@ impl Default for ExpandComplexFunctions {
             Atanh,
             &format!("intersect(1/4 (log((1 + x)^2 + y^2) - log((1 - x)^2 + y^2)), 1/2 log(|2 / (1 - {z}) - 1|)) + i/2 (arg(1 + {z}) - arg(1 - {z}))"),
         );
+
         v.def_binary(Log, "log(u + i v) / log(x + i y)");
         v
     }
@@ -2924,6 +2931,10 @@ mod tests {
         test("asinh(2 i)", a, p, 1e-14);
         test("asinh(-2 i)", -a, -p, 1e-14);
         test("acosh(0.5 + 0 i)", 0.0, 1.0471975511965979, 1e-14);
+        test("asin(1 + 0 i)", p, 0.0, 1e-14);
+        test("asin(-1 + 0 i)", -p, 0.0, 1e-14);
+        test("acosh(1 + 0 i)", 0.0, 0.0, 1e-14);
+        test("acosh(-1 + 0 i)", 0.0, 2.0 * p, 1e-14);
         test("atan(2 i)", p, b, 1e-14);
         test("atan(-2 i)", -p, -b, 1e-14);
         test("atanh(2 + 0 i)", b, -p, 1e-14);

@@ -671,8 +671,10 @@ impl TupperIntervalSet {
     /// The decoration of the result is the stronger of the two,
     /// since a decoration is a property of the function rather than of the enclosure.
     ///
-    /// Precondition: `self` and `rhs` are enclosures of the same function over the same domain,
-    /// evaluated with the same branch cuts.
+    /// If either is a single interval with decoration ≥ [`Decoration::Dac`], the function is continuous
+    /// and its image is an interval. The result is then the hull of the intersection.
+    ///
+    /// Precondition: `self` and `rhs` are enclosures of the same function over the same domain.
     pub fn intersect(&self, rhs: &Self) -> Self {
         let mut rs = Self::new();
         for x in self {
@@ -689,6 +691,18 @@ impl TupperIntervalSet {
             }
         }
         rs.normalize(false);
+        if rs.len() > 1 {
+            if let Some(xs) = [self, rhs]
+                .into_iter()
+                .find(|xs| xs.len() == 1 && xs.decoration() >= Decoration::Dac)
+            {
+                let g = xs.iter().next().unwrap().g;
+                let z = rs
+                    .iter()
+                    .fold(Interval::EMPTY, |acc, r| acc.convex_hull(r.x));
+                rs = TupperInterval::new(DecInterval::set_dec(z, rs.decoration()), g).into();
+            }
+        }
         rs
     }
 
@@ -2211,6 +2225,21 @@ mod tests {
             xs
         }
 
+        // Each interval is on the given branch of the same site.
+        fn branched(xs: &[(Interval, u8)], d: Decoration) -> TupperIntervalSet {
+            let mut xs = xs
+                .iter()
+                .map(|&(x, b)| {
+                    TupperInterval::new(
+                        DecInterval::set_dec(x, d),
+                        BranchMap::new().inserted(Site::new(0), Branch::new(b)),
+                    )
+                })
+                .collect::<TupperIntervalSet>();
+            xs.normalize(true);
+            xs
+        }
+
         fn test(x: TupperIntervalSet, y: TupperIntervalSet, expected: TupperIntervalSet) {
             for (x, y) in [(&x, &y), (&y, &x)] {
                 let mut z = x.intersect(y);
@@ -2230,10 +2259,22 @@ mod tests {
             set(&[i!(1.0, 3.0)], Dac),
             set(&[i!(1.0, 2.0)], Dac),
         );
+        // The image of a continuous function is an interval.
         test(
             set(&[i!(f64::NEG_INFINITY, -1.0), i!(1.0, f64::INFINITY)], Trv),
             set(&[i!(-2.0, 2.0)], Com),
-            set(&[i!(-2.0, -1.0), i!(1.0, 2.0)], Com),
+            set(&[i!(-2.0, 2.0)], Com),
+        );
+        test(
+            set(&[i!(-2.0, 2.0)], Dac),
+            branched(&[(i!(-3.0, -1.0), 0), (i!(1.0, 3.0), 1)], Def),
+            set(&[i!(-2.0, 2.0)], Dac),
+        );
+        // Intervals on different branches are kept apart, as the function can jump between them.
+        test(
+            branched(&[(i!(0.0, 2.0), 0), (i!(3.0, 5.0), 1)], Dac),
+            branched(&[(i!(1.0, 4.0), 0), (i!(2.0, 6.0), 1)], Dac),
+            branched(&[(i!(1.0, 2.0), 0), (i!(3.0, 5.0), 1)], Dac),
         );
         test(
             set(&[i!(0.0, 1.0)], Com),
