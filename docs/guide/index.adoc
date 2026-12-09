@@ -118,6 +118,10 @@ Each pixel of a graph is painted based on whether it contains a solution of the 
 |kbd:[Alt + Shift + G]
 |Insert `Γ`
 
+|kbd:[⌥ + -]
+|kbd:[Alt + -]
+|Insert `⁻¹` (inverse function)
+
 |kbd:[⌥ + ,]
 |kbd:[Alt + ,]
 |Insert `≤`
@@ -424,19 +428,19 @@ https://functions.wolfram.com/ElementaryFunctions/Cos/[WFS]
 https://functions.wolfram.com/ElementaryFunctions/Tan/[WFS]
 
 4+s|Inverse Trigonometric Functions
-|`asin(x)`
+|`asin(x)` or `sin⁻¹(x)`
 |stem:[\sin^{−1} x]
 |The range is stem:[[−π/2, π/2\]].
 |https://mathworld.wolfram.com/InverseSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSin/[WFS]
 
-|`acos(x)`
+|`acos(x)` or `cos⁻¹(x)`
 |stem:[\cos^{−1} x]
 |The range is stem:[[0, π\]].
 |https://mathworld.wolfram.com/InverseCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCos/[WFS]
 
-|`atan(x)`
+|`atan(x)` or `tan⁻¹(x)`
 |stem:[\tan^{−1} x]
 |The range is stem:[(−π/2, π/2)].
 |https://mathworld.wolfram.com/InverseTangent.html[MW]
@@ -470,19 +474,19 @@ https://functions.wolfram.com/ElementaryFunctions/Cosh/[WFS]
 https://functions.wolfram.com/ElementaryFunctions/Tanh/[WFS]
 
 4+s|Inverse Hyperbolic Functions
-|`asinh(x)`
+|`asinh(x)` or `sinh⁻¹(x)`
 |stem:[\sinh^{−1} x]
 |
 |https://mathworld.wolfram.com/InverseHyperbolicSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSinh/[WFS]
 
-|`acosh(x)`
+|`acosh(x)` or `cosh⁻¹(x)`
 |stem:[\cosh^{−1} x]
 |
 |https://mathworld.wolfram.com/InverseHyperbolicCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCosh/[WFS]
 
-|`atanh(x)`
+|`atanh(x)` or `tanh⁻¹(x)`
 |stem:[\tanh^{−1} x]
 |
 |https://mathworld.wolfram.com/InverseHyperbolicTangent.html[MW]
@@ -715,19 +719,19 @@ https://functions.wolfram.com/ElementaryFunctions/Cos/[WFS]
 https://functions.wolfram.com/ElementaryFunctions/Tan/[WFS]
 
 4+s|Inverse Trigonometric Functions
-|`asin(z)`
+|`asin(z)` or `sin⁻¹(z)`
 |stem:[\sin^{−1} z]
 |Branch cuts: stem:[(−∞, −1)], continuous from above; stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/InverseSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSin/[WFS]
 
-|`acos(z)`
+|`acos(z)` or `cos⁻¹(z)`
 |stem:[\cos^{−1} z]
 |Branch cuts: stem:[(−∞, −1)], continuous from above; stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/InverseCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCos/[WFS]
 
-|`atan(z)`
+|`atan(z)` or `tan⁻¹(z)`
 |stem:[\tan^{−1} z]
 |Branch cuts: stem:[(−i∞, −i)], continuous from the left; stem:[(i, i∞)], continuous from the right.
 |https://mathworld.wolfram.com/InverseTangent.html[MW]
@@ -753,19 +757,19 @@ https://functions.wolfram.com/ElementaryFunctions/Cosh/[WFS]
 https://functions.wolfram.com/ElementaryFunctions/Tanh/[WFS]
 
 4+s|Inverse Hyperbolic Functions
-|`asinh(z)`
+|`asinh(z)` or `sinh⁻¹(z)`
 |stem:[\sinh^{−1} z]
 |Branch cuts: stem:[(−i∞, −i)], continuous from the left; stem:[(i, i∞)], continuous from the right.
 |https://mathworld.wolfram.com/InverseHyperbolicSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSinh/[WFS]
 
-|`acosh(z)`
+|`acosh(z)` or `cosh⁻¹(z)`
 |stem:[\cosh^{−1} z]
 |Branch cuts: stem:[(−∞, 1)], continuous from above.
 |https://mathworld.wolfram.com/InverseHyperbolicCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCosh/[WFS]
 
-|`atanh(z)`
+|`atanh(z)` or `tanh⁻¹(z)`
 |stem:[\tanh^{−1} z]
 |Branch cuts: stem:[(−∞, −1)], continuous from above; stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/InverseHyperbolicTangent.html[MW]
@@ -903,13 +907,13 @@ https://functions.wolfram.com/GammaBetaErf/Erfc/[WFS]
 |https://mathworld.wolfram.com/Erfi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Erfi/[WFS]
 
-|`erfinv(x)`
+|`erf⁻¹(x)`
 |stem:[\operatorname{erf}^{-1}(x)]
 |The inverse error function.
 |https://mathworld.wolfram.com/InverseErf.html[MW]
 https://functions.wolfram.com/GammaBetaErf/InverseErf/[WFS]
 
-|`erfcinv(x)`
+|`erfc⁻¹(x)`
 |stem:[\operatorname{erfc}^{-1}(x)]
 |The inverse complementary error function.
 |https://mathworld.wolfram.com/InverseErfc.html[MW]

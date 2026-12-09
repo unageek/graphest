@@ -141,7 +141,9 @@ fn identifier_head(i: InputWithContext) -> ParseResult<char> {
 
 fn identifier_tail(i: InputWithContext<'_>) -> ParseResult<'_, &str> {
     map(
-        recognize(many0_count(satisfy(|c| c.is_alphanumeric() || c == '\''))),
+        recognize(many0_count(satisfy(|c| {
+            c.is_alphanumeric() || c == '\'' || c == '⁻'
+        }))),
         |i: InputWithContext| i.source,
     )
     .parse(i)
@@ -672,16 +674,22 @@ mod tests {
         test("⌊x⌋", "(Floor x)");
         test("abs(x)", "(Abs x)");
         test("acos(x)", "(Acos x)");
+        test("cos⁻¹(x)", "(Acos x)");
         test("acosh(x)", "(Acosh x)");
+        test("cosh⁻¹(x)", "(Acosh x)");
         test("Ai(x)", "(AiryAi x)");
         test("Ai'(x)", "(AiryAiPrime x)");
         test("Bi(x)", "(AiryBi x)");
         test("Bi'(x)", "(AiryBiPrime x)");
         test("arg(x)", "(Arg x)");
         test("asin(x)", "(Asin x)");
+        test("sin⁻¹(x)", "(Asin x)");
         test("asinh(x)", "(Asinh x)");
+        test("sinh⁻¹(x)", "(Asinh x)");
         test("atan(x)", "(Atan x)");
+        test("tan⁻¹(x)", "(Atan x)");
         test("atanh(x)", "(Atanh x)");
+        test("tanh⁻¹(x)", "(Atanh x)");
         test("ceil(x)", "(Ceil x)");
         test("Chi(x)", "(Chi x)");
         test("Ci(x)", "(Ci x)");
@@ -704,7 +712,10 @@ mod tests {
         test("Γ(x)", "(Gamma x)");
         test("Im(x)", "(Im x)");
         test("erfinv(x)", "(InverseErf x)");
+        test("erf⁻¹(x)", "(InverseErf x)");
         test("erfcinv(x)", "(InverseErfc x)");
+        test("erfc⁻¹(x)", "(InverseErfc x)");
+        assert!(super::parse_expr("x⁻¹", &[Context::builtin(), &ctx]).is_err());
         test("li(x)", "(Li x)");
         test("log(x)", "(Ln x)");
         test("logGamma(x)", "(LnGamma x)");
