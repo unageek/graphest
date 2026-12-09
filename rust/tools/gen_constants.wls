@@ -75,7 +75,7 @@ def["X_OVERFLOW", Ceiling[overflowPoint[AiryBiPrime, 104]]];
 section["bessel_j_nonneg"];
 def["J_1_1_RD", rd[BesselJZero[1, 1]]];
 
-section["bessel_y"];
+section["bessel_j_ge_one, bessel_y"];
 def["M_1_1_RU", ru[Sqrt[BesselJ[1, 1]^2 + BesselY[1, 1]^2]]];
 
 section["chi, shi"];

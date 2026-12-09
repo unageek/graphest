@@ -115,6 +115,8 @@ const USE_ENDPOINTS_FOR_SIN_COS_ABOVE: f64 = 0.999999;
 // or 2.2 for atanh on intervals containing 0.
 const MAX_REL_WID_FOR_BALL: f64 = 0.5;
 
+// M₁(1) = √[J₁(1)^2 + Y₁(1)^2], rounded up.
+const M_1_1_RU: f64 = 0.8966258919852895;
 const M_ONE_TO_ONE: Interval = const_interval!(-1.0, 1.0);
 const N_INF_TO_ZERO: Interval = const_interval!(f64::NEG_INFINITY, 0.0);
 const ONE_HALF: Interval = const_interval!(0.5, 0.5);
@@ -648,14 +650,12 @@ impl TupperIntervalSet {
                             let m = interval!(0.0, m_sup).unwrap();
                             // An upper bound of |Yₙ'| on [a, +∞).
                             let d = if n == 0.0 {
-                                // M₁(1), rounded up.
-                                const M_1_1_RU: f64 = 0.8966258919852895;
                                 // |Y₀'| = |Y₁| ≤ M₁(1) on [1, +∞).
                                 i(M_1_1_RU)
                             } else {
-                                // Yₙ' = Yₙ₋₁ - (n/x) Yₙ = -Yₙ₊₁ + (n/x) Yₙ (DLMF 10.6.2),
-                                // and Mₙ₋₁, Mₙ₊₁ ≤ Mₙ as M_ν is increasing in |ν|
-                                // by Nicholson's formula.
+                                // Yₙ' = Yₙ₋₁ - (n/x) Yₙ = -Yₙ₊₁ + (n/x) Yₙ (DLMF 10.6.2).
+                                // Taking the form whose order n ∓ 1 is closer to 0, its M is
+                                // at most Mₙ, as M_ν is increasing in |ν| by Nicholson's formula.
                                 (const_interval!(1.0, 1.0) + i(n.abs()) / a_iv) * m
                             };
                             // |Yₙ''| ≤ |Yₙ'|/x + |1 - n²/x²| |Yₙ| ≤ k on [a, +∞)
@@ -1921,7 +1921,8 @@ fn bessel_j_monotonic(n: Interval, a: f64, b: f64) -> Interval {
     }
 }
 
-/// Returns an enclosure of Jₙ(x) for x ⊆ [1, +∞), where `n` is an integer or a half-integer.
+/// Returns an enclosure of Jₙ(x) for x ⊆ [max(|n|, 1), +∞),
+/// where `n` is an integer or a half-integer.
 fn bessel_j_ge_one(n: Interval, x: Interval) -> Interval {
     let nu = n.inf();
     let a = x.inf();
@@ -1929,43 +1930,40 @@ fn bessel_j_ge_one(n: Interval, x: Interval) -> Interval {
     if a == b {
         return arb_bessel_j_point(n, a);
     }
-    let mut y = arb_bessel_j(n, x);
-    if b < f64::INFINITY {
-        let l = bessel_j_lipschitz(nu, a);
-        if l < f64::INFINITY {
-            // Arb's enclosure over a wide ball can be much wider,
-            // especially for n ∉ ℤ and x ∈ (5, 35) or so.
-            let m = x.mid();
-            let l = interval!(-l, l).unwrap();
-            y = y.intersection(arb_bessel_j_point(n, m) + l * (x - i(m)));
-        }
+    // |Jₙ(x)| ≤ Mₙ(x) ≤ Mₙ(a) for x ≥ a.
+    let m_sup = bessel_m_sup(nu, a);
+    let env = interval!(-m_sup, m_sup).unwrap();
+    if b == f64::INFINITY {
+        return env;
     }
-    // The envelope can narrow `y` by at most `y.wid()`, and it is expensive near x = ν.
-    // Skip it if `y` is narrow compared to √(2/(πa)), the scale of J_ν(x) for x ≥ a.
-    if nu.abs() < 0.5 || y.wid() > (Interval::FRAC_2_PI / i(a)).sqrt().inf() / 64.0 {
-        y = y.intersection(bessel_envelope(n, x));
-    }
-    y
-}
-
-/// Returns an upper bound of |J_ν′(x)| for all x ≥ a, or +∞ if it is not available.
-fn bessel_j_lipschitz(nu: f64, a: f64) -> f64 {
-    // 2J_ν′ = J_{ν-1} - J_{ν+1} (DLMF 10.6.1).
-    let bound = |mu: f64| {
-        let env = bessel_envelope_elementary(mu, a);
-        if mu >= 0.0 || mu % 1.0 == 0.0 {
-            // DLMF 10.14.1
-            env.min(1.0)
-        } else {
-            env
-        }
-    };
-    let b1 = bound(nu - 1.0);
-    let b2 = bound(nu + 1.0);
-    if b1 == f64::INFINITY || b2 == f64::INFINITY {
-        f64::INFINITY
+    let a_iv = i(a);
+    let m = interval!(0.0, m_sup).unwrap();
+    // An upper bound of |Jₙ'| on [a, +∞).
+    let d = if nu == 0.0 {
+        // |J₀'| = |J₁| ≤ M₁(1) on [1, +∞).
+        i(M_1_1_RU)
     } else {
-        ((i(b1) + i(b2)) * ONE_HALF).sup()
+        // Jₙ' = Jₙ₋₁ - (n/x) Jₙ = -Jₙ₊₁ + (n/x) Jₙ (DLMF 10.6.2). Taking the form whose order
+        // n ∓ 1 is closer to 0, its M is at most Mₙ, as M_ν is increasing in |ν|
+        // by Nicholson's formula.
+        (const_interval!(1.0, 1.0) + i(nu.abs()) / a_iv) * m
+    };
+    // |Jₙ''| ≤ |Jₙ'|/x + |1 - n²/x²| |Jₙ| ≤ k on [a, +∞) by Bessel's equation, since a ≥ |n|.
+    let k = d / a_iv + m;
+    // If |f''| ≤ k on [a, b], f is within k (b - a)²/8 of its chord.
+    let e = (k * (i(b) - a_iv).sqr() / const_interval!(8.0, 8.0)).sup();
+    if e >= m_sup {
+        // The chord is no tighter than the envelope.
+        return env.intersection(arb_bessel_j(n, x));
+    }
+    let z = (arb_bessel_j_point(n, a).convex_hull(arb_bessel_j_point(n, b))
+        + interval!(-e, e).unwrap())
+    .intersection(env);
+    if e <= m_sup / 64.0 {
+        z
+    } else {
+        // On wide intervals, Arb can do better for large x.
+        z.intersection(arb_bessel_j(n, x))
     }
 }
 
@@ -2673,17 +2671,16 @@ fn airy_prime_envelope(x: Interval) -> Interval {
     interval!(-env, env).unwrap()
 }
 
-/// Returns √[Jₙ(x)^2 + Yₙ(x)^2].
-fn bessel_envelope(n: Interval, x: Interval) -> Interval {
-    // √[J_ν(x)^2 + Y_ν(x)^2] is decreasing on (0, +∞) (Nicholson's formula, DLMF 10.9.30).
-    let a = x.abs().inf();
-    let nu = n.inf().abs();
-    let mut env = bessel_envelope_elementary(nu, a);
-    if a < 2.0 * nu {
-        // The elementary bound is loose near x = ν.
-        env = env.min(arb_bessel_envelope_at(n, i(a)));
+/// Returns an upper bound of Mₙ(x) = √[Jₙ(x)^2 + Yₙ(x)^2] for all x ≥ a > 0.
+fn bessel_m_sup(nu: f64, a: f64) -> f64 {
+    // M_ν is decreasing on (0, +∞) (Nicholson's formula, DLMF 10.9.30).
+    let m = bessel_envelope_elementary(nu, a);
+    if a < 2.0 * nu.abs() {
+        // The elementary bound is loose near x = |n|.
+        m.min(arb_bessel_y_and_m(nu, a, f64::INFINITY).1)
+    } else {
+        m
     }
-    interval!(-env, env).unwrap()
 }
 
 /// Returns an upper bound of √[J_ν(x)^2 + Y_ν(x)^2] for all x ≥ a, or +∞ if it is not available.
@@ -2700,24 +2697,6 @@ fn bessel_envelope_elementary(nu: f64, a: f64) -> f64 {
     } else {
         f64::INFINITY
     }
-}
-
-/// Returns an upper bound of √[Jₙ(a)^2 + Yₙ(a)^2].
-fn arb_bessel_envelope_at(n: Interval, a: Interval) -> f64 {
-    use crate::arb::Arb;
-    let mut n = Arb::from_interval(n);
-    let mut a = Arb::from_interval(a);
-    let mut j = Arb::new();
-    let mut y = Arb::new();
-    unsafe {
-        let j = j.as_mut_ptr();
-        let y = y.as_mut_ptr();
-        let prec = f64::MANTISSA_DIGITS.into();
-        graphest_flint_sys::arb_hypgeom_bessel_jy(j, y, n.as_mut_ptr(), a.as_mut_ptr(), prec);
-        // Computing the hypotenuse with Arb avoids overflow.
-        graphest_flint_sys::arb_hypot(j, j, y, prec);
-    }
-    j.sup()
 }
 
 /// Returns [-r, r], where r is an upper bound of √[Ci(x)^2 + si(x)^2] on `x`
@@ -4719,25 +4698,22 @@ mod tests {
     }
 
     #[test]
-    fn bessel_envelope() {
+    fn bessel_m_sup() {
         // √[J₁₀₀(2)^2 + Y₁₀₀(2)^2] = 3.0008…e155
-        let env = super::bessel_envelope(const_interval!(100.0, 100.0), const_interval!(2.0, 3.0));
-        assert!(env.sup() >= 3.000826048857451e155 && env.sup() < 3.01e155);
+        let m = super::bessel_m_sup(100.0, 2.0);
+        assert!((3.000826048857451e155..3.01e155).contains(&m));
 
         // √[J₁₀(15)^2 + Y₁₀(15)^2] = 0.2376…
-        let env = super::bessel_envelope(const_interval!(10.0, 10.0), const_interval!(15.0, 20.0));
-        assert!(env.sup() >= 0.23769803101298068 && env.sup() < 0.24);
+        let m = super::bessel_m_sup(10.0, 15.0);
+        assert!((0.23769803101298068..0.24).contains(&m));
 
         // √[J₀(5)^2 + Y₀(5)^2] = 0.3559…
-        let env = super::bessel_envelope(
-            const_interval!(0.0, 0.0),
-            const_interval!(5.0, f64::INFINITY),
-        );
-        assert!(env.sup() >= 0.35598277805335 && env.sup() < 0.357);
+        let m = super::bessel_m_sup(0.0, 5.0);
+        assert!((0.35598277805335..0.357).contains(&m));
 
         // √[J_{7/2}(20)^2 + Y_{7/2}(20)^2] = 0.1797…
-        let env = super::bessel_envelope(const_interval!(-3.5, -3.5), const_interval!(20.0, 21.0));
-        assert!(env.sup() >= 0.17977073682616712 && env.sup() < 0.181);
+        let m = super::bessel_m_sup(-3.5, 20.0);
+        assert!((0.17977073682616712..0.181).contains(&m));
     }
 
     #[test]
