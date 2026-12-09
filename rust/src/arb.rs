@@ -10,9 +10,6 @@ use std::{mem::MaybeUninit, ops::Drop};
 // - Arb is thread-safe, thus we implement `Send` and `Sync` for Arb types.
 //   https://arblib.org/issues.html#thread-safety-and-caches
 
-/// The precision of the `mag_t` type.
-const MAG_BITS: u32 = 30;
-
 /// Constants that correspond to the values of `arf_rnd_t`.
 #[derive(Clone, Copy, Debug)]
 enum ArfRound {
@@ -98,28 +95,14 @@ impl Arb {
                 arb_zero_pm_inf(y.as_mut_ptr());
             }
         } else {
-            // Construct an `Arb` interval faster and more precisely than
-            // using `arb_set_interval_arf`.
-
-            let mid = x.mid();
+            // The midpoint of nearby endpoints needs up to 54 bits to be exact,
+            // and 64 bits cost no more, since they fit in one limb.
+            let mut a = Arf::new();
+            let mut b = Arf::new();
             unsafe {
-                arf_set_d(&mut y.0.mid, mid);
-            }
-
-            let rad = x.rad();
-            if rad != 0.0 {
-                let (man, mut exp) = frexp(rad);
-                let mut man = (man * (1 << MAG_BITS) as f64).ceil() as u32;
-                if man == 1 << MAG_BITS {
-                    // Restrict the mantissa within 30 bits:
-                    //   100...000 ≤ `man` ≤ 111...111 (30 1's).
-                    man = 1 << (MAG_BITS - 1);
-                    exp += 1;
-                }
-                // For safer construction, see `mag_set_ui_2exp_si`.
-                // https://github.com/fredrik-johansson/arb/blob/master/mag/set_ui_2exp_si.c
-                y.0.rad.exp = exp.into();
-                y.0.rad.man = man.into();
+                arf_set_d(a.as_mut_ptr(), x.inf());
+                arf_set_d(b.as_mut_ptr(), x.sup());
+                arb_set_interval_arf(y.as_mut_ptr(), a.as_ptr(), b.as_ptr(), 64);
             }
         }
         y
@@ -268,28 +251,6 @@ impl From<Arb> for Acb {
 unsafe impl Send for Acb {}
 unsafe impl Sync for Acb {}
 
-// A copy-paste of https://github.com/rust-lang/libm/blob/master/src/math/frexp.rs
-fn frexp(x: f64) -> (f64, i32) {
-    let mut y = x.to_bits();
-    let ee = ((y >> 52) & 0x7ff) as i32;
-
-    if ee == 0 {
-        if x != 0.0 {
-            let x1p64 = f64::from_bits(0x43f0000000000000);
-            let (x, e) = frexp(x * x1p64);
-            return (x, e - 64);
-        }
-        return (x, 0);
-    } else if ee == 0x7ff {
-        return (x, 0);
-    }
-
-    let e = ee - 0x3fe;
-    y &= 0x800fffffffffffff;
-    y |= 0x3fe0000000000000;
-    (f64::from_bits(y), e)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -315,6 +276,10 @@ mod tests {
             //           =  0.100...000₂   × 2^1     the nearest 30-bit number. (produces a carry)
             //                ^^^^^^^^^ the mantissa of a `mag_t` (30-bit)
             const_interval!(0.0, 1.9999999990686774),
+            // The case where the width exceeds `f64::MAX`.
+            const_interval!(-1.7976931348623157e308, 1.7976931348623157e308),
+            // The case where the midpoint is inexact.
+            const_interval!(1e-300, 1e300),
         ];
         for x in xs {
             let x_arb = Arb::from_interval(x);
@@ -324,6 +289,30 @@ mod tests {
             assert_eq!(a, y.inf());
             assert_eq!(b, y.sup());
             assert!(x.subset(y));
+        }
+    }
+
+    #[test]
+    fn tightness() {
+        // The balls do not contain the numbers adjacent to the intervals,
+        // which they would if the midpoints were rounded to `f64`.
+        let xs = [
+            Interval::PI,
+            const_interval!(1.0, 1.0000000000000002),
+            const_interval!(-5e-324, 1e-320),
+        ];
+        for x in xs {
+            let x_arb = Arb::from_interval(x);
+            for y in [x.inf().next_down(), x.sup().next_up()] {
+                let mut y_arf = Arf::new();
+                unsafe {
+                    arf_set_d(y_arf.as_mut_ptr(), y);
+                    assert_eq!(
+                        arb_contains_arf(x_arb.as_ptr() as arb_ptr, y_arf.as_ptr()),
+                        0
+                    );
+                }
+            }
         }
     }
 }
