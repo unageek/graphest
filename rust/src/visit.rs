@@ -604,26 +604,45 @@ impl VisitMut for RewriteReciprocalPowers {
     }
 }
 
-/// Transforms `|1/z|` into `1/|z|`, and `|w_1 … w_n|` into `intersect(|w_1 … w_n|, |w_1| … |w_n|)`
+/// Transforms `|1/z|` into `1/|z|`, and `|w_1 … w_n|` into `|w_1| … |w_n|`
 /// if one of the w_i is `1/z`, where `z` is complex.
 ///
 /// Near z = 0, the real and imaginary parts of 1/z are enclosed independently and either can be 0,
 /// thus |1/z| is enclosed by [0, ∞], whereas 1/|z| is tight.
-/// The product is kept, since |w_i| = sqrt(Re(w_i)^2 + Im(w_i)^2) overflows where it exceeds
-/// sqrt(f64::MAX) ≈ 1.3e154, even if the product is moderate.
+/// Given the same enclosures of the w_i, |w_1| … |w_n| is never wider than |w_1 … w_n|,
+/// unless some |w_i| exceeds f64::MAX.
+/// However, [`RewriteFractions`] can transform w_1 … w_n into a form that is tight
+/// where both the numerator and the denominator are large; in that case,
+/// `|w_1 … w_n|` is transformed into `intersect(|w_1 … w_n|, |w_1| … |w_n|)` instead.
 /// The transformed expressions are undefined exactly where the original ones are,
 /// such as at z = 0.
 ///
-/// Precondition: [`UpdateMetadata`] has been applied to the expression.
-struct RewriteAbsOfReciprocals;
+/// Precondition: [`FoldExponents`] and then [`UpdateMetadata`] have been applied to the expression.
+struct RewriteAbsOfReciprocals<'a> {
+    expander: &'a mut ExpandComplexFunctions,
+}
 
-impl RewriteAbsOfReciprocals {
+impl RewriteAbsOfReciprocals<'_> {
     fn is_reciprocal(e: &Expr) -> bool {
         matches!(e, binary!(BinaryOp::Pow, z, constant!(a))
             if z.ty == ValueType::Complex && a.to_f64() == Some(-1.0))
     }
 
-    fn rewrite(e: &mut Expr) {
+    /// Returns whether [`RewriteFractions`] transforms the product `e`
+    /// or any product nested in it as a factor.
+    fn has_rewritable_fraction(&mut self, e: &Expr) -> bool {
+        let nary!(NaryOp::Times, xs) = e else {
+            return false;
+        };
+        xs.iter().any(|x| self.has_rewritable_fraction(x))
+            || RewriteFractions {
+                expander: self.expander,
+            }
+            .rewrite_fraction(e)
+            .is_some()
+    }
+
+    fn rewrite(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
         match e {
             unary!(Abs, binary!(Pow, z, constant!(a)))
@@ -633,27 +652,34 @@ impl RewriteAbsOfReciprocals {
             }
             unary!(Abs, nary!(Times, xs)) if xs.iter().any(Self::is_reciprocal) => {
                 // |w_1 … w_n| = |w_1| … |w_n|.
-                let prod = Expr::nary(
+                let abs_prod = Expr::nary(
                     Times,
                     xs.iter()
                         .map(|x| {
                             let mut x = Expr::unary(Abs, x.clone());
-                            Self::rewrite(&mut x);
+                            self.rewrite(&mut x);
                             x
                         })
                         .collect(),
                 );
-                *e = Expr::binary(Intersect, take(e), prod);
+                let unary!(Abs, prod) = &*e else {
+                    unreachable!()
+                };
+                *e = if self.has_rewritable_fraction(prod) {
+                    Expr::binary(Intersect, take(e), abs_prod)
+                } else {
+                    abs_prod
+                };
             }
             _ => (),
         }
     }
 }
 
-impl VisitMut for RewriteAbsOfReciprocals {
+impl VisitMut for RewriteAbsOfReciprocals<'_> {
     fn visit_expr_mut(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
-        Self::rewrite(e);
+        self.rewrite(e);
     }
 }
 
@@ -792,7 +818,9 @@ impl ExpandComplexFunctions {
                         },
                     ),
                 )
-                .def("intersect", Def::binary(BinaryOp::Intersect)),
+                .def("hypot", Def::binary(BinaryOp::Hypot))
+                .def("intersect", Def::binary(BinaryOp::Intersect))
+                .def("ReLog", Def::binary(BinaryOp::ReLn)),
             binary_ops: HashMap::new(),
             unary_ops: HashMap::new(),
         }
@@ -827,11 +855,11 @@ impl Default for ExpandComplexFunctions {
 
         let mut v = Self::new();
         // Some of the definitions may depend on previous ones.
-        v.def_unary(Abs, "sqrt(x^2 + y^2)");
+        v.def_unary(Abs, "hypot(x, y)");
         v.def_unary(Cos, "cos(x) cosh(y) - i sin(x) sinh(y)");
         v.def_unary(Cosh, "cosh(x) cos(y) + i sinh(x) sin(y)");
         v.def_unary(Exp, "exp(x) cos(y) + i exp(x) sin(y)");
-        v.def_unary(Ln, "1/2 log(x^2 + y^2) + i atan2(y, x)");
+        v.def_unary(Ln, "ReLog(x, y) + i atan2(y, x)");
         v.def_binary(
             Pow,
             "if(x = 0 ∧ y = 0 ∧ u > 0, 0, exp((u + i v) log(x + i y)))",
@@ -2627,6 +2655,7 @@ impl<'a> CollectStatic<'a> {
                         Div => ScalarBinaryOp::Div,
                         GammaInc => ScalarBinaryOp::GammaInc,
                         Gcd => ScalarBinaryOp::Gcd,
+                        Hypot => ScalarBinaryOp::Hypot,
                         ImSinc => ScalarBinaryOp::ImSinc,
                         ImUndefAt0 => ScalarBinaryOp::ImUndefAt0,
                         ImZeta => ScalarBinaryOp::ImZeta,
@@ -2640,6 +2669,7 @@ impl<'a> CollectStatic<'a> {
                         Mul => ScalarBinaryOp::Mul,
                         Pow => ScalarBinaryOp::Pow,
                         PowRational => ScalarBinaryOp::PowRational,
+                        ReLn => ScalarBinaryOp::ReLn,
                         ReRecip => ScalarBinaryOp::ReRecip,
                         ReSignNonnegative => ScalarBinaryOp::ReSignNonnegative,
                         ReSinc => ScalarBinaryOp::ReSinc,
@@ -2781,8 +2811,8 @@ pub fn expand_complex_functions(e: &mut Expr) {
     FoldExponents.visit_expr_mut(e);
     RewriteReciprocalPowers.visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
-    RewriteAbsOfReciprocals.visit_expr_mut(e);
     let mut v = ExpandComplexFunctions::default();
+    RewriteAbsOfReciprocals { expander: &mut v }.visit_expr_mut(e);
     RewriteFractions { expander: &mut v }.visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
     v.visit_expr_mut(e);
@@ -2905,7 +2935,13 @@ mod tests {
         };
         let test = |input, expected| assert_eq!(expand(input), expected);
 
-        test("|x + i y|", "(Pow (Plus (Pow x 2) (Pow y 2)) 0.5)");
+        test("|x + i y|", "(Hypot x y)");
+        test("|0.6 + 0.8 i|", "1");
+        test(
+            "log(x + i y)",
+            "(Complex (Plus (Times 0 (Atan2 y x)) (ReLn x y)) (Atan2 y x))",
+        );
+        test("Re(log(0.6 + 0.8 i))", "0");
         test("arg(x + i y)", "(Atan2 y x)");
         test("arg(x)", "(Atan2 0 x)");
         test("~(x + i y)", "(Complex x (Times -1 y))");
@@ -3508,14 +3544,22 @@ mod tests {
         };
 
         test_same("|(x + i y)^-1|", "|x + i y|^-1");
+        test("|x / (x + i y)|", "(Times (Pow (Hypot x y) -1) (Abs x))");
         test(
-            "|x / (x + i y)|",
-            "(Intersect (Pow (Plus (Pow (Times x (ReRecip x y)) 2) (Pow (Times -1 x (ReRecip y x)) 2)) 0.5) (Times (Pow (Pow (Plus (Pow x 2) (Pow y 2)) 0.5) -1) (Abs x)))",
+            "|(x + i y + 1) / (x + i y)|",
+            "(Intersect (Hypot (Intersect (Plus (Times y (ReRecip y x)) (Times (Plus 1 x) (ReRecip x y))) (Plus 1 (ReRecip x y))) (Intersect (Plus (Times y (ReRecip x y)) (Times -1 (Plus 1 x) (ReRecip y x))) (Times -1 (ReRecip y x)))) (Times (Pow (Hypot x y) -1) (Hypot (Plus 1 x) y)))",
+        );
+        // The fraction inside exp is transformed in both forms.
+        test(
+            "|exp(x / (x + 1)) / (x + i y)|",
+            "(Times (Pow (Hypot x y) -1) (Abs (Exp (Intersect (Times x (Pow (Plus 1 x) -1)) (Plus 1 (Times -1 (Pow (Plus 1 x) -1)))))))",
         );
         test("|x / y|", "(Abs (Times x (Pow y -1)))");
 
         test_value("|(3 + 4 i)^-1|", &[0.2]);
         test_value("|2 i / (3 + 4 i)|", &[0.4]);
+        test_value("|2^600 / (3 2^600 + 4 2^600 i)|", &[0.2]);
+        test_value("|2^-600 / (3 2^-600 + 4 2^-600 i)|", &[0.2]);
         test_value("|(0 + 0 i)^-1|", &[]);
         test_value("|1 / (0 + 0 i)|", &[]);
     }

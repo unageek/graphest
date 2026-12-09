@@ -105,6 +105,7 @@ pub enum ScalarBinaryOp {
     Div,
     GammaInc,
     Gcd,
+    Hypot,
     ImSinc,
     ImUndefAt0,
     ImZeta,
@@ -118,6 +119,7 @@ pub enum ScalarBinaryOp {
     Mul,
     Pow,
     PowRational,
+    ReLn,
     ReRecip,
     ReSignNonnegative,
     ReSinc,
@@ -317,6 +319,7 @@ impl StaticTerm {
             Binary(Gcd, x, y) => {
                 self.put(ts, ts.get(*x).unwrap().gcd(ts.get(*y).unwrap(), self.site))
             }
+            Binary(Hypot, x, y) => self.put(ts, ts.get(*x).unwrap().hypot(ts.get(*y).unwrap())),
             Binary(ImSinc, re_x, im_x) => {
                 self.put(ts, ts.get(*re_x).unwrap().im_sinc(ts.get(*im_x).unwrap()))
             }
@@ -356,6 +359,7 @@ impl StaticTerm {
                     .unwrap()
                     .pow_rational(ts.get(*y).unwrap(), self.site),
             ),
+            Binary(ReLn, x, y) => self.put(ts, ts.get(*x).unwrap().re_ln(ts.get(*y).unwrap())),
             Binary(ReRecip, x, y) => self.put(
                 ts,
                 ts.get(*x).unwrap().re_recip(ts.get(*y).unwrap(), self.site),

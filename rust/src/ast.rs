@@ -95,6 +95,7 @@ pub enum BinaryOp {
     Gcd,
     Ge,
     Gt,
+    Hypot,
     ImSinc,
     ImUndefAt0,
     ImZeta,
@@ -113,6 +114,7 @@ pub enum BinaryOp {
     PowRational,
     RankedMax,
     RankedMin,
+    ReLn,
     ReRecip,
     ReSignNonnegative,
     ReSinc,
@@ -504,6 +506,7 @@ impl Expr {
             binary!(BesselY, n, x) => Some(n.eval()?.bessel_y(x.eval()?)),
             binary!(GammaInc, a, x) => Some(a.eval()?.gamma_inc(x.eval()?)),
             binary!(Gcd, x, y) => Some(x.eval()?.gcd(y.eval()?)),
+            binary!(Hypot, x, y) => Some(x.eval()?.hypot(y.eval()?)),
             binary!(ImSinc, re_x, im_x) => Some(re_x.eval()?.im_sinc(im_x.eval()?)),
             binary!(ImUndefAt0, re_x, im_x) => Some(re_x.eval()?.im_undef_at_0(im_x.eval()?)),
             binary!(ImZeta, re_x, im_x) => Some(re_x.eval()?.im_zeta(im_x.eval()?)),
@@ -526,6 +529,7 @@ impl Expr {
                 let xs = xs.iter().map(|x| x.eval()).collect::<Option<Vec<_>>>()?;
                 Some(Real::ranked_min(xs, n.eval()?))
             }
+            binary!(ReLn, x, y) => Some(x.eval()?.re_ln(y.eval()?)),
             binary!(ReRecip, x, y) => Some(x.eval()?.re_recip(y.eval()?)),
             binary!(ReSignNonnegative, x, y) => Some(x.eval()?.re_sign_nonnegative(y.eval()?)),
             binary!(ReSinc, re_x, im_x) => Some(re_x.eval()?.re_sinc(im_x.eval()?)),
@@ -630,7 +634,15 @@ impl Expr {
                 x
             ) => x.totally_defined,
             binary!(
-                Add | ImSinc | Intersect | Max | Min | Mul | ReSignNonnegative | ReSinc | Sub,
+                Add | Hypot
+                    | ImSinc
+                    | Intersect
+                    | Max
+                    | Min
+                    | Mul
+                    | ReSignNonnegative
+                    | ReSinc
+                    | Sub,
                 x,
                 y
             ) => x.totally_defined && y.totally_defined,
@@ -805,6 +817,7 @@ impl Expr {
                     | Div
                     | GammaInc
                     | Gcd
+                    | Hypot
                     | ImSinc
                     | ImUndefAt0
                     | ImZeta
@@ -818,6 +831,7 @@ impl Expr {
                     | Mul
                     | Pow
                     | PowRational
+                    | ReLn
                     | ReRecip
                     | ReSignNonnegative
                     | ReSinc

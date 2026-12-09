@@ -313,6 +313,12 @@ impl Real {
     impl_op!(gamma(x), x.gamma(None));
     impl_op!(gamma_inc(a, x));
     impl_op!(gcd(x, y), x.gcd(&y, None), rational_ops::gcd(x, y), None);
+    impl_op!(
+        hypot(x, y),
+        x.hypot(&y),
+        rational_ops::hypot(x, y),
+        rational_ops::hypot(x, y)
+    );
     impl_op!(if_then_else(cond, t, f));
     impl_op!(im_sinc(re_x, im_x));
     impl_op!(im_undef_at_0(re_x, im_x));
@@ -432,6 +438,7 @@ impl Real {
             .into()
     }
 
+    impl_op!(re_ln(x, y), x.re_ln(&y), rational_ops::re_ln(x, y), None);
     impl_op!(
         re_recip(x, y),
         x.re_recip(&y, None),

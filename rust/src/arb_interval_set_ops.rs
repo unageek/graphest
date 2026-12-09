@@ -1179,27 +1179,7 @@ impl TupperIntervalSet {
         ge!(x, 0.0) & ne!(x, 1.0)
     );
 
-    impl_arb_op!(
-        ln(x),
-        {
-            let a = x.inf();
-            let b = x.sup();
-            if a > 0.0 && b < f64::INFINITY {
-                // The ball is cheaper, but measured on plots, it is noticeably looser
-                // unless x is narrow relative to its magnitude.
-                let y = if b - a <= a / 16.0 {
-                    arb_ln(x)
-                } else {
-                    interval!(arb_ln_rd(i(a)), arb_ln_ru(i(b))).unwrap()
-                };
-                // ln is increasing, and ln(1) = 0.
-                clamp_increasing(a, b, y, 1.0, 0.0)
-            } else {
-                x.ln()
-            }
-        },
-        gt!(x, 0.0)
-    );
+    impl_arb_op!(ln(x), ln(x), gt!(x, 0.0));
 
     impl_arb_op!(
         ln_gamma(x),
@@ -1364,6 +1344,10 @@ impl TupperIntervalSet {
     });
 
     impl_arb_op!(sinc(x), sinc(x));
+
+    pub fn re_ln(&self, rhs: &Self) -> Self {
+        self.re_ln_impl(rhs, ln)
+    }
 
     pub fn re_sinc(&self, im_xs: &Self) -> Self {
         self.complex_part(
@@ -2410,6 +2394,26 @@ arb_fn!(
     arb_ln_rd,
     arb_ln_ru
 );
+
+/// Returns an enclosure of ln(`x`), which is cheaper than [`Interval::ln`].
+fn ln(x: Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    if a > 0.0 && b < f64::INFINITY {
+        // The ball is cheaper, but measured on plots, it is noticeably looser
+        // unless x is narrow relative to its magnitude.
+        let y = if b - a <= a / 16.0 {
+            arb_ln(x)
+        } else {
+            interval!(arb_ln_rd(i(a)), arb_ln_ru(i(b))).unwrap()
+        };
+        // ln is increasing, and ln(1) = 0.
+        clamp_increasing(a, b, y, 1.0, 0.0)
+    } else {
+        x.ln()
+    }
+}
+
 arb_fn!(
     arb_pow(x, y),
     arb_pow(x, x, y, f64::MANTISSA_DIGITS.into()),
@@ -2619,10 +2623,6 @@ const ACB_ZETA_MAX_IM: f64 = 1099511627776.0; // 2^40
 
 // Envelope functions for real functions
 
-fn hypot(x: Interval, y: Interval) -> Interval {
-    (x.sqr() + y.sqr()).sqrt()
-}
-
 /// Returns an upper bound of √[Ai(x)^2 + Bi(x)^2].
 ///
 /// Panics if `x.sup() >= 0.0`.
@@ -2647,7 +2647,7 @@ fn airy_prime_envelope(x: Interval) -> Interval {
     // Ai'(x)^2 + Bi'(x)^2 is decreasing on (-∞, 0], since its derivative is x (Ai(x)^2 + Bi(x)^2)',
     // and Ai(x)^2 + Bi(x)^2 is increasing.
     let (ai_prime, bi_prime) = arb_airy_ai_prime_bi_prime(i(a));
-    let env = hypot(ai_prime, bi_prime).sup();
+    let env = interval_set_ops::hypot(ai_prime, bi_prime).sup();
     interval!(-env, env).unwrap()
 }
 
@@ -2794,7 +2794,7 @@ fn fresnel_envelope_centered(x: Interval) -> Interval {
     // The envelope is √[f(x)^2 + g(x)^2], where the auxiliary functions are decreasing
     // and f(x) ≤ 1/(πx), g(x) ≤ 1/(π^2 x^3) for x > 0 (DLMF 7.5.3–4, 7.7.10–11).
     let pi_a = Interval::PI * a;
-    let env = hypot(pi_a.recip(), (pi_a.sqr() * a).recip()).sup();
+    let env = interval_set_ops::hypot(pi_a.recip(), (pi_a.sqr() * a).recip()).sup();
     interval!(-env, env).unwrap()
 }
 

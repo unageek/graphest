@@ -555,17 +555,7 @@ fn expand_polar_coords(e: &mut Expr) {
     let y = ctx.get_constant("y").unwrap();
     let minus_x = Expr::nary(Times, vec![Expr::minus_one(), x.clone()]);
     let minus_y = Expr::nary(Times, vec![Expr::minus_one(), y.clone()]);
-    let hypot = Expr::binary(
-        Pow,
-        Expr::nary(
-            Plus,
-            vec![
-                Expr::binary(Pow, x.clone(), Expr::two()),
-                Expr::binary(Pow, y.clone(), Expr::two()),
-            ],
-        ),
-        Expr::one_half(),
-    );
+    let hypot = Expr::binary(Hypot, x.clone(), y.clone());
     let neg_hypot = Expr::nary(Times, vec![Expr::minus_one(), hypot.clone()]);
     let atan2 = Expr::ternary(
         IfThenElse,

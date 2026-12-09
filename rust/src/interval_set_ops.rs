@@ -75,8 +75,8 @@ macro_rules! impl_op {
         }
     };
 
-    ($op:ident($x:ident, $y:ident), $result:expr) => {
-        pub fn $op(&self, rhs: &Self) -> Self {
+    ($op:ident($x:ident, $y:ident $(,$p:ident: $pt:ty)*), $result:expr) => {
+        pub fn $op(&self, rhs: &Self, $($p: $pt,)*) -> Self {
             let mut rs = Self::new();
             for x in self {
                 for y in rhs {
@@ -693,6 +693,12 @@ impl TupperIntervalSet {
         rs
     }
 
+    impl_op!(hypot(x, y), {
+        let dec = Decoration::Com.min(x.decoration()).min(y.decoration());
+        let z = hypot(x.interval().unwrap(), y.interval().unwrap());
+        DecInterval::set_dec(z, dec)
+    });
+
     pub fn if_then_else(&self, t: &Self, f: &Self) -> Self {
         // The condition is built from boole functions, which are defined everywhere.
         assert!(self.decoration() >= Decoration::Def);
@@ -1262,6 +1268,25 @@ impl TupperIntervalSet {
         }
     });
 
+    #[cfg(not(feature = "arb"))]
+    pub fn re_ln(&self, rhs: &Self) -> Self {
+        self.re_ln_impl(rhs, Interval::ln)
+    }
+
+    // f(x, y) = Re(ln(x + i y))
+    //         = ln √(x^2 + y^2).
+    impl_op!(re_ln_impl(x, y, ln: fn(Interval) -> Interval), {
+        let dec = if x.contains(0.0) && y.contains(0.0) {
+            Decoration::Trv
+        } else {
+            Decoration::Com
+        }
+        .min(x.decoration())
+        .min(y.decoration());
+        let z = ln_hypot(x.interval().unwrap(), y.interval().unwrap(), ln);
+        DecInterval::set_dec(z, dec)
+    });
+
     // f(x, y) = Re(1 / (x + i y))
     //         = x / (x^2 + y^2).
     //
@@ -1761,6 +1786,110 @@ pub(crate) fn gamma_nonneg(
     } else {
         // a < x0 < b.
         interval!(MIN_RD, ru(a).max(ru(b))).unwrap()
+    }
+}
+
+// 2^500 and 2^-500. Squares of numbers between them neither overflow nor underflow.
+const SQR_SAFE_MAX: f64 = 3.273390607896142e150;
+const SQR_SAFE_MIN: f64 = 3.054936363499605e-151;
+
+/// Returns 2^`k`, where `k` must be -600, 0 or 600.
+fn exp2_scale(k: i32) -> Interval {
+    match k {
+        -600 => const_interval!(2.409919865102884e-181, 2.409919865102884e-181),
+        0 => const_interval!(1.0, 1.0),
+        600 => const_interval!(4.149515568880993e180, 4.149515568880993e180),
+        _ => panic!(),
+    }
+}
+
+/// Returns `(s, k)`, where `s` is an enclosure of (x^2 + y^2) / 4^`k` that neither overflows
+/// nor underflows, unless x = y = 0, and `k` is -600, 0 or 600.
+///
+/// `x` and `y` must be nonnegative and finite.
+fn scaled_sum_of_squares(x: f64, y: f64) -> (Interval, i32) {
+    let m = x.max(y);
+    let k = if m > SQR_SAFE_MAX {
+        600
+    } else if m < SQR_SAFE_MIN {
+        -600
+    } else {
+        0
+    };
+    let x = interval!(x, x).unwrap() * exp2_scale(-k);
+    let y = interval!(y, y).unwrap() * exp2_scale(-k);
+    (x.sqr() + y.sqr(), k)
+}
+
+/// Returns whether x^2 + y^2 neither overflows nor underflows where it matters
+/// for x ∈ `x` and y ∈ `y`, which must be nonnegative.
+fn sum_of_squares_is_safe(x: Interval, y: Interval) -> bool {
+    let a = x.inf().max(y.inf());
+    let b = x.sup().max(y.sup());
+    (SQR_SAFE_MIN..=SQR_SAFE_MAX).contains(&b) && (a == 0.0 || a >= SQR_SAFE_MIN)
+}
+
+/// Returns an enclosure of { √(x^2 + y^2) | x ∈ `x`, y ∈ `y` }.
+///
+/// As opposed to `(x.sqr() + y.sqr()).sqrt()`, the bounds are tight
+/// even where the squares overflow or underflow.
+pub(crate) fn hypot(x: Interval, y: Interval) -> Interval {
+    fn hypot_point(x: f64, y: f64) -> Interval {
+        let (s, k) = scaled_sum_of_squares(x, y);
+        s.sqrt() * exp2_scale(k)
+    }
+
+    if x.is_empty() || y.is_empty() {
+        return Interval::EMPTY;
+    }
+    let x = x.abs();
+    let y = y.abs();
+    if sum_of_squares_is_safe(x, y) {
+        (x.sqr() + y.sqr()).sqrt()
+    } else {
+        let inf = hypot_point(x.inf(), y.inf()).inf();
+        let sup = if x.sup().max(y.sup()) == f64::INFINITY {
+            f64::INFINITY
+        } else {
+            hypot_point(x.sup(), y.sup()).sup()
+        };
+        interval!(inf, sup).unwrap()
+    }
+}
+
+/// Returns an enclosure of { ln √(x^2 + y^2) | x ∈ `x`, y ∈ `y`, (x, y) ≠ (0, 0) },
+/// where `ln` must return an enclosure of the natural logarithm.
+///
+/// As opposed to `ln(x.sqr() + y.sqr()) / 2`, the bounds are tight
+/// even where the squares overflow or underflow.
+fn ln_hypot(x: Interval, y: Interval, ln: fn(Interval) -> Interval) -> Interval {
+    let ln_hypot_point = |x: f64, y: f64| {
+        // ln √(4^k s) = ln(s) / 2 + k ln(2).
+        let (s, k) = scaled_sum_of_squares(x, y);
+        ln(s) * const_interval!(0.5, 0.5) + Interval::LN_2 * interval!(k as f64, k as f64).unwrap()
+    };
+
+    if x.is_empty() || y.is_empty() {
+        return Interval::EMPTY;
+    }
+    let x = x.abs();
+    let y = y.abs();
+    if sum_of_squares_is_safe(x, y) {
+        ln(x.sqr() + y.sqr()) * const_interval!(0.5, 0.5)
+    } else if x.sup().max(y.sup()) == 0.0 {
+        Interval::EMPTY
+    } else {
+        let inf = if x.inf().max(y.inf()) == 0.0 {
+            f64::NEG_INFINITY
+        } else {
+            ln_hypot_point(x.inf(), y.inf()).inf()
+        };
+        let sup = if x.sup().max(y.sup()) == f64::INFINITY {
+            f64::INFINITY
+        } else {
+            ln_hypot_point(x.sup(), y.sup()).sup()
+        };
+        interval!(inf, sup).unwrap()
     }
 }
 
@@ -2626,6 +2755,58 @@ mod tests {
     }
 
     #[test]
+    fn hypot() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.hypot(y)
+        }
+
+        test!(f, i!(0.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(@commut f, @even i!(3.0), @even i!(4.0), (vec![i!(5.0)], Com));
+        test!(@commut f, @even i!(1.0, 2.0), i!(0.0), (vec![i!(1.0, 2.0)], Com));
+        test!(@commut f, i!(-3.0, 1.0), i!(-4.0, 2.0), (vec![i!(0.0, 5.0)], Com));
+        test!(
+            @commut f,
+            i!(1.0, f64::INFINITY),
+            i!(0.0),
+            (vec![i!(1.0, f64::INFINITY)], Dac)
+        );
+
+        // The squares overflow or underflow; (3, 4, 5) × 2^±600.
+        test!(
+            @commut f,
+            @even i!(1.2448546706642979e181),
+            @even i!(1.6598062275523972e181),
+            (vec![i!(2.0747577844404965e181)], Com)
+        );
+        test!(
+            @commut f,
+            @even i!(7.229759595308652e-181),
+            @even i!(9.639679460411536e-181),
+            (vec![i!(1.204959932551442e-180)], Com)
+        );
+        test!(
+            @commut f,
+            i!(7.229759595308652e-181, 1.2448546706642979e181),
+            i!(9.639679460411536e-181, 1.6598062275523972e181),
+            (vec![i!(1.204959932551442e-180, 2.0747577844404965e181)], Com)
+        );
+        test!(
+            @commut f,
+            @even i!(0.0, 7.229759595308652e-181),
+            @even i!(0.0, 9.639679460411536e-181),
+            (vec![i!(0.0, 1.204959932551442e-180)], Com)
+        );
+
+        // The result overflows.
+        test!(
+            @commut f,
+            @even i!(f64::MAX),
+            @even i!(f64::MAX),
+            (vec![i!(f64::MAX, f64::INFINITY)], Dac)
+        );
+    }
+
+    #[test]
     fn if_then_else() {
         fn test(x: Interval, t: Interval, f: Interval, expected: (Vec<Interval>, Decoration)) {
             let decs = [Com, Dac, Def, Trv];
@@ -3197,6 +3378,53 @@ mod tests {
     }
 
     #[test]
+    fn re_ln() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re_ln(y)
+        }
+
+        test!(f, i!(0.0), i!(0.0), (vec![], Trv));
+        test!(@commut f, @even i!(1.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(
+            @commut f,
+            @even i!(0.0, 1.0),
+            @even i!(0.0, 1.0),
+            (vec![i!(f64::NEG_INFINITY, 0.3465735902799727)], Trv)
+        );
+        test!(
+            @commut f,
+            i!(1.0, f64::INFINITY),
+            i!(0.0),
+            (vec![i!(0.0, f64::INFINITY)], Dac)
+        );
+
+        // The squares overflow or underflow; (3, 4, 5) × 2^±600.
+        for (x, y, expected) in [
+            (
+                1.2448546706642979e181,
+                1.6598062275523972e181,
+                417.49774624840126,
+            ),
+            (
+                7.229759595308652e-181,
+                9.639679460411536e-181,
+                -414.2788704235331,
+            ),
+        ] {
+            let x = TupperIntervalSet::from(DecInterval::new(interval!(x, x).unwrap()));
+            let y = TupperIntervalSet::from(DecInterval::new(interval!(y, y).unwrap()));
+            let z = x.re_ln(&y);
+            assert_eq!(z.decoration(), Com);
+            assert_eq!(z.iter().count(), 1);
+            let z = z.iter().next().unwrap().x;
+            assert!(
+                (z.mid() - expected).abs() < 1e-12 && z.wid() < 1e-12,
+                "{z:?}"
+            );
+        }
+    }
+
+    #[test]
     fn re_recip() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
             x.re_recip(y, None)
@@ -3537,10 +3765,12 @@ mod tests {
             |x: &_, y: &_| x + y,
             |x: &_, y: &_| x - y,
             |x: &_, y: &_| x * y,
+            TupperIntervalSet::hypot,
             TupperIntervalSet::im_undef_at_0,
             TupperIntervalSet::intersect,
             TupperIntervalSet::max,
             TupperIntervalSet::min,
+            TupperIntervalSet::re_ln,
             TupperIntervalSet::re_undef_at_0,
         ];
         for f in &fs {
