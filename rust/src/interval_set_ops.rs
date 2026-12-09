@@ -440,7 +440,8 @@ impl TupperIntervalSet {
             if b <= 0.0 {
                 // b ≤ 0.
                 if a == b && a == a.floor() {
-                    // Empty.
+                    // x is a pole.
+                    rs.insert(TupperInterval::new(DecInterval::EMPTY, x.g));
                 } else {
                     // Γ(x) = π / (sin(π x) Γ(1 - x)).
                     let one = Self::from(DI_ONE);

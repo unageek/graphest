@@ -378,8 +378,11 @@ impl TupperIntervalSet {
             } else if n.inf() > 0.0 {
                 // n ∈ (0, +∞) ∖ ℤ
                 let x = x.intersection(ZERO_TO_INF);
-                if x.is_empty() || x == ZERO {
+                if x.is_empty() {
                     Interval::EMPTY
+                } else if x == ZERO {
+                    // Iₙ(0) = 0 for n > 0.
+                    ZERO
                 } else {
                     let a = x.inf();
                     let b = x.sup();
@@ -484,6 +487,8 @@ impl TupperIntervalSet {
             );
             if n.inf() % 1.0 == 0.0 {
                 Ternary::True
+            } else if n.inf() > 0.0 {
+                ge!(x, 0.0)
             } else {
                 gt!(x, 0.0)
             }
@@ -494,12 +499,18 @@ impl TupperIntervalSet {
         bessel_j(n, x),
         if n.inf() % 1.0 != 0.0 {
             // n ∈ ℤ + 1/2
-            bessel_j_nonneg(n, x.intersection(ZERO_TO_INF))
+            let x = x.intersection(ZERO_TO_INF);
+            if x == ZERO {
+                // Jₙ(0) = 0 for n > 0. For n < 0, 0 is outside the domain.
+                ZERO
+            } else {
+                bessel_j_nonneg(n, x)
+            }
         } else if n.inf() % 2.0 == 0.0 {
-            // n ∈ 2ℤ: J_n(-x) = J_n(x).
+            // n ∈ 2ℤ: Jₙ(-x) = Jₙ(x).
             bessel_j_nonneg(n, x.abs())
         } else {
-            // n ∈ 2ℤ + 1: J_n(-x) = -J_n(x).
+            // n ∈ 2ℤ + 1: Jₙ(-x) = -Jₙ(x).
             let x_neg = (-x).intersection(ZERO_TO_INF);
             let x_pos = x.intersection(ZERO_TO_INF);
             let y_neg = if x_neg.is_empty() || x_neg == ZERO {
@@ -521,6 +532,8 @@ impl TupperIntervalSet {
             );
             if n.inf() % 1.0 == 0.0 {
                 Ternary::True
+            } else if n.inf() > 0.0 {
+                ge!(x, 0.0)
             } else {
                 gt!(x, 0.0)
             }
@@ -536,7 +549,7 @@ impl TupperIntervalSet {
             if a == b {
                 arb_bessel_k(n, x)
             } else {
-                // K_n is decreasing on (0, ∞).
+                // Kₙ is decreasing on (0, ∞).
                 let inf = if b == f64::INFINITY {
                     0.0
                 } else {
@@ -564,14 +577,19 @@ impl TupperIntervalSet {
         {
             let n = n.inf();
             let y = |x: f64| arb_bessel_y_and_m(n, x, 0.0).0;
-            if x.is_singleton() {
+            let x = x.intersection(ZERO_TO_INF);
+            if x == ZERO {
+                // Yₙ(0) = 0 for n = -1/2, -3/2, …, as Yₙ = ±J₋ₙ.
+                // For other n, 0 is outside the domain.
+                ZERO
+            } else if x.is_singleton() {
                 y(x.inf())
             } else {
-                // Y_n is monotone on (0, s]: Y_ν (ν ≥ 0) increases up to y'_{ν,1} > max(2, ν)
+                // Yₙ is monotone on (0, s]: Y_ν (ν ≥ 0) increases up to y'_{ν,1} > max(2, ν)
                 // and J_ν (ν ≥ 1/2) up to j'_{ν,1} > max(1, ν) (DLMF §10.21(i)),
                 // and Y_{-ν} is ±Y_ν for ν ∈ ℤ and ±J_ν for ν ∈ ℤ + 1/2.
                 let s = n.abs().max(1.0);
-                // [s, s] is covered by the other part, and [0, 0] is outside the domain.
+                // [s, s] is covered by the other part.
                 let y0 = {
                     let x = x.intersection(interval!(0.0, s).unwrap());
                     if x.is_empty() || x.is_singleton() {
@@ -611,15 +629,15 @@ impl TupperIntervalSet {
                     } else {
                         let a = x.inf();
                         let b = x.sup();
-                        // Errors in Y_n(a) and Y_n(b) far below the typical variation
-                        // of Y_n on [a, b], which is about (b - a)/√a, do not matter.
+                        // Errors in Yₙ(a) and Yₙ(b) far below the typical variation
+                        // of Yₙ on [a, b], which is about (b - a)/√a, do not matter.
                         let tol = if b == f64::INFINITY {
                             0.0
                         } else {
                             (b - a) / (64.0 * a.sqrt())
                         };
                         let (ya, m_sup) = arb_bessel_y_and_m(n, a, tol);
-                        // |Y_n(x)| ≤ M_n(x) ≤ M_n(a) for x ≥ a, as M_ν is decreasing
+                        // |Yₙ(x)| ≤ Mₙ(x) ≤ Mₙ(a) for x ≥ a, as M_ν is decreasing
                         // by Nicholson's formula.
                         let env = interval!(-m_sup, m_sup).unwrap();
                         if b == f64::INFINITY {
@@ -628,19 +646,19 @@ impl TupperIntervalSet {
                             let yb = arb_bessel_y_and_m(n, b, tol).0;
                             let a_iv = i(a);
                             let m = interval!(0.0, m_sup).unwrap();
-                            // An upper bound of |Y_n'| on [a, +∞).
+                            // An upper bound of |Yₙ'| on [a, +∞).
                             let d = if n == 0.0 {
-                                // M_1(1), rounded up.
+                                // M₁(1), rounded up.
                                 const M_1_1_RU: f64 = 0.8966258919852895;
-                                // |Y_0'| = |Y_1| ≤ M_1(1) on [1, +∞).
+                                // |Y₀'| = |Y₁| ≤ M₁(1) on [1, +∞).
                                 i(M_1_1_RU)
                             } else {
-                                // Y_n' = Y_{n-1} - (n/x) Y_n = -Y_{n+1} + (n/x) Y_n (DLMF 10.6.2),
-                                // and M_{n∓1} ≤ M_n as M_ν is increasing in |ν|
+                                // Yₙ' = Yₙ₋₁ - (n/x) Yₙ = -Yₙ₊₁ + (n/x) Yₙ (DLMF 10.6.2),
+                                // and Mₙ₋₁, Mₙ₊₁ ≤ Mₙ as M_ν is increasing in |ν|
                                 // by Nicholson's formula.
                                 (const_interval!(1.0, 1.0) + i(n.abs()) / a_iv) * m
                             };
-                            // |Y_n''| ≤ |Y_n'|/x + |1 - n²/x²| |Y_n| ≤ k on [a, +∞)
+                            // |Yₙ''| ≤ |Yₙ'|/x + |1 - n²/x²| |Yₙ| ≤ k on [a, +∞)
                             // by Bessel's equation, since a ≥ |n|.
                             let k = d / a_iv + m;
                             // If |f''| ≤ k on [a, b], f is within k (b - a)²/8 of its chord.
@@ -664,7 +682,11 @@ impl TupperIntervalSet {
                 n.is_singleton() && n.inf() % 0.5 == 0.0,
                 "`n` must be an integer or a half-integer in `Y(n, x)`"
             );
-            gt!(x, 0.0)
+            if n.inf() < 0.0 && n.inf() % 1.0 != 0.0 {
+                ge!(x, 0.0)
+            } else {
+                gt!(x, 0.0)
+            }
         }
     );
 
@@ -1816,7 +1838,7 @@ arb_fn!(
     Interval::ENTIRE
 );
 
-/// Returns an enclosure of J_n(x) at a point.
+/// Returns an enclosure of Jₙ(x) at a point.
 fn arb_bessel_j_point(n: Interval, x: f64) -> Interval {
     use crate::arb::Arb;
     let mut y = arb_bessel_j(n, i(x));
@@ -1839,13 +1861,13 @@ fn arb_bessel_j_point(n: Interval, x: f64) -> Interval {
     y
 }
 
-/// Returns an enclosure of J_n(x) for x ⊆ [0, +∞), where `n` is an integer or a half-integer.
+/// Returns an enclosure of Jₙ(x) for x ⊆ [0, +∞), where `n` is an integer or a half-integer.
 fn bessel_j_nonneg(n: Interval, x: Interval) -> Interval {
     // Bisection at `s` is only valid for integer/half-integer orders.
     // The first extremum point can get arbitrarily close to the origin in a general order.
     // The same note applies to `bessel_y` and `bessel_i`.
     //
-    // J_0′ = -J_1 < 0 on (0, j_{1,1}), where j_{1,1} = 3.8317….
+    // J₀′ = -J₁ < 0 on (0, j_{1,1}), where j_{1,1} = 3.8317….
     // For ν > 0, J_ν and Y_ν are monotonic on (0, ν] (DLMF §10.21(i): ν ≤ j′_{ν,1} < y′_{ν,1})
     // and on (0, 1] (j′_{1/2,1} = 1.1655…). J_{-ν} = ±J_ν for ν ∈ ℤ and J_{-ν} = ±Y_ν for ν ∈ ℤ + 1/2.
     // j_{1,1}, rounded down.
@@ -1870,14 +1892,14 @@ fn bessel_j_nonneg(n: Interval, x: Interval) -> Interval {
     };
     let y = y0.convex_hull(y1);
     if nu >= 0.0 || nu % 1.0 == 0.0 {
-        // |J_ν(x)| ≤ 1 for ν ≥ 0 (DLMF 10.14.1), and J_{-n} = ±J_n for n ∈ ℤ.
+        // |J_ν(x)| ≤ 1 for ν ≥ 0 (DLMF 10.14.1), and J₋ₙ = ±Jₙ for n ∈ ℤ.
         y.intersection(M_ONE_TO_ONE)
     } else {
         y
     }
 }
 
-/// Returns an enclosure of J_n(x) for x ∈ [a, b] ⊆ [0, +∞), where J_n is monotonic on (a, b).
+/// Returns an enclosure of Jₙ(x) for x ∈ [a, b] ⊆ [0, +∞), where Jₙ is monotonic on (a, b).
 fn bessel_j_monotonic(n: Interval, a: f64, b: f64) -> Interval {
     let nu = n.inf();
     let yb = arb_bessel_j_point(n, b);
@@ -1885,13 +1907,13 @@ fn bessel_j_monotonic(n: Interval, a: f64, b: f64) -> Interval {
         yb
     } else if a == 0.0 && nu % 1.0 != 0.0 {
         if nu > 0.0 {
-            // J_n(+0) = 0
+            // Jₙ(+0) = 0
             ZERO.convex_hull(yb)
         } else if nu % 2.0 > -1.0 {
-            // n ∈ (-1, 0) ∪ (-3, -2) ∪ …: J_n(+0) = +∞
+            // n ∈ (-1, 0) ∪ (-3, -2) ∪ …: Jₙ(+0) = +∞
             interval!(yb.inf(), f64::INFINITY).unwrap()
         } else {
-            // n ∈ (-2, -1) ∪ (-4, -3) ∪ …: J_n(+0) = -∞
+            // n ∈ (-2, -1) ∪ (-4, -3) ∪ …: Jₙ(+0) = -∞
             interval!(f64::NEG_INFINITY, yb.sup()).unwrap()
         }
     } else {
@@ -1899,7 +1921,7 @@ fn bessel_j_monotonic(n: Interval, a: f64, b: f64) -> Interval {
     }
 }
 
-/// Returns an enclosure of J_n(x) for x ⊆ [1, +∞), where `n` is an integer or a half-integer.
+/// Returns an enclosure of Jₙ(x) for x ⊆ [1, +∞), where `n` is an integer or a half-integer.
 fn bessel_j_ge_one(n: Interval, x: Interval) -> Interval {
     let nu = n.inf();
     let a = x.inf();
@@ -1959,7 +1981,7 @@ arb_fn!(
 );
 
 fn arb_bessel_k(n: Interval, x: Interval) -> Interval {
-    // K_{-n}(x) = K_n(x).
+    // K₋ₙ(x) = Kₙ(x).
     // Where the series loses accuracy, Arb falls back to slow numerical integration if n > -1/2.
     // For small |n|, retrying at a higher precision with n ≤ -1/2 is much faster.
     let n = if n.mag() <= 20.0 { -n.abs() } else { n.abs() };
@@ -1988,11 +2010,11 @@ arb_fn!(
     Interval::ENTIRE
 );
 
-/// Returns an enclosure of Y_n(x) and an upper bound of M_n(x) = √[J_n(x)^2 + Y_n(x)^2].
+/// Returns an enclosure of Yₙ(x) and an upper bound of Mₙ(x) = √[Jₙ(x)^2 + Yₙ(x)^2].
 ///
-/// Arb can lose many bits of Y_n(x) even for small `n` (e.g., 44 bits of Y_1(25))
+/// Arb can lose many bits of Yₙ(x) even for small `n` (e.g., 44 bits of Y₁(25))
 /// and all of them around x ≈ n for large `n`. So the working precision is raised
-/// until Y_n(x) gets 40 accurate bits or its enclosure gets narrower than `tol`,
+/// until Yₙ(x) gets 40 accurate bits or its enclosure gets narrower than `tol`,
 /// unless `n` is too large for that to be affordable.
 fn arb_bessel_y_and_m(n: f64, x: f64, tol: f64) -> (Interval, f64) {
     use crate::arb::Arb;
@@ -2651,7 +2673,7 @@ fn airy_prime_envelope(x: Interval) -> Interval {
     interval!(-env, env).unwrap()
 }
 
-/// Returns √[J_n(x)^2 + Y_n(x)^2].
+/// Returns √[Jₙ(x)^2 + Yₙ(x)^2].
 fn bessel_envelope(n: Interval, x: Interval) -> Interval {
     // √[J_ν(x)^2 + Y_ν(x)^2] is decreasing on (0, +∞) (Nicholson's formula, DLMF 10.9.30).
     let a = x.abs().inf();
@@ -2680,7 +2702,7 @@ fn bessel_envelope_elementary(nu: f64, a: f64) -> f64 {
     }
 }
 
-/// Returns an upper bound of √[J_n(a)^2 + Y_n(a)^2].
+/// Returns an upper bound of √[Jₙ(a)^2 + Yₙ(a)^2].
 fn arb_bessel_envelope_at(n: Interval, a: Interval) -> f64 {
     use crate::arb::Arb;
     let mut n = Arb::from_interval(n);
@@ -3942,7 +3964,7 @@ mod tests {
 
     #[test]
     fn bessel_k_tight() {
-        // (n, x, lo, hi), where lo and hi are K_n(x) rounded down and up to f64 (by mpmath).
+        // (n, x, lo, hi), where lo and hi are Kₙ(x) rounded down and up to f64 (by mpmath).
         let cases = [
             (0.0, 10.0, 1.778006231616765e-5, 1.7780062316167654e-5),
             (0.0, 18.0, 4.468753337309383e-9, 4.468753337309384e-9),
@@ -3959,7 +3981,7 @@ mod tests {
             assert!(y.sup() - y.inf() <= 1e-12 * y.inf());
         }
 
-        // [K_0(21), K_0(20)].
+        // [K₀(21), K₀(20)].
         let y = bessel_k_single(0.0, const_interval!(20.0, 21.0));
         assert_eq!(y.decoration(), Decoration::Dac);
         let y = y.interval().unwrap();
@@ -3968,13 +3990,13 @@ mod tests {
         assert!(lo * (1.0 - 1e-12) <= y.inf() && y.inf() <= lo);
         assert!(hi <= y.sup() && y.sup() <= hi * (1.0 + 1e-12));
 
-        // [K_0(1), +∞].
+        // [K₀(1), +∞].
         let y = bessel_k_single(0.0, const_interval!(0.0, 1.0));
         assert_eq!(y.decoration(), Decoration::Trv);
         let y = y.interval().unwrap();
         assert!(y.inf() <= 0.4210244382407083 && y.sup() == f64::INFINITY);
 
-        // K_1000(10^-10) ≈ 2.16 × 10^12865.
+        // K₁₀₀₀(10^-10) ≈ 2.16 × 10^12865.
         let y = bessel_k_single(1000.0, const_interval!(1e-10, 1e-10));
         assert_eq!(
             y.interval().unwrap(),
@@ -4639,7 +4661,7 @@ mod tests {
         assert!(y.inf() <= 0.2859447504160306 && y.sup() >= 2.350909847556494e40);
         assert!(y.subset(const_interval!(0.28, 2.36e40)));
 
-        // |J_n(x)| ≤ 1.
+        // |Jₙ(x)| ≤ 1.
         let y = j(5.0, 0.0, f64::INFINITY);
         assert!(y.sup() >= 0.37409290154514224);
         assert!(y.subset(M_ONE_TO_ONE));
@@ -4660,16 +4682,53 @@ mod tests {
     }
 
     #[test]
+    fn bessel_at_zero() {
+        type Op = fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet;
+        let f = |op: Op, n: f64, a: f64, b: f64| {
+            let n = TupperIntervalSet::from(dec_interval!(n, n).unwrap());
+            let x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
+            op(&n, &x)
+        };
+
+        // Defined at 0, where the value is 0.
+        for (op, n) in [
+            (TupperIntervalSet::bessel_i as Op, 0.5),
+            (TupperIntervalSet::bessel_j, 1.5),
+            (TupperIntervalSet::bessel_y, -0.5),
+            (TupperIntervalSet::bessel_y, -1.5),
+        ] {
+            for (a, d) in [(0.0, Decoration::Dac), (-1.0, Decoration::Trv)] {
+                let y = f(op, n, a, 0.0);
+                assert_eq!(y.len(), 1);
+                assert_eq!(y.iter().next().unwrap().x, const_interval!(0.0, 0.0));
+                assert_eq!(y.decoration(), d);
+            }
+            assert_eq!(f(op, n, 0.0, 1.0).decoration(), Decoration::Dac);
+        }
+
+        // Undefined at 0.
+        for (op, n) in [
+            (TupperIntervalSet::bessel_i as Op, -0.5),
+            (TupperIntervalSet::bessel_j, -0.5),
+            (TupperIntervalSet::bessel_k, 0.5),
+            (TupperIntervalSet::bessel_y, 0.0),
+            (TupperIntervalSet::bessel_y, 0.5),
+        ] {
+            assert!(f(op, n, 0.0, 0.0).is_empty());
+        }
+    }
+
+    #[test]
     fn bessel_envelope() {
-        // √[J_100(2)^2 + Y_100(2)^2] = 3.0008…e155
+        // √[J₁₀₀(2)^2 + Y₁₀₀(2)^2] = 3.0008…e155
         let env = super::bessel_envelope(const_interval!(100.0, 100.0), const_interval!(2.0, 3.0));
         assert!(env.sup() >= 3.000826048857451e155 && env.sup() < 3.01e155);
 
-        // √[J_10(15)^2 + Y_10(15)^2] = 0.2376…
+        // √[J₁₀(15)^2 + Y₁₀(15)^2] = 0.2376…
         let env = super::bessel_envelope(const_interval!(10.0, 10.0), const_interval!(15.0, 20.0));
         assert!(env.sup() >= 0.23769803101298068 && env.sup() < 0.24);
 
-        // √[J_0(5)^2 + Y_0(5)^2] = 0.3559…
+        // √[J₀(5)^2 + Y₀(5)^2] = 0.3559…
         let env = super::bessel_envelope(
             const_interval!(0.0, 0.0),
             const_interval!(5.0, f64::INFINITY),
@@ -4765,6 +4824,11 @@ mod tests {
         assert_eq!(ys.decoration(), Decoration::Trv);
         let n = TupperIntervalSet::from(const_dec_interval!(0.0, 0.0));
         let ys = n.bessel_k(&xs);
+        assert_eq!(ys.len(), 1);
+        assert_eq!(ys.decoration(), Decoration::Trv);
+        // The second piece is a pole.
+        let xs = branched_set([1.0, 0.0], Decoration::Def);
+        let ys = xs.gamma(None);
         assert_eq!(ys.len(), 1);
         assert_eq!(ys.decoration(), Decoration::Trv);
 
