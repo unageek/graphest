@@ -567,18 +567,11 @@ impl VisitMut for FoldExponents {
     }
 }
 
-/// Transforms `(z^a)^-1` into `z^-a`, where `z` is complex and `a` is a positive rational number
-/// other than 2.
+/// Transforms `(z^a)^-1` into `z^-a`, where `z` is complex and `a` is a positive rational number.
 ///
 /// Near z = 0, z^a is enclosed in a small box around 0, whose reciprocal loses the argument of z^a,
-/// whereas z^-a, which is expanded via log(z), keeps it. Depending on `a`:
-///
-/// - a = 2: excluded, since z^2 is expanded as a polynomial, which is continuous everywhere,
-///   whereas z^-2 is expanded via log(z), which has a branch cut.
-/// - a = 3, 4: transformed into `intersect(z^-a, (z^a)^-1)`, since z^a is also expanded
-///   as a polynomial. z^-a is enclosed better in general, whereas (z^a)^-1 is continuous across
-///   the branch cut of log(z) and exact on the axes.
-/// - Other positive rational numbers: transformed, since z^a is expanded via log(z) anyway.
+/// whereas z^-a keeps it, as it is expanded via log(z), possibly in addition to products,
+/// unless a = 1; see [`ExpandComplexFunctions`].
 ///
 /// Precondition: [`UpdateMetadata`] and then [`FoldExponents`] have been applied to the expression.
 struct RewriteReciprocalPowers;
@@ -591,24 +584,21 @@ impl VisitMut for RewriteReciprocalPowers {
         if let binary!(Pow, binary!(Pow, z, constant!(a)), constant!(b)) = e {
             if z.ty == ValueType::Complex
                 && b.to_f64() == Some(-1.0)
-                && a.rational().is_some_and(|q| *q > 0 && *q != 2)
+                && a.rational().is_some_and(|q| *q > 0)
             {
-                let z_neg_a = Expr::binary(Pow, z.clone(), Expr::constant(-a.clone()));
-                *e = if matches!(a.to_f64(), Some(3.0 | 4.0)) {
-                    Expr::binary(Intersect, z_neg_a, take(e))
-                } else {
-                    z_neg_a
-                };
+                *e = Expr::binary(Pow, take(z), Expr::constant(-a.clone()));
+                // So that the parent can be transformed as well.
+                UpdateMetadata.visit_expr_mut(e);
             }
         }
     }
 }
 
-/// Transforms `|1/z|` into `1/|z|`, and `|w_1 … w_n|` into `|w_1| … |w_n|`
-/// if one of the w_i is `1/z`, where `z` is complex.
+/// Transforms `|z^a|` into `|z|^a`, and `|w_1 … w_n|` into `|w_1| … |w_n|`
+/// if one of the w_i is `z^a`, where `z` is complex and `a` is a negative rational number.
 ///
-/// Near z = 0, the real and imaginary parts of 1/z are enclosed independently and either can be 0,
-/// thus |1/z| is enclosed by [0, ∞], whereas 1/|z| is tight.
+/// Near z = 0, the real and imaginary parts of z^a are enclosed independently and either can be 0,
+/// thus |z^a| is enclosed by [0, ∞], whereas |z|^a is tight.
 /// Given the same enclosures of the w_i, |w_1| … |w_n| is never wider than |w_1 … w_n|,
 /// unless some |w_i| exceeds f64::MAX.
 /// However, [`RewriteFractions`] can transform w_1 … w_n into a form that is tight
@@ -623,9 +613,10 @@ struct RewriteAbsOfReciprocals<'a> {
 }
 
 impl RewriteAbsOfReciprocals<'_> {
-    fn is_reciprocal(e: &Expr) -> bool {
+    /// Returns whether `e` is z^a, where `z` is complex and `a` is a negative rational number.
+    fn is_negative_power(e: &Expr) -> bool {
         matches!(e, binary!(BinaryOp::Pow, z, constant!(a))
-            if z.ty == ValueType::Complex && a.to_f64() == Some(-1.0))
+            if z.ty == ValueType::Complex && a.rational().is_some_and(|q| *q < 0))
     }
 
     /// Returns whether [`RewriteFractions`] transforms the product `e`
@@ -645,12 +636,13 @@ impl RewriteAbsOfReciprocals<'_> {
     fn rewrite(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
         match e {
-            unary!(Abs, binary!(Pow, z, constant!(a)))
-                if z.ty == ValueType::Complex && a.to_f64() == Some(-1.0) =>
-            {
-                *e = Expr::binary(Pow, Expr::unary(Abs, take(z)), Expr::minus_one());
+            unary!(Abs, x) if Self::is_negative_power(x) => {
+                let binary!(Pow, z, a) = x else {
+                    unreachable!()
+                };
+                *e = Expr::binary(Pow, Expr::unary(Abs, take(z)), take(a));
             }
-            unary!(Abs, nary!(Times, xs)) if xs.iter().any(Self::is_reciprocal) => {
+            unary!(Abs, nary!(Times, xs)) if xs.iter().any(Self::is_negative_power) => {
                 // |w_1 … w_n| = |w_1| … |w_n|.
                 let abs_prod = Expr::nary(
                     Times,
@@ -690,6 +682,8 @@ impl VisitMut for RewriteAbsOfReciprocals<'_> {
 ///
 /// z 1/w is sought among the factors of each product, including those of the products nested in it:
 /// 1/w is one of them, and z is either the product of all the others or one of them.
+/// 1/w is either `w^-1` or `u^-n` with w = u^n, where `u` is complex and n ≥ 2 is an integer,
+/// into which [`RewriteReciprocalPowers`] transforms `(u^n)^-1`.
 /// Nested products are visited first, so the fraction in `(z / w) y` is found even if z is a product.
 ///
 /// Whether z = q w + r is tested on z and w expanded by [`ExpandComplexFunctions`].
@@ -705,6 +699,8 @@ impl VisitMut for RewriteFractions<'_> {
 
         while let Some(new_e) = self.rewrite_fraction(e) {
             *e = new_e;
+            // So that the parent can be transformed as well.
+            UpdateMetadata.visit_expr_mut(e);
         }
     }
 }
@@ -729,11 +725,17 @@ impl RewriteFractions<'_> {
         };
         for j in 0..xs.len() {
             let w = match xs[j] {
-                binary!(Pow, w, constant!(a)) if a.to_f64() == Some(-1.0) => {
-                    with_metadata(w.clone())
+                binary!(Pow, w, constant!(a)) if a.to_f64() == Some(-1.0) => w.clone(),
+                binary!(Pow, u, constant!(a))
+                    if u.ty == ValueType::Complex
+                        && a.rational().is_some_and(|q| q.is_integer() && *q < 0) =>
+                {
+                    Expr::binary(Pow, u.clone(), Expr::constant(-a.clone()))
                 }
                 _ => continue,
             };
+            let w = with_metadata(w);
+            let winv = xs[j];
             let others = (0..xs.len()).filter(|&i| i != j).collect::<Vec<_>>();
             let mut numerators = vec![others.clone()];
             if others.len() > 1 {
@@ -756,9 +758,8 @@ impl RewriteFractions<'_> {
                     continue;
                 };
                 let complex = z.ty == ValueType::Complex || w.ty == ValueType::Complex;
-                let winv = Expr::binary(Pow, w, Expr::minus_one());
                 let z_winv = Expr::nary(Times, vec![z, winv.clone()]);
-                let r_winv = Expr::nary(Times, vec![r.to_expr(complex), winv]);
+                let r_winv = Expr::nary(Times, vec![r.to_expr(complex), winv.clone()]);
                 let q_plus_r_winv = Expr::nary(Plus, vec![q.to_expr(complex), r_winv]);
                 let inter = Expr::binary(Intersect, z_winv, q_plus_r_winv);
 
@@ -790,6 +791,9 @@ struct ExpandComplexFunctions {
     ctx: Context,
     binary_ops: HashMap<BinaryOp, Expr>,
     unary_ops: HashMap<UnaryOp, Expr>,
+    /// z^u, where u is real.
+    real_pow: Expr,
+    sqr: Expr,
 }
 
 impl ExpandComplexFunctions {
@@ -818,11 +822,14 @@ impl ExpandComplexFunctions {
                         },
                     ),
                 )
+                .def("complex", Def::binary(BinaryOp::Complex))
                 .def("hypot", Def::binary(BinaryOp::Hypot))
                 .def("intersect", Def::binary(BinaryOp::Intersect))
                 .def("ReLog", Def::binary(BinaryOp::ReLn)),
             binary_ops: HashMap::new(),
             unary_ops: HashMap::new(),
+            real_pow: Expr::default(),
+            sqr: Expr::default(),
         }
     }
 
@@ -855,18 +862,24 @@ impl Default for ExpandComplexFunctions {
 
         let mut v = Self::new();
         // Some of the definitions may depend on previous ones.
+        // `complex(x, y)` is used instead of `x + i y` where `y` is not totally defined,
+        // as the latter adds `0 y` to the real part to preserve the domain of `y`.
+        v.real_pow = v.make_def(
+            &["x", "y", "u"],
+            "if(x = 0 ∧ y = 0 ∧ u > 0, 0, complex(exp(u ReLog(x, y)) cos(u atan2(y, x)), exp(u ReLog(x, y)) sin(u atan2(y, x))))",
+        );
+        v.sqr = v.make_def(&["x", "y"], "x^2 - y^2 + 2 i x y");
         v.def_unary(Abs, "hypot(x, y)");
         v.def_unary(Cos, "cos(x) cosh(y) - i sin(x) sinh(y)");
         v.def_unary(Cosh, "cosh(x) cos(y) + i sinh(x) sin(y)");
         v.def_unary(Exp, "exp(x) cos(y) + i exp(x) sin(y)");
-        v.def_unary(Ln, "ReLog(x, y) + i atan2(y, x)");
+        v.def_unary(Ln, "complex(ReLog(x, y), atan2(y, x))");
         v.def_binary(
             Pow,
             "if(x = 0 ∧ y = 0 ∧ u > 0, 0, exp((u + i v) log(x + i y)))",
         );
         v.def_unary(Sin, "sin(x) cosh(y) + i cos(x) sinh(y)");
         v.def_unary(Sinh, "sinh(x) cos(y) + i cosh(x) sin(y)");
-        v.def_unary(Sqr, "x^2 - y^2 + 2 i x y");
 
         // In the following definitions, `intersect(f, g)` combines two forms of the same value,
         // each of which is tight where the other is not.
@@ -951,6 +964,44 @@ impl VisitMut for ExpandComplexFunctions {
     }
 }
 
+/// Returns the number of nodes in `e`.
+fn node_count(e: &Expr) -> usize {
+    struct CountNodes(usize);
+
+    impl<'a> Visit<'a> for CountNodes {
+        fn visit_expr(&mut self, e: &'a Expr) {
+            self.0 += 1;
+            traverse_expr(self, e);
+        }
+    }
+
+    let mut v = CountNodes(0);
+    v.visit_expr(e);
+    v.0
+}
+
+/// Returns `template` with its parameters replaced with `args`; see [`Parametrize`].
+fn instantiate(template: &Expr, args: Vec<Expr>) -> Expr {
+    let mut e = template.clone();
+    Substitute::new(args).visit_expr_mut(&mut e);
+    e
+}
+
+/// Returns the reciprocal of `z`, which has been expanded.
+fn reciprocal(mut z: Expr) -> Expr {
+    use BinaryOp::*;
+    // 1 / (x + i y) = f(x, y) - i f(y, x), where f is `ReRecip`.
+    let (x, y) = take_complex_parts(&mut z);
+    Expr::binary(
+        Complex,
+        Expr::binary(ReRecip, x.clone(), y.clone()),
+        Expr::nary(
+            NaryOp::Times,
+            vec![Expr::minus_one(), Expr::binary(ReRecip, y, x)],
+        ),
+    )
+}
+
 /// Takes the real and imaginary parts of `e`, which has been expanded.
 fn take_complex_parts(e: &mut Expr) -> (Expr, Expr) {
     match e {
@@ -963,6 +1014,77 @@ fn take_complex_parts(e: &mut Expr) -> (Expr, Expr) {
 }
 
 impl ExpandComplexFunctions {
+    /// The maximum |n| for which z^n is expanded via products regardless of the size of z.
+    const MAX_SMALL_EXPONENT: u32 = 4;
+
+    /// The maximum |n| × (the number of nodes in z) for which z^n is expanded via products
+    /// intersected with the expansion via log(z). Otherwise, z^n is expanded only via products
+    /// if |n| ≤ [`Self::MAX_SMALL_EXPONENT`], or only via log(z).
+    ///
+    /// The expanded products have O(|n| log |n|) times as many nodes as z; see [`Self::product_power`].
+    const MAX_PRODUCT_SIZE: usize = 8192;
+
+    /// Returns (n, log) if `a` is an integer n ≠ 0 and z^n is expanded via products,
+    /// where `z` has been expanded and `log` is whether they are intersected with the expansion
+    /// via log(z).
+    ///
+    /// The products have no branch cut, unlike log(z), which keeps the signs of the parts
+    /// for large |z|, and for n < 0, stays defined near z = 0, where the products underflow.
+    /// The latter is omitted for n = -1 and 1 ≤ n ≤ 4 to keep these common powers cheap.
+    fn integer_power(z: &Expr, a: &Real) -> Option<(i32, bool)> {
+        let q = a.rational().filter(|q| q.is_integer())?;
+        let n = q.numer().to_i32().filter(|&n| n != 0)?;
+        let m = n.unsigned_abs();
+        let small = m as usize * node_count(z) <= Self::MAX_PRODUCT_SIZE;
+        if m <= Self::MAX_SMALL_EXPONENT {
+            Some((n, n < -1 && small))
+        } else {
+            small.then_some((n, true))
+        }
+    }
+
+    /// Returns z^u expanded via log(z), where `z` has been expanded and `u` is real.
+    fn real_power_via_log(&self, mut z: Expr, u: Expr) -> Expr {
+        let (x, y) = take_complex_parts(&mut z);
+        instantiate(&self.real_pow, vec![x, y, u])
+    }
+
+    /// Returns z^2, where `z` has been expanded.
+    fn square(&self, mut z: Expr) -> Expr {
+        let (x, y) = take_complex_parts(&mut z);
+        instantiate(&self.sqr, vec![x, y])
+    }
+
+    /// Returns z w, where `z` and `w` have been expanded.
+    fn multiply(&mut self, z: Expr, w: Expr) -> Expr {
+        let mut e = Expr::nary(NaryOp::Times, vec![z, w]);
+        UpdateMetadata.visit_expr_mut(&mut e);
+        self.expand(&mut e);
+        e
+    }
+
+    /// Returns z^n, where `z` has been expanded and n ≥ 1.
+    ///
+    /// Each squaring or multiplication duplicates the parts of its operands. The bits of n
+    /// are processed from the lowest, so that the large powers of z are duplicated the fewest times
+    /// and the result has O(n log n) times as many nodes as z, instead of O(n^2).
+    fn product_power(&mut self, mut z: Expr, mut n: u32) -> Expr {
+        let mut result = None;
+        loop {
+            if n % 2 == 1 {
+                result = Some(match result {
+                    None => z.clone(),
+                    Some(r) => self.multiply(z.clone(), r),
+                });
+            }
+            n /= 2;
+            if n == 0 {
+                return result.unwrap();
+            }
+            z = self.square(z);
+        }
+    }
+
     /// Expands `e`, whose children have been expanded.
     fn expand(&mut self, e: &mut Expr) {
         use {
@@ -1103,9 +1225,7 @@ impl ExpandComplexFunctions {
             }
             unary!(op, binary!(Complex, x, y)) => {
                 if let Some(template) = self.unary_ops.get(op) {
-                    let mut new_e = template.clone();
-                    Substitute::new(vec![take(x), take(y)]).visit_expr_mut(&mut new_e);
-                    *e = new_e;
+                    *e = instantiate(template, vec![take(x), take(y)]);
                 }
             }
             binary!(Eq, z, w) if z.ty == ComplexT || w.ty == ComplexT => {
@@ -1120,46 +1240,31 @@ impl ExpandComplexFunctions {
                 );
             }
             binary!(Pow, z @ binary!(Complex, _, _), constant!(a))
-                if matches!(a.to_f64(), Some(-1.0 | 2.0 | 3.0 | 4.0)) =>
+                if let Some((n, log)) = Self::integer_power(z, a) =>
             {
-                // These powers are expanded without log(z), which has a branch cut.
-                // Higher powers are expanded via log(z), as products lose the signs of the parts for large |z|.
-                *e = match a.to_f64() {
-                    Some(-1.0) => {
-                        // 1 / (x + i y) = f(x, y) - i f(y, x), where f is `ReRecip`.
-                        let (x, y) = take_complex_parts(z);
-                        Expr::binary(
-                            Complex,
-                            Expr::binary(ReRecip, x.clone(), y.clone()),
-                            Expr::nary(Times, vec![Expr::minus_one(), Expr::binary(ReRecip, y, x)]),
-                        )
-                    }
-                    Some(2.0) => {
-                        let (x, y) = take_complex_parts(z);
-                        let mut new_e = self.unary_ops[&Sqr].clone();
-                        Substitute::new(vec![x, y]).visit_expr_mut(&mut new_e);
-                        new_e
-                    }
-                    k => {
-                        let mut z2 = Expr::binary(Pow, z.clone(), Expr::two());
-                        self.expand(&mut z2);
-                        let mut new_e = if k == Some(3.0) {
-                            Expr::nary(Times, vec![z2, take(z)])
-                        } else {
-                            Expr::binary(Pow, z2, Expr::two())
-                        };
-                        UpdateMetadata.visit_expr_mut(&mut new_e);
+                let z = take(z);
+                let polar =
+                    log.then(|| self.real_power_via_log(z.clone(), Expr::constant(a.clone())));
+                let mut prod = self.product_power(z, n.unsigned_abs());
+                if n < 0 {
+                    prod = reciprocal(prod);
+                }
+                *e = match polar {
+                    Some(polar) => {
+                        let mut new_e = Expr::binary(Intersect, polar, prod);
                         self.expand(&mut new_e);
                         new_e
                     }
+                    None => prod,
                 };
+            }
+            binary!(Pow, z, u) if e.ty == ComplexT && u.ty == Real => {
+                *e = self.real_power_via_log(take(z), take(u));
             }
             binary!(op, z, w) if e.ty == ComplexT => {
                 if let Some(template) = self.binary_ops.get(op) {
                     let ((x, y), (u, v)) = (take_complex_parts(z), take_complex_parts(w));
-                    let mut new_e = template.clone();
-                    Substitute::new(vec![x, y, u, v]).visit_expr_mut(&mut new_e);
-                    *e = new_e;
+                    *e = instantiate(template, vec![x, y, u, v]);
                 }
             }
             ternary!(IfThenElse, cond, t, f) if e.ty == ComplexT => {
@@ -2937,10 +3042,7 @@ mod tests {
 
         test("|x + i y|", "(Hypot x y)");
         test("|0.6 + 0.8 i|", "1");
-        test(
-            "log(x + i y)",
-            "(Complex (Plus (Times 0 (Atan2 y x)) (ReLn x y)) (Atan2 y x))",
-        );
+        test("log(x + i y)", "(Complex (ReLn x y) (Atan2 y x))");
         test("Re(log(0.6 + 0.8 i))", "0");
         test("arg(x + i y)", "(Atan2 y x)");
         test("arg(x)", "(Atan2 0 x)");
@@ -3053,13 +3155,24 @@ mod tests {
 
         test_same("1 / sqrt(x + i y)", "(x + i y)^(-1/2)");
         test_same("1 / (x + i y)^(3/2)", "(x + i y)^(-3/2)");
-        test_different("1 / (x + i y)^3", "(x + i y)^(-3)");
+        test_same("1 / (x + i y)^3", "(x + i y)^(-3)");
         test_same("1 / (x + i y)^5", "(x + i y)^(-5)");
-        test_different("1 / (x + i y)^2", "(x + i y)^(-2)");
+        test_same("1 / (x + i y)^2", "(x + i y)^(-2)");
+        test_same("((((x + i y)^2)^-1)^3)^-1", "((x + i y)^-2)^-3");
+        // Powers with |n| ≤ 4 are expanded via products regardless of the size of the base,
+        // and via log(z) as well if n < -1 and the base is small.
+        let e = expand("1 / tan(tan(tan(x + i y)))^2");
+        assert!(e.contains("ReRecip") && !e.contains("ReLn"), "{e}");
+        let e = expand("1 / (x + i y)^2");
+        assert!(e.contains("ReRecip") && e.contains("ReLn"), "{e}");
+        // Higher powers are expanded only via log(z) if the products would be too large.
+        assert!(expand("(x + i y)^5").contains("Intersect"));
+        assert!(!expand("(x + i y)^100000").contains("Intersect"));
         test_different("1 / (x + i y)^(-1/2)", "(x + i y)^(1/2)");
         test_different("1 / sqrt(u)", "u^(-1/2)");
         test_same("(x + i y)^(-1)", "1 / (x + i y)");
         test_same("(x + i y)^(1 + 1)", "(x + i y)^2");
+        test_same("(x + i y)^(2/2)", "x + i y");
         test_same("1 / (x + i y)^(4/2)", "1 / (x + i y)^2");
         test_same("(x + i y) (x + i y) (x + i y)", "(x + i y)^3");
         test_same("(x + i y)^4", "((x + i y)^2)^2");
@@ -3107,6 +3220,12 @@ mod tests {
             0.7270371862435199,
             1e-14,
         );
+        // Exact on the branch cut of log(z).
+        test("(-2 + 0 i)^5", -32.0, 0.0, 0.0);
+        test("(-2 + 0 i)^-2", 0.25, 0.0, 0.0);
+        test("(-2 + 0 i)^-3", -0.125, 0.0, 0.0);
+        test("(-2 + 0 i)^-5", -0.03125, 0.0, 0.0);
+
         // cosh(1600) overflows.
         test("tan(1 + 800 i)", 0.0, 1.0, 1e-14);
         test("tanh(800 + i)", 1.0, 0.0, 1e-14);
@@ -3523,6 +3642,45 @@ mod tests {
     }
 
     #[test]
+    fn rewrite_fractions_with_reciprocal_powers() {
+        let ctx = Context::new().def("intersect", Def::binary(BinaryOp::Intersect));
+        let mut v = ExpandComplexFunctions::default();
+        let mut rewrite = |input: &str, rewrite_fractions: bool| {
+            let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            UpdateMetadata.visit_expr_mut(&mut e);
+            FoldExponents.visit_expr_mut(&mut e);
+            RewriteReciprocalPowers.visit_expr_mut(&mut e);
+            UpdateMetadata.visit_expr_mut(&mut e);
+            if rewrite_fractions {
+                RewriteFractions { expander: &mut v }.visit_expr_mut(&mut e);
+            }
+            e
+        };
+
+        // (z^2 + 1) / z^2 = 1 + 1 / z^2, where 1 / z^2 has been transformed into z^-2.
+        let mut actual = rewrite("((x + i y)^2 + 1) / (x + i y)^2", true);
+        let mut expected = rewrite(
+            "intersect(((x + i y)^2 + 1) (x + i y)^-2, 1 + (x + i y)^-2)",
+            false,
+        );
+        for e in [&mut actual, &mut expected] {
+            ExpandComplexFunctions::default().visit_expr_mut(e);
+            simplify(e);
+        }
+        assert_eq!(actual, expected);
+
+        // The same, where z has been transformed by `RewriteFractions` itself.
+        let z = "((x + i y + 1) / (x + i y))";
+        let e = rewrite(&format!("({z}^2 + 1) / {z}^2"), true);
+        assert!(
+            matches!(&e, nary!(NaryOp::Times, xs) if matches!(&xs[..], [binary!(BinaryOp::Intersect, _, _)])),
+            "{}",
+            e.dump_short()
+        );
+    }
+
+    #[test]
     fn rewrite_abs_of_reciprocals() {
         let expand = |input| {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
@@ -3544,6 +3702,8 @@ mod tests {
         };
 
         test_same("|(x + i y)^-1|", "|x + i y|^-1");
+        test_same("|1 / (x + i y)^2|", "|x + i y|^-2");
+        test_same("|(x + i y)^(-1/2)|", "|x + i y|^(-1/2)");
         test("|x / (x + i y)|", "(Times (Pow (Hypot x y) -1) (Abs x))");
         test(
             "|(x + i y + 1) / (x + i y)|",

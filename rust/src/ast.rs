@@ -717,12 +717,10 @@ impl Expr {
                     | Exp
                     | Ln
                     | Neg
-                    | Recip
                     | Sign
                     | Sin
                     | Sinc
                     | Sinh
-                    | Sqr
                     | Sqrt
                     | Tan
                     | Tanh
