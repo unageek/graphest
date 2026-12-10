@@ -233,8 +233,8 @@ impl RationalFunction {
         self.q.trim(is_zero);
     }
 
-    /// Returns x^(p - q) P̃(1/x) / Q̃(1/x), where p and q are the degrees of P and Q,
-    /// P̃(w) = w^p P(1/w), Q̃(w) = w^q Q(1/w), and `x` is the variable.
+    /// Returns x^(p - q) Π(x) / Θ(x), where `x` is the variable, p and q are the degrees of P and Q,
+    /// and Π(x) = x^-p P(x) and Θ(x) = x^-q Q(x) are written as polynomials in 1/x.
     pub fn reversed_form(self, x: &Expr) -> Expr {
         use {BinaryOp::*, NaryOp::*};
         let w = Expr::binary(Pow, x.clone(), Expr::minus_one());
@@ -284,4 +284,35 @@ pub fn horner_form(x: &Expr, mut terms: Vec<(u32, Expr)>) -> Expr {
 
 fn is_one(a: &Expr) -> bool {
     matches!(a, constant!(a) if a.to_f64() == Some(1.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reversed_form() {
+        let x = Expr::var("x");
+        let test = |p: Vec<Expr>, q: Vec<Expr>, expected: &str| {
+            let f = RationalFunction {
+                p: Polynomial(p),
+                q: Polynomial(q),
+            };
+            assert_eq!(format!("{}", f.reversed_form(&x).dump_short()), expected);
+        };
+
+        let c = |a: i32| Expr::constant(Rational::from(a).into());
+        // (1 + 3x^2) / (2 + x)
+        test(
+            vec![c(1), c(0), c(3)],
+            vec![c(2), c(1)],
+            "(Times (Pow x 1) (Plus 3 (Times (Pow (Pow x -1) 2) 1)) (Pow (Plus 1 (Times (Pow x -1) 2)) -1))",
+        );
+        // 0 / (1 + x)
+        test(
+            vec![c(0)],
+            vec![c(1), c(1)],
+            "(Times (Pow x -1) 0 (Pow (Plus 1 (Times (Pow x -1) 1)) -1))",
+        );
+    }
 }
