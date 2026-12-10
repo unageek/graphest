@@ -438,6 +438,18 @@ impl Expr {
         self.dump(DumpKind::Short)
     }
 
+    /// Returns the number of nodes in `self`.
+    pub fn node_count(&self) -> usize {
+        1 + match self {
+            unary!(_, x) | pown!(x, _) | rootn!(x, _) => x.node_count(),
+            binary!(_, x, y) => x.node_count() + y.node_count(),
+            ternary!(_, x, y, z) => x.node_count() + y.node_count() + z.node_count(),
+            nary!(_, xs) => xs.iter().map(Expr::node_count).sum(),
+            bool_constant!(_) | constant!(_) | var!(_) | error!() => 0,
+            uninit!() => panic!(),
+        }
+    }
+
     /// Evaluates `self` if it is a real-valued constant expression.
     ///
     /// Returns [`None`] if the expression is not both real-valued and constant,

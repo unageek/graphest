@@ -1,0 +1,287 @@
+use crate::{
+    ast::{BinaryOp, Expr, NaryOp},
+    constant,
+};
+use rug::Rational;
+use std::ops::{Add, Mul};
+
+/// A polynomial in a variable x, given by its coefficients from the constant term.
+#[derive(Clone, PartialEq)]
+pub struct Polynomial(Vec<Expr>); // Never empty; the zero polynomial is [0].
+
+impl Polynomial {
+    fn constant(a: Expr) -> Self {
+        Self(vec![a])
+    }
+
+    fn one() -> Self {
+        Self::constant(Expr::one())
+    }
+
+    /// Returns the polynomial x.
+    fn var() -> Self {
+        Self(vec![Expr::zero(), Expr::one()])
+    }
+
+    /// Returns the index of the last coefficient, which is an upper bound of the degree.
+    pub fn degree(&self) -> usize {
+        self.0.len() - 1
+    }
+
+    fn is_one(&self) -> bool {
+        matches!(&self.0[..], [a] if is_one(a))
+    }
+
+    /// Returns `self`^n, where `self` is a constant.
+    fn constant_pow(&self, n: u32) -> Self {
+        debug_assert_eq!(self.degree(), 0);
+        let a = &self.0[0];
+        Self::constant(if n == 1 || is_one(a) {
+            a.clone()
+        } else {
+            Expr::binary(
+                BinaryOp::Pow,
+                a.clone(),
+                Expr::constant(Rational::from(n).into()),
+            )
+        })
+    }
+
+    /// Returns the number of nodes in the coefficients.
+    fn size(&self) -> usize {
+        self.0.iter().map(Expr::node_count).sum()
+    }
+
+    /// Removes the leading coefficients for which `is_zero` returns `true`.
+    fn trim(&mut self, mut is_zero: impl FnMut(&Expr) -> bool) {
+        while self.0.len() > 1 && is_zero(self.0.last().unwrap()) {
+            self.0.pop();
+        }
+    }
+
+    /// Returns a_p + a_(p-1) w + … + a_0 w^p in Horner form,
+    /// where `self` is a_0 + a_1 x + … + a_p x^p, which is x^p times the former with w = 1/x.
+    fn reversed_horner_form(self, w: &Expr) -> Expr {
+        let p = self.degree();
+        let terms = self
+            .0
+            .into_iter()
+            .enumerate()
+            .rev()
+            .filter(|(k, a)| *k == p || !matches!(a, constant!(a) if a.to_f64() == Some(0.0)))
+            .map(|(k, a)| ((p - k) as u32, a))
+            .collect();
+        horner_form(w, terms)
+    }
+}
+
+impl Add for &Polynomial {
+    type Output = Polynomial;
+
+    fn add(self, rhs: Self) -> Polynomial {
+        let (p, q) = (&self.0, &rhs.0);
+        Polynomial(
+            (0..p.len().max(q.len()))
+                .map(|i| match (p.get(i), q.get(i)) {
+                    (Some(a), Some(b)) => Expr::nary(NaryOp::Plus, vec![a.clone(), b.clone()]),
+                    (Some(a), None) | (None, Some(a)) => a.clone(),
+                    (None, None) => unreachable!(),
+                })
+                .collect(),
+        )
+    }
+}
+
+impl Mul for &Polynomial {
+    type Output = Polynomial;
+
+    fn mul(self, rhs: Self) -> Polynomial {
+        if self.is_one() {
+            return rhs.clone();
+        }
+        if rhs.is_one() {
+            return self.clone();
+        }
+        let (p, q) = (&self.0, &rhs.0);
+        Polynomial(
+            (0..p.len() + q.len() - 1)
+                .map(|k| {
+                    let mut terms = (k.saturating_sub(q.len() - 1)..=k.min(p.len() - 1))
+                        .map(|i| Expr::nary(NaryOp::Times, vec![p[i].clone(), q[k - i].clone()]))
+                        .collect::<Vec<_>>();
+                    if terms.len() == 1 {
+                        terms.pop().unwrap()
+                    } else {
+                        Expr::nary(NaryOp::Plus, terms)
+                    }
+                })
+                .collect(),
+        )
+    }
+}
+
+/// A rational function P(x) / Q(x) in a variable x.
+///
+/// The operations keep the zeros of the denominators: Q(x) of the result vanishes
+/// wherever Q(x) of any operand does.
+#[derive(Clone)]
+pub struct RationalFunction {
+    pub p: Polynomial,
+    pub q: Polynomial,
+}
+
+impl RationalFunction {
+    /// The maximum degree of P and Q.
+    const MAX_DEGREE: usize = 16;
+
+    /// The maximum total number of nodes in the coefficients of P and Q.
+    const MAX_SIZE: usize = 8192;
+
+    pub fn constant(a: Expr) -> Self {
+        Self {
+            p: Polynomial::constant(a),
+            q: Polynomial::one(),
+        }
+    }
+
+    /// Returns the function x.
+    pub fn var() -> Self {
+        Self {
+            p: Polynomial::var(),
+            q: Polynomial::one(),
+        }
+    }
+
+    /// Returns the larger of the degrees of P and Q.
+    fn degree(&self) -> usize {
+        self.p.degree().max(self.q.degree())
+    }
+
+    /// Returns `self` + `rhs`, or `None` if the result exceeds the limits.
+    pub fn checked_add(&self, rhs: &Self) -> Option<Self> {
+        if self.q == rhs.q {
+            Self {
+                p: &self.p + &rhs.p,
+                q: self.q.clone(),
+            }
+        } else {
+            let (p, q, r, s) = (
+                self.p.degree(),
+                self.q.degree(),
+                rhs.p.degree(),
+                rhs.q.degree(),
+            );
+            if (p + s).max(r + q).max(q + s) > Self::MAX_DEGREE {
+                return None;
+            }
+            Self {
+                p: &(&self.p * &rhs.q) + &(&rhs.p * &self.q),
+                q: &self.q * &rhs.q,
+            }
+        }
+        .checked()
+    }
+
+    /// Returns `self` `rhs`, or `None` if the result exceeds the limits.
+    pub fn checked_mul(&self, rhs: &Self) -> Option<Self> {
+        if (self.p.degree() + rhs.p.degree()).max(self.q.degree() + rhs.q.degree())
+            > Self::MAX_DEGREE
+        {
+            return None;
+        }
+        Self {
+            p: &self.p * &rhs.p,
+            q: &self.q * &rhs.q,
+        }
+        .checked()
+    }
+
+    /// Returns `self`^n, or `None` if the result exceeds the limits, n = 0, or n < 0 and Q is not one,
+    /// since the zeros of P(x) or Q(x) would be lost in the latter two cases.
+    pub fn checked_pow(&self, n: i32) -> Option<Self> {
+        let f = if n > 0 {
+            self.clone()
+        } else if n < 0 && self.q.is_one() {
+            Self {
+                p: self.q.clone(),
+                q: self.p.clone(),
+            }
+        } else {
+            return None;
+        };
+        let m = n.unsigned_abs();
+        if f.degree().saturating_mul(m as usize) > Self::MAX_DEGREE {
+            return None;
+        }
+        if f.degree() == 0 {
+            return Self {
+                p: f.p.constant_pow(m),
+                q: f.q.constant_pow(m),
+            }
+            .checked();
+        }
+        let mut g = f.clone();
+        for _ in 1..m {
+            g = g.checked_mul(&f)?;
+        }
+        Some(g)
+    }
+
+    /// Removes the leading coefficients of P and Q for which `is_zero` returns `true`.
+    pub fn trim(&mut self, mut is_zero: impl FnMut(&Expr) -> bool) {
+        self.p.trim(&mut is_zero);
+        self.q.trim(is_zero);
+    }
+
+    /// Returns x^(p - q) P̃(1/x) / Q̃(1/x), where p and q are the degrees of P and Q,
+    /// P̃(w) = w^p P(1/w), Q̃(w) = w^q Q(1/w), and `x` is the variable.
+    pub fn reversed_form(self, x: &Expr) -> Expr {
+        use {BinaryOp::*, NaryOp::*};
+        let w = Expr::binary(Pow, x.clone(), Expr::minus_one());
+        let k = self.p.degree() as i64 - self.q.degree() as i64;
+        let mut factors = vec![];
+        if k != 0 {
+            factors.push(Expr::binary(
+                Pow,
+                x.clone(),
+                Expr::constant(Rational::from(k).into()),
+            ));
+        }
+        factors.push(self.p.reversed_horner_form(&w));
+        factors.push(Expr::binary(
+            Pow,
+            self.q.reversed_horner_form(&w),
+            Expr::minus_one(),
+        ));
+        Expr::nary(Times, factors)
+    }
+
+    /// Returns `self` if the coefficients are within [`Self::MAX_SIZE`].
+    fn checked(self) -> Option<Self> {
+        (self.p.size() + self.q.size() <= Self::MAX_SIZE).then_some(self)
+    }
+}
+
+/// Returns x^k_0 (a_0 + x^(k_1 - k_0) (a_1 + … + x^(k_n - k_(n-1)) a_n)),
+/// the Horner form of a_0 x^k_0 + a_1 x^k_1 + … + a_n x^k_n,
+/// where `terms`, which must not be empty, are (k_i, a_i) in strictly ascending order of k_i.
+pub fn horner_form(x: &Expr, mut terms: Vec<(u32, Expr)>) -> Expr {
+    use {BinaryOp::*, NaryOp::*};
+    let pow = |k: u32| match k {
+        1 => x.clone(),
+        _ => Expr::binary(Pow, x.clone(), Expr::constant(Rational::from(k).into())),
+    };
+    let (mut k, mut h) = terms.pop().unwrap();
+    while let Some((k1, a)) = terms.pop() {
+        h = Expr::nary(Plus, vec![a, Expr::nary(Times, vec![pow(k - k1), h])]);
+        k = k1;
+    }
+    match k {
+        0 => h,
+        _ => Expr::nary(Times, vec![pow(k), h]),
+    }
+}
+
+fn is_one(a: &Expr) -> bool {
+    matches!(a, constant!(a) if a.to_f64() == Some(1.0))
+}
