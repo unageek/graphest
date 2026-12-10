@@ -684,11 +684,10 @@ impl<'a> RewriteRationalFunctions<'a> {
         let s = parameter_in_denominator(e)?;
         let (bounded_factors, rest) = self.split_bounded_factors(e);
         let b = root(&rest).to_i32()?;
-        let (mut f, loose) = self.rational(&rest, b)?;
+        let (f, loose) = self.rational(&rest, b)?;
         if !loose {
             return None;
         }
-        f.trim(|a| self.is_zero(a));
         if f.q.degree() == 0 {
             // `e` is a polynomial.
             return None;
@@ -738,7 +737,7 @@ impl<'a> RewriteRationalFunctions<'a> {
         (bounded, others)
     }
 
-    /// Returns P(u) / Q(u) that is undefined exactly where `e` is,
+    /// Returns P(u) / Q(u), trimmed with [`Self::is_zero`], that is undefined exactly where `e` is,
     /// if `e` is a rational function of u = s^(1/`b`) with bounded coefficients,
     /// where s is the parameter that `e` depends on.
     ///
@@ -1342,7 +1341,7 @@ impl ExpandComplexFunctions {
         }
         let mut e = match &mut z {
             nary!(Times, zs) => Expr::nary(Times, zs.drain(..).map(|z| self.abs(z)).collect()),
-            binary!(Pow, z, w) if z.ty == ValueType::Complex && w.ty == ValueType::Real => {
+            binary!(Pow, z, w) if w.ty == ValueType::Real => {
                 self.visit_expr_mut(w);
                 Expr::binary(Pow, self.abs(take(z)), take(w))
             }
