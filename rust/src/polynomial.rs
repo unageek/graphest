@@ -157,6 +157,12 @@ impl RationalFunction {
         self.p.degree().max(self.q.degree())
     }
 
+    /// Returns p - q, where p and q are the degrees of P and Q, which is the exponent k
+    /// such that P(x) / Q(x) ~ c x^k as |x| → ∞, unless the leading coefficients vanish.
+    pub fn asymptotic_exponent(&self) -> i64 {
+        self.p.degree() as i64 - self.q.degree() as i64
+    }
+
     /// Returns `self` + `rhs`, or `None` if the result exceeds the limits.
     pub fn checked_add(&self, rhs: &Self) -> Option<Self> {
         if self.q == rhs.q {
@@ -238,7 +244,7 @@ impl RationalFunction {
     pub fn reversed_form(self, x: &Expr) -> Expr {
         use {BinaryOp::*, NaryOp::*};
         let w = Expr::binary(Pow, x.clone(), Expr::minus_one());
-        let k = self.p.degree() as i64 - self.q.degree() as i64;
+        let k = self.asymptotic_exponent();
         let mut factors = vec![];
         if k != 0 {
             factors.push(Expr::binary(

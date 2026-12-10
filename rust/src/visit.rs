@@ -17,7 +17,7 @@ use crate::{
     vars::{VarIndex, VarSet, VarType},
 };
 use inari::{DecInterval, Decoration};
-use rug::Rational;
+use rug::{Integer, Rational};
 use std::{
     cmp::Ordering,
     collections::{HashMap, HashSet},
@@ -542,8 +542,8 @@ impl VisitMut for PreTransform {
 }
 
 /// Replaces the exponent of each power with a constant if it simplifies to one,
-/// so that [`RewriteFractions`] and [`ExpandComplexFunctions`] recognize powers
-/// such as `z^(-1)` and `z^(1 + 1)`.
+/// so that [`RewriteFractions`], [`RewriteRationalFunctions`], and [`ExpandComplexFunctions`]
+/// recognize powers such as `z^(-1)` and `z^(1 + 1)`.
 ///
 /// Precondition: [`PreTransform`] and then [`UpdateMetadata`] have been applied to the expression.
 struct FoldExponents;
@@ -592,7 +592,10 @@ impl VisitMut for RewriteReciprocalPowers {
     }
 }
 
-/// Transforms an expression e into `if(|s| < 1, e, s^(p - q) Π(s) / Θ(s))`, where:
+/// Transforms rational functions of a parameter into forms that are tight where the parameter is large.
+///
+/// An expression e that depends only on a parameter s (either t, m, or n) is transformed into
+/// `if(|s| < 1, e, s^(p - q) Π(s) / Θ(s))`, where:
 ///
 /// - P(s) and Q(s) are the numerator and the denominator of e represented as a single fraction
 ///   that is undefined exactly where e is.
@@ -602,18 +605,26 @@ impl VisitMut for RewriteReciprocalPowers {
 ///
 /// e is transformed only if:
 ///
-/// - e depends on no variables other than a single parameter s, which is either t, m, or n.
 /// - a_i(s) and b_i(s) are bounded, e.g., constants, sin(s), and exp(i s).
 /// - No fraction is raised to a negative power in e, e.g., 1/(s/(s - 2)).
 /// - q > 0.
 /// - e contains, as |s| → ∞, a product of the form ∞ · 0, such as s (s^2 + 1)^-1,
 ///   or a sum whose leading terms cancel out, such as (s + 1)^-1 - (s + 2)^-1.
-/// - [`RewriteFractions`] does not transform e.
 ///
-/// In a sum or a product with two or more operands that depend on s:
+/// In addition:
 ///
-/// - The operands that depend only on s are transformed together, if no other operand depends on s.
-/// - Nothing that depends on s inside the operands is transformed on its own.
+/// - If s is raised to non-integer powers in e, u = s^(1/b) is used in place of s,
+///   where b is the least common multiple of the denominators of the exponents,
+///   e.g., s^(1/2) / (s + 1) = u / (u^2 + 1).
+/// - If e is a product, its factors that are bounded functions of s, such as exp(i s),
+///   are kept as they are, and the above applies to the product of the other factors.
+/// - The fractions z/w transformed by [`RewriteFractions`] beforehand into intersect(z/w, q + r/w)
+///   are left as they are, but are read as z/w, which does not count as ∞ · 0 by itself,
+///   since q + r/w is tight for large |s|.
+///
+/// Expressions are visited top-down. If a sum or a product is not transformed as a whole,
+/// its operands that depend only on the same parameter are tried together,
+/// and the other operands are visited one by one.
 ///
 /// Rationale:
 ///
@@ -622,19 +633,14 @@ impl VisitMut for RewriteReciprocalPowers {
 ///   and the latter form can be looser, especially near the zeros of Q(s).
 /// - Θ(s) vanishes exactly where Q(s) does if s ≠ 0, thus the transformed expression is undefined
 ///   exactly where e is.
-/// - [`RewriteFractions`] transforms e into a polynomial plus a proper fraction,
-///   which is already tight for large |s|.
+/// - s = u^b holds wherever e is defined, since a non-integer power of s is undefined for s < 0.
+/// - Keeping exp(i s) as it is lets [`ExpandComplexFunctions::abs`] factor out |exp(i s)| = 1.
 ///
-/// Precondition: [`FoldExponents`], [`RewriteReciprocalPowers`], and then [`UpdateMetadata`]
-/// have been applied to the expression.
+/// Precondition: [`FoldExponents`], [`RewriteReciprocalPowers`], [`RewriteFractions`],
+/// and then [`UpdateMetadata`] have been applied to the expression.
 struct RewriteRationalFunctions<'a> {
     expander: &'a mut ExpandComplexFunctions,
     bounded: HashMap<Expr, bool>,
-    /// The parameters that are not transformed in the expression being visited.
-    blocked: VarSet,
-    /// Whether [`Self::rational`] has found a product of the form ∞ · 0
-    /// or a sum whose leading terms cancel out as |s| → ∞.
-    indeterminate: bool,
 }
 
 impl<'a> RewriteRationalFunctions<'a> {
@@ -642,18 +648,7 @@ impl<'a> RewriteRationalFunctions<'a> {
         Self {
             expander,
             bounded: HashMap::new(),
-            blocked: VarSet::EMPTY,
-            indeterminate: false,
         }
-    }
-
-    /// Returns a copy of `e` expanded by [`ExpandComplexFunctions`] and simplified.
-    fn expanded(&mut self, e: &Expr) -> Expr {
-        let mut e = e.clone();
-        UpdateMetadata.visit_expr_mut(&mut e);
-        self.expander.visit_expr_mut(&mut e);
-        simplify(&mut e);
-        e
     }
 
     /// Returns whether `e`, which depends on a single parameter, is bounded.
@@ -661,7 +656,7 @@ impl<'a> RewriteRationalFunctions<'a> {
         if let Some(&b) = self.bounded.get(e) {
             return b;
         }
-        let mut x = self.expanded(e);
+        let mut x = self.expander.expanded(e);
         let entire = Expr::constant(DecInterval::ENTIRE.into());
         ReplaceAll::new(|x| matches!(x, var!(_)).then(|| entire.clone())).visit_expr_mut(&mut x);
         simplify(&mut x);
@@ -677,113 +672,20 @@ impl<'a> RewriteRationalFunctions<'a> {
     /// Returns whether `e` is a constant zero.
     fn is_zero(&mut self, e: &Expr) -> bool {
         let zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
-        match &self.expanded(e) {
+        match &self.expander.expanded(e) {
             binary!(BinaryOp::Complex, re, im) => zero(re) && zero(im),
             x => zero(x),
         }
     }
 
-    /// Returns P(s) / Q(s) that equals `e`, where `s` is the parameter of `e`,
-    /// if `e` is a rational function of `s` with bounded coefficients.
-    /// P(s) / Q(s) is undefined exactly where `e` is.
-    fn rational(&mut self, e: &Expr) -> Option<RationalFunction> {
-        use {BinaryOp::*, NaryOp::*};
-        let f = match e {
-            _ if e.vars.is_empty() => RationalFunction::constant(e.clone()),
-            var!(_) => RationalFunction::var(),
-            binary!(Pow, x, constant!(a))
-                if let Some(n) = a
-                    .rational()
-                    .filter(|a| a.is_integer())
-                    .and_then(|a| a.numer().to_i32())
-                    .filter(|&n| n != 0) =>
-            {
-                self.rational(x)?.checked_pow(n)?
-            }
-            nary!(op @ (Plus | Times), xs) => {
-                // The order of growth as |s| → ∞.
-                let order = |f: &RationalFunction| f.p.degree() as i64 - f.q.degree() as i64;
-                let mut xs = xs.iter();
-                let mut f = self.rational(xs.next()?)?;
-                let (mut min_order, mut max_order) = (order(&f), order(&f));
-                for x in xs {
-                    let g = self.rational(x)?;
-                    min_order = min_order.min(order(&g));
-                    max_order = max_order.max(order(&g));
-                    f = match op {
-                        Plus => f.checked_add(&g)?,
-                        _ => f.checked_mul(&g)?,
-                    };
-                }
-                match op {
-                    Plus => {
-                        f.trim(|a| self.is_zero(a));
-                        if order(&f) < max_order {
-                            self.indeterminate = true;
-                        }
-                    }
-                    _ => {
-                        if min_order < 0 && max_order > 0 {
-                            self.indeterminate = true;
-                        }
-                    }
-                }
-                f
-            }
-            _ if self.is_bounded(e) => RationalFunction::constant(e.clone()),
-            _ => return None,
-        };
-        Some(f)
-    }
-
+    /// Returns `e` transformed, or `None` if `e` is not to be transformed.
     fn rewrite(&mut self, e: &Expr) -> Option<Expr> {
         use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
-
-        struct Find<'a> {
-            var: Option<&'a Expr>,
-            has_denominator: bool,
-        }
-
-        impl<'a> Visit<'a> for Find<'a> {
-            fn visit_expr(&mut self, e: &'a Expr) {
-                match e {
-                    var!(_) => self.var = Some(e),
-                    binary!(Pow, x, constant!(a))
-                        if !x.vars.is_empty() && a.to_f64().is_some_and(|a| a < 0.0) =>
-                    {
-                        self.has_denominator = true
-                    }
-                    _ => (),
-                }
-                traverse_expr(self, e);
-            }
-        }
-
-        if ![VarSet::T, VarSet::N, VarSet::M].contains(&e.vars) {
-            return None;
-        }
-        let mut find = Find {
-            var: None,
-            has_denominator: false,
-        };
-        find.visit_expr(e);
-        if !find.has_denominator {
-            return None;
-        }
-        let s = find.var?.clone();
-        if (RewriteFractions {
-            expander: self.expander,
-        })
-        .rewrite_fraction(e)
-        .is_some()
-        {
-            // `e` is transformed into q + r/Q(s), which is tight for large |s|.
-            return None;
-        }
-
-        self.indeterminate = false;
-        let mut f = self.rational(e)?;
-        if !self.indeterminate {
+        let s = parameter_in_denominator(e)?;
+        let (bounded_factors, rest) = self.split_bounded_factors(e);
+        let b = root(&rest).to_i32()?;
+        let (mut f, loose) = self.rational(&rest, b)?;
+        if !loose {
             return None;
         }
         f.trim(|a| self.is_zero(a));
@@ -791,193 +693,229 @@ impl<'a> RewriteRationalFunctions<'a> {
             // `e` is a polynomial.
             return None;
         }
-
-        let large = f.reversed_form(&s);
-
+        let u = match b {
+            1 => s.clone(),
+            _ => Expr::binary(
+                Pow,
+                s.clone(),
+                Expr::constant(Rational::from((1, b)).into()),
+            ),
+        };
+        let large = Expr::nary(
+            Times,
+            bounded_factors
+                .into_iter()
+                .chain([f.reversed_form(&u)])
+                .collect(),
+        );
         // |s| - 1 < 0
         let small = Expr::unary(
             BooleLtZero,
-            Expr::nary(Plus, vec![Expr::unary(Abs, s), Expr::minus_one()]),
+            Expr::nary(Plus, vec![Expr::unary(Abs, s.clone()), Expr::minus_one()]),
         );
         Some(Expr::ternary(IfThenElse, small, e.clone(), large))
     }
-}
 
-impl VisitMut for RewriteRationalFunctions<'_> {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
-        use NaryOp::*;
-
-        if !self.blocked.contains(e.vars) {
-            if let Some(new_e) = self.rewrite(e) {
-                *e = new_e;
-                return;
-            }
-        }
-
-        let nary!(op @ (Plus | Times), xs) = e else {
-            traverse_expr_mut(self, e);
-            return;
+    /// Splits `e` into the factors that are bounded functions of the parameter, such as exp(i s),
+    /// and the product of the other factors.
+    fn split_bounded_factors(&mut self, e: &Expr) -> (Vec<Expr>, Expr) {
+        let mut factors = vec![];
+        flatten(NaryOp::Times, std::slice::from_ref(e), &mut factors);
+        let (bounded, others): (Vec<Expr>, Vec<Expr>) =
+            factors.into_iter().cloned().partition(|x| {
+                // A function of the parameter, not the parameter itself, a power, or a sum.
+                !matches!(
+                    x,
+                    var!(_) | binary!(BinaryOp::Pow, _, _) | nary!(NaryOp::Plus, _)
+                ) && !x.vars.is_empty()
+                    && self.is_bounded(x)
+            });
+        let mut others = match &others[..] {
+            [x] => x.clone(),
+            _ => Expr::nary(NaryOp::Times, others),
         };
+        UpdateMetadata.visit_expr_mut(&mut others);
+        (bounded, others)
+    }
 
+    /// Returns P(u) / Q(u) that is undefined exactly where `e` is,
+    /// if `e` is a rational function of u = s^(1/`b`) with bounded coefficients,
+    /// where s is the parameter that `e` depends on.
+    ///
+    /// Also returns whether `e` contains, as |s| → ∞, a product of the form ∞ · 0
+    /// or a sum whose leading terms cancel out.
+    fn rational(&mut self, e: &Expr, b: i32) -> Option<(RationalFunction, bool)> {
+        use {BinaryOp::*, NaryOp::*};
+        let nonzero_integer = |a: Rational| {
+            a.is_integer()
+                .then(|| a.numer().to_i32())
+                .flatten()
+                .filter(|&n| n != 0)
+        };
+        Some(match e {
+            _ if e.vars.is_empty() => (RationalFunction::constant(e.clone()), false),
+            // s = u^b
+            var!(_) => (RationalFunction::var().checked_pow(b)?, false),
+            // s^a = u^(a b)
+            binary!(Pow, var!(_), constant!(a))
+                if let Some(k) = a
+                    .rational()
+                    .and_then(|a| nonzero_integer(Rational::from(a * b))) =>
+            {
+                (RationalFunction::var().checked_pow(k)?, false)
+            }
+            binary!(Pow, x, constant!(a))
+                if let Some(n) = a.rational().and_then(|a| nonzero_integer(a.clone())) =>
+            {
+                let (f, loose) = self.rational(x, b)?;
+                (f.checked_pow(n)?, loose)
+            }
+            nary!(op @ (Plus | Times), xs) => {
+                let mut xs = xs.iter();
+                let (mut f, mut loose) = self.rational(xs.next()?, b)?;
+                let (mut min_exponent, mut max_exponent) =
+                    (f.asymptotic_exponent(), f.asymptotic_exponent());
+                for x in xs {
+                    let (g, g_loose) = self.rational(x, b)?;
+                    loose |= g_loose;
+                    min_exponent = min_exponent.min(g.asymptotic_exponent());
+                    max_exponent = max_exponent.max(g.asymptotic_exponent());
+                    f = match op {
+                        Plus => f.checked_add(&g)?,
+                        _ => f.checked_mul(&g)?,
+                    };
+                }
+                if *op == Plus {
+                    f.trim(|a| self.is_zero(a));
+                    // The leading terms cancel out.
+                    loose |= f.asymptotic_exponent() < max_exponent;
+                } else {
+                    // ∞ · 0
+                    loose |= min_exponent < 0 && max_exponent > 0;
+                }
+                (f, loose)
+            }
+            // A result of `RewriteFractions`, intersect(z/w, q + r/w), which is undefined exactly
+            // where z/w is, and is tight for large |s|.
+            binary!(Intersect, x, _) => (self.rational(x, b)?.0, false),
+            _ if self.is_bounded(e) => (RationalFunction::constant(e.clone()), false),
+            _ => return None,
+        })
+    }
+
+    /// Transforms the operands of the sum or the product `e` that depend only on the same parameter
+    /// together, and visits the other operands. Returns `None` if no operands are transformed.
+    fn rewrite_operands(&mut self, e: &Expr) -> Option<Expr> {
+        let nary!(op @ (NaryOp::Plus | NaryOp::Times), xs) = e else {
+            return None;
+        };
         // Nested sums or products are flattened only if some of the operands are transformed,
         // so that the structure is kept for the other transformations.
-        fn flatten<'a>(op: NaryOp, xs: &'a [Expr], operands: &mut Vec<&'a Expr>) {
-            for x in xs {
-                match x {
-                    nary!(op2, ys) if *op2 == op => flatten(op, ys, operands),
-                    _ => operands.push(x),
-                }
-            }
-        }
-
-        let op = *op;
         let mut operands = vec![];
-        flatten(op, xs, &mut operands);
-        let mut shared = VarSet::EMPTY;
+        flatten(*op, xs, &mut operands);
         let mut rewritten = vec![];
         for s in [VarSet::T, VarSet::N, VarSet::M] {
-            if operands.iter().filter(|x| x.vars.contains(s)).count() < 2 {
+            let group = operands
+                .iter()
+                .filter(|x| x.vars == s)
+                .map(|&x| x.clone())
+                .collect::<Vec<_>>();
+            if group.len() < 2 || group.len() == operands.len() {
+                // A single operand is visited on its own, and the whole has been tried.
                 continue;
             }
-            shared |= s;
-            if self.blocked.contains(s)
-                || operands.iter().any(|x| x.vars.contains(s) && x.vars != s)
-            {
-                continue;
-            }
-            let mut g = Expr::nary(
-                op,
-                operands
-                    .iter()
-                    .filter(|x| x.vars == s)
-                    .map(|&x| x.clone())
-                    .collect(),
-            );
+            let mut g = Expr::nary(*op, group);
             UpdateMetadata.visit_expr_mut(&mut g);
             if let Some(r) = self.rewrite(&g) {
                 rewritten.push((s, r));
             }
         }
-
-        let blocked = self.blocked;
-        self.blocked |= shared;
         if rewritten.is_empty() {
-            for x in xs {
-                self.visit_expr_mut(x);
-            }
-        } else {
-            let mut xs = operands
-                .into_iter()
-                .filter(|x| !rewritten.iter().any(|(s, _)| x.vars == *s))
-                .cloned()
-                .collect::<Vec<_>>();
-            for x in &mut xs {
-                self.visit_expr_mut(x);
-            }
-            xs.extend(rewritten.into_iter().map(|(_, r)| r));
-            *e = Expr::nary(op, xs);
+            return None;
         }
-        self.blocked = blocked;
-    }
-}
 
-/// Transforms the magnitudes of complex-valued expressions as follows:
-///
-/// - |z₁ … zₙ| → |z₁| … |zₙ|,
-/// - |z^x| /; x ∈ ℝ → |z|^x,
-/// - |a^z| /; a > 0 → a^Re(z),
-/// - |exp(z)| → exp(Re(z)),
-/// - |sgn(z)| → sgn(|z|),
-/// - |if(c, z, w)| → if(c, |z|, |w|),
-///
-/// and the magnitudes on the right-hand sides recursively.
-///
-/// The real and imaginary parts of the expressions on the left-hand sides are enclosed
-/// independently, and are wide where the arguments of the expressions vary widely.
-/// For example, near z = 0, either part of z^x with x < 0 can be 0,
-/// thus |z^x| is enclosed by [0, ∞], whereas |z|^x is tight.
-/// Given the same enclosures of the zᵢ, |z₁| … |zₙ| is never wider than |z₁ … zₙ|,
-/// unless some |zᵢ| exceeds f64::MAX.
-/// However, [`RewriteFractions`] can transform z₁ … zₙ into a form that is tight
-/// where both the numerator and the denominator are large; in that case,
-/// |z₁ … zₙ| is transformed into intersect(|z₁ … zₙ|, |z₁| … |zₙ|) instead.
-/// The transformed expressions are undefined exactly where the original ones are,
-/// such as at z = 0 with x ≤ 0.
-///
-/// Precondition: [`FoldExponents`] and then [`UpdateMetadata`] have been applied to the expression.
-struct RewriteAbs<'a> {
-    expander: &'a mut ExpandComplexFunctions,
-}
-
-impl RewriteAbs<'_> {
-    /// Returns `|x|` transformed.
-    fn abs(&mut self, x: Expr) -> Expr {
-        let mut e = Expr::unary(UnaryOp::Abs, x);
-        self.rewrite(&mut e);
-        e
-    }
-
-    /// Returns whether [`RewriteFractions`] transforms the product `e`
-    /// or any product nested in it as a factor.
-    fn has_rewritable_fraction(&mut self, e: &Expr) -> bool {
-        let nary!(NaryOp::Times, xs) = e else {
-            return false;
-        };
-        xs.iter().any(|x| self.has_rewritable_fraction(x))
-            || RewriteFractions {
-                expander: self.expander,
-            }
-            .rewrite_fraction(e)
-            .is_some()
-    }
-
-    /// Returns whether `e` is a positive constant.
-    fn is_positive_constant(e: &Expr) -> bool {
-        matches!(e, constant!(a) if a.interval().iter().all(|a| a.x.inf() > 0.0))
-    }
-
-    fn rewrite(&mut self, e: &mut Expr) {
-        use {BinaryOp::*, NaryOp::*, UnaryOp::*};
-        let unary!(Abs, x) = e else {
-            return;
-        };
-        if x.ty != ValueType::Complex {
-            return;
+        let mut xs = operands
+            .into_iter()
+            .filter(|x| !rewritten.iter().any(|(s, _)| x.vars == *s))
+            .cloned()
+            .collect::<Vec<_>>();
+        for x in &mut xs {
+            self.visit_expr_mut(x);
         }
-        *e = match x {
-            nary!(Times, zs) => {
-                let abs_prod = Expr::nary(Times, zs.iter().map(|z| self.abs(z.clone())).collect());
-                if self.has_rewritable_fraction(x) {
-                    Expr::binary(Intersect, take(e), abs_prod)
-                } else {
-                    abs_prod
-                }
-            }
-            binary!(Pow, z, w) if z.ty == ValueType::Complex && w.ty == ValueType::Real => {
-                Expr::binary(Pow, self.abs(take(z)), take(w))
-            }
-            binary!(Pow, z, w) if Self::is_positive_constant(z) => {
-                Expr::binary(Pow, take(z), Expr::unary(Re, take(w)))
-            }
-            unary!(Exp, z) => Expr::unary(Exp, Expr::unary(Re, take(z))),
-            unary!(Sign, z) => Expr::unary(Sign, self.abs(take(z))),
-            ternary!(TernaryOp::IfThenElse, c, z, w) => Expr::ternary(
-                TernaryOp::IfThenElse,
-                take(c),
-                self.abs(take(z)),
-                self.abs(take(w)),
-            ),
-            _ => return,
-        };
-        // So that the parent can be transformed as well.
-        UpdateMetadata.visit_expr_mut(e);
+        xs.extend(rewritten.into_iter().map(|(_, r)| r));
+        Some(Expr::nary(*op, xs))
     }
 }
 
-impl VisitMut for RewriteAbs<'_> {
+impl VisitMut for RewriteRationalFunctions<'_> {
     fn visit_expr_mut(&mut self, e: &mut Expr) {
-        traverse_expr_mut(self, e);
-        self.rewrite(e);
+        if matches!(e, binary!(BinaryOp::Intersect, _, _)) {
+            // A result of `RewriteFractions`.
+            return;
+        }
+        if let Some(new_e) = self.rewrite(e).or_else(|| self.rewrite_operands(e)) {
+            *e = new_e;
+        } else {
+            traverse_expr_mut(self, e);
+        }
+    }
+}
+
+/// Appends the operands of `xs` to `operands`, flattening nested `op`s.
+fn flatten<'a>(op: NaryOp, xs: &'a [Expr], operands: &mut Vec<&'a Expr>) {
+    for x in xs {
+        match x {
+            nary!(op2, ys) if *op2 == op => flatten(op, ys, operands),
+            _ => operands.push(x),
+        }
+    }
+}
+
+/// Returns the parameter that `e` depends on if `e` depends on no other variables
+/// and has a denominator that depends on it.
+fn parameter_in_denominator(e: &Expr) -> Option<&Expr> {
+    struct Find<'a> {
+        var: Option<&'a Expr>,
+        has_denominator: bool,
+    }
+
+    impl<'a> Visit<'a> for Find<'a> {
+        fn visit_expr(&mut self, e: &'a Expr) {
+            match e {
+                var!(_) => self.var = Some(e),
+                binary!(BinaryOp::Pow, x, constant!(a))
+                    if !x.vars.is_empty() && a.to_f64().is_some_and(|a| a < 0.0) =>
+                {
+                    self.has_denominator = true
+                }
+                _ => (),
+            }
+            traverse_expr(self, e);
+        }
+    }
+
+    if ![VarSet::T, VarSet::N, VarSet::M].contains(&e.vars) {
+        return None;
+    }
+    let mut find = Find {
+        var: None,
+        has_denominator: false,
+    };
+    find.visit_expr(e);
+    find.has_denominator.then_some(find.var?)
+}
+
+/// Returns the least common multiple of the denominators of the exponents of the parameter
+/// in the operands of sums, products, and integer powers in `e`.
+fn root(e: &Expr) -> Integer {
+    use {BinaryOp::*, NaryOp::*};
+    match e {
+        binary!(Pow, var!(_), constant!(a)) => {
+            a.rational().map_or(Integer::from(1), |a| a.denom().clone())
+        }
+        binary!(Pow, x, constant!(a)) if a.rational().is_some_and(|a| a.is_integer()) => root(x),
+        nary!(Plus | Times, xs) => xs.iter().fold(Integer::from(1), |acc, x| acc.lcm(&root(x))),
+        _ => Integer::from(1),
     }
 }
 
@@ -992,7 +930,7 @@ impl VisitMut for RewriteAbs<'_> {
 /// into which [`RewriteReciprocalPowers`] transforms `(u^n)^-1`.
 /// Nested products are visited first, so the fraction in `(z / w) y` is found even if z is a product.
 ///
-/// Whether z = q w + r is tested on z and w expanded by [`ExpandComplexFunctions`].
+/// Whether z = q w + r is tested on z and w expanded by [`ExpandComplexFunctions`] and simplified.
 ///
 /// Precondition: [`FoldExponents`] has been applied to the expression.
 struct RewriteFractions<'a> {
@@ -1058,8 +996,9 @@ impl RewriteFractions<'_> {
                 if !w.vars.contains(z.vars) {
                     continue;
                 }
-                let w_lc = w_lc.get_or_insert_with(|| LinearCombination::new(&self.expanded(&w)));
-                let z_lc = LinearCombination::new(&self.expanded(&z));
+                let w_lc =
+                    w_lc.get_or_insert_with(|| LinearCombination::new(&self.expander.expanded(&w)));
+                let z_lc = LinearCombination::new(&self.expander.expanded(&z));
                 let Some((q, r)) = z_lc.divide(w_lc) else {
                     continue;
                 };
@@ -1079,17 +1018,10 @@ impl RewriteFractions<'_> {
         }
         None
     }
-
-    /// Returns a copy of `e` expanded by [`ExpandComplexFunctions`].
-    fn expanded(&mut self, e: &Expr) -> Expr {
-        let mut e = e.clone();
-        UpdateMetadata.visit_expr_mut(&mut e);
-        self.expander.visit_expr_mut(&mut e);
-        e
-    }
 }
 
-/// Replaces each complex-valued expression with `(Complex x y)`, where `x` and `y` are real-valued.
+/// Replaces each complex-valued expression with `(Complex x y)`, where `x` and `y` are real-valued,
+/// and the magnitude of each complex-valued expression with a real-valued one; see [`Self::abs`].
 ///
 /// Precondition: [`PreTransform`] and then [`UpdateMetadata`] have been applied
 /// to the expression and it has not been modified since then.
@@ -1292,14 +1224,8 @@ impl Default for ExpandComplexFunctions {
 impl VisitMut for ExpandComplexFunctions {
     fn visit_expr_mut(&mut self, e: &mut Expr) {
         match e {
-            unary!(UnaryOp::Abs, unary!(op, z))
-                if z.ty == ValueType::Complex && self.abs_unary_ops.contains_key(op) =>
-            {
-                let op = *op;
-                self.visit_expr_mut(z);
-                let (x, y) = take_complex_parts(z);
-                *e = instantiate(&self.abs_unary_ops[&op], vec![x, y]);
-                UpdateMetadata.visit_expr_mut(e);
+            unary!(UnaryOp::Abs, z) if z.ty == ValueType::Complex => {
+                *e = self.abs(take(z));
             }
             _ => {
                 traverse_expr_mut(self, e);
@@ -1370,6 +1296,91 @@ impl ExpandComplexFunctions {
         } else {
             small.then_some((n, true))
         }
+    }
+
+    /// Returns a copy of `e` expanded and simplified.
+    fn expanded(&mut self, e: &Expr) -> Expr {
+        let mut e = e.clone();
+        UpdateMetadata.visit_expr_mut(&mut e);
+        self.visit_expr_mut(&mut e);
+        simplify(&mut e);
+        e
+    }
+
+    /// Returns |`z`| expanded, where `z` has not been expanded.
+    ///
+    /// |z| is transformed as follows before `z` is expanded:
+    ///
+    /// - |z₁ … zₙ| → |z₁| … |zₙ|,
+    /// - |z^x| /; x ∈ ℝ → |z|^x,
+    /// - |a^z| /; a > 0 → a^Re(z),
+    /// - |exp(z)| → exp(Re(z)),
+    /// - |sgn(z)| → sgn(|z|),
+    /// - |if(c, z, w)| → if(c, |z|, |w|),
+    /// - |intersect(z, w)| → intersect(|z|, |w|),
+    /// - |f(z)| for some elementary functions f, such as cos and tan,
+    ///
+    /// and the magnitudes on the right-hand sides recursively.
+    ///
+    /// The real and imaginary parts of the expressions on the left-hand sides are enclosed
+    /// independently, and are wide where the arguments of the expressions vary widely.
+    /// For example, near z = 0, either part of z^x with x < 0 can be 0,
+    /// thus |z^x| is enclosed by [0, ∞], whereas |z|^x is tight.
+    /// Given the same enclosures of the zᵢ, |z₁| … |zₙ| is never wider than |z₁ … zₙ|,
+    /// unless some |zᵢ| exceeds f64::MAX.
+    /// The transformed expressions are undefined exactly where the original ones are,
+    /// such as at z = 0 with x ≤ 0.
+    fn abs(&mut self, mut z: Expr) -> Expr {
+        use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
+        let is_positive_constant =
+            |e: &Expr| matches!(e, constant!(a) if a.interval().iter().all(|a| a.x.inf() > 0.0));
+        if z.ty != ValueType::Complex {
+            self.visit_expr_mut(&mut z);
+            let mut e = Expr::unary(Abs, z);
+            UpdateMetadata.visit_expr_mut(&mut e);
+            return e;
+        }
+        let mut e = match &mut z {
+            nary!(Times, zs) => Expr::nary(Times, zs.drain(..).map(|z| self.abs(z)).collect()),
+            binary!(Pow, z, w) if z.ty == ValueType::Complex && w.ty == ValueType::Real => {
+                self.visit_expr_mut(w);
+                Expr::binary(Pow, self.abs(take(z)), take(w))
+            }
+            binary!(Pow, a, z) if is_positive_constant(a) => {
+                Expr::binary(Pow, take(a), self.re(take(z)))
+            }
+            unary!(Exp, z) => Expr::unary(Exp, self.re(take(z))),
+            unary!(Sign, z) => Expr::unary(Sign, self.abs(take(z))),
+            ternary!(IfThenElse, c, z, w) => {
+                self.visit_expr_mut(c);
+                Expr::ternary(IfThenElse, take(c), self.abs(take(z)), self.abs(take(w)))
+            }
+            binary!(Intersect, z, w) => {
+                Expr::binary(Intersect, self.abs(take(z)), self.abs(take(w)))
+            }
+            unary!(op, z) if self.abs_unary_ops.contains_key(op) => {
+                let op = *op;
+                self.visit_expr_mut(z);
+                let (x, y) = take_complex_parts(z);
+                instantiate(&self.abs_unary_ops[&op], vec![x, y])
+            }
+            _ => {
+                self.visit_expr_mut(&mut z);
+                Expr::unary(Abs, z)
+            }
+        };
+        UpdateMetadata.visit_expr_mut(&mut e);
+        self.expand(&mut e);
+        e
+    }
+
+    /// Returns Re(`z`) expanded, where `z` has not been expanded.
+    fn re(&mut self, mut z: Expr) -> Expr {
+        self.visit_expr_mut(&mut z);
+        let mut e = Expr::unary(UnaryOp::Re, z);
+        UpdateMetadata.visit_expr_mut(&mut e);
+        self.expand(&mut e);
+        e
     }
 
     /// Returns z^a expanded via log(z), where `z` has been expanded and `a` is real.
@@ -3281,6 +3292,16 @@ impl<'a> Visit<'a> for FindExplicitRelation<'a> {
     }
 }
 
+/// Expands complex-valued expressions into their real and imaginary parts
+/// after applying the following transformations in order:
+///
+/// 1. [`FoldExponents`] and [`RewriteReciprocalPowers`] normalize powers.
+/// 2. [`RewriteFractions`] makes fractions tight where both the numerators and the denominators are large.
+/// 3. [`RewriteRationalFunctions`] makes rational functions of parameters tight for large values.
+///
+/// The magnitudes of complex-valued expressions, including those of the results of 2 and 3,
+/// are transformed during the expansion; see [`ExpandComplexFunctions::abs`].
+///
 /// Precondition: [`PreTransform`] has been applied to the expression.
 pub fn expand_complex_functions(e: &mut Expr) {
     UpdateMetadata.visit_expr_mut(e);
@@ -3288,10 +3309,9 @@ pub fn expand_complex_functions(e: &mut Expr) {
     RewriteReciprocalPowers.visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
     let mut v = ExpandComplexFunctions::default();
-    RewriteRationalFunctions::new(&mut v).visit_expr_mut(e);
-    UpdateMetadata.visit_expr_mut(e);
-    RewriteAbs { expander: &mut v }.visit_expr_mut(e);
     RewriteFractions { expander: &mut v }.visit_expr_mut(e);
+    UpdateMetadata.visit_expr_mut(e);
+    RewriteRationalFunctions::new(&mut v).visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
     v.visit_expr_mut(e);
 }
@@ -4154,7 +4174,7 @@ mod tests {
     }
 
     #[test]
-    fn rewrite_abs() {
+    fn expand_abs() {
         let ctx = Context::new().def("complex", Def::binary(BinaryOp::Complex));
         let expand = |input| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
@@ -4181,7 +4201,7 @@ mod tests {
         test("|x / (x + i y)|", "(Times (Pow (Hypot x y) -1) (Abs x))");
         test(
             "|(x + i y + 1) / (x + i y)|",
-            "(Intersect (Hypot (Intersect (Plus (Times y (ReRecip y x)) (Times (Plus 1 x) (ReRecip x y))) (Plus 1 (ReRecip x y))) (Intersect (Plus (Times y (ReRecip x y)) (Times -1 (Plus 1 x) (ReRecip y x))) (Times -1 (ReRecip y x)))) (Times (Pow (Hypot x y) -1) (Hypot (Plus 1 x) y)))",
+            "(Intersect (Times (Pow (Hypot x y) -1) (Hypot (Plus 1 x) y)) (Hypot (Plus 1 (ReRecip x y)) (Times -1 (ReRecip y x))))",
         );
         // The fraction inside exp is transformed in both forms.
         test(
@@ -4229,6 +4249,8 @@ mod tests {
             RewriteReciprocalPowers.visit_expr_mut(&mut e);
             UpdateMetadata.visit_expr_mut(&mut e);
             let mut v = ExpandComplexFunctions::default();
+            RewriteFractions { expander: &mut v }.visit_expr_mut(&mut e);
+            UpdateMetadata.visit_expr_mut(&mut e);
             RewriteRationalFunctions::new(&mut v).visit_expr_mut(&mut e);
             e
         };
@@ -4244,7 +4266,7 @@ mod tests {
 
         assert!(rewritten("3t/(1 + t^3)"));
         assert!(rewritten("(t + i)^3/(t + 2)"));
-        assert!(rewritten("1/(t - 2) + t/(t + 3)"));
+        assert!(rewritten("1/(t - 2) + t/(t^2 + 3)"));
         assert!(rewritten("n/(n^2 + i)"));
         assert!(rewritten("m/(m^2 + 1)"));
         assert!(rewritten("t/(t^(1 + 1) + 1)"));
@@ -4252,9 +4274,19 @@ mod tests {
         assert!(rewritten("2t exp(i t)/(t^2 + 1)"));
         assert!(rewritten("(t + sin(t))/(t^2 + 1)"));
         assert!(rewritten("t sin(t)^20000/(t^2 + 1)"));
+        // Non-integer powers.
+        assert!(rewritten("sqrt(t)/(t + 1)"));
+        assert!(rewritten("t^(4/3)/(t^2 + 1)"));
+        assert!(rewritten("sqrt(t) exp(i t)/(t + 1)"));
+        // Powers inside function arguments are not considered.
+        assert!(rewritten("sin(sqrt(t)) t/(t^2 + 1)"));
         // Sums whose leading terms cancel out.
         assert!(rewritten("1/(t + 1) - 1/(t + 2)"));
         assert!(rewritten("(t + 1)^3 - t^3 + 1/(t^2 + 1)"));
+        // Including the fractions transformed by `RewriteFractions`.
+        assert!(rewritten("t (t + 1)/(t + 2) - t"));
+        assert!(rewritten("t ((t + 1)/(t + 2) - 1)"));
+        assert!(rewritten("t/(t + 1) - t/(t + 2)"));
         // No such products or sums.
         assert!(!rewritten("1/(t - 2) + 1/(t + 3)"));
         assert!(!rewritten("1/(t + 1)^8"));
@@ -4269,7 +4301,7 @@ mod tests {
         // Multiple parameters.
         assert!(!rewritten("t/(t + n)"));
         // Unbounded coefficients.
-        assert!(!rewritten("t sqrt(t)/(t^2 + 1)"));
+        assert!(!rewritten("t sqrt(t + 1)/(t^2 + 1)"));
         assert!(!rewritten("t exp(t)/(t^2 + 1)"));
         // Inverting t/(t - 2) would lose the zero of t - 2,
         // and t/(t - 2) is transformed by `RewriteFractions` into 1 + 2/(t - 2) instead.
@@ -4286,9 +4318,13 @@ mod tests {
         assert_eq!(rewritten_count("exp(i t) n/(n^2 + i)"), 1);
         assert_eq!(rewritten_count("exp(i t) n (n + 1)/(n^3 + i)"), 1);
         assert_eq!(rewritten_count("t/(t^2 + 1) + n/(n^2 + 1) + x"), 2);
-        // Unless another operand also depends on the parameter.
+        // The other operands are visited one by one.
+        assert_eq!(rewritten_count("t/(t^2 + 1) + n t"), 1);
+        assert_eq!(rewritten_count("t/(t^9 + 1) + t/(t^9 + 2)"), 2);
+        assert_eq!(rewritten_count("t/(t^2 + 1) + sqrt(t)"), 1);
+        assert_eq!(rewritten_count("cos(t/(t^2 + 1)) + 1/t"), 1);
+        // (t^2 + 1)^-1 alone contains neither ∞ · 0 nor cancellation.
         assert_eq!(rewritten_count("(t + i n)/(t^2 + 1)"), 0);
-        assert_eq!(rewritten_count("t/(t^2 + 1) + n t"), 0);
 
         // Replaces each subexpression with its value, unlike `FoldConstant`,
         // even if the value consists of multiple intervals.
@@ -4383,6 +4419,14 @@ mod tests {
             "1/(t + 1) - 1/(t + 2)",
             "(t + 1)^3 - t^3 + 1/(t^2 + 1)",
             "Re(1/(t + i) - 1/(t - i))",
+            "t (t + 1)/(t + 2) - t",
+            "sqrt(t)/(t + 1)",
+            "t^(4/3)/(t^2 + 1)",
+            "t^(-1/2) t^2/(t^2 + 1)",
+            "Re(sqrt(t) exp(i t)/(t + 1))",
+            "sin(sqrt(t)) t/(t^2 + 1)",
+            "|(t^2 + 3 sin(4t)) exp(i t)/(t^2 + 4)|",
+            "Im(sin(t) exp(i t) t/(t^2 + 1))",
         ] {
             let e = expand(input, None);
             let values = samples.map(|t| hull(&eval(expand(input, Some(&point(t))))));
@@ -4421,6 +4465,9 @@ mod tests {
             ("1/(t + 1) - 1/(t + 2)", 0.0, 0.01),
             ("(t + 1)^3 - t^3 + 1/(t^2 + 1)", 250.0, f64::INFINITY),
             ("Re(1/(t + i) - 1/(t - i))", -0.001, 0.001),
+            ("sqrt(t)/(t + 1)", 0.0, 0.32),
+            ("t (t + 1)/(t + 2) - t", -1.01, -0.8),
+            ("|(t^2 + 3 sin(4t)) exp(i t)/(t^2 + 4)|", 0.9, 1.1),
         ] {
             let x = hull(&eval_at(
                 &expand(input, None),

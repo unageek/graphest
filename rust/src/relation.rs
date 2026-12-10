@@ -1048,7 +1048,7 @@ struct ParametricRelationParts {
 
 /// If `e` is of the form `x + i y = f(m, n, t) ∧ P(m, n, t)`, adds the redundant relation
 /// `(ExplicitRel <|x + i y|> |f(m, n, t)|)`, so that parametric graphing can discard
-/// parameter blocks that are mapped outside the image.
+/// parameter blocks that are mapped outside the image, as well as pixels that they cannot reach.
 ///
 /// Precondition: `e` has been pre-transformed.
 fn add_magnitude_relation(e: &mut Expr) {

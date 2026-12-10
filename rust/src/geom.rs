@@ -143,6 +143,25 @@ impl Transformation1D {
             },
         }
     }
+
+    /// Returns the inverse transformation.
+    ///
+    /// The result is exact for [`TransformationMode::Precise`], but is not for [`TransformationMode::Fast`],
+    /// whose scale and translation are rounded once more.
+    pub fn inverse(&self) -> Self {
+        match *self {
+            Self::Fast { s, t } => Self::Fast {
+                s: s.recip(),
+                t: -t / s,
+            },
+            Self::Precise { a0, a01, x0, x01 } => Self::Precise {
+                a0: x0,
+                a01: x01,
+                x0: a0,
+                x01: a01,
+            },
+        }
+    }
 }
 
 /// The number of entries in the cache of a [`CachedTransformation1D`], must be a power of two.

@@ -46,6 +46,12 @@ pub struct Parametric {
 }
 
 impl Parametric {
+    /// The minimum number of pixels in the image of a block for evaluating |f(…) + i g(…)|.
+    ///
+    /// With smaller values, excluding pixels from small images can make subdivision less efficient,
+    /// e.g., for x + i y = exp(i t) (n + i)/(n - i).
+    const MAGNITUDE_MIN_PIXELS: f64 = 256.0;
+
     pub fn new(
         rel: Relation,
         region: Box2D,
@@ -285,22 +291,26 @@ impl Parametric {
             return;
         }
 
-        // |f(…) + i g(…)| is likely to tell more than f(…) and g(…) where they are wider than the image.
-        let wide = xs.iter().any(|x| x.x.wid() > self.im.width() as f64)
-            || ys.iter().any(|y| y.x.wid() > self.im.height() as f64);
-        if wide
-            && self
-                .rel
-                .eval_parametric_magnitude(args)
-                .is_some_and(|rs| rs.iter().all(|r| r.x.disjoint(self.im_magnitude)))
+        let rs = Self::regions(&xs, &ys)
+            .map(|r| Self::outer_pixels(&r))
+            .collect::<SmallVec<[_; 4]>>();
+
+        // |f(…) + i g(…)| is likely to tell more than f(…) and g(…) where they span many pixels.
+        let magnitude = if rs
+            .iter()
+            .any(|r| r.x().wid() * r.y().wid() >= Self::MAGNITUDE_MIN_PIXELS)
+        {
+            self.rel.eval_parametric_magnitude(args).cloned()
+        } else {
+            None
+        };
+        if magnitude
+            .as_ref()
+            .is_some_and(|ms| ms.iter().all(|m| m.x.disjoint(self.im_magnitude)))
         {
             // f(…) + i g(…) is outside the image.
             return;
         }
-
-        let rs = Self::regions(&xs, &ys)
-            .map(|r| Self::outer_pixels(&r))
-            .collect::<SmallVec<[_; 4]>>();
 
         let dec = xs.decoration().min(ys.decoration());
         if dec >= Decoration::Def {
@@ -395,7 +405,14 @@ impl Parametric {
             }
         }
 
-        incomplete_pixels.extend(rs.into_iter().map(|r| self.pixels_in_image(&r)))
+        match &magnitude {
+            Some(ms) => {
+                for r in &rs {
+                    self.extend_pixels_by_magnitude(r, ms, incomplete_pixels);
+                }
+            }
+            None => incomplete_pixels.extend(rs.into_iter().map(|r| self.pixels_in_image(&r))),
+        }
     }
 
     fn is_any_pixel_uncertain(&self, pixels: &[PixelRange], front_block_index: usize) -> bool {
@@ -437,6 +454,58 @@ impl Parametric {
                 PixelIndex::new(x.inf() as u32, self.im.height() - y.sup() as u32),
                 PixelIndex::new(x.sup() as u32, self.im.height() - y.inf() as u32),
             )
+        }
+    }
+
+    /// For the pixel-aligned region, appends the pixels in the region that are contained in the image.
+    /// If `magnitude` is much narrower than |x + i y| over the region in real coordinates,
+    /// the pixels that cannot contain a point whose |x + i y| is in `magnitude` are excluded.
+    fn extend_pixels_by_magnitude(
+        &self,
+        r: &Region,
+        magnitude: &TupperIntervalSet,
+        pixels: &mut Vec<PixelRange>,
+    ) {
+        let r = r.intersection(&self.im_region);
+        if r.is_empty() {
+            return;
+        }
+        let m = magnitude
+            .iter()
+            .fold(Interval::EMPTY, |acc, m| acc.convex_hull(m.x));
+        let im_to_real_y = self.real_to_im_y.inverse();
+        let x = r.x().transform(&self.real_to_im_x.inverse());
+        let y = r.y().transform(&im_to_real_y);
+        if m.wid() > (x.sqr() + y.sqr()).sqrt().wid() / 2.0 {
+            // Few pixels would be excluded, which is not worth the cost.
+            pixels.push(self.pixels_in_image(&r));
+            return;
+        }
+        let m_sqr = m.sqr();
+        let (y0, y1) = (r.y().inf() as u32, r.y().sup() as u32);
+        for j in y0..y1 {
+            let row = interval!(j as f64, (j + 1) as f64).unwrap();
+            let y = row.transform(&im_to_real_y);
+            // x^2 + y^2 = m^2.
+            let x = (m_sqr - y.sqr())
+                .intersection(const_interval!(0.0, f64::INFINITY))
+                .sqrt();
+            if x.is_empty() {
+                continue;
+            }
+            let xs = if x.inf() == 0.0 {
+                [x.convex_hull(-x), Interval::EMPTY]
+            } else {
+                [-x, x]
+            };
+            for x in xs.into_iter().filter(|x| !x.is_empty()) {
+                let x = Self::outer_pixels(&Region::new(x.transform(&self.real_to_im_x), row))
+                    .x()
+                    .intersection(r.x());
+                if !x.is_empty() {
+                    pixels.push(self.pixels_in_image(&Region::new(x, row)));
+                }
+            }
         }
     }
 
