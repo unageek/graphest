@@ -1052,7 +1052,7 @@ struct ParametricRelationParts {
 ///
 /// Precondition: `e` has been pre-transformed.
 fn add_magnitude_relation(e: &mut Expr) {
-    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+    use {BinaryOp::*, NaryOp::*};
 
     fn collect_conjuncts(e: &Expr) -> Vec<&Expr> {
         match e {
@@ -1088,16 +1088,6 @@ fn add_magnitude_relation(e: &mut Expr) {
 
     let mut magnitude = distributed_magnitude(f);
     simplify(&mut magnitude);
-    let nonconstant_factors = match &magnitude {
-        nary!(Times, xs) => xs.iter().filter(|x| !x.vars.is_empty()).collect(),
-        _ => vec![&magnitude],
-    };
-    if let [unary!(Abs, _)] = nonconstant_factors[..] {
-        // A constant multiple of plain |g| is computed from the same parts as x and y,
-        // and can discard few, if any, more blocks.
-        return;
-    }
-
     let rel = Expr::binary(
         ExplicitRel(ExplicitRelOp::Eq),
         ctx.get_constant("<|x + i y|>").unwrap(),
@@ -1383,11 +1373,7 @@ mod tests {
         assert!(f("x + i y = t exp(i t)"));
         assert!(f("x + i y = (t + i)^3 && t > 0 && t > 1"));
         assert!(f("t > 0 && t > 1 && x + i y = (t + i)^3"));
-        assert!(!f("x + i y = t + i/t"));
-        assert!(!f("x + i y = -(t + i/t)"));
-        assert!(!f("x + i y = (t + i/t)/2"));
-        assert!(!f("x + i y = t^3"));
-        assert!(!f("x + i y = i t^3"));
+        assert!(f("x + i y = t + i/t"));
         assert!(!f("x = t^3 && y = t^2"));
     }
 
