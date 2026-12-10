@@ -1086,33 +1086,12 @@ fn add_magnitude_relation(e: &mut Expr) {
         _ => return,
     };
 
-    let mut magnitude = distributed_magnitude(f);
-    simplify(&mut magnitude);
     let rel = Expr::binary(
         ExplicitRel(ExplicitRelOp::Eq),
         ctx.get_constant("<|x + i y|>").unwrap(),
-        magnitude,
+        Expr::unary(UnaryOp::Abs, f.clone()),
     );
     *e = Expr::nary(AndN, vec![take(e), rel]);
-}
-
-/// Returns |e| distributed over complex-valued powers with positive bases (including exp(w))
-/// or real exponents, and products, so that it is enclosed tightly even where arg(e) varies widely.
-fn distributed_magnitude(e: &Expr) -> Expr {
-    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
-
-    match e {
-        _ if e.ty == ValueType::Real => Expr::unary(Abs, e.clone()),
-        unary!(Exp, x) => Expr::unary(Exp, Expr::unary(Re, x.clone())),
-        binary!(Pow, x @ constant!(a), y) if a.interval().iter().all(|a| a.x.inf() > 0.0) => {
-            Expr::binary(Pow, x.clone(), Expr::unary(Re, y.clone()))
-        }
-        binary!(Pow, x, y) if y.ty == ValueType::Real => {
-            Expr::binary(Pow, distributed_magnitude(x), y.clone())
-        }
-        nary!(Times, xs) => Expr::nary(Times, xs.iter().map(distributed_magnitude).collect()),
-        _ => Expr::unary(Abs, e.clone()),
-    }
 }
 
 /// Tries to identify `e` as a parametric relation.
@@ -1291,29 +1270,6 @@ mod tests {
         assert_eq!(f("sin(3θ/5 + 2) = 0"), const_interval!(0.0, 4.0));
         assert_eq!(f("sin(θ/2) + cos(θ/3) = 0"), const_interval!(0.0, 5.0));
         assert_eq!(f("min(sin(θ/2), cos(θ/3)) = 0"), const_interval!(0.0, 5.0));
-    }
-
-    #[test]
-    fn distributed_magnitude() {
-        fn f(e: &str) -> String {
-            let mut e = parse_expr(e, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            UpdateMetadata.visit_expr_mut(&mut e);
-            format!("{}", super::distributed_magnitude(&e).dump_short())
-        }
-
-        assert_eq!(
-            f("t exp(i t)"),
-            "(Times (Abs t) (Exp (Re (Times (Complex 0 1) t))))"
-        );
-        assert_eq!(
-            f("t e^(i t)"),
-            "(Times (Abs t) (Pow @ (Re (Times (Complex 0 1) t))))"
-        );
-        assert_eq!(
-            f("(t + i)^3 / (t + 2)"),
-            "(Times (Pow (Abs (Plus t (Complex 0 1))) 3) (Abs (Pow (Plus t 2) -1)))"
-        );
     }
 
     #[test]

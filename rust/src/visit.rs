@@ -311,15 +311,12 @@ impl LinearCombination {
             _ => slice::from_ref(&e),
         };
         for term in terms {
-            // Split the term into its constant coefficient and the product of the other factors.
             let (a, m) = match term {
                 constant!(a) => (a.clone(), None),
-                nary!(Times, xs) => match &xs[..] {
-                    [constant!(a), x] => (a.clone(), Some(x.clone())),
-                    [constant!(a), xs @ ..] => (a.clone(), Some(Expr::nary(Times, xs.to_vec()))),
-                    _ => (Real::one(), Some(term.clone())),
-                },
-                _ => (Real::one(), Some(term.clone())),
+                _ => {
+                    let (a, m) = split_constant_factor(term);
+                    (a, Some(m))
+                }
             };
             let c = if imaginary {
                 ComplexConstant::new(Real::zero(), a)
@@ -594,29 +591,39 @@ impl VisitMut for RewriteReciprocalPowers {
     }
 }
 
-/// Transforms `|z^a|` into `|z|^a`, and `|w_1 … w_n|` into `|w_1| … |w_n|`
-/// if one of the w_i is `z^a`, where `z` is complex and `a` is a negative rational number.
+/// Transforms the magnitudes of complex-valued expressions as follows:
 ///
-/// Near z = 0, the real and imaginary parts of z^a are enclosed independently and either can be 0,
-/// thus |z^a| is enclosed by [0, ∞], whereas |z|^a is tight.
-/// Given the same enclosures of the w_i, |w_1| … |w_n| is never wider than |w_1 … w_n|,
-/// unless some |w_i| exceeds f64::MAX.
-/// However, [`RewriteFractions`] can transform w_1 … w_n into a form that is tight
+/// - |z₁ … zₙ| → |z₁| … |zₙ|,
+/// - |z^x| /; x ∈ ℝ → |z|^x,
+/// - |a^z| /; a > 0 → a^Re(z),
+/// - |exp(z)| → exp(Re(z)),
+/// - |sgn(z)| → sgn(|z|),
+///
+/// and the magnitudes on the right-hand sides recursively.
+///
+/// The real and imaginary parts of the expressions on the left-hand sides are enclosed
+/// independently, and are wide where the arguments of the expressions vary widely.
+/// For example, near z = 0, either part of z^x with x < 0 can be 0,
+/// thus |z^x| is enclosed by [0, ∞], whereas |z|^x is tight.
+/// Given the same enclosures of the zᵢ, |z₁| … |zₙ| is never wider than |z₁ … zₙ|,
+/// unless some |zᵢ| exceeds f64::MAX.
+/// However, [`RewriteFractions`] can transform z₁ … zₙ into a form that is tight
 /// where both the numerator and the denominator are large; in that case,
-/// `|w_1 … w_n|` is transformed into `intersect(|w_1 … w_n|, |w_1| … |w_n|)` instead.
+/// |z₁ … zₙ| is transformed into intersect(|z₁ … zₙ|, |z₁| … |zₙ|) instead.
 /// The transformed expressions are undefined exactly where the original ones are,
-/// such as at z = 0.
+/// such as at z = 0 with x ≤ 0.
 ///
 /// Precondition: [`FoldExponents`] and then [`UpdateMetadata`] have been applied to the expression.
-struct RewriteAbsOfReciprocals<'a> {
+struct RewriteAbs<'a> {
     expander: &'a mut ExpandComplexFunctions,
 }
 
-impl RewriteAbsOfReciprocals<'_> {
-    /// Returns whether `e` is z^a, where `z` is complex and `a` is a negative rational number.
-    fn is_negative_power(e: &Expr) -> bool {
-        matches!(e, binary!(BinaryOp::Pow, z, constant!(a))
-            if z.ty == ValueType::Complex && a.rational().is_some_and(|q| *q < 0))
+impl RewriteAbs<'_> {
+    /// Returns `|x|` transformed.
+    fn abs(&mut self, x: Expr) -> Expr {
+        let mut e = Expr::unary(UnaryOp::Abs, x);
+        self.rewrite(&mut e);
+        e
     }
 
     /// Returns whether [`RewriteFractions`] transforms the product `e`
@@ -633,42 +640,44 @@ impl RewriteAbsOfReciprocals<'_> {
             .is_some()
     }
 
+    /// Returns whether `e` is a positive constant.
+    fn is_positive_constant(e: &Expr) -> bool {
+        matches!(e, constant!(a) if a.interval().iter().all(|a| a.x.inf() > 0.0))
+    }
+
     fn rewrite(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
-        match e {
-            unary!(Abs, x) if Self::is_negative_power(x) => {
-                let binary!(Pow, z, a) = x else {
-                    unreachable!()
-                };
-                *e = Expr::binary(Pow, Expr::unary(Abs, take(z)), take(a));
-            }
-            unary!(Abs, nary!(Times, xs)) if xs.iter().any(Self::is_negative_power) => {
-                // |w_1 … w_n| = |w_1| … |w_n|.
-                let abs_prod = Expr::nary(
-                    Times,
-                    xs.iter()
-                        .map(|x| {
-                            let mut x = Expr::unary(Abs, x.clone());
-                            self.rewrite(&mut x);
-                            x
-                        })
-                        .collect(),
-                );
-                let unary!(Abs, prod) = &*e else {
-                    unreachable!()
-                };
-                *e = if self.has_rewritable_fraction(prod) {
+        let unary!(Abs, x) = e else {
+            return;
+        };
+        if x.ty != ValueType::Complex {
+            return;
+        }
+        *e = match x {
+            nary!(Times, zs) => {
+                let abs_prod = Expr::nary(Times, zs.iter().map(|z| self.abs(z.clone())).collect());
+                if self.has_rewritable_fraction(x) {
                     Expr::binary(Intersect, take(e), abs_prod)
                 } else {
                     abs_prod
-                };
+                }
             }
-            _ => (),
-        }
+            binary!(Pow, z, w) if z.ty == ValueType::Complex && w.ty == ValueType::Real => {
+                Expr::binary(Pow, self.abs(take(z)), take(w))
+            }
+            binary!(Pow, z, w) if Self::is_positive_constant(z) => {
+                Expr::binary(Pow, take(z), Expr::unary(Re, take(w)))
+            }
+            unary!(Exp, z) => Expr::unary(Exp, Expr::unary(Re, take(z))),
+            unary!(Sign, z) => Expr::unary(Sign, self.abs(take(z))),
+            _ => return,
+        };
+        // So that the parent can be transformed as well.
+        UpdateMetadata.visit_expr_mut(e);
     }
 }
 
-impl VisitMut for RewriteAbsOfReciprocals<'_> {
+impl VisitMut for RewriteAbs<'_> {
     fn visit_expr_mut(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
         self.rewrite(e);
@@ -789,11 +798,11 @@ impl RewriteFractions<'_> {
 /// to the expression and it has not been modified since then.
 struct ExpandComplexFunctions {
     ctx: Context,
-    binary_ops: HashMap<BinaryOp, Expr>,
-    unary_ops: HashMap<UnaryOp, Expr>,
-    /// z^u, where u is real.
-    real_pow: Expr,
-    sqr: Expr,
+    binary_ops: HashMap<BinaryOp, Expr>,   // f(z, w)
+    unary_ops: HashMap<UnaryOp, Expr>,     // f(z)
+    abs_unary_ops: HashMap<UnaryOp, Expr>, // |f(z)|
+    real_pow: Expr,                        // z^a /; a ∈ ℝ
+    sqr: Expr,                             // z^2
 }
 
 impl ExpandComplexFunctions {
@@ -828,6 +837,7 @@ impl ExpandComplexFunctions {
                 .def("ReLog", Def::binary(BinaryOp::ReLn)),
             binary_ops: HashMap::new(),
             unary_ops: HashMap::new(),
+            abs_unary_ops: HashMap::new(),
             real_pow: Expr::default(),
             sqr: Expr::default(),
         }
@@ -841,6 +851,11 @@ impl ExpandComplexFunctions {
     fn def_unary(&mut self, op: UnaryOp, body: &str) {
         let e = self.make_def(&["x", "y"], body);
         self.unary_ops.insert(op, e);
+    }
+
+    fn def_abs_unary(&mut self, op: UnaryOp, body: &str) {
+        let e = self.make_def(&["x", "y"], body);
+        self.abs_unary_ops.insert(op, e);
     }
 
     fn make_def(&mut self, params: &[&str], body: &str) -> Expr {
@@ -864,6 +879,7 @@ impl Default for ExpandComplexFunctions {
         // Some of the definitions may depend on previous ones.
         // `complex(x, y)` is used instead of `x + i y` where `y` is not totally defined,
         // as the latter adds `0 y` to the real part to preserve the domain of `y`.
+
         v.real_pow = v.make_def(
             &["x", "y", "u"],
             "if(x = 0 ∧ y = 0 ∧ u > 0, 0, complex(exp(u ReLog(x, y)) cos(u atan2(y, x)), exp(u ReLog(x, y)) sin(u atan2(y, x))))",
@@ -880,6 +896,13 @@ impl Default for ExpandComplexFunctions {
         );
         v.def_unary(Sin, "sin(x) cosh(y) + i cos(x) sinh(y)");
         v.def_unary(Sinh, "sinh(x) cos(y) + i cosh(x) sin(y)");
+
+        // |cos(x + i y)|^2 = cos(x)^2 + sinh(y)^2, and so on, in which x and y occur once each,
+        // whereas they occur twice in the parts.
+        v.def_abs_unary(Cos, "hypot(cos(x), sinh(y))");
+        v.def_abs_unary(Cosh, "hypot(sinh(x), cos(y))");
+        v.def_abs_unary(Sin, "hypot(sin(x), sinh(y))");
+        v.def_abs_unary(Sinh, "hypot(sinh(x), sin(y))");
 
         // In the following definitions, `intersect(f, g)` combines two forms of the same value,
         // each of which is tight where the other is not.
@@ -901,6 +924,18 @@ impl Default for ExpandComplexFunctions {
             Tanh,
             "(tanh(2x) + i sin(2y) / cosh(2x)) / intersect(1 + cos(2y) / cosh(2x), 2 (tanh(x)^2 / (1 + tanh(x)^2) + cos(y)^2 / cosh(2x)))",
         );
+
+        // |tan(x + i y)|^2 = (cosh(2y) - cos(2x)) / (cosh(2y) + cos(2x))
+        //                  = (sin(x)^2 + sinh(y)^2) / (cos(x)^2 + sinh(y)^2)
+        // The numerator and the denominator are evaluated in the same way as the denominator of tan.
+        // At the poles, the numerators of both parts of tan vanish along with the denominator,
+        // thus |tan| computed from them is enclosed by [0, ∞], whereas this is tight.
+        let abs_tan = |x: &str, y: &str| {
+            format!("sqrt(intersect(1 - cos(2{x}) / cosh(2{y}), 2 (sin({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2))) / intersect(1 + cos(2{x}) / cosh(2{y}), 2 (cos({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2))))")
+        };
+        v.def_abs_unary(Tan, &abs_tan("x", "y"));
+        // |tanh(x + i y)| = |tan(y + i x)|.
+        v.def_abs_unary(Tanh, &abs_tan("y", "x"));
 
         let z = "(x + i y)";
         // Re(acosh(z)) = acosh((|z + 1| + |z - 1|) / 2), which is tight even where arg(z) varies widely.
@@ -959,8 +994,21 @@ impl Default for ExpandComplexFunctions {
 
 impl VisitMut for ExpandComplexFunctions {
     fn visit_expr_mut(&mut self, e: &mut Expr) {
-        traverse_expr_mut(self, e);
-        self.expand(e);
+        match e {
+            unary!(UnaryOp::Abs, unary!(op, z))
+                if z.ty == ValueType::Complex && self.abs_unary_ops.contains_key(op) =>
+            {
+                let op = *op;
+                self.visit_expr_mut(z);
+                let (x, y) = take_complex_parts(z);
+                *e = instantiate(&self.abs_unary_ops[&op], vec![x, y]);
+                UpdateMetadata.visit_expr_mut(e);
+            }
+            _ => {
+                traverse_expr_mut(self, e);
+                self.expand(e);
+            }
+        }
     }
 }
 
@@ -1043,10 +1091,10 @@ impl ExpandComplexFunctions {
         }
     }
 
-    /// Returns z^u expanded via log(z), where `z` has been expanded and `u` is real.
-    fn real_power_via_log(&self, mut z: Expr, u: Expr) -> Expr {
+    /// Returns z^a expanded via log(z), where `z` has been expanded and `a` is real.
+    fn real_power_via_log(&self, mut z: Expr, a: Expr) -> Expr {
         let (x, y) = take_complex_parts(&mut z);
-        instantiate(&self.real_pow, vec![x, y, u])
+        instantiate(&self.real_pow, vec![x, y, a])
     }
 
     /// Returns z^2, where `z` has been expanded.
@@ -1756,6 +1804,46 @@ impl VisitMut for Transform {
                 *e = take(x);
                 self.modified = true;
             }
+            binary!(ReRecip, x, y) => {
+                let (a, u) = split_constant_factor(x);
+                let (b, v) = split_constant_factor(y);
+                if u == v {
+                    // ReRecip(a u, b u) → ReRecip(a, b) u^-1
+                    // The latter has a single occurrence of u.
+                    *e = Expr::nary(
+                        Times,
+                        vec![
+                            Expr::constant(a.re_recip(b)),
+                            Expr::binary(Pow, u, Expr::minus_one()),
+                        ],
+                    );
+                    self.modified = true;
+                }
+            }
+            binary!(Atan2, y, x) => {
+                let (b, u) = split_constant_factor(y);
+                let (a, v) = split_constant_factor(x);
+                if u == v {
+                    // atan2(b u, a u) → if(u > 0, atan2(b, a), if(u < 0, atan2(-b, -a), ¿))
+                    // The former is enclosed by a range of angles where u varies,
+                    // whereas the latter is exact for each sign of u.
+                    *e = Expr::ternary(
+                        IfThenElse,
+                        Expr::unary(
+                            BooleLtZero,
+                            Expr::nary(Times, vec![Expr::minus_one(), u.clone()]),
+                        ),
+                        Expr::constant(b.clone().atan2(a.clone())),
+                        Expr::ternary(
+                            IfThenElse,
+                            Expr::unary(BooleLtZero, u),
+                            Expr::constant((-b).atan2(-a)),
+                            Expr::undefined(),
+                        ),
+                    );
+                    self.modified = true;
+                }
+            }
             ternary!(IfThenElse, constant!(a), _, f) if a.to_f64() == Some(0.0) => {
                 *e = take(f);
                 self.modified = true;
@@ -1970,6 +2058,18 @@ impl VisitMut for Transform {
             }
             _ => (),
         }
+    }
+}
+
+/// Returns (a, u) such that `e` = a u, where a is the constant factor of `e`, or 1 if there is none.
+fn split_constant_factor(e: &Expr) -> (Real, Expr) {
+    match e {
+        nary!(NaryOp::Times, xs) => match &xs[..] {
+            [constant!(a), u] => (a.clone(), u.clone()),
+            [constant!(a), us @ ..] => (a.clone(), Expr::nary(NaryOp::Times, us.to_vec())),
+            _ => (Real::one(), e.clone()),
+        },
+        _ => (Real::one(), e.clone()),
     }
 }
 
@@ -2917,7 +3017,7 @@ pub fn expand_complex_functions(e: &mut Expr) {
     RewriteReciprocalPowers.visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
     let mut v = ExpandComplexFunctions::default();
-    RewriteAbsOfReciprocals { expander: &mut v }.visit_expr_mut(e);
+    RewriteAbs { expander: &mut v }.visit_expr_mut(e);
     RewriteFractions { expander: &mut v }.visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
     v.visit_expr_mut(e);
@@ -3047,6 +3147,20 @@ mod tests {
         test("arg(x + i y)", "(Atan2 y x)");
         test("arg(x)", "(Atan2 0 x)");
         test("~(x + i y)", "(Complex x (Times -1 y))");
+        test(
+            "1 / (x + i x)",
+            "(Complex (Times 0.5 (Pow x -1)) (Times -0.5 (Pow x -1)))",
+        );
+        test(
+            "1 / (x/5 + 2 i x/5)",
+            "(Complex (Pow x -1) (Times -2 (Pow x -1)))",
+        );
+        // The domain of sqrt(x) is preserved.
+        test("Re(1 / (i sqrt(x)))", "(Times 0 (Pow (Pow x 0.5) -1))");
+        test(
+            "1 / ((1 + i) x y)",
+            "(Complex (Times 0.5 (Pow (Times x y) -1)) (Times -0.5 (Pow (Times x y) -1)))",
+        );
         test("~x", "x");
         test("Im(x + i y)", "y");
         test("Im(x)", "0");
@@ -3192,20 +3306,40 @@ mod tests {
                 .fold(Interval::EMPTY, |acc, x| acc.convex_hull(x.x))
         }
 
-        let test = |input, re: f64, im: f64, tol: f64| {
-            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+        fn expand(input: &str) -> Expr {
+            let ctx = Context::new().def("complex", Def::binary(Complex));
+            let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
             super::expand_complex_functions(&mut e);
             simplify(&mut e);
+            e
+        }
+
+        fn check(input: &str, z: Interval, expected: f64, tol: f64) {
+            assert!(
+                z.inf() - tol <= expected && expected <= z.sup() + tol && z.wid() <= tol,
+                "{input}: {z:?}"
+            );
+        }
+
+        let test = |input, re: f64, im: f64, tol: f64| {
+            let e = expand(input);
             let binary!(Complex, x, y) = &e else {
                 panic!("{}", e.dump_short());
             };
-            for (z, expected) in [(bounds(x), re), (bounds(y), im)] {
-                assert!(
-                    z.inf() - tol <= expected && expected <= z.sup() + tol && z.wid() <= tol,
-                    "{input}: {z:?}"
-                );
-            }
+            check(input, bounds(x), re, tol);
+            check(input, bounds(y), im, tol);
+        };
+
+        let test_real = |input, expected: f64, tol: f64| {
+            let e = expand(input);
+            assert_eq!(e.ty, ValueType::Real, "{}", e.dump_short());
+            check(input, bounds(&e), expected, tol);
+        };
+
+        let test_undefined = |input: &str| {
+            let e = expand(input);
+            assert!(e.eval().unwrap().interval().is_empty(), "{input}");
         };
 
         test(
@@ -3232,6 +3366,24 @@ mod tests {
         // Near the poles.
         test("tan(π/2 + 0.0000000001 + 0 i)", -1e10, 0.0, 1e6);
         test("tanh(0.0000000001 + π/2 i)", 1e10, 0.0, 1e6);
+
+        test_real("|cos(0.3 + 0.7 i)|", 1.219884027336783, 1e-14);
+        test_real("|cosh(0.3 + 0.7 i)|", 0.8232351915286751, 1e-14);
+        test_real("|sin(0.3 + 0.7 i)|", 0.8141138896012836, 1e-14);
+        test_real("|sinh(0.3 + 0.7 i)|", 0.7125651111800334, 1e-14);
+        test_real("|tan(0.3 + 0.7 i)|", 0.6673699067760027, 1e-14);
+        test_real("|tanh(0.3 + 0.7 i)|", 0.8655668738563798, 1e-14);
+        test_real("|tan(1 + 800 i)|", 1.0, 1e-14);
+        test_real("|tanh(800 + i)|", 1.0, 1e-14);
+        test_real("|tan(π/2 + 0.0000000001 + 0 i)|", 1e10, 1e6);
+        test_real("|tanh(0.0000000001 + π/2 i)|", 1e10, 1e6);
+        test_undefined("|tan(π/2 + 0 i)|");
+        test_undefined("|tanh(0 + π/2 i)|");
+        // The domains of both parts are preserved.
+        for f in ["cos", "cosh", "exp", "sin", "sinh", "sgn", "tan", "tanh"] {
+            test_undefined(&format!("|{f}(complex(sqrt(-1), 1))|"));
+            test_undefined(&format!("|{f}(complex(1, sqrt(-1)))|"));
+        }
 
         test(
             "asin(0.3 + 0.7 i)",
@@ -3513,6 +3665,17 @@ mod tests {
 
         test("x^1", "x");
 
+        test(
+            "atan2(x, x)",
+            "(IfThenElse (BooleLtZero (Times -1 x)) @ (IfThenElse (BooleLtZero x) @ @))",
+        );
+        test(
+            "atan2(-2x, x)",
+            "(IfThenElse (BooleLtZero (Times -1 x)) @ (IfThenElse (BooleLtZero x) @ @))",
+        );
+        test("atan2(sqrt(x), sqrt(x))", "(IfThenElse (BooleLtZero (Times -1 (Pow x 0.5))) @ (IfThenElse (BooleLtZero (Pow x 0.5)) @ @))");
+        test("atan2(y, x)", "(Atan2 y x)");
+
         test("if(false, x, y)", "y");
         test("if(true, x, y)", "x");
         test("if(x < 0, y, y)", "y");
@@ -3561,6 +3724,43 @@ mod tests {
         test("sin(4π + 4x)", "(Sin (Plus 0 (Times 4 x)))");
         test("cos(4π + 4x)", "(Cos (Plus 0 (Times 4 x)))");
         test("tan(3π + 3x)", "(Tan (Plus 0 (Times 3 x)))");
+    }
+
+    #[test]
+    fn transform_proportional_atan2() {
+        use inari::Interval;
+
+        // Evaluates `input` at the given value of x, substituted after or before simplification.
+        let eval = |input: &str, x: Expr, simplified: bool| {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            if simplified {
+                simplify(&mut e);
+            }
+            Parametrize::new(&["x"]).visit_expr_mut(&mut e);
+            Substitute::new(vec![x]).visit_expr_mut(&mut e);
+            simplify(&mut e);
+            let y = e.eval().unwrap();
+            y.interval()
+                .iter()
+                .fold(Interval::EMPTY, |acc, y| acc.convex_hull(y.x))
+        };
+
+        for input in [
+            "atan2(x, x)",
+            "atan2(-2x, x)",
+            "atan2(3x, -x)",
+            "atan2(0 sqrt(x), -sqrt(x))",
+        ] {
+            for x in [Expr::one(), Expr::minus_one(), Expr::zero()] {
+                let label = format!("{input} at x = {}", x.dump_short());
+                assert_eq!(
+                    eval(input, x.clone(), true),
+                    eval(input, x, false),
+                    "{label}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -3681,9 +3881,10 @@ mod tests {
     }
 
     #[test]
-    fn rewrite_abs_of_reciprocals() {
+    fn rewrite_abs() {
+        let ctx = Context::new().def("complex", Def::binary(BinaryOp::Complex));
         let expand = |input| {
-            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
             super::expand_complex_functions(&mut e);
             simplify(&mut e);
@@ -3715,6 +3916,18 @@ mod tests {
             "(Times (Pow (Hypot x y) -1) (Abs (Exp (Intersect (Times x (Pow (Plus 1 x) -1)) (Plus 1 (Times -1 (Pow (Plus 1 x) -1)))))))",
         );
         test("|x / y|", "(Abs (Times x (Pow y -1)))");
+        test_same("|(x + i y)^3|", "|x + i y|^3");
+        test_same("|sqrt(x + i y)|", "sqrt(|x + i y|)");
+        test_same("|(x + i y)^x|", "|x + i y|^x");
+        test_same("|((x + i y) (x - i y))^x|", "(|x + i y| |x - i y|)^x");
+        test_same("|x exp(i x)|", "|x|");
+        test_same("|x e^(i x)|", "|x|");
+        test_same("|2^(x + i y)|", "2^x");
+        test_same("|exp(x + i y)|", "exp(x)");
+        // The domain of the imaginary part is preserved.
+        test_same("|exp(complex(x, sqrt(y)))|", "exp(x + 0 sqrt(y))");
+        test_same("|sgn(x + i y)|", "sgn(|x + i y|)");
+        test_same("|(x + i)^3 / (x + 2)|", "|x + i|^3 |1 / (x + 2)|");
 
         test_value("|(3 + 4 i)^-1|", &[0.2]);
         test_value("|2 i / (3 + 4 i)|", &[0.4]);
@@ -3722,6 +3935,9 @@ mod tests {
         test_value("|2^-600 / (3 2^-600 + 4 2^-600 i)|", &[0.2]);
         test_value("|(0 + 0 i)^-1|", &[]);
         test_value("|1 / (0 + 0 i)|", &[]);
+        test_value("|(3 + 4 i)^3|", &[125.0]);
+        test_value("|sgn(3 + 4 i)|", &[1.0]);
+        test_value("|sgn(0 + 0 i)|", &[0.0]);
     }
 
     #[test]
