@@ -310,16 +310,14 @@ macro_rules! var {
 }
 
 impl Expr {
-    /// Creates a new expression.
+    /// Creates a new expression, whose metadata are computed from those of the subexpressions.
     pub fn new(kind: ExprKind) -> Self {
-        Self {
+        let mut e = Self {
             kind,
-            source_range: 0..0,
-            totally_defined: false,
-            ty: ValueType::Unknown,
-            vars: VarSet::EMPTY,
-            internal_hash: 0,
-        }
+            ..Default::default()
+        };
+        e.update_metadata();
+        e
     }
 
     /// Creates a new expression of kind [`ExprKind::Binary`].
@@ -575,21 +573,24 @@ impl Expr {
         }
     }
 
+    /// Returns an iterator over the subexpressions of the expression, including itself,
+    /// in post-order, i.e., each one after its own subexpressions.
+    pub fn subexprs(&self) -> impl Iterator<Item = &Expr> + '_ {
+        PostOrder {
+            stack: vec![(self, 0)],
+        }
+    }
+
     /// Updates the fields [`Expr::totally_defined`], [`Expr::ty`], [`Expr::vars`],
     /// and [`Expr::internal_hash`] of the expression.
     ///
-    /// Precondition: the function is called on all sub-expressions
-    /// and they have not been modified since then.
+    /// Precondition: the metadata of the subexpressions are up to date.
     pub fn update_metadata(&mut self) {
+        debug_assert!(self.children().all(Expr::metadata_is_valid));
         self.ty = self.value_type();
         self.totally_defined = self.totally_defined(); // Requires `self.ty`.
         self.vars = self.variables();
-        self.internal_hash = {
-            // Use `DefaultHasher::new` so that the value of `internal_hash` will be deterministic.
-            let mut hasher = DefaultHasher::new();
-            self.kind.hash(&mut hasher);
-            hasher.finish()
-        }
+        self.internal_hash = self.kind_hash();
     }
 
     pub fn with_source_range(mut self, range: Range<usize>) -> Self {
@@ -597,8 +598,41 @@ impl Expr {
         self
     }
 
+    /// Returns the `i`-th child of the expression, if any.
+    fn child(&self, i: usize) -> Option<&Expr> {
+        match self {
+            unary!(_, x) | pown!(x, _) | rootn!(x, _) => [x].get(i).copied(),
+            binary!(_, x, y) => [x, y].get(i).copied(),
+            ternary!(_, x, y, z) => [x, y, z].get(i).copied(),
+            nary!(_, xs) => xs.get(i),
+            bool_constant!(_) | constant!(_) | var!(_) | error!() => None,
+            uninit!() => panic!(),
+        }
+    }
+
+    fn children(&self) -> impl Iterator<Item = &Expr> + '_ {
+        (0..).map_while(|i| self.child(i))
+    }
+
     fn dump(&self, kind: DumpKind) -> impl fmt::Display + '_ {
         Dump { e: self, kind }
+    }
+
+    fn kind_hash(&self) -> u64 {
+        // Use `DefaultHasher::new` so that the value of `internal_hash` will be deterministic.
+        let mut hasher = DefaultHasher::new();
+        self.kind.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    /// Returns `true` if the metadata of the expression are up to date,
+    /// assuming that those of the subexpressions are.
+    fn metadata_is_valid(&self) -> bool {
+        // `totally_defined` requires `self.ty`.
+        self.ty == self.value_type()
+            && self.totally_defined == self.totally_defined()
+            && self.vars == self.variables()
+            && self.internal_hash == self.kind_hash()
     }
 
     /// Returns `true` if the expression is real-valued and is defined on the entire domain.
@@ -884,7 +918,14 @@ impl Expr {
 
 impl Default for Expr {
     fn default() -> Self {
-        Self::new(ExprKind::Uninit)
+        Self {
+            kind: ExprKind::Uninit,
+            source_range: 0..0,
+            totally_defined: false,
+            ty: ValueType::Unknown,
+            vars: VarSet::EMPTY,
+            internal_hash: 0,
+        }
     }
 }
 
@@ -960,6 +1001,30 @@ impl<'a> fmt::Display for Dump<'a> {
             rootn!(x, n) => write!(f, "(Rootn {} {})", x.dump(k), n),
             error!() => write!(f, "Error"),
             uninit!() => panic!(),
+        }
+    }
+}
+
+/// An iterator over the subexpressions of an expression in post-order; see [`Expr::subexprs`].
+struct PostOrder<'a> {
+    /// The expressions on the path from the root, each with the index of the child to visit next.
+    stack: Vec<(&'a Expr, usize)>,
+}
+
+impl<'a> Iterator for PostOrder<'a> {
+    type Item = &'a Expr;
+
+    fn next(&mut self) -> Option<&'a Expr> {
+        loop {
+            let (e, i) = self.stack.last_mut()?;
+            let e = *e;
+            match e.child(*i) {
+                Some(x) => {
+                    *i += 1;
+                    self.stack.push((x, 0));
+                }
+                None => return self.stack.pop().map(|(e, _)| e),
+            }
         }
     }
 }

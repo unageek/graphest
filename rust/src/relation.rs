@@ -320,7 +320,6 @@ impl FromStr for Relation {
 
     fn from_str(s: &str) -> Result<Self, String> {
         let mut e = parse_expr(s, &[Context::builtin()])?;
-        UpdateMetadata.visit_expr_mut(&mut e);
         if let Some(e) = find_unknown_type_expr(&e) {
             return Err(format_error(
                 s,
@@ -446,7 +445,6 @@ impl FromStr for Relation {
         simplify(&mut e);
         PostTransform.visit_expr_mut(&mut e);
         FuseMulAdd.visit_expr_mut(&mut e);
-        UpdateMetadata.visit_expr_mut(&mut e);
         assert_eq!(e.ty, ValueType::Boolean);
 
         let vars = match relation_type {
@@ -472,11 +470,11 @@ impl FromStr for Relation {
             .map(|(i, &v)| (v, i as VarIndex))
             .collect::<HashMap<VarSet, VarIndex>>();
 
-        let mut v = AssignSite::new();
-        v.visit_expr_mut(&mut e);
-        let mut collect_real_exprs = CollectRealExprs::new(vars);
-        collect_real_exprs.visit_expr_mut(&mut e);
-        let collector = CollectStatic::new(v, collect_real_exprs, &var_index);
+        let collector = CollectStatic::new(
+            AssignSite::new(&e),
+            CollectRealExprs::new(&e, vars),
+            &var_index,
+        );
         let terms = collector.terms.clone();
         let forms = collector.forms.clone();
         let n_terms = terms.len();
@@ -485,17 +483,9 @@ impl FromStr for Relation {
             .filter(|f| matches!(f.kind, StaticFormKind::Atomic(_, _)))
             .count();
 
-        let mut v = FindExplicitRelation::new(&collector, VarSet::X);
-        v.visit_expr(&e);
-        let x_explicit = v.get();
-
-        let mut v = FindExplicitRelation::new(&collector, VarSet::Y);
-        v.visit_expr(&e);
-        let y_explicit = v.get();
-
-        let mut v = FindExplicitRelation::new(&collector, VarSet::X | VarSet::Y);
-        v.visit_expr(&e);
-        let magnitude_explicit = v.get();
+        let x_explicit = find_explicit_relation(&collector, &e, VarSet::X);
+        let y_explicit = find_explicit_relation(&collector, &e, VarSet::Y);
+        let magnitude_explicit = find_explicit_relation(&collector, &e, VarSet::X | VarSet::Y);
 
         let mut term_to_eval = vec![false; n_terms];
         for f in &forms {
@@ -948,7 +938,7 @@ fn normalize_explicit_relation(
     y_var: VarSet,
     x_var: VarSet,
 ) -> Option<ExplicitRelOp> {
-    use {NaryOp::*, TernaryOp::*, UnaryOp::*};
+    use {NaryOp::*, UnaryOp::*};
 
     let mut parts = ExplicitRelationParts {
         op: ExplicitRelOp::Eq,
@@ -964,11 +954,7 @@ fn normalize_explicit_relation(
         if !parts.px.is_empty() {
             let cond = Expr::unary(Boole, Expr::nary(AndN, parts.px));
 
-            if let binary!(_, _, f) = y {
-                *f = Expr::ternary(IfThenElse, cond, take(f), Expr::undefined());
-            } else {
-                unreachable!();
-            }
+            restrict_explicit_relation(y, cond);
         }
 
         *e = take(y);
@@ -1071,7 +1057,6 @@ fn add_magnitude_relation(e: &mut Expr) {
         e == x_plus_i_y
     };
 
-    UpdateMetadata.visit_expr_mut(e);
     // The conjuncts that depend on x or y.
     let conjuncts = collect_conjuncts(e)
         .into_iter()
@@ -1094,9 +1079,21 @@ fn add_magnitude_relation(e: &mut Expr) {
     *e = Expr::nary(AndN, vec![take(e), rel]);
 }
 
+/// Replaces `f` in `(ExplicitRel x f)` with `if(cond, f, undefined)`.
+fn restrict_explicit_relation(rel: &mut Expr, cond: Expr) {
+    let binary!(op, x, f) = rel else {
+        unreachable!()
+    };
+    *rel = Expr::binary(
+        *op,
+        take(x),
+        Expr::ternary(TernaryOp::IfThenElse, cond, take(f), Expr::undefined()),
+    );
+}
+
 /// Tries to identify `e` as a parametric relation.
 fn normalize_parametric_relation(e: &mut Expr) -> bool {
-    use {NaryOp::*, TernaryOp::*, UnaryOp::*};
+    use {NaryOp::*, UnaryOp::*};
 
     let mut parts = ParametricRelationParts {
         xt: None,
@@ -1113,17 +1110,8 @@ fn normalize_parametric_relation(e: &mut Expr) -> bool {
         if !parts.pt.is_empty() {
             let cond = Expr::unary(Boole, Expr::nary(AndN, parts.pt));
 
-            if let binary!(_, _, f) = xt {
-                *f = Expr::ternary(IfThenElse, cond.clone(), take(f), Expr::undefined());
-            } else {
-                unreachable!();
-            }
-
-            if let binary!(_, _, f) = yt {
-                *f = Expr::ternary(IfThenElse, cond, take(f), Expr::undefined());
-            } else {
-                unreachable!();
-            }
+            restrict_explicit_relation(xt, cond.clone());
+            restrict_explicit_relation(yt, cond);
         }
 
         let mut es = vec![take(xt), take(yt)];
@@ -1212,6 +1200,7 @@ fn normalize_implicit_relation(e: &mut Expr) {
             for e in es {
                 normalize_implicit_relation(e);
             }
+            e.update_metadata();
         }
         _ => (),
     }
@@ -1221,9 +1210,6 @@ fn normalize_implicit_relation(e: &mut Expr) {
 /// [`RelationType::ExplicitFunctionOfY`], or [`RelationType::Parametric`],
 /// normalizes the explicit part(s) of the relation to the form `(ExplicitRel x f(x))`,
 /// where `x` is a variable and `f(x)` is a function of `x`.
-///
-/// Precondition: [`UpdateMetadata`] has been applied to the expression
-/// and it has not been modified since then.
 fn relation_type(e: &mut Expr) -> RelationType {
     use RelationType::*;
 

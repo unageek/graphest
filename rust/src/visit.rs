@@ -29,46 +29,25 @@ use std::{
     slice,
 };
 
-/// A visitor that visits AST nodes in depth-first order.
-pub trait Visit<'a>
-where
-    Self: Sized,
-{
-    fn visit_expr(&mut self, e: &'a Expr) {
-        traverse_expr(self, e);
-    }
-}
-
-#[allow(clippy::many_single_char_names)]
-fn traverse_expr<'a, V: Visit<'a>>(v: &mut V, e: &'a Expr) {
-    match e {
-        unary!(_, x) | pown!(x, _) | rootn!(x, _) => v.visit_expr(x),
-        binary!(_, x, y) => {
-            v.visit_expr(x);
-            v.visit_expr(y);
-        }
-        ternary!(_, x, y, z) => {
-            v.visit_expr(x);
-            v.visit_expr(y);
-            v.visit_expr(z);
-        }
-        nary!(_, xs) => {
-            for x in xs {
-                v.visit_expr(x);
-            }
-        }
-        bool_constant!(_) | constant!(_) | var!(_) | error!() => (),
-        uninit!() => panic!(),
-    };
-}
-
 /// A visitor that visits AST nodes in depth-first order and possibly modifies them.
+///
+/// The metadata of each node are updated after the node is visited.
 pub trait VisitMut
 where
     Self: Sized,
 {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    /// Visits `e`. Call [`VisitMut::visit_expr_mut`] instead.
+    fn visit(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
+    }
+
+    /// Visits `e` with [`VisitMut::visit`] and updates its metadata.
+    fn visit_expr_mut(&mut self, e: &mut Expr) {
+        self.visit(e);
+        // Constants are only ever replaced, never modified, so their metadata are up to date.
+        if !matches!(e, bool_constant!(_) | constant!(_)) {
+            e.update_metadata();
+        }
     }
 }
 
@@ -151,7 +130,7 @@ impl<'a> Parametrize<'a> {
 }
 
 impl<'a> VisitMut for Parametrize<'a> {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
 
         if let var!(x) = e {
@@ -170,7 +149,7 @@ impl<'a> VisitMut for Parametrize<'a> {
 struct ExpandConstantMultiplesOfSums;
 
 impl VisitMut for ExpandConstantMultiplesOfSums {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use NaryOp::*;
         traverse_expr_mut(self, e);
 
@@ -400,7 +379,7 @@ impl Substitute {
 }
 
 impl VisitMut for Substitute {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
 
         if let var!(x) = e {
@@ -437,7 +416,7 @@ impl<Rule> VisitMut for ReplaceAll<Rule>
 where
     Rule: Fn(&Expr) -> Option<Expr>,
 {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
 
         if let Some(replacement) = (self.rule)(e) {
@@ -454,7 +433,7 @@ where
 pub struct NormalizeNotExprs;
 
 impl VisitMut for NormalizeNotExprs {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {NaryOp::*, UnaryOp::*};
 
         let mut modified = false;
@@ -500,7 +479,7 @@ impl VisitMut for NormalizeNotExprs {
 pub struct PreTransform;
 
 impl VisitMut for PreTransform {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
@@ -568,11 +547,11 @@ impl VisitMut for PreTransform {
 ///   whereas z^-a keeps it, as it is expanded via log(z), possibly in addition to products,
 ///   unless a = 1; see [`ExpandComplexFunctions`].
 ///
-/// Precondition: [`PreTransform`] and then [`UpdateMetadata`] have been applied to the expression.
+/// Precondition: [`PreTransform`] has been applied to the expression.
 struct NormalizePowers;
 
 impl VisitMut for NormalizePowers {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use BinaryOp::*;
         traverse_expr_mut(self, e);
 
@@ -592,8 +571,6 @@ impl VisitMut for NormalizePowers {
                 && a.rational().is_some_and(|q| *q > 0)
             {
                 *e = Expr::binary(Pow, take(z), Expr::constant(-a.clone()));
-                // So that the parent can be transformed as well.
-                UpdateMetadata.visit_expr_mut(e);
             }
         }
     }
@@ -643,8 +620,8 @@ impl VisitMut for NormalizePowers {
 /// - s = u^b holds wherever e is defined, since a non-integer power of s is undefined for s < 0.
 /// - Keeping exp(i s) as it is lets [`ExpandComplexFunctions::abs`] factor out |exp(i s)| = 1.
 ///
-/// Precondition: [`NormalizePowers`], [`RewriteFractions`], and then [`UpdateMetadata`]
-/// have been applied to the expression.
+/// Precondition: [`NormalizePowers`] and then [`RewriteFractions`] have been applied
+/// to the expression.
 struct RewriteRationalFunctions<'a> {
     expander: &'a mut ExpandComplexFunctions,
     bounded: HashMap<Expr, bool>,
@@ -736,11 +713,10 @@ impl<'a> RewriteRationalFunctions<'a> {
                 ) && !x.vars.is_empty()
                     && self.is_bounded(x)
             });
-        let mut others = match &others[..] {
+        let others = match &others[..] {
             [x] => x.clone(),
             _ => Expr::nary(NaryOp::Times, others),
         };
-        UpdateMetadata.visit_expr_mut(&mut others);
         (bounded, others)
     }
 
@@ -830,8 +806,7 @@ impl<'a> RewriteRationalFunctions<'a> {
                 // A single operand is visited on its own, and the whole has been tried.
                 continue;
             }
-            let mut g = Expr::nary(*op, group);
-            UpdateMetadata.visit_expr_mut(&mut g);
+            let g = Expr::nary(*op, group);
             if let Some(r) = self.rewrite(&g) {
                 rewritten.push((s, r));
             }
@@ -854,13 +829,14 @@ impl<'a> RewriteRationalFunctions<'a> {
 }
 
 impl VisitMut for RewriteRationalFunctions<'_> {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         if let binary!(BinaryOp::Intersect, _, y) = e {
             // A result of `RewriteFractions`: intersect(z/w, q + r/w).
             // For large values of the parameter, q + r/w is tighter than z/w,
             // so only its subexpressions are visited. Visiting those of z/w as well
             // would transform another copy of w and make nested results grow much faster.
             traverse_expr_mut(self, y);
+            y.update_metadata();
             return;
         }
         if let Some(new_e) = self.rewrite(e).or_else(|| self.rewrite_operands(e)) {
@@ -884,35 +860,17 @@ fn flatten<'a>(op: NaryOp, xs: &'a [Expr], operands: &mut Vec<&'a Expr>) {
 /// Returns the parameter that `e` depends on if `e` depends on no other variables
 /// and has a denominator that depends on it.
 fn parameter_in_denominator(e: &Expr) -> Option<&Expr> {
-    struct Find<'a> {
-        var: Option<&'a Expr>,
-        has_denominator: bool,
-    }
-
-    impl<'a> Visit<'a> for Find<'a> {
-        fn visit_expr(&mut self, e: &'a Expr) {
-            match e {
-                var!(_) => self.var = Some(e),
-                binary!(BinaryOp::Pow, x, constant!(a))
-                    if !x.vars.is_empty() && a.to_f64().is_some_and(|a| a < 0.0) =>
-                {
-                    self.has_denominator = true
-                }
-                _ => (),
-            }
-            traverse_expr(self, e);
-        }
-    }
-
     if ![VarSet::T, VarSet::N, VarSet::M].contains(&e.vars) {
         return None;
     }
-    let mut find = Find {
-        var: None,
-        has_denominator: false,
-    };
-    find.visit_expr(e);
-    find.has_denominator.then_some(find.var?)
+    let has_denominator = e.subexprs().any(|e| {
+        matches!(e, binary!(BinaryOp::Pow, x, constant!(a))
+            if !x.vars.is_empty() && a.to_f64().is_some_and(|a| a < 0.0))
+    });
+    if !has_denominator {
+        return None;
+    }
+    e.subexprs().find(|e| matches!(e, var!(_)))
 }
 
 /// Returns the least common multiple of the denominators of the exponents of the parameter
@@ -948,13 +906,11 @@ struct RewriteFractions<'a> {
 }
 
 impl VisitMut for RewriteFractions<'_> {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
 
         while let Some(new_e) = self.rewrite_fraction(e) {
             *e = new_e;
-            // So that the parent can be transformed as well.
-            UpdateMetadata.visit_expr_mut(e);
         }
     }
 }
@@ -973,10 +929,6 @@ impl RewriteFractions<'_> {
         let mut xs = vec![];
         collect_factors(e, &mut xs);
 
-        let with_metadata = |mut e: Expr| {
-            UpdateMetadata.visit_expr_mut(&mut e);
-            e
-        };
         for j in 0..xs.len() {
             let w = match xs[j] {
                 binary!(Pow, w, constant!(a)) if a.to_f64() == Some(-1.0) => w.clone(),
@@ -987,7 +939,6 @@ impl RewriteFractions<'_> {
                 }
                 _ => continue,
             };
-            let w = with_metadata(w);
             let winv = xs[j];
             let others = (0..xs.len()).filter(|&i| i != j).collect::<Vec<_>>();
             let mut numerators = vec![others.clone()];
@@ -996,10 +947,7 @@ impl RewriteFractions<'_> {
             }
             let mut w_lc = None;
             for zs in numerators {
-                let z = with_metadata(Expr::nary(
-                    Times,
-                    zs.iter().map(|&i| xs[i].clone()).collect(),
-                ));
+                let z = Expr::nary(Times, zs.iter().map(|&i| xs[i].clone()).collect());
                 // Skip z with a variable that w does not have,
                 // for which z = q w + r holds only if the variable cancels out.
                 if !w.vars.contains(z.vars) {
@@ -1032,8 +980,7 @@ impl RewriteFractions<'_> {
 /// Replaces each complex-valued expression with `(Complex x y)`, where `x` and `y` are real-valued,
 /// and the magnitude of each complex-valued expression with a real-valued one; see [`Self::abs`].
 ///
-/// Precondition: [`PreTransform`] and then [`UpdateMetadata`] have been applied
-/// to the expression and it has not been modified since then.
+/// Precondition: [`PreTransform`] has been applied to the expression.
 struct ExpandComplexFunctions {
     ctx: Context,
     binary_ops: HashMap<BinaryOp, Expr>,   // f(z, w)
@@ -1101,7 +1048,6 @@ impl ExpandComplexFunctions {
         PreTransform.visit_expr_mut(&mut e);
         NormalizeRelationalExprs.visit_expr_mut(&mut e);
         ExpandBoole.visit_expr_mut(&mut e);
-        UpdateMetadata.visit_expr_mut(&mut e);
         self.visit_expr_mut(&mut e);
         simplify(&mut e);
         Parametrize::new(params).visit_expr_mut(&mut e);
@@ -1231,7 +1177,7 @@ impl Default for ExpandComplexFunctions {
 }
 
 impl VisitMut for ExpandComplexFunctions {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         match e {
             unary!(UnaryOp::Abs, z) if z.ty == ValueType::Complex => {
                 *e = self.abs(take(z));
@@ -1310,7 +1256,6 @@ impl ExpandComplexFunctions {
     /// Returns a copy of `e` expanded and simplified.
     fn expanded(&mut self, e: &Expr) -> Expr {
         let mut e = e.clone();
-        UpdateMetadata.visit_expr_mut(&mut e);
         self.visit_expr_mut(&mut e);
         simplify(&mut e);
         e
@@ -1345,9 +1290,7 @@ impl ExpandComplexFunctions {
             |e: &Expr| matches!(e, constant!(a) if a.interval().iter().all(|a| a.x.inf() > 0.0));
         if z.ty != ValueType::Complex {
             self.visit_expr_mut(&mut z);
-            let mut e = Expr::unary(Abs, z);
-            UpdateMetadata.visit_expr_mut(&mut e);
-            return e;
+            return Expr::unary(Abs, z);
         }
         let mut e = match &mut z {
             nary!(Times, zs) => Expr::nary(Times, zs.drain(..).map(|z| self.abs(z)).collect()),
@@ -1378,7 +1321,6 @@ impl ExpandComplexFunctions {
                 Expr::unary(Abs, z)
             }
         };
-        UpdateMetadata.visit_expr_mut(&mut e);
         self.expand(&mut e);
         e
     }
@@ -1387,7 +1329,6 @@ impl ExpandComplexFunctions {
     fn re(&mut self, mut z: Expr) -> Expr {
         self.visit_expr_mut(&mut z);
         let mut e = Expr::unary(UnaryOp::Re, z);
-        UpdateMetadata.visit_expr_mut(&mut e);
         self.expand(&mut e);
         e
     }
@@ -1407,7 +1348,6 @@ impl ExpandComplexFunctions {
     /// Returns z w, where `z` and `w` have been expanded.
     fn multiply(&mut self, z: Expr, w: Expr) -> Expr {
         let mut e = Expr::nary(NaryOp::Times, vec![z, w]);
-        UpdateMetadata.visit_expr_mut(&mut e);
         self.expand(&mut e);
         e
     }
@@ -1669,10 +1609,8 @@ impl ExpandComplexFunctions {
                 let y = y.unwrap_or_else(|| Expr::nary(Times, vec![Expr::zero(), x.clone()]));
                 *e = Expr::binary(Complex, x, y);
             }
-            _ => return,
+            _ => (),
         }
-
-        UpdateMetadata.visit_expr_mut(e);
     }
 }
 
@@ -1685,7 +1623,7 @@ impl ExpandComplexFunctions {
 pub struct NormalizeRelationalExprs;
 
 impl VisitMut for NormalizeRelationalExprs {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*};
         traverse_expr_mut(self, e);
 
@@ -1726,7 +1664,7 @@ impl VisitMut for NormalizeRelationalExprs {
 pub struct ExpandBoole;
 
 impl VisitMut for ExpandBoole {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
 
         let mut modified = false;
@@ -1799,59 +1737,48 @@ impl VisitMut for ExpandBoole {
 pub struct ModEqTransform;
 
 impl VisitMut for ModEqTransform {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*};
         traverse_expr_mut(self, e);
 
         match e {
             binary!(Eq, z, _) if matches!(z, binary!(Mod, _, _)) => {
-                if let binary!(Mod, x, y) = z {
-                    *z = Expr::nary(
-                        Plus,
-                        vec![
-                            Expr::binary(
-                                Mod,
-                                Expr::nary(
-                                    Plus,
-                                    vec![
-                                        take(x),
-                                        Expr::nary(Times, vec![Expr::one_half(), y.clone()]),
-                                    ],
-                                ),
-                                y.clone(),
-                            ),
-                            Expr::nary(Times, vec![Expr::minus_one_half(), y.clone()]),
-                        ],
-                    );
-                }
+                *z = Self::shift(z);
             }
-            binary!(Eq, nary!(Times, zs), _)
-                if zs.iter().all(|z| matches!(z, binary!(Mod, _, _))) =>
+            binary!(Eq, z, _) if matches!(&*z, nary!(Times, zs) if zs.iter().all(|z| matches!(z, binary!(Mod, _, _)))) =>
             {
-                for z in zs.iter_mut() {
-                    if let binary!(Mod, x, y) = z {
-                        *z = Expr::nary(
-                            Plus,
-                            vec![
-                                Expr::binary(
-                                    Mod,
-                                    Expr::nary(
-                                        Plus,
-                                        vec![
-                                            take(x),
-                                            Expr::nary(Times, vec![Expr::one_half(), y.clone()]),
-                                        ],
-                                    ),
-                                    y.clone(),
-                                ),
-                                Expr::nary(Times, vec![Expr::minus_one_half(), y.clone()]),
-                            ],
-                        );
-                    }
-                }
+                let nary!(Times, zs) = z else { unreachable!() };
+                *z = Expr::nary(Times, zs.iter_mut().map(Self::shift).collect());
             }
             _ => (),
         }
+    }
+}
+
+impl ModEqTransform {
+    /// Returns `mod(x + y / 2, y) - y / 2`, where `z` is `mod(x, y)`.
+    fn shift(z: &mut Expr) -> Expr {
+        use {BinaryOp::*, NaryOp::*};
+        let binary!(Mod, x, y) = z else {
+            unreachable!()
+        };
+        Expr::nary(
+            Plus,
+            vec![
+                Expr::binary(
+                    Mod,
+                    Expr::nary(
+                        Plus,
+                        vec![
+                            take(x),
+                            Expr::nary(Times, vec![Expr::one_half(), y.clone()]),
+                        ],
+                    ),
+                    y.clone(),
+                ),
+                Expr::nary(Times, vec![Expr::minus_one_half(), y.clone()]),
+            ],
+        )
     }
 }
 
@@ -1865,7 +1792,7 @@ struct Flatten {
 }
 
 impl VisitMut for Flatten {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use NaryOp::*;
         traverse_expr_mut(self, e);
 
@@ -1956,7 +1883,7 @@ fn cmp_terms(x: &Expr, y: &Expr) -> Ordering {
 }
 
 impl VisitMut for SortTerms {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use NaryOp::*;
         traverse_expr_mut(self, e);
 
@@ -2025,16 +1952,13 @@ where
 }
 
 /// Transforms expressions into simpler/normalized forms.
-///
-/// Precondition: [`UpdateMetadata`] has been applied to the expression
-/// and it has not been modified since then.
 #[derive(Default)]
 struct Transform {
     modified: bool,
 }
 
 impl VisitMut for Transform {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
@@ -2381,7 +2305,7 @@ struct FoldConstant {
 }
 
 impl VisitMut for FoldConstant {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*};
         traverse_expr_mut(self, e);
 
@@ -2459,7 +2383,7 @@ impl VisitMut for FoldConstant {
 pub struct FactorIntegerParams;
 
 impl VisitMut for FactorIntegerParams {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use NaryOp::*;
         traverse_expr_mut(self, e);
 
@@ -2473,21 +2397,31 @@ impl VisitMut for FactorIntegerParams {
         let Some(b) = b.rational() else {
             return;
         };
-        let Some((n, c)) = ys.iter_mut().find_map(|y| match y {
-            nary!(Times, zs) => match &mut zs[..] {
-                [constant!(a), n @ var!(_)] if n.vars.var_type() == VarType::Integer => {
-                    let a = a.rational().filter(|a| **a != 0)?;
-                    let c = Rational::from(b / a);
-                    (*c.denom() == 1).then_some((n, c))
-                }
-                _ => None,
-            },
-            _ => None,
+        let Some((y, c)) = ys.iter_mut().find_map(|y| {
+            let c = match &*y {
+                nary!(Times, zs) => match &zs[..] {
+                    [constant!(a), n @ var!(_)] if n.vars.var_type() == VarType::Integer => {
+                        let a = a.rational().filter(|a| **a != 0)?;
+                        Rational::from(b / a)
+                    }
+                    _ => return None,
+                },
+                _ => return None,
+            };
+            (*c.denom() == 1).then_some((y, c))
         }) else {
             return;
         };
 
-        *n = Expr::nary(Plus, vec![Expr::constant(c.into()), take(n)]);
+        let nary!(Times, zs) = y else { unreachable!() };
+        let [a, n] = &mut zs[..] else { unreachable!() };
+        *y = Expr::nary(
+            Times,
+            vec![
+                take(a),
+                Expr::nary(Plus, vec![Expr::constant(c.into()), take(n)]),
+            ],
+        );
         xs.remove(0);
         if let [x] = &mut xs[..] {
             *e = take(x);
@@ -2505,7 +2439,7 @@ impl VisitMut for FactorIntegerParams {
 pub struct HornerForm;
 
 impl VisitMut for HornerForm {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*};
         traverse_expr_mut(self, e);
 
@@ -2589,7 +2523,7 @@ impl VisitMut for HornerForm {
 pub struct SubDivTransform;
 
 impl VisitMut for SubDivTransform {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
@@ -2664,7 +2598,7 @@ impl VisitMut for SubDivTransform {
 pub struct PostTransform;
 
 impl VisitMut for PostTransform {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
@@ -2751,7 +2685,7 @@ impl VisitMut for PostTransform {
 pub struct FuseMulAdd;
 
 impl VisitMut for FuseMulAdd {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
+    fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
@@ -2770,135 +2704,6 @@ impl VisitMut for FuseMulAdd {
     }
 }
 
-/// Precondition: [`UpdateMetadata`] have been applied to the expression
-/// and it has not been modified since then.
-#[derive(Default)]
-struct FindUnknownTypeExpr<'a> {
-    e: Option<&'a Expr>,
-}
-
-impl<'a> Visit<'a> for FindUnknownTypeExpr<'a> {
-    fn visit_expr(&mut self, e: &'a Expr) {
-        traverse_expr(self, e);
-
-        if self.e.is_none() && e.ty == ValueType::Unknown {
-            self.e = Some(e);
-        }
-    }
-}
-
-/// Finds an expression that requires Arb.
-#[cfg(not(feature = "arb"))]
-#[derive(Default)]
-struct FindArbOnlyExpr<'a> {
-    e: Option<&'a Expr>,
-}
-
-#[cfg(not(feature = "arb"))]
-impl<'a> Visit<'a> for FindArbOnlyExpr<'a> {
-    fn visit_expr(&mut self, e: &'a Expr) {
-        use {BinaryOp::*, UnaryOp::*};
-
-        traverse_expr(self, e);
-
-        if self.e.is_none()
-            && matches!(
-                e,
-                unary!(
-                    AiryAi
-                        | AiryAiPrime
-                        | AiryBi
-                        | AiryBiPrime
-                        | Chi
-                        | Ci
-                        | Ei
-                        | EllipticE
-                        | EllipticK
-                        | Erfi
-                        | FresnelC
-                        | FresnelS
-                        | InverseErf
-                        | InverseErfc
-                        | Li
-                        | LnGamma
-                        | Shi
-                        | Si
-                        | Zeta,
-                    _
-                ) | binary!(
-                    BesselI
-                        | BesselJ
-                        | BesselK
-                        | BesselY
-                        | GammaInc
-                        | ImSinc
-                        | ImZeta
-                        | LambertW
-                        | ReSinc
-                        | ReZeta,
-                    _,
-                    _
-                )
-            )
-        {
-            self.e = Some(e);
-        }
-    }
-}
-
-/// Finds an argument that must be a constant of a specific kind but is not,
-/// and returns it along with the error message.
-///
-/// Precondition: [`FindUnknownTypeExpr`] has found no expression in the expression.
-#[derive(Default)]
-struct FindInvalidArgument<'a> {
-    e: Option<(&'a Expr, &'static str)>,
-}
-
-impl<'a> Visit<'a> for FindInvalidArgument<'a> {
-    fn visit_expr(&mut self, e: &'a Expr) {
-        use BinaryOp::*;
-
-        traverse_expr(self, e);
-
-        if self.e.is_some() {
-            return;
-        }
-
-        let value = |x: &Expr| {
-            let mut x = x.clone();
-            PreTransform.visit_expr_mut(&mut x);
-            simplify(&mut x);
-            x.eval().and_then(|x| x.to_f64())
-        };
-        self.e = match e {
-            binary!(BesselI | BesselJ | BesselK | BesselY, n, _) => match value(n) {
-                Some(n) if n % 0.5 == 0.0 => None,
-                _ => Some((n, "the order must be an integer or a half-integer")),
-            },
-            binary!(GammaInc, a, _) => match value(a) {
-                Some(_) => None,
-                _ => Some((a, "the argument must be an exact number")),
-            },
-            binary!(LambertW, k, _) => match value(k) {
-                Some(k) if k == 0.0 || k == -1.0 => None,
-                _ => Some((k, "the branch index must be either 0 or -1")),
-            },
-            _ => None,
-        };
-    }
-}
-
-/// Updates metadata of the expression recursively.
-pub struct UpdateMetadata;
-
-impl VisitMut for UpdateMetadata {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
-        traverse_expr_mut(self, e);
-        e.update_metadata();
-    }
-}
-
 type SiteMap = HashMap<UnsafeExprRef, Site>;
 type UnsafeExprRef = UnsafeRef<Expr>;
 
@@ -2906,9 +2711,6 @@ type UnsafeExprRef = UnsafeRef<Expr>;
 /// and can perform branch cut.
 ///
 /// It also collects boolean-valued expressions in the topological order.
-///
-/// Precondition: [`UpdateMetadata`] have been applied to the expression
-/// and it has not been modified since then.
 pub struct AssignSite {
     bool_exprs: Vec<UnsafeExprRef>,
     next_site: u8,
@@ -2918,14 +2720,37 @@ pub struct AssignSite {
 }
 
 impl AssignSite {
-    pub fn new() -> Self {
-        AssignSite {
+    pub fn new(e: &Expr) -> Self {
+        let mut v = AssignSite {
             bool_exprs: vec![],
             next_site: 0,
             real_exprs: vec![],
             site_map: HashMap::new(),
             visited: HashSet::new(),
+        };
+        for e in e.subexprs() {
+            let e_ref = UnsafeExprRef::from(e);
+            match v.visited.get(&e_ref) {
+                Some(_) => {
+                    if !v.site_map.contains_key(&e_ref)
+                        && Self::expr_can_perform_cut(e)
+                        && v.next_site <= Site::MAX
+                    {
+                        v.site_map.insert(e_ref, Site::new(v.next_site));
+                        v.next_site += 1;
+                    }
+                }
+                _ => {
+                    match e.ty {
+                        ValueType::Boolean => v.bool_exprs.push(e_ref),
+                        ValueType::Real => v.real_exprs.push(e_ref),
+                        _ => (),
+                    }
+                    v.visited.insert(e_ref);
+                }
+            }
         }
+        v
     }
 
     /// Returns `true` if the expression can perform branch cut on evaluation.
@@ -2966,65 +2791,27 @@ impl AssignSite {
     }
 }
 
-impl VisitMut for AssignSite {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
-        traverse_expr_mut(self, e);
-
-        let e_ref = UnsafeExprRef::from(e);
-        match self.visited.get(&e_ref) {
-            Some(_) => {
-                if !self.site_map.contains_key(&e_ref)
-                    && Self::expr_can_perform_cut(e)
-                    && self.next_site <= Site::MAX
-                {
-                    self.site_map.insert(e_ref, Site::new(self.next_site));
-                    self.next_site += 1;
-                }
-            }
-            _ => {
-                match e.ty {
-                    ValueType::Boolean => self.bool_exprs.push(e_ref),
-                    ValueType::Real => self.real_exprs.push(e_ref),
-                    _ => (),
-                }
-                self.visited.insert(e_ref);
-            }
-        }
-    }
-}
-
 /// Collects real-valued expressions, ordered topologically.
-///
-/// Precondition: [`UpdateMetadata`] has been applied to the expression
-/// and it has not been modified since then.
 pub struct CollectRealExprs {
     exprs: Vec<UnsafeExprRef>,
     index_map: HashMap<UnsafeExprRef, usize>,
-    vars: VarSet,
 }
 
 impl CollectRealExprs {
-    pub fn new(vars: VarSet) -> Self {
-        Self {
-            exprs: vec![],
-            index_map: HashMap::new(),
-            vars,
+    pub fn new(e: &Expr, vars: VarSet) -> Self {
+        let mut exprs = vec![];
+        let mut index_map = HashMap::new();
+        for e in e.subexprs() {
+            if e.ty == ValueType::Real && vars.contains(e.vars) {
+                let e_ref = UnsafeExprRef::from(e);
+                index_map.entry(e_ref).or_insert_with(|| {
+                    let index = exprs.len();
+                    exprs.push(e_ref);
+                    index
+                });
+            }
         }
-    }
-}
-
-impl VisitMut for CollectRealExprs {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
-        traverse_expr_mut(self, e);
-
-        if e.ty == ValueType::Real && self.vars.contains(e.vars) {
-            let e_ref = UnsafeExprRef::from(e);
-            self.index_map.entry(e_ref).or_insert_with(|| {
-                let index = self.exprs.len();
-                self.exprs.push(e_ref);
-                index
-            });
-        }
+        Self { exprs, index_map }
     }
 }
 
@@ -3263,44 +3050,6 @@ impl<'a> CollectStatic<'a> {
     }
 }
 
-/// Finds the store index of the term `e` in `(ExplicitRel x e)`
-/// which can be nested in top-level [`BinaryOp::And`] operations,
-/// where `x` is the variable specified in the constructor.
-pub struct FindExplicitRelation<'a> {
-    collector: &'a CollectStatic<'a>,
-    store_index: Option<StoreIndex>,
-    variable: VarSet,
-}
-
-impl<'a> FindExplicitRelation<'a> {
-    pub fn new(collector: &'a CollectStatic, variable: VarSet) -> Self {
-        Self {
-            collector,
-            store_index: None,
-            variable,
-        }
-    }
-
-    pub fn get(&self) -> Option<StoreIndex> {
-        self.store_index
-    }
-}
-
-impl<'a> Visit<'a> for FindExplicitRelation<'a> {
-    fn visit_expr(&mut self, e: &'a Expr) {
-        use BinaryOp::*;
-        match e {
-            binary!(And, _, _) => traverse_expr(self, e),
-            binary!(ExplicitRel(_), x @ var!(_), e) if x.vars == self.variable => {
-                self.store_index = Some(StoreIndex::new(
-                    self.collector.real_expr_index_map[&UnsafeExprRef::from(e)],
-                ));
-            }
-            _ => (),
-        }
-    }
-}
-
 /// Expands complex-valued expressions into their real and imaginary parts
 /// after applying the following transformations in order:
 ///
@@ -3313,34 +3062,108 @@ impl<'a> Visit<'a> for FindExplicitRelation<'a> {
 ///
 /// Precondition: [`PreTransform`] has been applied to the expression.
 pub fn expand_complex_functions(e: &mut Expr) {
-    UpdateMetadata.visit_expr_mut(e);
     NormalizePowers.visit_expr_mut(e);
-    UpdateMetadata.visit_expr_mut(e);
     let mut v = ExpandComplexFunctions::default();
     RewriteFractions { expander: &mut v }.visit_expr_mut(e);
-    UpdateMetadata.visit_expr_mut(e);
     RewriteRationalFunctions::new(&mut v).visit_expr_mut(e);
-    UpdateMetadata.visit_expr_mut(e);
     v.visit_expr_mut(e);
 }
 
 pub fn find_unknown_type_expr(e: &Expr) -> Option<&Expr> {
-    let mut v = FindUnknownTypeExpr::default();
-    v.visit_expr(e);
-    v.e
+    e.subexprs().find(|e| e.ty == ValueType::Unknown)
 }
 
+/// Finds an expression that requires Arb.
 #[cfg(not(feature = "arb"))]
 pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
-    let mut v = FindArbOnlyExpr::default();
-    v.visit_expr(e);
-    v.e
+    use {BinaryOp::*, UnaryOp::*};
+    e.subexprs().find(|e| {
+        matches!(
+            e,
+            unary!(
+                AiryAi
+                    | AiryAiPrime
+                    | AiryBi
+                    | AiryBiPrime
+                    | Chi
+                    | Ci
+                    | Ei
+                    | EllipticE
+                    | EllipticK
+                    | Erfi
+                    | FresnelC
+                    | FresnelS
+                    | InverseErf
+                    | InverseErfc
+                    | Li
+                    | LnGamma
+                    | Shi
+                    | Si
+                    | Zeta,
+                _
+            ) | binary!(
+                BesselI
+                    | BesselJ
+                    | BesselK
+                    | BesselY
+                    | GammaInc
+                    | ImSinc
+                    | ImZeta
+                    | LambertW
+                    | ReSinc
+                    | ReZeta,
+                _,
+                _
+            )
+        )
+    })
 }
 
+/// Finds an argument that must be a constant of a specific kind but is not,
+/// and returns it along with the error message.
+///
+/// Precondition: [`find_unknown_type_expr`] has found no expression in the expression.
 pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
-    let mut v = FindInvalidArgument::default();
-    v.visit_expr(e);
-    v.e
+    use BinaryOp::*;
+    let value = |x: &Expr| {
+        let mut x = x.clone();
+        PreTransform.visit_expr_mut(&mut x);
+        simplify(&mut x);
+        x.eval().and_then(|x| x.to_f64())
+    };
+    e.subexprs().find_map(|e| match e {
+        binary!(BesselI | BesselJ | BesselK | BesselY, n, _) => match value(n) {
+            Some(n) if n % 0.5 == 0.0 => None,
+            _ => Some((n, "the order must be an integer or a half-integer")),
+        },
+        binary!(GammaInc, a, _) => match value(a) {
+            Some(_) => None,
+            _ => Some((a, "the argument must be an exact number")),
+        },
+        binary!(LambertW, k, _) => match value(k) {
+            Some(k) if k == 0.0 || k == -1.0 => None,
+            _ => Some((k, "the branch index must be either 0 or -1")),
+        },
+        _ => None,
+    })
+}
+
+/// Returns the store index of the term `e` in `(ExplicitRel x e)`, which can be nested
+/// in top-level [`BinaryOp::And`] operations, where `x` is the variable `variable`.
+pub fn find_explicit_relation(
+    collector: &CollectStatic,
+    e: &Expr,
+    variable: VarSet,
+) -> Option<StoreIndex> {
+    use BinaryOp::*;
+    match e {
+        binary!(And, x, y) => find_explicit_relation(collector, x, variable)
+            .or_else(|| find_explicit_relation(collector, y, variable)),
+        binary!(ExplicitRel(_), x @ var!(_), e) if x.vars == variable => {
+            Some(collector.store_index(e))
+        }
+        _ => None,
+    }
 }
 
 /// Precondition: [`PreTransform`] has been applied to the expression.
@@ -3352,7 +3175,6 @@ pub fn simplify(e: &mut Expr) {
         s.visit_expr_mut(e);
         let mut f = FoldConstant::default();
         f.visit_expr_mut(e);
-        UpdateMetadata.visit_expr_mut(e);
         let mut t = Transform::default();
         t.visit_expr_mut(e);
         if !fl.modified && !s.modified && !f.modified && !t.modified {
@@ -3754,7 +3576,6 @@ mod tests {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
-            UpdateMetadata.visit_expr_mut(&mut e);
             simplify(&mut e);
             FactorIntegerParams.visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
@@ -3772,7 +3593,6 @@ mod tests {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
-            UpdateMetadata.visit_expr_mut(&mut e);
             simplify(&mut e);
             HornerForm.visit_expr_mut(&mut e);
             simplify(&mut e);
@@ -3863,7 +3683,6 @@ mod tests {
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
-            UpdateMetadata.visit_expr_mut(&mut e);
             Transform::default().visit_expr_mut(&mut e);
             let input = format!("{}", e.dump_short());
             let mut v = Flatten::default();
@@ -3934,7 +3753,6 @@ mod tests {
             FoldConstant::default().visit_expr_mut(&mut e);
             Flatten::default().visit_expr_mut(&mut e);
             let input = format!("{}", e.dump_short());
-            UpdateMetadata.visit_expr_mut(&mut e);
             let mut v = Transform::default();
             v.visit_expr_mut(&mut e);
             FoldConstant::default().visit_expr_mut(&mut e);
@@ -4127,7 +3945,6 @@ mod tests {
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
-            UpdateMetadata.visit_expr_mut(&mut e);
             simplify(&mut e);
             SubDivTransform.visit_expr_mut(&mut e);
             simplify(&mut e);
@@ -4149,9 +3966,7 @@ mod tests {
         let mut rewrite = |input: &str, rewrite_fractions: bool| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
-            UpdateMetadata.visit_expr_mut(&mut e);
             NormalizePowers.visit_expr_mut(&mut e);
-            UpdateMetadata.visit_expr_mut(&mut e);
             if rewrite_fractions {
                 RewriteFractions { expander: &mut v }.visit_expr_mut(&mut e);
             }
@@ -4271,12 +4086,9 @@ mod tests {
         let transform = |input: &str| {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
-            UpdateMetadata.visit_expr_mut(&mut e);
             NormalizePowers.visit_expr_mut(&mut e);
-            UpdateMetadata.visit_expr_mut(&mut e);
             let mut v = ExpandComplexFunctions::default();
             RewriteFractions { expander: &mut v }.visit_expr_mut(&mut e);
-            UpdateMetadata.visit_expr_mut(&mut e);
             RewriteRationalFunctions::new(&mut v).visit_expr_mut(&mut e);
             e
         };
@@ -4362,7 +4174,7 @@ mod tests {
         struct Evaluate;
 
         impl VisitMut for Evaluate {
-            fn visit_expr_mut(&mut self, e: &mut Expr) {
+            fn visit(&mut self, e: &mut Expr) {
                 use {BinaryOp::*, NaryOp::*};
                 traverse_expr_mut(self, e);
                 let x = match e {
@@ -4498,6 +4310,7 @@ mod tests {
             ("Re(1/(t + i) - 1/(t - i))", -0.001, 0.001),
             ("sqrt(t)/(t + 1)", 0.0, 0.32),
             ("t (t + 1)/(t + 2) - t", -1.01, -0.8),
+            ("((t + 1)^2 - t^2 + 3)/((t + 1)^2 - t^2)", 0.99, 1.16),
             ("|(t^2 + 3 sin(4t)) exp(i t)/(t^2 + 4)|", 0.9, 1.1),
         ] {
             let x = hull(&eval_at(
