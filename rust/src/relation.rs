@@ -536,7 +536,7 @@ impl FromStr for Relation {
 /// that contains only x, y and n_θ. When the result contains n_θ,
 /// it actually represents a disjunction of expressions indexed by n_θ.
 ///
-/// Precondition: `e` has been pre-transformed and simplified.
+/// Precondition: [`PreTransform`] and then [`simplify`] have been applied to `e`.
 fn expand_polar_coords(e: &mut Expr) {
     use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
     let ctx = Context::builtin();
@@ -671,7 +671,7 @@ fn expand_polar_coords(e: &mut Expr) {
 /// i.e., a real number p that satisfies (e /. t → t + p) = e.
 /// If the period is 0, the expression is independent of the variable.
 ///
-/// Precondition: `e` has been pre-transformed and simplified.
+/// Precondition: [`PreTransform`] and then [`simplify`] have been applied to `e`.
 fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
     use {BinaryOp::*, NaryOp::*, UnaryOp::*};
 
@@ -1300,6 +1300,32 @@ mod tests {
         assert!(!f("y = W(1, x)"));
         assert!(!f("y = W(1, 2)"));
         assert!(!f("y = W(x, 1)"));
+    }
+
+    #[test]
+    fn evaluation_form() {
+        fn f(rel: &str) -> String {
+            format!("{}", rel.parse::<Relation>().unwrap().ast().dump_short())
+        }
+
+        // The rewrites for evaluation are followed by simplification, e.g., the constants are folded.
+        assert_eq!(
+            f("y = 3 / (x + 2 i x)"),
+            "(ExplicitRel(Eq) y (IfThenElse (BooleEqZero (Div @ x)) (Div @ x) @))"
+        );
+        assert_eq!(
+            f("y = 2 x / (y + i y)"),
+            "(And (Eq (Div x y) 0) (Eq (Add y (Div (Neg x) y)) 0))"
+        );
+        // atan2 is split after ReRecip is rewritten.
+        assert_eq!(f("y = arg(2/(x - i x))"), "(ExplicitRel(Eq) y (IfThenElse (BooleLtZero (Div -1 x)) @ (IfThenElse (BooleLtZero (Recip x)) @ @)))");
+        // The totally defined factors are moved into the conditional wherever they are.
+        assert_eq!(f("y = sin(x) sqrt(x + 1) if(x < 0, 0, cos(x))"), "(ExplicitRel(Eq) y (Mul (Sqrt (Add 1 x)) (IfThenElse (BooleLtZero x) 0 (Mul (Cos x) (Sin x)))))");
+        // The rewrites also apply to the forms created by `FactorIntegerParams` and `SubDivTransform`.
+        assert_eq!(f("y = atan2(2 n + 2, n + 1) + x"), "(Eq (Sub y (Add x (IfThenElse (BooleLtZero (Neg (Add 1 n))) @ (IfThenElse (BooleLtZero (Add 1 n)) @ @)))) 0)");
+        assert_eq!(f("y = x/(x^2 + 1) if(x < 0, 0, sin(x))"), "(ExplicitRel(Eq) y (Div (IfThenElse (BooleLtZero x) 0 (Mul x (Sin x))) (Add 1 (Sqr x))))");
+        // x is moved into the innermost conditional.
+        assert_eq!(f("y = x if(x < 0, 0, sin(x) if(x < 1, 0, x))"), "(ExplicitRel(Eq) y (IfThenElse (BooleLtZero x) 0 (IfThenElse (BooleLtZero (Add -1 x)) 0 (Mul (Sqr x) (Sin x)))))");
     }
 
     #[test]

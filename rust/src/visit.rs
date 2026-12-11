@@ -27,6 +27,7 @@ use std::{
     mem::take,
     ops::{Add, Deref, Div, Mul, Sub},
     slice,
+    sync::LazyLock,
 };
 
 /// A visitor that visits AST nodes in depth-first order and possibly modifies them.
@@ -145,7 +146,7 @@ impl<'a> VisitMut for Parametrize<'a> {
 /// into `(Plus (Times a… x)…)`, where `a…` are constants.
 /// Products with other non-constant factors, such as `(Times a… (Plus x…) y)`, are left unchanged.
 ///
-/// Precondition: the expression has been simplified.
+/// Precondition: [`simplify`] has been applied to the expression.
 struct ExpandConstantMultiplesOfSums;
 
 impl VisitMut for ExpandConstantMultiplesOfSums {
@@ -252,15 +253,17 @@ impl Div for ComplexConstant {
 }
 
 /// A linear combination c + c₁ m₁ + … + cₙ mₙ, where c, c₁, …, cₙ are complex constants
-/// and m₁, …, mₙ are distinct non-constant real expressions.
+/// and m₁, …, mₙ are distinct non-constant real expressions without inexact constants,
+/// since structurally equal expressions with such constants can have different values.
 struct LinearCombination {
     constant: ComplexConstant,
     terms: Vec<(ComplexConstant, Expr)>,
 }
 
 impl LinearCombination {
-    /// Returns the linear combination equal to `e`, which is an expanded expression.
-    fn new(e: &Expr) -> Self {
+    /// Returns the linear combination equal to `e`, which is an expanded expression,
+    /// or `None` if a term contains an inexact constant.
+    fn new(e: &Expr) -> Option<Self> {
         use BinaryOp::*;
 
         let mut lc = Self {
@@ -274,7 +277,7 @@ impl LinearCombination {
             }
             _ => lc.add(e, false),
         }
-        lc
+        (!lc.terms.iter().any(|(_, m)| has_inexact_constant(m))).then_some(lc)
     }
 
     /// Adds `e`, which is a real expression, times 1 or i if `imaginary` is `true`.
@@ -294,26 +297,25 @@ impl LinearCombination {
         for term in terms {
             let (a, m) = match term {
                 constant!(a) => (a.clone(), None),
-                // Undoes a if(c, 0, f) → if(c, 0, a f) by `Transform`.
-                ternary!(TernaryOp::IfThenElse, c, t, f) if is_zero(t) || is_zero(f) => {
-                    let (a, m) = if is_zero(t) {
-                        let (a, f) = split_constant_factor(f);
-                        (
-                            a,
-                            Expr::ternary(TernaryOp::IfThenElse, c.clone(), t.clone(), f),
-                        )
-                    } else {
-                        let (a, t) = split_constant_factor(t);
-                        (
-                            a,
-                            Expr::ternary(TernaryOp::IfThenElse, c.clone(), t, f.clone()),
-                        )
-                    };
-                    (a, Some(m))
-                }
                 _ => {
-                    let (a, m) = split_constant_factor(term);
-                    (a, Some(m))
+                    let (a, mut m) = split_constant_factor(term);
+                    let mut b = Real::one();
+                    // a if(c, b t, 0) → a b if(c, t, 0)
+                    // a if(c, 0, b f) → a b if(c, 0, f)
+                    if let ternary!(TernaryOp::IfThenElse, _, t, f) = &mut m {
+                        let branch = if is_zero(t) {
+                            Some(f)
+                        } else if is_zero(f) {
+                            Some(t)
+                        } else {
+                            None
+                        };
+                        if let Some(branch) = branch {
+                            (b, *branch) = split_constant_factor(branch);
+                            m.update_metadata();
+                        }
+                    }
+                    (a * b, Some(m))
                 }
             };
             let c = if imaginary {
@@ -953,9 +955,14 @@ impl RewriteFractions<'_> {
                 if !w.vars.contains(z.vars) {
                     continue;
                 }
-                let w_lc =
-                    w_lc.get_or_insert_with(|| LinearCombination::new(&self.expander.expanded(&w)));
-                let z_lc = LinearCombination::new(&self.expander.expanded(&z));
+                let Some(w_lc) =
+                    w_lc.get_or_insert_with(|| LinearCombination::new(&self.expander.expanded(&w)))
+                else {
+                    continue;
+                };
+                let Some(z_lc) = LinearCombination::new(&self.expander.expanded(&z)) else {
+                    continue;
+                };
                 let Some((q, r)) = z_lc.divide(w_lc) else {
                     continue;
                 };
@@ -1728,8 +1735,8 @@ impl VisitMut for ExpandBoole {
 /// Transforms `M1 ... Mn = 0` into `M1' ... Mn' = 0`,
 /// where `Mi = mod(xi, yi)` and `Mi' = mod(xi + yi / 2, yi) - yi / 2`.
 ///
-/// Precondition: [`PreTransform`] and [`NormalizeRelationalExprs`] have been applied to the expression,
-/// and then the expression has been simplified.
+/// Precondition: [`PreTransform`], [`NormalizeRelationalExprs`], and then [`simplify`]
+/// have been applied to the expression.
 ///
 /// It might be better to also apply [`ExpandBoole`] before this one,
 /// since transforming equations in the conditions of `if` expressions
@@ -1830,55 +1837,149 @@ impl VisitMut for Flatten {
     }
 }
 
-/// Sorts terms in commutative n-ary operations by their structure.
-/// Terms of kind [`ExprKind::Constant`](crate::ast::ExprKind::Constant) are moved to the beginning.
+/// Sorts the operands of commutative n-ary operations in the order of [`cmp_terms`].
 #[derive(Default)]
 struct SortTerms {
     modified: bool,
 }
 
+/// Compares terms in an order that mostly follows the canonical order of Wolfram Language.
+///
+/// Constants come first, ordered as in [`cmp_constants`]. The other terms c x₁ … xₙ,
+/// where c is the constant coefficient, which is 1 if absent, and x₁, …, xₙ are the other factors,
+/// are ordered by xₙ, xₙ₋₁, …, as in [`cmp_factors`], and then by n and c,
+/// so that like terms, which differ only in c, are adjacent.
 fn cmp_terms(x: &Expr, y: &Expr) -> Ordering {
-    use {BinaryOp::*, NaryOp::*};
     match (x, y) {
-        (constant!(x), constant!(y)) if x.rational().is_some() && y.rational_pi().is_some() => {
-            Ordering::Less
+        (constant!(x), constant!(y)) => cmp_constants(x, y),
+        (constant!(_), _) => Ordering::Less,
+        (_, constant!(_)) => Ordering::Greater,
+        _ => {
+            let (a, xs) = monomial(x);
+            let (b, ys) = monomial(y);
+            cmp_seqs(xs.iter().rev(), ys.iter().rev(), cmp_factors)
+                .then_with(|| xs.len().cmp(&ys.len()))
+                .then_with(|| {
+                    static ONE: LazyLock<Real> = LazyLock::new(Real::one);
+                    cmp_constants(a.unwrap_or(&ONE), b.unwrap_or(&ONE))
+                })
         }
-        (constant!(x), constant!(y)) if x.rational_pi().is_some() && y.rational().is_some() => {
-            Ordering::Greater
-        }
-        (constant!(x), constant!(y)) => {
-            let x = x
-                .interval()
-                .iter()
-                .fold(f64::INFINITY, |inf, x| inf.min(x.x.inf()));
-            let y = y
-                .interval()
-                .iter()
-                .fold(f64::INFINITY, |inf, x| inf.min(x.x.inf()));
-            x.partial_cmp(&y).unwrap()
-        }
+    }
+}
+
+/// Compares factors, which are not products, in the following order:
+///
+/// 1. Constants, ordered as in [`cmp_constants`].
+/// 2. Variables, ordered by their names.
+/// 3. The others, ordered by the numbers of operands, the operations as in [`cmp_operations`],
+///    and then by the operands.
+///
+/// Except for constants, a power x^a is placed next to x, i.e., it is ordered by x and then by a,
+/// where the other factors y are regarded as y^1.
+fn cmp_factors(x: &Expr, y: &Expr) -> Ordering {
+    use BinaryOp::*;
+    static ONE: LazyLock<Expr> = LazyLock::new(Expr::one);
+    match (x, y) {
+        (constant!(x), constant!(y)) => cmp_constants(x, y),
         (constant!(_), _) => Ordering::Less,
         (_, constant!(_)) => Ordering::Greater,
         (binary!(Pow, x1, x2), binary!(Pow, y1, y2)) => {
             cmp_terms(x1, y1).then_with(|| cmp_terms(x2, y2))
         }
-        (binary!(Pow, x1, x2), _) => cmp_terms(x1, y).then_with(|| cmp_terms(x2, &Expr::one())),
-        (_, binary!(Pow, y1, y2)) => cmp_terms(x, y1).then_with(|| cmp_terms(&Expr::one(), y2)),
+        (binary!(Pow, x1, x2), _) => cmp_terms(x1, y).then_with(|| cmp_terms(x2, &ONE)),
+        (_, binary!(Pow, y1, y2)) => cmp_terms(x, y1).then_with(|| cmp_terms(&ONE, y2)),
         (var!(x), var!(y)) => x.cmp(y),
         (var!(_), _) => Ordering::Less,
         (_, var!(_)) => Ordering::Greater,
-        (nary!(Times, xs), nary!(Times, ys)) => (|| {
-            for (x, y) in xs.iter().rev().zip(ys.iter().rev()) {
-                let ord = cmp_terms(x, y);
-                if ord != Ordering::Equal {
-                    return ord;
-                }
-            }
-            xs.len().cmp(&ys.len())
-        })(),
-        (nary!(Times, _), _) => Ordering::Less,
-        (_, nary!(Times, _)) => Ordering::Greater,
-        _ => Ordering::Equal,
+        _ => x
+            .children()
+            .count()
+            .cmp(&y.children().count())
+            .then_with(|| cmp_operations(x, y))
+            .then_with(|| cmp_seqs(x.children(), y.children(), cmp_terms)),
+    }
+}
+
+/// Returns (c, [x₁, …, xₙ]) such that `e` = c x₁ … xₙ, where c is the constant coefficient,
+/// which is `None` if absent, and x₁, …, xₙ are the other factors.
+///
+/// Precondition: `e` is not a constant.
+fn monomial(e: &Expr) -> (Option<&Real>, &[Expr]) {
+    match e {
+        nary!(NaryOp::Times, xs) => match &xs[..] {
+            [constant!(a), xs @ ..] => (Some(a), xs),
+            xs => (None, xs),
+        },
+        _ => (None, slice::from_ref(e)),
+    }
+}
+
+/// Compares constants: rational numbers come first, then rational multiples of π,
+/// and then the others. The former two are ordered by their exact values,
+/// and the others by the endpoints of their hulls.
+fn cmp_constants(x: &Real, y: &Real) -> Ordering {
+    match (x.rational(), y.rational()) {
+        (Some(x), Some(y)) => return x.cmp(y),
+        (Some(_), None) => return Ordering::Less,
+        (None, Some(_)) => return Ordering::Greater,
+        _ => (),
+    }
+    match (x.rational_pi(), y.rational_pi()) {
+        (Some(x), Some(y)) => return x.cmp(y),
+        (Some(_), None) => return Ordering::Less,
+        (None, Some(_)) => return Ordering::Greater,
+        _ => (),
+    }
+    let hull = |x: &Real| {
+        let x = x.interval();
+        let inf = x.iter().fold(f64::INFINITY, |inf, x| inf.min(x.x.inf()));
+        let sup = x
+            .iter()
+            .fold(f64::NEG_INFINITY, |sup, x| sup.max(x.x.sup()));
+        (inf, sup)
+    };
+    hull(x).partial_cmp(&hull(y)).unwrap_or(Ordering::Equal)
+}
+
+/// Compares the sequences lexicographically with `cmp`, without regard to their lengths.
+fn cmp_seqs<'a>(
+    xs: impl Iterator<Item = &'a Expr>,
+    ys: impl Iterator<Item = &'a Expr>,
+    cmp: impl Fn(&Expr, &Expr) -> Ordering,
+) -> Ordering {
+    xs.zip(ys)
+        .map(|(x, y)| cmp(x, y))
+        .find(|o| o.is_ne())
+        .unwrap_or(Ordering::Equal)
+}
+
+/// Compares the operations of `x` and `y`, which have the same number of operands:
+/// Boolean constants, unary operations, [`ExprKind::Pown`] by the exponents,
+/// [`ExprKind::Rootn`] by the indices, binary, ternary, and then n-ary operations,
+/// the operations of each kind in the order of declaration, which is alphabetical.
+///
+/// [`ExprKind::Pown`]: crate::ast::ExprKind::Pown
+/// [`ExprKind::Rootn`]: crate::ast::ExprKind::Rootn
+fn cmp_operations(x: &Expr, y: &Expr) -> Ordering {
+    let kind = |e: &Expr| match e {
+        bool_constant!(_) => 0,
+        unary!(_, _) => 1,
+        pown!(_, _) => 2,
+        rootn!(_, _) => 3,
+        binary!(_, _, _) => 4,
+        ternary!(_, _, _, _) => 5,
+        nary!(_, _) => 6,
+        _ => 7,
+    };
+    match (x, y) {
+        (bool_constant!(a), bool_constant!(b)) => a.cmp(b),
+        (unary!(f, _), unary!(g, _)) => f.cmp(g),
+        (pown!(_, m), pown!(_, n)) => m.cmp(n),
+        (rootn!(_, m), rootn!(_, n)) => m.cmp(n),
+        (binary!(f, _, _), binary!(g, _, _)) => f.cmp(g),
+        (ternary!(f, _, _, _), ternary!(g, _, _, _)) => f.cmp(g),
+        (nary!(f, _), nary!(g, _)) => f.cmp(g),
+        _ => kind(x).cmp(&kind(y)),
     }
 }
 
@@ -1951,7 +2052,7 @@ where
     false
 }
 
-/// Transforms expressions into simpler/normalized forms.
+/// Applies the rules of [`simplify`] other than flattening, sorting, and constant folding.
 #[derive(Default)]
 struct Transform {
     modified: bool,
@@ -1962,333 +2063,362 @@ impl VisitMut for Transform {
         use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
-        macro_rules! boole_op {
-            () => {
-                BooleEqZero | BooleLeZero | BooleLtZero
-            };
-        }
-
-        match e {
-            unary!(op @ (Cos | Sin | Tan), nary!(Times, xs)) => {
-                if let [constant!(a), nary!(Plus, ys)] = &mut xs[..] {
-                    if let [constant!(b), ..] = &mut ys[..] {
-                        // a (b + …) → a*b + a (…) /; a*b = q π ∧ q ∈ ℚ
-                        let c = a.clone() * b.clone();
-                        if c.rational_pi().is_some() {
-                            *e = Expr::unary(
-                                *op,
-                                Expr::nary(
-                                    Plus,
-                                    vec![
-                                        Expr::constant(c),
-                                        Expr::nary(
-                                            Times,
-                                            vec![
-                                                Expr::constant(take(a)),
-                                                Expr::nary(Plus, ys.drain(1..).collect()),
-                                            ],
-                                        ),
-                                    ],
-                                ),
-                            );
-                            self.modified = true;
-                        }
-                    }
-                }
-            }
-            unary!(op @ (Cos | Sin | Tan), nary!(Plus, xs)) => {
-                if let [constant!(a), xs_tail @ ..] = &xs[..] {
-                    if a.rational_pi().is_some() {
-                        let a_reduced = match op {
-                            Cos | Sin => a.clone().modulo(Real::tau()),
-                            Tan => a.clone().modulo(Real::pi()),
-                            _ => unreachable!(),
-                        };
-                        if a_reduced != *a {
-                            *e = Expr::unary(
-                                *op,
-                                Expr::nary(
-                                    Plus,
-                                    iter::once(Expr::constant(a_reduced))
-                                        .chain(xs_tail.iter().cloned())
-                                        .collect(),
-                                ),
-                            );
-                            self.modified = true;
-                        }
-                    }
-                }
-            }
+        self.modified |= match e {
+            unary!(Cos | Sin | Tan, _) => simplify_trig_argument(e),
+            binary!(Atan2, _, _) => simplify_atan2(e),
             binary!(Intersect, x, y) if x == y => {
                 // intersect(x, x) → x
                 *e = take(x);
-                self.modified = true;
+                true
             }
             binary!(Pow | PowRational, x, constant!(a)) if a.to_f64() == Some(1.0) => {
                 // x^1 → x
                 *e = take(x);
-                self.modified = true;
+                true
             }
-            binary!(ReRecip, x, y) => {
-                let (a, u) = split_constant_factor(x);
-                let (b, v) = split_constant_factor(y);
-                if u == v {
-                    // ReRecip(a u, b u) → ReRecip(a, b) u^-1
-                    // The latter has a single occurrence of u.
-                    *e = Expr::nary(
-                        Times,
-                        vec![
-                            Expr::constant(a.re_recip(b)),
-                            Expr::binary(Pow, u, Expr::minus_one()),
-                        ],
-                    );
-                    self.modified = true;
-                }
-            }
-            binary!(Atan2, y, x) => {
-                let (b, u) = split_constant_factor(y);
-                let (a, v) = split_constant_factor(x);
-                if u == v {
-                    // atan2(b u, a u) → if(u > 0, atan2(b, a), if(u < 0, atan2(-b, -a), ¿))
-                    // The former is enclosed by a range of angles where u varies,
-                    // whereas the latter is exact for each sign of u.
-                    *e = Expr::ternary(
-                        IfThenElse,
-                        Expr::unary(
-                            BooleLtZero,
-                            Expr::nary(Times, vec![Expr::minus_one(), u.clone()]),
-                        ),
-                        Expr::constant(b.clone().atan2(a.clone())),
-                        Expr::ternary(
-                            IfThenElse,
-                            Expr::unary(BooleLtZero, u),
-                            Expr::constant((-b).atan2(-a)),
-                            Expr::undefined(),
-                        ),
-                    );
-                    self.modified = true;
-                }
-            }
-            ternary!(IfThenElse, constant!(a), _, f) if a.to_f64() == Some(0.0) => {
-                *e = take(f);
-                self.modified = true;
-            }
-            ternary!(IfThenElse, constant!(a), t, _) if a.to_f64() == Some(1.0) => {
-                *e = take(t);
-                self.modified = true;
-            }
-            ternary!(IfThenElse, _, x, y) if x == y => {
-                *e = take(x);
-                self.modified = true;
-            }
-            nary!(AndN, xs) => {
-                if xs.iter().any(|x| matches!(x, bool_constant!(false))) {
-                    // (AndN … false …) → false
-                    *e = Expr::bool_constant(false);
-                    self.modified = true;
-                } else {
-                    let len = xs.len();
-                    // Drop `true`s.
-                    xs.retain(|x| !matches!(x, bool_constant!(true)));
-                    self.modified |= xs.len() < len;
-                }
-            }
-            nary!(MaxN, xs) => {
-                if xs
-                    .iter()
-                    .all(|x| matches!(x, constant!(_) | unary!(boole_op!(), _)))
-                {
-                    if xs
-                        .iter()
-                        .any(|x| matches!(x, constant!(a) if a.to_f64() == Some(1.0)))
-                    {
-                        // (MaxN … 1 …) → 1
-                        *e = Expr::one();
-                        self.modified = true;
-                    } else {
-                        let len = xs.len();
-                        // Drop zeros.
-                        xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(0.0)));
-                        self.modified |= xs.len() < len;
-                        if xs.is_empty() {
-                            *e = Expr::zero();
-                        }
-                    }
-                }
-            }
-            nary!(MinN, xs) => {
-                if xs
-                    .iter()
-                    .all(|x| matches!(x, constant!(_) | unary!(boole_op!(), _)))
-                {
-                    if xs
-                        .iter()
-                        .any(|x| matches!(x, constant!(a) if a.to_f64() == Some(0.0)))
-                    {
-                        // (MinN … 0 …) → 0
-                        *e = Expr::zero();
-                        self.modified = true;
-                    } else {
-                        let len = xs.len();
-                        // Drop ones.
-                        xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(1.0)));
-                        self.modified |= xs.len() < len;
-                        if xs.is_empty() {
-                            *e = Expr::one();
-                        }
-                    }
-                }
-            }
-            nary!(OrN, xs) => {
-                if xs.iter().any(|x| matches!(x, bool_constant!(true))) {
-                    // (OrN … true …) → true
-                    *e = Expr::bool_constant(true);
-                    self.modified = true;
-                } else {
-                    let len = xs.len();
-                    // Drop `false`s.
-                    xs.retain(|x| !matches!(x, bool_constant!(false)));
-                    self.modified |= xs.len() < len;
-                }
-            }
-            nary!(Plus, xs) => {
-                let len = xs.len();
-
-                // Drop zeros.
-                xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(0.0)));
-
-                transform_vec(xs, |x, y| {
-                    if x == y {
-                        // x + x → 2 x
-                        return Some(Expr::nary(Times, vec![Expr::two(), take(x)]));
-                    }
-                    if let nary!(Times, ys) = y {
-                        match &mut ys[..] {
-                            [y1 @ constant!(_), y2] if x == y2 => {
-                                // x + a x → (1 + a) x
-                                return Some(Expr::nary(
-                                    Times,
-                                    vec![Expr::nary(Plus, vec![Expr::one(), take(y1)]), take(x)],
-                                ));
-                            }
-                            _ => (),
-                        }
-                    }
-                    if let (nary!(Times, xs), nary!(Times, ys)) = (x, y) {
-                        match (&mut xs[..], &mut ys[..]) {
-                            ([x1 @ constant!(_), x2s @ ..], [y1 @ constant!(_), y2s @ ..])
-                                if x2s == y2s =>
-                            {
-                                // a x… + b x… → (a + b) x…
-                                let mut v = vec![Expr::nary(Plus, vec![take(x1), take(y1)])];
-                                v.extend(xs.drain(1..));
-                                return Some(Expr::nary(Times, v));
-                            }
-                            (x1s, [y1 @ constant!(_), y2s @ ..]) if x1s == y2s => {
-                                // x… + a x… → (1 + a) x…
-                                let mut v = vec![Expr::nary(Plus, vec![Expr::one(), take(y1)])];
-                                v.append(xs);
-                                return Some(Expr::nary(Times, v));
-                            }
-                            _ => (),
-                        }
-                    }
-                    None
-                });
-
-                self.modified |= xs.len() < len;
-            }
-            nary!(Times, xs) => {
-                let len = xs.len();
-
-                // (Times … 0 … x …) → (Times … 0 …), where x is totally defined.
-                // Do not drop x if it is not totally defined;
-                // otherwise, tha replacement will alter the domain of the expression.
-                if xs.iter().any(|x| {
-                    matches!(x,
-                        constant!(a) if a.to_f64() == Some(0.0)
-                    )
-                }) {
-                    xs.retain(|x| {
-                        !x.totally_defined || matches!(x, constant!(a) if a.to_f64() == Some(0.0))
-                    });
-                }
-
-                // Drop ones.
-                xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(1.0)));
-
-                // TODO: Apply the law of exponents while preserving the domain of the expression
-                // by introducing a construct like `UnaryOp::UndefAt0` but more generalized.
-                transform_vec(xs, |x, y| {
-                    match (x, y) {
-                        (
-                            binary!(Pow, x1, x2 @ constant!(_)),
-                            binary!(Pow, y1, y2 @ constant!(_)),
-                        ) if x1 == y1
-                            && test_rationals(x2, y2, |a, b| {
-                                *a.denom() == 1
-                                    && *b.denom() == 1
-                                    && (*a < 0 && *b < 0 || *a > 0 && *b > 0)
-                            }) =>
-                        {
-                            // x^a x^b /; a, b ∈ ℤ ∧ (a, b < 0 ∨ a, b > 0) → x^(a + b)
-                            // x^0 is excluded since it is undefined at x = 0.
-                            Some(Expr::binary(
-                                Pow,
-                                take(x1),
-                                Expr::nary(Plus, vec![take(x2), take(y2)]),
-                            ))
-                        }
-                        (x, binary!(Pow, y1, y2 @ constant!(_)))
-                            if x == y1 && test_rational(y2, |a| *a.denom() == 1 && *a > 0) =>
-                        {
-                            // x x^a /; a ∈ ℤ ∧ a > 0 → x^(1 + a)
-                            Some(Expr::binary(
-                                Pow,
-                                take(x),
-                                Expr::nary(Plus, vec![Expr::one(), take(y2)]),
-                            ))
-                        }
-                        (x, y) if x == y => {
-                            // x x → x^2
-                            Some(Expr::binary(Pow, take(x), Expr::two()))
-                        }
-                        (x, ternary!(IfThenElse, cond, constant!(a), f))
-                        | (ternary!(IfThenElse, cond, constant!(a), f), x)
-                            if x.totally_defined && a.to_f64() == Some(0.0) =>
-                        {
-                            Some(Expr::ternary(
-                                IfThenElse,
-                                take(cond),
-                                Expr::zero(),
-                                Expr::nary(Times, vec![take(x), take(f)]),
-                            ))
-                        }
-                        (x, ternary!(IfThenElse, cond, t, constant!(a)))
-                        | (ternary!(IfThenElse, cond, t, constant!(a)), x)
-                            if x.totally_defined && a.to_f64() == Some(0.0) =>
-                        {
-                            Some(Expr::ternary(
-                                IfThenElse,
-                                take(cond),
-                                Expr::nary(Times, vec![take(x), take(t)]),
-                                Expr::zero(),
-                            ))
-                        }
-                        _ => None,
-                    }
-                });
-
-                self.modified |= xs.len() < len;
-            }
-            _ => (),
-        }
+            binary!(ReRecip, _, _) => simplify_re_recip(e),
+            ternary!(IfThenElse, _, _, _) => simplify_conditional(e),
+            nary!(AndN | MaxN | MinN | OrN, _) => simplify_and_or(e),
+            nary!(Plus, xs) => simplify_sum(xs),
+            nary!(Times, xs) => simplify_product(xs),
+            _ => false,
+        };
     }
 }
 
-/// Returns (a, u) such that `e` = a u, where a is the constant factor of `e`, or 1 if there is none.
+/// Reduces the constant term of the argument of `e`, which is cos, sin, or tan,
+/// if it is a rational multiple of π. Returns `true` if `e` is modified.
+fn simplify_trig_argument(e: &mut Expr) -> bool {
+    use {NaryOp::*, UnaryOp::*};
+    let unary!(op @ (Cos | Sin | Tan), x) = e else {
+        unreachable!()
+    };
+    match x {
+        nary!(Plus, xs) => {
+            if let [constant!(a), ..] = &mut xs[..] {
+                if a.rational_pi().is_some() {
+                    // a + x… → (a mod p) + x…, where p is the period of `op`.
+                    let a_reduced = match op {
+                        Cos | Sin => a.clone().modulo(Real::tau()),
+                        Tan => a.clone().modulo(Real::pi()),
+                        _ => unreachable!(),
+                    };
+                    if a_reduced != *a {
+                        *e = Expr::unary(
+                            *op,
+                            Expr::nary(
+                                Plus,
+                                iter::once(Expr::constant(a_reduced))
+                                    .chain(xs.drain(1..))
+                                    .collect(),
+                            ),
+                        );
+                        return true;
+                    }
+                }
+            }
+            false
+        }
+        nary!(Times, xs) => {
+            if let [constant!(a), nary!(Plus, ys)] = &mut xs[..] {
+                if let [constant!(b), ..] = &mut ys[..] {
+                    // a (b + …) → a b + a (…) /; a b ∈ π ℚ
+                    let c = a.clone() * b.clone();
+                    if c.rational_pi().is_some() {
+                        *e = Expr::unary(
+                            *op,
+                            Expr::nary(
+                                Plus,
+                                vec![
+                                    Expr::constant(c),
+                                    Expr::nary(
+                                        Times,
+                                        vec![
+                                            Expr::constant(take(a)),
+                                            Expr::nary(Plus, ys.drain(1..).collect()),
+                                        ],
+                                    ),
+                                ],
+                            ),
+                        );
+                        return true;
+                    }
+                }
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+/// Transforms `e`, which is atan2(y, x), into a conditional if y and x are proportional.
+/// Returns `true` if `e` is modified.
+fn simplify_atan2(e: &mut Expr) -> bool {
+    use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
+    let binary!(Atan2, y, x) = e else {
+        unreachable!()
+    };
+    let (b, u) = split_constant_factor(y);
+    let (a, v) = split_constant_factor(x);
+    if u != v {
+        return false;
+    }
+    // atan2(b u, a u) → if(u > 0, atan2(b, a), if(u < 0, atan2(-b, -a), ¿))
+    // The former is enclosed by a range of angles where u varies,
+    // whereas the latter is exact for each sign of u.
+    *e = Expr::ternary(
+        IfThenElse,
+        Expr::unary(
+            BooleLtZero,
+            Expr::nary(Times, vec![Expr::minus_one(), u.clone()]),
+        ),
+        Expr::constant(b.clone().atan2(a.clone())),
+        Expr::ternary(
+            IfThenElse,
+            Expr::unary(BooleLtZero, u),
+            Expr::constant((-b).atan2(-a)),
+            Expr::undefined(),
+        ),
+    );
+    true
+}
+
+/// Transforms `e`, which is ReRecip(x, y), if x and y are proportional.
+/// Returns `true` if `e` is modified.
+fn simplify_re_recip(e: &mut Expr) -> bool {
+    use {BinaryOp::*, NaryOp::*};
+    let binary!(ReRecip, x, y) = e else {
+        unreachable!()
+    };
+    let (a, u) = split_constant_factor(x);
+    let (b, v) = split_constant_factor(y);
+    if u != v {
+        return false;
+    }
+    // ReRecip(a u, b u) → ReRecip(a, b) u^-1
+    // The latter has a single occurrence of u.
+    *e = Expr::nary(
+        Times,
+        vec![
+            Expr::constant(a.re_recip(b)),
+            Expr::binary(Pow, u, Expr::minus_one()),
+        ],
+    );
+    true
+}
+
+/// Simplifies `e`, which is `if(c, t, f)`, if `c` is the constant 0 or 1, or `t` = `f`.
+/// Returns `true` if `e` is modified.
+fn simplify_conditional(e: &mut Expr) -> bool {
+    let ternary!(TernaryOp::IfThenElse, c, t, f) = e else {
+        unreachable!()
+    };
+    *e = match c {
+        // if(0, t, f) → f
+        constant!(a) if a.to_f64() == Some(0.0) => take(f),
+        // if(1, t, f) → t
+        constant!(a) if a.to_f64() == Some(1.0) => take(t),
+        // if(c, t, t) → t
+        _ if t == f => take(t),
+        _ => return false,
+    };
+    true
+}
+
+/// Simplifies `e`, which is `(AndN …)` or `(OrN …)`, or `(MaxN …)` or `(MinN …)` of 0s, 1s,
+/// and Boole-valued terms, with the absorbing and the identity elements of the operation,
+/// e.g., `(AndN … false …)` → `false` and `(AndN … true …)` → `(AndN …)`.
+/// Returns `true` if `e` is modified.
+fn simplify_and_or(e: &mut Expr) -> bool {
+    use {NaryOp::*, UnaryOp::*};
+    let nary!(op, xs) = e else { unreachable!() };
+    let (absorbing, identity) = match op {
+        AndN => (Expr::bool_constant(false), Expr::bool_constant(true)),
+        MaxN => (Expr::one(), Expr::zero()),
+        MinN => (Expr::zero(), Expr::one()),
+        OrN => (Expr::bool_constant(true), Expr::bool_constant(false)),
+        _ => unreachable!(),
+    };
+    if matches!(op, MaxN | MinN)
+        && !xs.iter().all(|x| match x {
+            constant!(a) => a.to_f64().is_some_and(|a| a == 0.0 || a == 1.0),
+            unary!(BooleEqZero | BooleLeZero | BooleLtZero, _) => true,
+            _ => false,
+        })
+    {
+        return false;
+    }
+    let is = |x: &Expr, y: &Expr| match (x, y) {
+        (bool_constant!(a), bool_constant!(b)) => a == b,
+        (constant!(a), constant!(b)) => a.to_f64().is_some() && a.to_f64() == b.to_f64(),
+        _ => false,
+    };
+    if xs.iter().any(|x| is(x, &absorbing)) {
+        *e = absorbing;
+        return true;
+    }
+    let len = xs.len();
+    xs.retain(|x| !is(x, &identity));
+    if xs.is_empty() {
+        *e = identity;
+        return true;
+    }
+    xs.len() < len
+}
+
+/// Drops zeros and collects like terms in the sum of `xs`. Returns `true` if `xs` is modified.
+fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
+    use NaryOp::*;
+    let len = xs.len();
+
+    // Drop zeros.
+    xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(0.0)));
+
+    // a x… + b x… → (a + b) x…, where a and b are the constant coefficients, which are 1 if absent.
+    // Like terms are adjacent; see `cmp_terms`.
+    // Like terms with inexact constants are not cancelled out,
+    // since they can have different values even if they are structurally equal.
+    transform_vec(xs, |x, y| {
+        if matches!(x, constant!(_)) || matches!(y, constant!(_)) {
+            return None;
+        }
+        let (a, xs) = monomial(x);
+        let (b, ys) = monomial(y);
+        if xs != ys {
+            return None;
+        }
+        if xs.iter().any(has_inexact_constant) {
+            let a = a.cloned().unwrap_or_else(Real::one);
+            let b = b.cloned().unwrap_or_else(Real::one);
+            if (a + b).to_f64() == Some(0.0) {
+                return None;
+            }
+        }
+        // Takes the coefficient, which is 1 if absent, and the other factors of the term.
+        let take_monomial = |x: &mut Expr| {
+            let mut xs = if let nary!(Times, xs) = x {
+                take(xs)
+            } else {
+                vec![take(x)]
+            };
+            let a = if let Some(constant!(_)) = xs.first() {
+                xs.remove(0)
+            } else {
+                Expr::one()
+            };
+            (a, xs)
+        };
+        let (a, xs) = take_monomial(x);
+        let (b, _) = take_monomial(y);
+        Some(Expr::nary(
+            Times,
+            iter::once(Expr::nary(Plus, vec![a, b])).chain(xs).collect(),
+        ))
+    });
+
+    xs.len() < len
+}
+
+/// Drops ones, drops totally defined factors if there is a zero, collects powers,
+/// and moves totally defined factors into a conditional with a zero branch
+/// in the product of `xs`. Returns `true` if `xs` is modified.
+fn simplify_product(xs: &mut Vec<Expr>) -> bool {
+    use {BinaryOp::*, NaryOp::*};
+    let len = xs.len();
+
+    // (Times … 0 … x …) → (Times … 0 …), where x is totally defined.
+    // Do not drop x if it is not totally defined;
+    // otherwise, the replacement will alter the domain of the expression.
+    if xs.iter().any(|x| {
+        matches!(x,
+            constant!(a) if a.to_f64() == Some(0.0)
+        )
+    }) {
+        xs.retain(|x| !x.totally_defined || matches!(x, constant!(a) if a.to_f64() == Some(0.0)));
+    }
+
+    // Drop ones.
+    xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(1.0)));
+
+    // TODO: Apply the law of exponents while preserving the domain of the expression
+    // by introducing a construct like `UnaryOp::UndefAt0` but more generalized.
+    transform_vec(xs, |x, y| {
+        match (x, y) {
+            (binary!(Pow, x1, x2 @ constant!(_)), binary!(Pow, y1, y2 @ constant!(_)))
+                if x1 == y1
+                    && test_rationals(x2, y2, |a, b| {
+                        *a.denom() == 1 && *b.denom() == 1 && (*a < 0 && *b < 0 || *a > 0 && *b > 0)
+                    }) =>
+            {
+                // x^a x^b /; a, b ∈ ℤ ∧ (a, b < 0 ∨ a, b > 0) → x^(a + b)
+                // x^0 is excluded since it is undefined at x = 0.
+                Some(Expr::binary(
+                    Pow,
+                    take(x1),
+                    Expr::nary(Plus, vec![take(x2), take(y2)]),
+                ))
+            }
+            (x, binary!(Pow, y1, y2 @ constant!(_)))
+                if x == y1 && test_rational(y2, |a| *a.denom() == 1 && *a > 0) =>
+            {
+                // x x^a /; a ∈ ℤ ∧ a > 0 → x^(1 + a)
+                Some(Expr::binary(
+                    Pow,
+                    take(x),
+                    Expr::nary(Plus, vec![Expr::one(), take(y2)]),
+                ))
+            }
+            (x, y) if x == y => {
+                // x x → x^2
+                Some(Expr::binary(Pow, take(x), Expr::two()))
+            }
+            _ => None,
+        }
+    });
+
+    // x… if(c, 0, f) → if(c, 0, x… f) and x… if(c, t, 0) → if(c, x… t, 0),
+    // where x… are the totally defined factors that depend on variables,
+    // so that they are evaluated only where needed.
+    // Constant factors are kept outside so that like terms can be collected.
+    let is_zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
+    if let Some(i) = xs.iter().position(
+        |x| matches!(x, ternary!(TernaryOp::IfThenElse, _, t, f) if is_zero(t) || is_zero(f)),
+    ) {
+        let movable = |x: &Expr| x.totally_defined && !x.vars.is_empty();
+        if xs.iter().enumerate().any(|(j, x)| j != i && movable(x)) {
+            let mut cond = xs.remove(i);
+            let (moved, kept): (Vec<_>, Vec<_>) = xs.drain(..).partition(movable);
+            let ternary!(TernaryOp::IfThenElse, c, t, f) = &mut cond else {
+                unreachable!()
+            };
+            let product = |x: Expr| Expr::nary(Times, moved.into_iter().chain([x]).collect());
+            let (t, f) = if is_zero(t) {
+                (take(t), product(take(f)))
+            } else {
+                (product(take(t)), take(f))
+            };
+            *xs = kept;
+            xs.push(Expr::ternary(TernaryOp::IfThenElse, take(c), t, f));
+        }
+    }
+
+    xs.len() < len
+}
+
+/// Returns `true` if `e` contains a constant that is not exact; see [`Real::is_exact`].
+fn has_inexact_constant(e: &Expr) -> bool {
+    e.subexprs()
+        .any(|e| matches!(e, constant!(a) if !a.is_exact()))
+}
+
+/// Returns (a, u) such that `e` = a u, which is:
+///
+/// - (c, 1) if `e` is a defined constant c,
+/// - (c, x…) if `e` is a product c x… with a constant c,
+/// - (1, `e`) otherwise.
 fn split_constant_factor(e: &Expr) -> (Real, Expr) {
     match e {
+        constant!(a) if !a.interval().is_empty() => (a.clone(), Expr::one()),
         nary!(NaryOp::Times, xs) => match &xs[..] {
             [constant!(a), u] => (a.clone(), u.clone()),
             [constant!(a), us @ ..] => (a.clone(), Expr::nary(NaryOp::Times, us.to_vec())),
@@ -2379,7 +2509,7 @@ impl VisitMut for FoldConstant {
 /// While `a n` is not exact unless `a` is a dyadic rational, the result is exactly zero at n = -b / a,
 /// which can be a pole or a branch point.
 ///
-/// Precondition: the expression has been simplified.
+/// Precondition: [`simplify`] has been applied to the expression.
 pub struct FactorIntegerParams;
 
 impl VisitMut for FactorIntegerParams {
@@ -2435,7 +2565,7 @@ impl VisitMut for FactorIntegerParams {
 /// The Horner form can be wider than the original when x is bounded; for example, for x ∈ [-1, 1],
 /// x^2 + x is enclosed in [-1, 2], whereas x (1 + x) is enclosed in [-2, 2].
 ///
-/// Precondition: the expression has been simplified.
+/// Precondition: [`simplify`] has been applied to the expression.
 pub struct HornerForm;
 
 impl VisitMut for HornerForm {
@@ -2444,7 +2574,7 @@ impl VisitMut for HornerForm {
         traverse_expr_mut(self, e);
 
         // Returns `(x, k, a)` if `term` is of the form `a x^k`, where `k` is a positive integer.
-        fn monomial(term: &Expr) -> Option<(&Expr, u32, Expr)> {
+        fn power_monomial(term: &Expr) -> Option<(&Expr, u32, Expr)> {
             let (a, x) = match term {
                 constant!(_) => return None,
                 nary!(Times, ys) => match &ys[..] {
@@ -2469,7 +2599,7 @@ impl VisitMut for HornerForm {
             let mut ts = terms
                 .iter()
                 .map(|t| {
-                    let (_, k, a) = monomial(t).unwrap();
+                    let (_, k, a) = power_monomial(t).unwrap();
                     (k, a)
                 })
                 .collect::<Vec<_>>();
@@ -2485,7 +2615,7 @@ impl VisitMut for HornerForm {
         };
         let mut groups: Vec<(&Expr, Vec<usize>)> = vec![];
         for (i, term) in xs.iter().enumerate() {
-            if let Some((x, _, _)) = monomial(term) {
+            if let Some((x, _, _)) = power_monomial(term) {
                 match groups.iter_mut().find(|(y, _)| *y == x) {
                     Some((_, is)) => is.push(i),
                     None => groups.push((x, vec![i])),
@@ -3166,6 +3296,27 @@ pub fn find_explicit_relation(
     }
 }
 
+/// Simplifies the expression, preserving its value and its domain.
+///
+/// The result has the following properties, on which other transformations rely:
+///
+/// - Sums, products, and the other associative n-ary operations ([`NaryOp::AndN`], [`NaryOp::MaxN`],
+///   [`NaryOp::MinN`], and [`NaryOp::OrN`]) have at least two operands,
+///   none of which is the same operation.
+/// - Their operands are sorted in the order of [`cmp_terms`],
+///   thus constants come first and like terms are adjacent.
+/// - Constant subexpressions are evaluated unless their values consist of multiple intervals,
+///   and the constant operands of each sum, product, maximum, or minimum are combined into one.
+/// - Like terms in sums are collected, i.e., a x… + b x… → (a + b) x…, where a and b are constants,
+///   unless they cancel out and x… contain constants that are not exact; see [`Real::is_exact`].
+///   Powers of the same base in products are collected as well.
+/// - Zeros in sums and ones in products are removed, as well as the other trivial operands
+///   and operations; see [`Transform`].
+/// - The totally defined factors of a product other than constants are moved into a conditional
+///   with a zero branch, so that they are evaluated only where needed,
+///   and a few other expressions are rewritten into forms that are evaluated more tightly;
+///   see [`Transform`].
+///
 /// Precondition: [`PreTransform`] has been applied to the expression.
 pub fn simplify(e: &mut Expr) {
     loop {
@@ -3290,7 +3441,7 @@ mod tests {
         test("Re(x + i y)", "x");
         test("Re(x)", "x");
         test("u + i v = x + i y", "(AndN (Eq u x) (Eq v y))");
-        test("u = x + i y", "(AndN (Eq u x) (Eq 0 y))");
+        test("u = x + i y", "(AndN (Eq 0 y) (Eq u x))");
         test("u + i v = x", "(AndN (Eq u x) (Eq v 0))");
         test("(u + i v) + (x + i y)", "(Complex (Plus u x) (Plus v y))");
         test("u + (x + i y)", "(Complex (Plus u x) y)");
@@ -3309,7 +3460,7 @@ mod tests {
         );
         test(
             "(x^2 + 1) / (2 - x^2)",
-            "(Intersect (Times (Pow (Plus 2 (Times -1 (Pow x 2))) -1) (Plus 1 (Pow x 2))) (Plus -1 (Times 3 (Pow (Plus 2 (Times -1 (Pow x 2))) -1))))",
+            "(Intersect (Times (Plus 1 (Pow x 2)) (Pow (Plus 2 (Times -1 (Pow x 2))) -1)) (Plus -1 (Times 3 (Pow (Plus 2 (Times -1 (Pow x 2))) -1))))",
         );
         test(
             "((x + 1) / 2) / (x - 1)",
@@ -3325,19 +3476,19 @@ mod tests {
         );
         test(
             "(x + 1) / (x - 1) / (u + 2)",
-            "(Times (Pow (Plus 2 u) -1) (Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1)))))",
+            "(Times (Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1)))) (Pow (Plus 2 u) -1))",
         );
         test(
             "(x + 1) / (x - 1) / (x - 1)",
-            "(Times (Pow (Plus -1 x) -1) (Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1)))))",
+            "(Times (Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1)))) (Pow (Plus -1 x) -1))",
         );
         test(
             "((x + 1) / (x - 1)) ((u + 1) / (u - 1))",
-            "(Times (Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1)))) (Intersect (Times (Pow (Plus -1 u) -1) (Plus 1 u)) (Plus 1 (Times 2 (Pow (Plus -1 u) -1)))))",
+            "(Times (Intersect (Times (Pow (Plus -1 u) -1) (Plus 1 u)) (Plus 1 (Times 2 (Pow (Plus -1 u) -1)))) (Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 x)) (Plus 1 (Times 2 (Pow (Plus -1 x) -1)))))",
         );
         test(
             "((x + 1) (x + 2) / ((x + 1) (x + 2) + 1)) u",
-            "(Times u (Intersect (Times (Pow (Plus 1 (Times (Plus 1 x) (Plus 2 x))) -1) (Plus 1 x) (Plus 2 x)) (Plus 1 (Times -1 (Pow (Plus 1 (Times (Plus 1 x) (Plus 2 x))) -1)))))",
+            "(Times u (Intersect (Times (Plus 1 x) (Pow (Plus 1 (Times (Plus 1 x) (Plus 2 x))) -1) (Plus 2 x)) (Plus 1 (Times -1 (Pow (Plus 1 (Times (Plus 1 x) (Plus 2 x))) -1)))))",
         );
         test(
             "(1 / x) / (1 / x + 1)",
@@ -3345,7 +3496,7 @@ mod tests {
         );
         test(
             "x y (x + i y + 1) / (x + i y - 1)",
-            "(Complex (Times x y (Intersect (Plus (Times y (ReRecip y (Plus -1 x))) (Times (Plus 1 x) (ReRecip (Plus -1 x) y))) (Plus 1 (Times 2 (ReRecip (Plus -1 x) y))))) (Times x y (Intersect (Plus (Times y (ReRecip (Plus -1 x) y)) (Times -1 (Plus 1 x) (ReRecip y (Plus -1 x)))) (Times -2 (ReRecip y (Plus -1 x))))))",
+            "(Complex (Times x y (Intersect (Plus (Times y (ReRecip y (Plus -1 x))) (Times (ReRecip (Plus -1 x) y) (Plus 1 x))) (Plus 1 (Times 2 (ReRecip (Plus -1 x) y))))) (Times x y (Intersect (Plus (Times y (ReRecip (Plus -1 x) y)) (Times -1 (ReRecip y (Plus -1 x)) (Plus 1 x))) (Times -2 (ReRecip y (Plus -1 x))))))",
         );
         test(
             "(x y + 1) / (2 x y - 1)",
@@ -3365,11 +3516,11 @@ mod tests {
         );
         test(
             "(x + i y + 1) / (x + i y - 1)",
-            "(Complex (Intersect (Plus (Times y (ReRecip y (Plus -1 x))) (Times (Plus 1 x) (ReRecip (Plus -1 x) y))) (Plus 1 (Times 2 (ReRecip (Plus -1 x) y)))) (Intersect (Plus (Times y (ReRecip (Plus -1 x) y)) (Times -1 (Plus 1 x) (ReRecip y (Plus -1 x)))) (Times -2 (ReRecip y (Plus -1 x)))))",
+            "(Complex (Intersect (Plus (Times y (ReRecip y (Plus -1 x))) (Times (ReRecip (Plus -1 x) y) (Plus 1 x))) (Plus 1 (Times 2 (ReRecip (Plus -1 x) y)))) (Intersect (Plus (Times y (ReRecip (Plus -1 x) y)) (Times -1 (ReRecip y (Plus -1 x)) (Plus 1 x))) (Times -2 (ReRecip y (Plus -1 x)))))",
         );
         test(
             "(x + i) / (x - i)",
-            "(Complex (Intersect (Plus (Times x (ReRecip x -1)) (ReRecip -1 x)) (Plus 1 (Times 2 (ReRecip -1 x)) (Times 0 (ReRecip x -1)))) (Intersect (Plus (Times -1 x (ReRecip -1 x)) (ReRecip x -1)) (Plus (Times 2 (ReRecip x -1)) (Times 0 (ReRecip -1 x)))))",
+            "(Complex (Intersect (Plus (ReRecip -1 x) (Times x (ReRecip x -1))) (Plus 1 (Times 2 (ReRecip -1 x)) (Times 0 (ReRecip x -1)))) (Intersect (Plus (Times -1 x (ReRecip -1 x)) (ReRecip x -1)) (Plus (Times 0 (ReRecip -1 x)) (Times 2 (ReRecip x -1)))))",
         );
         test(
             "((x + i) (x - i)) / (x^2 - 1)",
@@ -3582,7 +3733,7 @@ mod tests {
         }
 
         test("n/3 - 1", "(Times @ (Plus -3 n))");
-        test("x + n/3 - 1", "(Plus x (Times @ (Plus -3 n)))");
+        test("x + n/3 - 1", "(Plus (Times @ (Plus -3 n)) x)");
         test("2/3 m + 4", "(Times @ (Plus 6 m))");
         test("n/3 - 1/2", "(Plus -0.5 (Times @ n))");
         test("t/3 - 1", "(Plus -1 (Times @ t))");
@@ -3741,6 +3892,90 @@ mod tests {
 
         test("x y + sin(z)", "(Plus (Times x y) (Sin z))");
         test("sin(z) + x y", "(Plus (Times x y) (Sin z))");
+
+        // By the numbers of operands, and then by the operations.
+        test("sin(x) + cos(x)", "(Plus (Cos x) (Sin x))");
+        test("atan2(y, x) + sin(x)", "(Plus (Sin x) (Atan2 y x))");
+        // Powers are placed next to their bases.
+        test(
+            "sin(x)^2 + cos(x) + sin(x)",
+            "(Plus (Cos x) (Sin x) (Pow (Sin x) 2))",
+        );
+        // Like terms are adjacent, ordered by their coefficients.
+        test(
+            "2 sin(x) + cos(x) + sin(x) - sin(x)",
+            "(Plus (Cos x) (Times -1 (Sin x)) (Sin x) (Times 2 (Sin x)))",
+        );
+        test("y = 1 && x = 0", "(AndN (Eq x 0) (Eq y 1))");
+    }
+
+    #[test]
+    fn compare_constants() {
+        use rug::ops::Pow;
+
+        let third = Rational::from((1, 3));
+        let a: Real = third.clone().into();
+        let b: Real = (third + Rational::from((1, Integer::from(10).pow(30u32)))).into();
+        assert_eq!(a.interval(), b.interval());
+        assert_eq!(super::cmp_constants(&a, &b), Ordering::Less);
+        // Rational numbers come before rational multiples of π.
+        assert_eq!(
+            super::cmp_constants(&Real::from(Rational::from(4)), &Real::pi()),
+            Ordering::Less
+        );
+    }
+
+    #[test]
+    fn simplify_like_terms() {
+        fn test(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
+
+        test(
+            "sin(x) + cos(x) + sin(x)",
+            "(Plus (Cos x) (Times 2 (Sin x)))",
+        );
+        test("2 x y + y + x y", "(Plus y (Times 3 x y))");
+        test("x - x", "0");
+        // Like terms with inexact constants are collected unless they cancel out,
+        // since distinct constants can have the same enclosure.
+        test(
+            "2 sin(x + sqrt(2)) + 3 sin(x + sqrt(2))",
+            "(Times 5 (Sin (Plus @ x)))",
+        );
+        test("(x + sqrt(2)) (x + sqrt(2))", "(Pow (Plus @ x) 2)");
+        test(
+            "sin(x + cos(10^-20)) - sin(x + cos(2 10^-20))",
+            "(Plus (Times -1 (Sin (Plus @ x))) (Sin (Plus @ x)))",
+        );
+        // Undefined constants are all the same.
+        test(
+            "if(x < 0, sqrt(-1), x) - if(x < 0, sqrt(-1), x)",
+            "(Times 0 (IfThenElse (Boole (Lt x 0)) @ x))",
+        );
+        // Constants are not moved into conditionals, so that like terms can be collected.
+        test("if(x < 0, 0, sin(x)) - if(x < 0, 0, sin(x))", "0");
+        test(
+            "if(x < 0, 0, sin(x)) + if(x < 0, 0, sin(x)) - 2 if(x < 0, 0, sin(x))",
+            "0",
+        );
+        test(
+            "2 if(x < 0, 0, sin(x)) + 3 if(x < 0, 0, sin(x))",
+            "(Times 5 (IfThenElse (Boole (Lt x 0)) 0 (Sin x)))",
+        );
+        test(
+            "0 sqrt(x) if(x < 1, 0, sqrt(x - 1))",
+            "(Times 0 (Pow x 0.5) (IfThenElse (Boole (Lt x 1)) 0 (Pow (Plus -1 x) 0.5)))",
+        );
+        // Not 1, since max and min are absorbed by 1 and 0 only for 0s and 1s.
+        test("max(1, if(x < 0, 2, 2))", "2");
+        test(
+            "sqrt(sin(x) + cos(x)) - sqrt(cos(x) + sin(x))",
+            "(Times 0 (Pow (Plus (Cos x) (Sin x)) 0.5))",
+        );
     }
 
     #[test]
@@ -3784,17 +4019,6 @@ mod tests {
 
         test("x^1", "x");
 
-        test(
-            "atan2(x, x)",
-            "(IfThenElse (BooleLtZero (Times -1 x)) @ (IfThenElse (BooleLtZero x) @ @))",
-        );
-        test(
-            "atan2(-2x, x)",
-            "(IfThenElse (BooleLtZero (Times -1 x)) @ (IfThenElse (BooleLtZero x) @ @))",
-        );
-        test("atan2(sqrt(x), sqrt(x))", "(IfThenElse (BooleLtZero (Times -1 (Pow x 0.5))) @ (IfThenElse (BooleLtZero (Pow x 0.5)) @ @))");
-        test("atan2(y, x)", "(Atan2 y x)");
-
         test("if(false, x, y)", "y");
         test("if(true, x, y)", "x");
         test("if(x < 0, y, y)", "y");
@@ -3819,6 +4043,17 @@ mod tests {
         test("x^-2 x^3", "(Times (Pow x -2) (Pow x 3))");
         test("x^2 x^2", "(Pow x 4)");
         test("sqrt(x) sqrt(x)", "(Pow (Pow x 0.5) 2)");
+
+        test(
+            "atan2(x, x)",
+            "(IfThenElse (BooleLtZero (Times -1 x)) @ (IfThenElse (BooleLtZero x) @ @))",
+        );
+        test(
+            "atan2(-2x, x)",
+            "(IfThenElse (BooleLtZero (Times -1 x)) @ (IfThenElse (BooleLtZero x) @ @))",
+        );
+        test("atan2(sqrt(x), sqrt(x))", "(IfThenElse (BooleLtZero (Times -1 (Pow x 0.5))) @ (IfThenElse (BooleLtZero (Pow x 0.5)) @ @))");
+        test("atan2(y, x)", "(Atan2 y x)");
 
         test(
             "y if(x < 0, 0, 1)",
@@ -3992,6 +4227,22 @@ mod tests {
                 "intersect((2 sqrt(x + i y) - 1) (x + i y)^(-1/2), 2 - (x + i y)^(-1/2))",
             ),
             (
+                "(2 if(x < 0, 0, 3 x) + 1) / (if(x < 0, 0, x) + i)",
+                "intersect((2 if(x < 0, 0, 3 x) + 1) / (if(x < 0, 0, x) + i), 6 + (1 - 6 i) / (if(x < 0, 0, x) + i))",
+            ),
+            (
+                "(x if(x < 0, 0, 1) + 3) / (if(x < 0, 0, x) + i)",
+                "intersect((x if(x < 0, 0, 1) + 3) / (if(x < 0, 0, x) + i), 1 + (3 - i) / (if(x < 0, 0, x) + i))",
+            ),
+            (
+                "(if(x < 0, 0, 2) + 3) / (if(x < 0, 0, 1) + i)",
+                "intersect((if(x < 0, 0, 2) + 3) / (if(x < 0, 0, 1) + i), 2 + (3 - 2 i) / (if(x < 0, 0, 1) + i))",
+            ),
+            (
+                "(if(x < 0, 0, 2 x) + 3) / (if(x < 0, 0, x) + i)",
+                "intersect((if(x < 0, 0, 2 x) + 3) / (if(x < 0, 0, x) + i), 2 + (3 - 2 i) / (if(x < 0, 0, x) + i))",
+            ),
+            (
                 "(2 if(x < 0, x + i y, 0) + 1) / if(x < 0, x + i y, 0)",
                 "intersect((2 if(x < 0, x + i y, 0) + 1) / if(x < 0, x + i y, 0), 2 + 1 / if(x < 0, x + i y, 0))",
             ),
@@ -4004,6 +4255,13 @@ mod tests {
             }
             assert_eq!(actual, expected, "{input}");
         }
+
+        // Not rewritten, since distinct constants can have the same enclosure.
+        let e = rewrite(
+            "(sin(x + cos(10^-20)) + i y) / (sin(x + cos(2 10^-20)) + i y)",
+            true,
+        );
+        assert!(!format!("{}", e.dump_short()).contains("Intersect"));
 
         // The same, where z has been transformed by `RewriteFractions` itself.
         let z = "((x + i y + 1) / (x + i y))";
@@ -4040,7 +4298,7 @@ mod tests {
         test_same("|(x + i y)^-1|", "|x + i y|^-1");
         test_same("|1 / (x + i y)^2|", "|x + i y|^-2");
         test_same("|(x + i y)^(-1/2)|", "|x + i y|^(-1/2)");
-        test("|x / (x + i y)|", "(Times (Pow (Hypot x y) -1) (Abs x))");
+        test("|x / (x + i y)|", "(Times (Abs x) (Pow (Hypot x y) -1))");
         test(
             "|(x + i y + 1) / (x + i y)|",
             "(Intersect (Times (Pow (Hypot x y) -1) (Hypot (Plus 1 x) y)) (Hypot (Plus 1 (ReRecip x y)) (Times -1 (ReRecip y x))))",
@@ -4048,7 +4306,7 @@ mod tests {
         // The fraction inside exp is transformed in both forms.
         test(
             "|exp(x / (x + 1)) / (x + i y)|",
-            "(Times (Pow (Hypot x y) -1) (Abs (Exp (Intersect (Times x (Pow (Plus 1 x) -1)) (Plus 1 (Times -1 (Pow (Plus 1 x) -1)))))))",
+            "(Times (Abs (Exp (Intersect (Times x (Pow (Plus 1 x) -1)) (Plus 1 (Times -1 (Pow (Plus 1 x) -1)))))) (Pow (Hypot x y) -1))",
         );
         test("|x / y|", "(Abs (Times x (Pow y -1)))");
         test_same("|(x + i y)^3|", "|x + i y|^3");
@@ -4335,8 +4593,8 @@ mod tests {
         test("x^(1/3) - x^(1/3)", "(Times 0 (Pow x @))");
         // x^0 is undefined at x = 0.
         test("0 x^0", "(Times 0 (Pow x 0))");
-        test("x x^0", "(Times x (Pow x 0))");
-        test("x^0 x^2", "(Times (Pow x 2) (Pow x 0))");
+        test("x x^0", "(Times (Pow x 0) x)");
+        test("x^0 x^2", "(Times (Pow x 0) (Pow x 2))");
         test("0 x^^0", "(Times 0 (PowRational x 0))");
         test("0 x^^(-1/3)", "(Times 0 (PowRational x @))");
         test("0 x^^(1/3)", "0");

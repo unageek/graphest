@@ -8,7 +8,7 @@ use std::{
     ops::Range,
 };
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum ExplicitRelOp {
     Eq,
     Ge,
@@ -17,7 +17,7 @@ pub enum ExplicitRelOp {
     Lt,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum UnaryOp {
     Abs,
     Acos,
@@ -78,7 +78,7 @@ pub enum UnaryOp {
     Zeta,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum BinaryOp {
     Add,
     And,
@@ -123,13 +123,13 @@ pub enum BinaryOp {
     Sub,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TernaryOp {
     IfThenElse,
     MulAdd,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum NaryOp {
     AndN,
     List,
@@ -415,6 +415,11 @@ impl Expr {
         Self::constant(Real::zero())
     }
 
+    /// Returns an iterator over the children of the expression.
+    pub fn children(&self) -> impl Iterator<Item = &Expr> + '_ {
+        (0..).map_while(|i| self.child(i))
+    }
+
     /// Formats the AST in a fashion similar to an S-expression.
     ///
     /// A real constant is formatted either as a decimal number
@@ -434,18 +439,6 @@ impl Expr {
     /// [`TupperIntervalSet::to_f64`]: crate::interval_set::TupperIntervalSet::to_f64
     pub fn dump_short(&self) -> impl fmt::Display + '_ {
         self.dump(DumpKind::Short)
-    }
-
-    /// Returns the number of nodes in `self`.
-    pub fn node_count(&self) -> usize {
-        1 + match self {
-            unary!(_, x) | pown!(x, _) | rootn!(x, _) => x.node_count(),
-            binary!(_, x, y) => x.node_count() + y.node_count(),
-            ternary!(_, x, y, z) => x.node_count() + y.node_count() + z.node_count(),
-            nary!(_, xs) => xs.iter().map(Expr::node_count).sum(),
-            bool_constant!(_) | constant!(_) | var!(_) | error!() => 0,
-            uninit!() => panic!(),
-        }
     }
 
     /// Evaluates `self` if it is a real-valued constant expression.
@@ -573,6 +566,18 @@ impl Expr {
         }
     }
 
+    /// Returns the number of nodes in `self`.
+    pub fn node_count(&self) -> usize {
+        1 + match self {
+            unary!(_, x) | pown!(x, _) | rootn!(x, _) => x.node_count(),
+            binary!(_, x, y) => x.node_count() + y.node_count(),
+            ternary!(_, x, y, z) => x.node_count() + y.node_count() + z.node_count(),
+            nary!(_, xs) => xs.iter().map(Expr::node_count).sum(),
+            bool_constant!(_) | constant!(_) | var!(_) | error!() => 0,
+            uninit!() => panic!(),
+        }
+    }
+
     /// Returns an iterator over the subexpressions of the expression, including itself,
     /// in post-order, i.e., each one after its own subexpressions.
     pub fn subexprs(&self) -> impl Iterator<Item = &Expr> + '_ {
@@ -608,10 +613,6 @@ impl Expr {
             bool_constant!(_) | constant!(_) | var!(_) | error!() => None,
             uninit!() => panic!(),
         }
-    }
-
-    fn children(&self) -> impl Iterator<Item = &Expr> + '_ {
-        (0..).map_while(|i| self.child(i))
     }
 
     fn dump(&self, kind: DumpKind) -> impl fmt::Display + '_ {

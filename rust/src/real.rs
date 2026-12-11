@@ -59,7 +59,7 @@ impl Real {
         }
     }
 
-    /// Returns a [`Real`] representing an undefined value.
+    /// Returns a [`Real`] representing ¿, an undefined value.
     pub fn undefined() -> Self {
         Self {
             x: TupperIntervalSet::new(),
@@ -93,6 +93,17 @@ impl Real {
     /// Returns the value as [`Rational`] and its unit if the representation is exact.
     pub fn rational_unit(&self) -> Option<(&Rational, RealUnit)> {
         self.q.as_ref().map(|(q, unit)| (q, *unit))
+    }
+
+    /// Returns `true` if the value is exact, i.e., whether it is equal to another value
+    /// with the same representation can be decided.
+    ///
+    /// A value is exact if it is represented as an element of ℚ ∪ π ℚ, or if it is undefined (¿).
+    /// Exact values with the same representation are equal, except for ¿:
+    /// any equation with ¿ on either side is false, thus ¿ = ¿ is false.
+    /// Of any other value, only an enclosure is known, which distinct values can share.
+    pub fn is_exact(&self) -> bool {
+        self.q.is_some() || self.x.is_empty()
     }
 
     /// Returns the value as [`f64`] if the representation is exact.
@@ -559,6 +570,16 @@ impl Div for Real {
 mod tests {
     use super::*;
     use inari::{const_dec_interval, const_interval};
+
+    #[test]
+    fn is_exact() {
+        assert!(Real::from(Rational::from((1, 3))).is_exact());
+        assert!(Real::pi().is_exact());
+        assert!(Real::undefined().is_exact());
+        assert!(!Real::from(Rational::from(2)).ln().is_exact());
+        // A rational value represented only by an enclosure.
+        assert!(!Real::from(Rational::from(2)).ln().exp().is_exact());
+    }
 
     #[test]
     fn decoration() {
