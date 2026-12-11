@@ -541,14 +541,19 @@ impl VisitMut for PreTransform {
     }
 }
 
-/// Replaces the exponent of each power with a constant if it simplifies to one,
-/// so that [`RewriteFractions`], [`RewriteRationalFunctions`], and [`ExpandComplexFunctions`]
-/// recognize powers such as `z^(-1)` and `z^(1 + 1)`.
+/// Normalizes powers as follows:
+///
+/// - Folds the constant exponents of powers, so that [`RewriteFractions`],
+///   [`RewriteRationalFunctions`], and [`ExpandComplexFunctions`] recognize them.
+/// - Transforms `(z^a)^-1` into `z^-a`, where `z` is complex and `a` is a positive rational number.
+///   Near z = 0, z^a is enclosed in a small box around 0, whose reciprocal loses the argument of z^a,
+///   whereas z^-a keeps it, as it is expanded via log(z), possibly in addition to products,
+///   unless a = 1; see [`ExpandComplexFunctions`].
 ///
 /// Precondition: [`PreTransform`] and then [`UpdateMetadata`] have been applied to the expression.
-struct FoldExponents;
+struct NormalizePowers;
 
-impl VisitMut for FoldExponents {
+impl VisitMut for NormalizePowers {
     fn visit_expr_mut(&mut self, e: &mut Expr) {
         use BinaryOp::*;
         traverse_expr_mut(self, e);
@@ -562,22 +567,6 @@ impl VisitMut for FoldExponents {
                 }
             }
         }
-    }
-}
-
-/// Transforms `(z^a)^-1` into `z^-a`, where `z` is complex and `a` is a positive rational number.
-///
-/// Near z = 0, z^a is enclosed in a small box around 0, whose reciprocal loses the argument of z^a,
-/// whereas z^-a keeps it, as it is expanded via log(z), possibly in addition to products,
-/// unless a = 1; see [`ExpandComplexFunctions`].
-///
-/// Precondition: [`UpdateMetadata`] and then [`FoldExponents`] have been applied to the expression.
-struct RewriteReciprocalPowers;
-
-impl VisitMut for RewriteReciprocalPowers {
-    fn visit_expr_mut(&mut self, e: &mut Expr) {
-        use BinaryOp::*;
-        traverse_expr_mut(self, e);
 
         if let binary!(Pow, binary!(Pow, z, constant!(a)), constant!(b)) = e {
             if z.ty == ValueType::Complex
@@ -636,8 +625,8 @@ impl VisitMut for RewriteReciprocalPowers {
 /// - s = u^b holds wherever e is defined, since a non-integer power of s is undefined for s < 0.
 /// - Keeping exp(i s) as it is lets [`ExpandComplexFunctions::abs`] factor out |exp(i s)| = 1.
 ///
-/// Precondition: [`FoldExponents`], [`RewriteReciprocalPowers`], [`RewriteFractions`],
-/// and then [`UpdateMetadata`] have been applied to the expression.
+/// Precondition: [`NormalizePowers`], [`RewriteFractions`], and then [`UpdateMetadata`]
+/// have been applied to the expression.
 struct RewriteRationalFunctions<'a> {
     expander: &'a mut ExpandComplexFunctions,
     bounded: HashMap<Expr, bool>,
@@ -926,12 +915,12 @@ fn root(e: &Expr) -> Integer {
 /// z 1/w is sought among the factors of each product, including those of the products nested in it:
 /// 1/w is one of them, and z is either the product of all the others or one of them.
 /// 1/w is either `w^-1` or `u^-n` with w = u^n, where `u` is complex and n ≥ 2 is an integer,
-/// into which [`RewriteReciprocalPowers`] transforms `(u^n)^-1`.
+/// into which [`NormalizePowers`] transforms `(u^n)^-1`.
 /// Nested products are visited first, so the fraction in `(z / w) y` is found even if z is a product.
 ///
 /// Whether z = q w + r is tested on z and w expanded by [`ExpandComplexFunctions`] and simplified.
 ///
-/// Precondition: [`FoldExponents`] has been applied to the expression.
+/// Precondition: [`NormalizePowers`] has been applied to the expression.
 struct RewriteFractions<'a> {
     expander: &'a mut ExpandComplexFunctions,
 }
@@ -3294,7 +3283,7 @@ impl<'a> Visit<'a> for FindExplicitRelation<'a> {
 /// Expands complex-valued expressions into their real and imaginary parts
 /// after applying the following transformations in order:
 ///
-/// 1. [`FoldExponents`] and [`RewriteReciprocalPowers`] normalize powers.
+/// 1. [`NormalizePowers`] folds the constant exponents of powers and rewrites the reciprocals of powers.
 /// 2. [`RewriteFractions`] makes fractions tight where both the numerators and the denominators are large.
 /// 3. [`RewriteRationalFunctions`] makes rational functions of parameters tight for large values.
 ///
@@ -3304,8 +3293,7 @@ impl<'a> Visit<'a> for FindExplicitRelation<'a> {
 /// Precondition: [`PreTransform`] has been applied to the expression.
 pub fn expand_complex_functions(e: &mut Expr) {
     UpdateMetadata.visit_expr_mut(e);
-    FoldExponents.visit_expr_mut(e);
-    RewriteReciprocalPowers.visit_expr_mut(e);
+    NormalizePowers.visit_expr_mut(e);
     UpdateMetadata.visit_expr_mut(e);
     let mut v = ExpandComplexFunctions::default();
     RewriteFractions { expander: &mut v }.visit_expr_mut(e);
@@ -4141,8 +4129,7 @@ mod tests {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
             UpdateMetadata.visit_expr_mut(&mut e);
-            FoldExponents.visit_expr_mut(&mut e);
-            RewriteReciprocalPowers.visit_expr_mut(&mut e);
+            NormalizePowers.visit_expr_mut(&mut e);
             UpdateMetadata.visit_expr_mut(&mut e);
             if rewrite_fractions {
                 RewriteFractions { expander: &mut v }.visit_expr_mut(&mut e);
@@ -4244,8 +4231,7 @@ mod tests {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
             UpdateMetadata.visit_expr_mut(&mut e);
-            FoldExponents.visit_expr_mut(&mut e);
-            RewriteReciprocalPowers.visit_expr_mut(&mut e);
+            NormalizePowers.visit_expr_mut(&mut e);
             UpdateMetadata.visit_expr_mut(&mut e);
             let mut v = ExpandComplexFunctions::default();
             RewriteFractions { expander: &mut v }.visit_expr_mut(&mut e);
