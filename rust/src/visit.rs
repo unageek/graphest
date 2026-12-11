@@ -311,9 +311,27 @@ impl LinearCombination {
             nary!(Plus, xs) => &xs[..],
             _ => slice::from_ref(&e),
         };
+        let is_zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
         for term in terms {
             let (a, m) = match term {
                 constant!(a) => (a.clone(), None),
+                // Undoes a if(c, 0, f) → if(c, 0, a f) by `Transform`.
+                ternary!(TernaryOp::IfThenElse, c, t, f) if is_zero(t) || is_zero(f) => {
+                    let (a, m) = if is_zero(t) {
+                        let (a, f) = split_constant_factor(f);
+                        (
+                            a,
+                            Expr::ternary(TernaryOp::IfThenElse, c.clone(), t.clone(), f),
+                        )
+                    } else {
+                        let (a, t) = split_constant_factor(t);
+                        (
+                            a,
+                            Expr::ternary(TernaryOp::IfThenElse, c.clone(), t, f.clone()),
+                        )
+                    };
+                    (a, Some(m))
+                }
                 _ => {
                     let (a, m) = split_constant_factor(term);
                     (a, Some(m))
@@ -608,7 +626,7 @@ impl VisitMut for NormalizePowers {
 /// - If e is a product, its factors that are bounded functions of s, such as exp(i s),
 ///   are kept as they are, and the above applies to the product of the other factors.
 /// - The fractions z/w transformed by [`RewriteFractions`] beforehand into intersect(z/w, q + r/w)
-///   are left as they are, but are read as z/w, which does not count as ∞ · 0 by itself,
+///   are not transformed themselves, but are read as z/w, which does not count as ∞ · 0 by itself,
 ///   since q + r/w is tight for large |s|.
 ///
 /// Expressions are visited top-down. If a sum or a product is not transformed as a whole,
@@ -837,8 +855,12 @@ impl<'a> RewriteRationalFunctions<'a> {
 
 impl VisitMut for RewriteRationalFunctions<'_> {
     fn visit_expr_mut(&mut self, e: &mut Expr) {
-        if matches!(e, binary!(BinaryOp::Intersect, _, _)) {
-            // A result of `RewriteFractions`.
+        if let binary!(BinaryOp::Intersect, _, y) = e {
+            // A result of `RewriteFractions`: intersect(z/w, q + r/w).
+            // For large values of the parameter, q + r/w is tighter than z/w,
+            // so only its subexpressions are visited. Visiting those of z/w as well
+            // would transform another copy of w and make nested results grow much faster.
+            traverse_expr_mut(self, y);
             return;
         }
         if let Some(new_e) = self.rewrite(e).or_else(|| self.rewrite_operands(e)) {
@@ -914,8 +936,8 @@ fn root(e: &Expr) -> Integer {
 ///
 /// z 1/w is sought among the factors of each product, including those of the products nested in it:
 /// 1/w is one of them, and z is either the product of all the others or one of them.
-/// 1/w is either `w^-1` or `u^-n` with w = u^n, where `u` is complex and n ≥ 2 is an integer,
-/// into which [`NormalizePowers`] transforms `(u^n)^-1`.
+/// 1/w is either `w^-1` or `u^-a` with w = u^a, where `u` is complex and `a` is a positive
+/// rational number, into which [`NormalizePowers`] transforms `(u^a)^-1`.
 /// Nested products are visited first, so the fraction in `(z / w) y` is found even if z is a product.
 ///
 /// Whether z = q w + r is tested on z and w expanded by [`ExpandComplexFunctions`] and simplified.
@@ -959,8 +981,7 @@ impl RewriteFractions<'_> {
             let w = match xs[j] {
                 binary!(Pow, w, constant!(a)) if a.to_f64() == Some(-1.0) => w.clone(),
                 binary!(Pow, u, constant!(a))
-                    if u.ty == ValueType::Complex
-                        && a.rational().is_some_and(|q| q.is_integer() && *q < 0) =>
+                    if u.ty == ValueType::Complex && a.rational().is_some_and(|q| *q < 0) =>
                 {
                     Expr::binary(Pow, u.clone(), Expr::constant(-a.clone()))
                 }
@@ -4137,17 +4158,37 @@ mod tests {
             e
         };
 
-        // (z^2 + 1) / z^2 = 1 + 1 / z^2, where 1 / z^2 has been transformed into z^-2.
-        let mut actual = rewrite("((x + i y)^2 + 1) / (x + i y)^2", true);
-        let mut expected = rewrite(
-            "intersect(((x + i y)^2 + 1) (x + i y)^-2, 1 + (x + i y)^-2)",
-            false,
-        );
-        for e in [&mut actual, &mut expected] {
-            ExpandComplexFunctions::default().visit_expr_mut(e);
-            simplify(e);
+        // z / w = q + r / w, where 1 / u^a has been transformed into u^-a.
+        for (input, expected) in [
+            (
+                "((x + i y)^2 + 1) / (x + i y)^2",
+                "intersect(((x + i y)^2 + 1) (x + i y)^-2, 1 + (x + i y)^-2)",
+            ),
+            (
+                "((x + y i)^2 + 1) / (x + i y)^2",
+                "intersect(((x + y i)^2 + 1) (x + i y)^-2, 1 + (x + i y)^-2)",
+            ),
+            (
+                "(sqrt(x + i y) + 1) / sqrt(x + i y)",
+                "intersect((sqrt(x + i y) + 1) (x + i y)^(-1/2), 1 + (x + i y)^(-1/2))",
+            ),
+            (
+                "(2 sqrt(x + i y) - 1) / sqrt(x + i y)",
+                "intersect((2 sqrt(x + i y) - 1) (x + i y)^(-1/2), 2 - (x + i y)^(-1/2))",
+            ),
+            (
+                "(2 if(x < 0, x + i y, 0) + 1) / if(x < 0, x + i y, 0)",
+                "intersect((2 if(x < 0, x + i y, 0) + 1) / if(x < 0, x + i y, 0), 2 + 1 / if(x < 0, x + i y, 0))",
+            ),
+        ] {
+            let mut actual = rewrite(input, true);
+            let mut expected = rewrite(expected, false);
+            for e in [&mut actual, &mut expected] {
+                ExpandComplexFunctions::default().visit_expr_mut(e);
+                simplify(e);
+            }
+            assert_eq!(actual, expected, "{input}");
         }
-        assert_eq!(actual, expected);
 
         // The same, where z has been transformed by `RewriteFractions` itself.
         let z = "((x + i y + 1) / (x + i y))";
@@ -4295,6 +4336,11 @@ mod tests {
         assert_eq!(rewritten_count("1/(t/(t^2 + 1))"), 1);
         // Transformed by `RewriteFractions` into 1 + 2i/(n - i) instead.
         assert!(!rewritten("(n + i)/(n - i)"));
+        // The fractions inside q + r/w of the results of `RewriteFractions` are transformed if possible.
+        assert_eq!(
+            rewritten_count("(t/(t^2 + 1) + i + 1)/(t/(t^2 + 1) + i)"),
+            1
+        );
         // Too large.
         assert!(!rewritten("t/(t + 1)^16"));
         assert!(!rewritten("t/(t^9 + 1) + t/(t^9 + 2)"));
