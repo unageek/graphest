@@ -1,5 +1,5 @@
 use crate::{real::Real, vars::VarSet};
-use inari::Decoration;
+use inari::{const_dec_interval, DecInterval, Decoration};
 use rug::Rational;
 use std::{
     collections::hash_map::DefaultHasher,
@@ -15,6 +15,12 @@ pub enum ExplicitRelOp {
     Gt,
     Le,
     Lt,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum NullaryOp {
+    E,
+    EulerGamma,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -145,6 +151,7 @@ pub enum ExprKind {
     BoolConstant(bool),
     Constant(Box<Real>),
     Var(String),
+    Nullary(NullaryOp),
     Unary(UnaryOp, Box<Expr>),
     Binary(BinaryOp, Box<Expr>, Box<Expr>),
     Ternary(TernaryOp, Box<Expr>, Box<Expr>, Box<Expr>),
@@ -181,6 +188,8 @@ impl fmt::Display for ValueType {
 #[derive(Clone, Debug)]
 pub struct Expr {
     pub kind: ExprKind,
+    pub constant: bool,
+    pub exact: bool,
     pub source_range: Range<usize>,
     pub totally_defined: bool,
     pub ty: ValueType,
@@ -238,6 +247,17 @@ macro_rules! nary {
     ($op:pat, $xs:pat) => {
         $crate::ast::Expr {
             kind: $crate::ast::ExprKind::Nary($op, $xs),
+            ..
+        }
+    };
+}
+
+/// Makes a pattern that matches an [`Expr`] of kind [`ExprKind::Nullary`].
+#[macro_export]
+macro_rules! nullary {
+    ($op:pat) => {
+        $crate::ast::Expr {
+            kind: $crate::ast::ExprKind::Nullary($op),
             ..
         }
     };
@@ -355,6 +375,11 @@ impl Expr {
         Self::new(ExprKind::Nary(op, xs))
     }
 
+    /// Creates a new expression of kind [`ExprKind::Nullary`].
+    pub fn nullary(op: NullaryOp) -> Self {
+        Self::new(ExprKind::Nullary(op))
+    }
+
     /// Creates a constant node with value 1.
     pub fn one() -> Self {
         Self::constant(Real::one())
@@ -446,11 +471,17 @@ impl Expr {
     /// Returns [`None`] if the expression is not both real-valued and constant,
     /// or constant evaluation is not implemented for the operation.
     pub fn eval(&self) -> Option<Real> {
-        use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
+        // TODO: Evaluate each node from the values of its children rather than recursively;
+        // deeply nested symbolic constants, such as sin(sin(…sin(e)…)), overflow the stack.
+        use {BinaryOp::*, NaryOp::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
         match self {
             bool_constant!(_) => None,
             constant!(x) => Some(x.clone()),
             var!(_) => None,
+            nullary!(E) => Some(DecInterval::E.into()),
+            nullary!(EulerGamma) => {
+                Some(const_dec_interval!(0.5772156649015328, 0.5772156649015329).into())
+            }
             unary!(Abs, x) => Some(x.eval()?.abs()),
             unary!(Acos, x) => Some(x.eval()?.acos()),
             unary!(Acosh, x) => Some(x.eval()?.acosh()),
@@ -522,6 +553,7 @@ impl Expr {
             binary!(Min, x, y) => Some(x.eval()?.min(y.eval()?)),
             binary!(Mod, x, y) => Some(x.eval()?.modulo(y.eval()?)),
             binary!(Mul, x, y) => Some(x.eval()? * y.eval()?),
+            binary!(Pow | PowRational, nullary!(E), x) => Some(x.eval()?.exp()),
             binary!(Pow, x, y) => Some(x.eval()?.pow(y.eval()?)),
             binary!(PowRational, x, y) => Some(x.eval()?.pow_rational(y.eval()?)),
             binary!(RankedMax, nary!(List, xs), n) => {
@@ -558,7 +590,21 @@ impl Expr {
                 Some(cond.eval()?.if_then_else(t.eval()?, f.eval()?))
             }
             ternary!(MulAdd, _, _, _) => None,
-            nary!(AndN | List | MaxN | MinN | OrN | Plus | Times, _) => None,
+            nary!(op @ (MaxN | MinN | Plus | Times), xs) => {
+                let f = match op {
+                    MaxN => Real::max,
+                    MinN => Real::min,
+                    Plus => Real::add,
+                    Times => Real::mul,
+                    _ => unreachable!(),
+                };
+                xs.iter()
+                    .map(Expr::eval)
+                    .collect::<Option<Vec<_>>>()?
+                    .into_iter()
+                    .reduce(f)
+            }
+            nary!(AndN | List | OrN, _) => None,
             pown!(_, _) => None,
             rootn!(_, _) => None,
             error!() => None,
@@ -573,7 +619,7 @@ impl Expr {
             binary!(_, x, y) => x.node_count() + y.node_count(),
             ternary!(_, x, y, z) => x.node_count() + y.node_count() + z.node_count(),
             nary!(_, xs) => xs.iter().map(Expr::node_count).sum(),
-            bool_constant!(_) | constant!(_) | var!(_) | error!() => 0,
+            bool_constant!(_) | constant!(_) | var!(_) | nullary!(_) | error!() => 0,
             uninit!() => panic!(),
         }
     }
@@ -586,14 +632,17 @@ impl Expr {
         }
     }
 
-    /// Updates the fields [`Expr::totally_defined`], [`Expr::ty`], [`Expr::vars`],
-    /// and [`Expr::internal_hash`] of the expression.
+    /// Updates the fields [`Expr::constant`](field@Expr::constant), [`Expr::exact`],
+    /// [`Expr::totally_defined`], [`Expr::ty`], [`Expr::vars`], and [`Expr::internal_hash`]
+    /// of the expression.
     ///
     /// Precondition: the metadata of the subexpressions are up to date.
     pub fn update_metadata(&mut self) {
         debug_assert!(self.children().all(Expr::metadata_is_valid));
+        self.constant = self.is_constant();
+        self.exact = self.is_exact();
         self.ty = self.value_type();
-        self.totally_defined = self.totally_defined(); // Requires `self.ty`.
+        self.totally_defined = self.is_totally_defined(); // Requires `self.ty`.
         self.vars = self.variables();
         self.internal_hash = self.kind_hash();
     }
@@ -610,13 +659,34 @@ impl Expr {
             binary!(_, x, y) => [x, y].get(i).copied(),
             ternary!(_, x, y, z) => [x, y, z].get(i).copied(),
             nary!(_, xs) => xs.get(i),
-            bool_constant!(_) | constant!(_) | var!(_) | error!() => None,
+            bool_constant!(_) | constant!(_) | var!(_) | nullary!(_) | error!() => None,
             uninit!() => panic!(),
         }
     }
 
     fn dump(&self, kind: DumpKind) -> impl fmt::Display + '_ {
         Dump { e: self, kind }
+    }
+
+    /// Returns `true` if the expression contains no [`ExprKind::Var`].
+    ///
+    /// Precondition: [`Expr::constant`](field@Expr::constant) is correctly assigned
+    /// for all sub-expressions.
+    fn is_constant(&self) -> bool {
+        match self {
+            var!(_) => false,
+            _ => self.children().all(|x| x.constant),
+        }
+    }
+
+    /// Returns `true` if all the constants in the expression are exact; see [`Real::is_exact`].
+    ///
+    /// Precondition: [`Expr::exact`] is correctly assigned for all sub-expressions.
+    fn is_exact(&self) -> bool {
+        match self {
+            constant!(a) => a.is_exact(),
+            _ => self.children().all(|x| x.exact),
+        }
     }
 
     fn kind_hash(&self) -> u64 {
@@ -630,8 +700,10 @@ impl Expr {
     /// assuming that those of the subexpressions are.
     fn metadata_is_valid(&self) -> bool {
         // `totally_defined` requires `self.ty`.
-        self.ty == self.value_type()
-            && self.totally_defined == self.totally_defined()
+        self.constant == self.is_constant()
+            && self.exact == self.is_exact()
+            && self.ty == self.value_type()
+            && self.totally_defined == self.is_totally_defined()
             && self.vars == self.variables()
             && self.internal_hash == self.kind_hash()
     }
@@ -642,13 +714,14 @@ impl Expr {
     ///
     /// - [`Expr::totally_defined`] is correctly assigned for all sub-expressions.
     /// - [`Expr::ty`] is correctly assigned for `self`.
-    fn totally_defined(&self) -> bool {
-        use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
+    fn is_totally_defined(&self) -> bool {
+        use {BinaryOp::*, NaryOp::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
 
         // NOTE: Mathematica's `FunctionDomain` would be useful when the same definition is used.
         match self {
             constant!(a) if a.interval().decoration() >= Decoration::Def => true,
             var!(_) => self.totally_defined,
+            nullary!(E | EulerGamma) => true,
             unary!(
                 Abs | AiryAi
                     | AiryAiPrime
@@ -693,6 +766,14 @@ impl Expr {
                 x,
                 y
             ) => x.totally_defined && y.totally_defined,
+            // x^y is defined wherever y is if x > 0.
+            binary!(Pow | PowRational, constant!(a), y)
+                if a.interval().decoration() >= Decoration::Def
+                    && a.interval().iter().all(|a| a.x.inf() > 0.0) =>
+            {
+                y.totally_defined
+            }
+            binary!(Pow | PowRational, nullary!(E | EulerGamma), y) => y.totally_defined,
             binary!(Pow, x, constant!(y)) => {
                 x.totally_defined && matches!(y.rational(), Some(q) if *q > 0 && q.is_integer())
             }
@@ -793,7 +874,7 @@ impl Expr {
                 ComplexT
             }
             // Real
-            constant!(_) => Real,
+            constant!(_) | nullary!(_) => Real,
             unary!(Boole, x) if boolean(x) => Real,
             unary!(Abs | Arg | Im | Re, x) if complex(x) => Real,
             unary!(
@@ -907,6 +988,7 @@ impl Expr {
         match self {
             bool_constant!(_) | constant!(_) => VarSet::EMPTY,
             var!(_) => self.vars,
+            nullary!(_) => VarSet::EMPTY,
             unary!(_, x) | pown!(x, _) | rootn!(x, _) => x.vars,
             binary!(_, x, y) => x.vars | y.vars,
             ternary!(_, x, y, z) => x.vars | y.vars | z.vars,
@@ -921,6 +1003,8 @@ impl Default for Expr {
     fn default() -> Self {
         Self {
             kind: ExprKind::Uninit,
+            constant: false,
+            exact: false,
             source_range: 0..0,
             totally_defined: false,
             ty: ValueType::Unknown,
@@ -982,6 +1066,7 @@ impl<'a> fmt::Display for Dump<'a> {
                 }
             }
             var!(name) => write!(f, "{}", name),
+            nullary!(op) => write!(f, "{:?}", op),
             unary!(op, x) => write!(f, "({:?} {})", op, x.dump(k)),
             binary!(op, x, y) => write!(f, "({:?} {} {})", op, x.dump(k), y.dump(k)),
             ternary!(op, x, y, z) => {

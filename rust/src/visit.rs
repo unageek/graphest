@@ -1,10 +1,10 @@
 use crate::{
-    ast::{BinaryOp, Expr, NaryOp, TernaryOp, UnaryOp, ValueType},
+    ast::{BinaryOp, Expr, NaryOp, NullaryOp, TernaryOp, UnaryOp, ValueType},
     binary, bool_constant, constant,
     context::{Context, Def, VarProps},
     error,
     interval_set::Site,
-    nary,
+    nary, nullary,
     ops::{
         FormIndex, RankedMinMaxOp, RelOp, ScalarBinaryOp, ScalarTernaryOp, ScalarUnaryOp,
         StaticForm, StaticFormKind, StaticTerm, StaticTermKind, StoreIndex,
@@ -70,7 +70,7 @@ fn traverse_expr_mut<V: VisitMut>(v: &mut V, e: &mut Expr) {
                 v.visit_expr_mut(x);
             }
         }
-        bool_constant!(_) | constant!(_) | var!(_) | error!() => (),
+        bool_constant!(_) | constant!(_) | var!(_) | nullary!(_) | error!() => (),
         uninit!() => panic!(),
     };
 }
@@ -142,9 +142,10 @@ impl<'a> VisitMut for Parametrize<'a> {
     }
 }
 
-/// Expands each product of constants and a single sum, i.e., transforms `(Times a… (Plus x…))`
-/// into `(Plus (Times a… x)…)`, where `a…` are constants.
-/// Products with other non-constant factors, such as `(Times a… (Plus x…) y)`, are left unchanged.
+/// Expands each product of factors without variables and a single sum with variables,
+/// i.e., transforms `(Times a… (Plus x…))` into `(Plus (Times a… x)…)`,
+/// where `a…` have no variables. Products with other factors with variables,
+/// such as `(Times a… (Plus x…) y)`, are left unchanged.
 ///
 /// Precondition: [`simplify`] has been applied to the expression.
 struct ExpandConstantMultiplesOfSums;
@@ -157,52 +158,81 @@ impl VisitMut for ExpandConstantMultiplesOfSums {
         let nary!(Times, xs) = e else {
             return;
         };
-        match &mut xs[..] {
-            // Constants come first in a simplified product.
-            [cs @ .., nary!(Plus, ys)] if cs.iter().all(|c| matches!(c, constant!(_))) => {
-                let terms = take(ys)
-                    .into_iter()
-                    .map(|y| {
-                        let mut t = Expr::nary(Times, [cs.to_vec(), vec![y]].concat());
-                        self.visit_expr_mut(&mut t);
-                        t
-                    })
-                    .collect();
-                *e = Expr::nary(Plus, terms);
-            }
-            _ => (),
-        }
+        let mut is = (0..xs.len()).filter(|&i| !xs[i].constant);
+        let (Some(i), None) = (is.next(), is.next()) else {
+            return;
+        };
+        let nary!(Plus, ys) = &mut xs[i] else {
+            return;
+        };
+        let ys = take(ys);
+        xs.remove(i);
+        let terms = ys
+            .into_iter()
+            .map(|y| {
+                let mut t = Expr::nary(Times, xs.iter().cloned().chain([y]).collect());
+                self.visit_expr_mut(&mut t);
+                t
+            })
+            .collect();
+        *e = Expr::nary(Plus, terms);
     }
 }
 
-/// A complex number whose real and imaginary parts are [`Real`] constants.
+/// Returns `true` if the value of `x` is certainly defined and zero.
+///
+/// The value is tested, since an expression can be zero without being simplified to 0,
+/// such as 0 ln(2), because `simplify` drops x from 0 x only if x is totally defined.
+fn is_certainly_zero(x: &Expr) -> bool {
+    x.eval().is_some_and(|a| a.to_f64() == Some(0.0))
+}
+
+/// Returns `true` if `x` is constant and its value is certainly defined and nonzero.
+fn is_certainly_nonzero(x: &Expr) -> bool {
+    x.constant
+        && x.eval().is_some_and(|a| {
+            let a = a.interval();
+            a.decoration() >= Decoration::Def && a.iter().all(|a| !a.x.contains(0.0))
+        })
+}
+
+/// A complex number whose real and imaginary parts are real expressions without variables,
+/// which are kept simplified.
 #[derive(Clone)]
 struct ComplexConstant {
-    re: Real,
-    im: Real,
+    re: Expr,
+    im: Expr,
 }
 
 impl ComplexConstant {
-    fn new(re: Real, im: Real) -> Self {
+    fn new(mut re: Expr, mut im: Expr) -> Self {
+        simplify(&mut re);
+        simplify(&mut im);
         Self { re, im }
     }
 
     fn zero() -> Self {
-        Self::new(Real::zero(), Real::zero())
+        Self::new(Expr::zero(), Expr::zero())
     }
 
-    /// Returns `true` if the value is exactly zero.
-    fn is_zero(&self) -> bool {
-        self.re.to_f64() == Some(0.0) && self.im.to_f64() == Some(0.0)
+    /// Returns `true` if the value is certainly zero.
+    fn is_certainly_zero(&self) -> bool {
+        is_certainly_zero(&self.re) && is_certainly_zero(&self.im)
+    }
+
+    /// Returns `true` if the real or imaginary part is certainly defined and nonzero.
+    ///
+    /// The value can still be undefined, since the other part can be undefined.
+    fn is_certainly_nonzero(&self) -> bool {
+        is_certainly_nonzero(&self.re) || is_certainly_nonzero(&self.im)
     }
 
     /// Returns an expression with the value, which is real unless `complex` is `true`.
     fn to_expr(&self, complex: bool) -> Expr {
-        let re = Expr::constant(self.re.clone());
         if complex {
-            Expr::binary(BinaryOp::Complex, re, Expr::constant(self.im.clone()))
+            Expr::binary(BinaryOp::Complex, self.re.clone(), self.im.clone())
         } else {
-            re
+            self.re.clone()
         }
     }
 }
@@ -211,7 +241,11 @@ impl Add for ComplexConstant {
     type Output = Self;
 
     fn add(self, rhs: Self) -> Self {
-        Self::new(self.re + rhs.re, self.im + rhs.im)
+        use NaryOp::*;
+        Self::new(
+            Expr::nary(Plus, vec![self.re, rhs.re]),
+            Expr::nary(Plus, vec![self.im, rhs.im]),
+        )
     }
 }
 
@@ -219,7 +253,12 @@ impl Sub for ComplexConstant {
     type Output = Self;
 
     fn sub(self, rhs: Self) -> Self {
-        Self::new(self.re - rhs.re, self.im - rhs.im)
+        use NaryOp::*;
+        let neg = |x| Expr::nary(Times, vec![Expr::minus_one(), x]);
+        Self::new(
+            Expr::nary(Plus, vec![self.re, neg(rhs.re)]),
+            Expr::nary(Plus, vec![self.im, neg(rhs.im)]),
+        )
     }
 }
 
@@ -227,9 +266,23 @@ impl Mul for ComplexConstant {
     type Output = Self;
 
     fn mul(self, rhs: Self) -> Self {
+        use NaryOp::*;
         let Self { re: a, im: b } = self;
         let Self { re: c, im: d } = rhs;
-        Self::new(a.clone() * c.clone() - b.clone() * d.clone(), a * d + b * c)
+        // (a + i b) (c + i d) = (a c - b d) + i (a d + b c).
+        Self::new(
+            Expr::nary(
+                Plus,
+                vec![
+                    Expr::nary(Times, vec![a.clone(), c.clone()]),
+                    Expr::nary(Times, vec![Expr::minus_one(), b.clone(), d.clone()]),
+                ],
+            ),
+            Expr::nary(
+                Plus,
+                vec![Expr::nary(Times, vec![a, d]), Expr::nary(Times, vec![b, c])],
+            ),
+        )
     }
 }
 
@@ -237,24 +290,60 @@ impl Div for ComplexConstant {
     type Output = Self;
 
     fn div(self, rhs: Self) -> Self {
+        use {BinaryOp::*, NaryOp::*};
+        let recip = |x| Expr::binary(Pow, x, Expr::minus_one());
         let Self { re: a, im: b } = self;
         let Self { re: c, im: d } = rhs;
-        if d.to_f64() == Some(0.0) {
-            // Avoids c^2, which is not exact if c is a multiple of π.
-            return Self::new(a / c.clone(), b / c);
+        if is_certainly_zero(&d) {
+            // Avoids c^2, which does not cancel out with c.
+            return Self::new(
+                Expr::nary(Times, vec![a, recip(c.clone())]),
+                Expr::nary(Times, vec![b, recip(c)]),
+            );
         }
         // (a + i b) / (c + i d) = ((a c + b d) + i (b c - a d)) / (c^2 + d^2).
-        let n = c.clone() * c.clone() + d.clone() * d.clone();
+        let n = recip(Expr::nary(
+            Plus,
+            vec![
+                Expr::nary(Times, vec![c.clone(), c.clone()]),
+                Expr::nary(Times, vec![d.clone(), d.clone()]),
+            ],
+        ));
         Self::new(
-            (a.clone() * c.clone() + b.clone() * d.clone()) / n.clone(),
-            (b * c - a * d) / n,
+            Expr::nary(
+                Times,
+                vec![
+                    Expr::nary(
+                        Plus,
+                        vec![
+                            Expr::nary(Times, vec![a.clone(), c.clone()]),
+                            Expr::nary(Times, vec![b.clone(), d.clone()]),
+                        ],
+                    ),
+                    n.clone(),
+                ],
+            ),
+            Expr::nary(
+                Times,
+                vec![
+                    Expr::nary(
+                        Plus,
+                        vec![
+                            Expr::nary(Times, vec![b, c]),
+                            Expr::nary(Times, vec![Expr::minus_one(), a, d]),
+                        ],
+                    ),
+                    n,
+                ],
+            ),
         )
     }
 }
 
-/// A linear combination c + c₁ m₁ + … + cₙ mₙ, where c, c₁, …, cₙ are complex constants
-/// and m₁, …, mₙ are distinct non-constant real expressions without inexact constants,
-/// since structurally equal expressions with such constants can have different values.
+/// A linear combination c + c₁ m₁ + … + cₙ mₙ, where c, c₁, …, cₙ are [`ComplexConstant`]s
+/// and m₁, …, mₙ are structurally distinct real expressions that are products of factors
+/// with variables. They are all exact, since structurally equal expressions that are not exact
+/// can have different values.
 struct LinearCombination {
     constant: ComplexConstant,
     terms: Vec<(ComplexConstant, Expr)>,
@@ -262,10 +351,13 @@ struct LinearCombination {
 
 impl LinearCombination {
     /// Returns the linear combination equal to `e`, which is an expanded expression,
-    /// or `None` if a term contains an inexact constant.
+    /// or `None` if `e` is not exact.
     fn new(e: &Expr) -> Option<Self> {
         use BinaryOp::*;
 
+        if !e.exact {
+            return None;
+        }
         let mut lc = Self {
             constant: ComplexConstant::zero(),
             terms: vec![],
@@ -277,7 +369,7 @@ impl LinearCombination {
             }
             _ => lc.add(e, false),
         }
-        (!lc.terms.iter().any(|(_, m)| has_inexact_constant(m))).then_some(lc)
+        Some(lc)
     }
 
     /// Adds `e`, which is a real expression, times 1 or i if `imaginary` is `true`.
@@ -289,39 +381,42 @@ impl LinearCombination {
         ExpandConstantMultiplesOfSums.visit_expr_mut(&mut e);
         simplify(&mut e);
 
-        let terms = match &e {
-            nary!(Plus, xs) => &xs[..],
-            _ => slice::from_ref(&e),
+        let terms = match e {
+            nary!(Plus, xs) => xs,
+            _ => vec![e],
         };
         let is_zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
         for term in terms {
-            let (a, m) = match term {
-                constant!(a) => (a.clone(), None),
-                _ => {
-                    let (a, mut m) = split_constant_factor(term);
-                    let mut b = Real::one();
-                    // a if(c, b t, 0) → a b if(c, t, 0)
-                    // a if(c, 0, b f) → a b if(c, 0, f)
-                    if let ternary!(TernaryOp::IfThenElse, _, t, f) = &mut m {
-                        let branch = if is_zero(t) {
-                            Some(f)
-                        } else if is_zero(f) {
-                            Some(t)
-                        } else {
-                            None
-                        };
-                        if let Some(branch) = branch {
-                            (b, *branch) = split_constant_factor(branch);
+            let (a, m) = if term.constant {
+                (term, None)
+            } else {
+                let (a, mut m) = split_coefficient(term);
+                let mut b = Expr::one();
+                // a if(c, b t, 0) → a b if(c, t, 0)
+                // a if(c, 0, b f) → a b if(c, 0, f)
+                if let ternary!(TernaryOp::IfThenElse, _, t, f) = &mut m {
+                    let branch = if is_zero(t) {
+                        Some(f)
+                    } else if is_zero(f) {
+                        Some(t)
+                    } else {
+                        None
+                    };
+                    if let Some(branch) = branch {
+                        let (c, u) = split_coefficient(branch.clone());
+                        // b 0 = 0 holds only if b is defined.
+                        if c.totally_defined {
+                            (b, *branch) = (c, u);
                             m.update_metadata();
                         }
                     }
-                    (a * b, Some(m))
                 }
+                (Expr::nary(Times, vec![a, b]), Some(m))
             };
             let c = if imaginary {
-                ComplexConstant::new(Real::zero(), a)
+                ComplexConstant::new(Expr::zero(), a)
             } else {
-                ComplexConstant::new(a, Real::zero())
+                ComplexConstant::new(a, Expr::zero())
             };
             match m {
                 None => self.constant = self.constant.clone() + c,
@@ -352,12 +447,17 @@ impl LinearCombination {
             return None;
         }
 
-        let (c, m) = w.terms.iter().find(|(c, _)| !c.is_zero())?;
-        let q = self.coefficient(m) / c.clone();
-        let proportional = w
+        let (i, (c, m)) = w
             .terms
             .iter()
-            .all(|(c, m)| (self.coefficient(m) - q.clone() * c.clone()).is_zero());
+            .enumerate()
+            .find(|(_, (c, _))| c.is_certainly_nonzero())?;
+        let q = self.coefficient(m) / c.clone();
+        // m is skipped; the test holds since c is nonzero, but would fail
+        // unless (a / c) c is simplified to a, where a is the coefficient of m in `self`.
+        let proportional = w.terms.iter().enumerate().all(|(j, (c, m))| {
+            j == i || (self.coefficient(m) - q.clone() * c.clone()).is_certainly_zero()
+        });
         if !proportional {
             return None;
         }
@@ -477,14 +577,18 @@ impl VisitMut for NormalizeNotExprs {
 ///   with [`BinaryOp::Pow`], [`NaryOp::Plus`] and [`NaryOp::Times`].
 /// - Replace [`BinaryOp::And`], [`BinaryOp::Max`], [`BinaryOp::Min`], and [`BinaryOp::Or`]
 ///   with their n-ary counterparts.
+/// - Replace e^x with exp(x) if x has variables or is complex, and e^^x, which is only real-valued,
+///   with exp(x) if x has variables and with e^x otherwise, where e is [`NullaryOp::E`];
+///   see also [`Transform`].
 /// - Do some ad-hoc transformations, mainly for demonstrational purposes.
 pub struct PreTransform;
 
 impl VisitMut for PreTransform {
     fn visit(&mut self, e: &mut Expr) {
-        use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+        use {BinaryOp::*, NaryOp::*, NullaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
+        let real_without_vars = |x: &Expr| x.ty == ValueType::Real && x.constant;
         match e {
             unary!(Neg, x) => {
                 // (Neg x) → (Times -1 x)
@@ -528,6 +632,14 @@ impl VisitMut for PreTransform {
                     vec![take(x), Expr::binary(Pow, take(y), Expr::minus_one())],
                 );
             }
+            binary!(PowRational, nullary!(E), x) if real_without_vars(x) => {
+                // (PowRational E x) → (Pow E x), since e > 0
+                *e = Expr::binary(Pow, Expr::nullary(E), take(x));
+            }
+            binary!(Pow | PowRational, nullary!(E), x) if !real_without_vars(x) => {
+                // (Pow E x) → (Exp x)
+                *e = Expr::unary(Exp, take(x));
+            }
             binary!(Sub, x, y) => {
                 // (Sub x y) → (Plus x (Times -1 y))
                 *e = Expr::nary(
@@ -558,7 +670,7 @@ impl VisitMut for NormalizePowers {
         traverse_expr_mut(self, e);
 
         if let binary!(Pow, _, y) = e {
-            if y.vars.is_empty() && !matches!(y, constant!(_)) {
+            if y.constant && !matches!(y, constant!(_)) {
                 let mut a = y.clone();
                 simplify(&mut a);
                 if let constant!(_) = a {
@@ -645,6 +757,7 @@ impl<'a> RewriteRationalFunctions<'a> {
         let mut x = self.expander.expanded(e);
         let entire = Expr::constant(DecInterval::ENTIRE.into());
         ReplaceAll::new(|x| matches!(x, var!(_)).then(|| entire.clone())).visit_expr_mut(&mut x);
+        FoldSymbolicConstants.visit_expr_mut(&mut x);
         simplify(&mut x);
         let bounded = |x: &Expr| matches!(x, constant!(a) if a.interval().iter().all(|x| x.x.is_common_interval()));
         let b = match &x {
@@ -712,7 +825,7 @@ impl<'a> RewriteRationalFunctions<'a> {
                 !matches!(
                     x,
                     var!(_) | binary!(BinaryOp::Pow, _, _) | nary!(NaryOp::Plus, _)
-                ) && !x.vars.is_empty()
+                ) && !x.constant
                     && self.is_bounded(x)
             });
         let others = match &others[..] {
@@ -737,7 +850,7 @@ impl<'a> RewriteRationalFunctions<'a> {
                 .filter(|&n| n != 0)
         };
         Some(match e {
-            _ if e.vars.is_empty() => (RationalFunction::constant(e.clone()), false),
+            _ if e.constant => (RationalFunction::constant(e.clone()), false),
             // s = u^b
             var!(_) => (RationalFunction::var().checked_pow(b)?, false),
             // s^a = u^(a b)
@@ -867,7 +980,7 @@ fn parameter_in_denominator(e: &Expr) -> Option<&Expr> {
     }
     let has_denominator = e.subexprs().any(|e| {
         matches!(e, binary!(BinaryOp::Pow, x, constant!(a))
-            if !x.vars.is_empty() && a.to_f64().is_some_and(|a| a < 0.0))
+            if !x.constant && a.to_f64().is_some_and(|a| a < 0.0))
     });
     if !has_denominator {
         return None;
@@ -1293,8 +1406,11 @@ impl ExpandComplexFunctions {
     /// such as at z = 0 with x ≤ 0.
     fn abs(&mut self, mut z: Expr) -> Expr {
         use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
-        let is_positive_constant =
-            |e: &Expr| matches!(e, constant!(a) if a.interval().iter().all(|a| a.x.inf() > 0.0));
+        let is_positive_constant = |e: &Expr| {
+            matches!(e, constant!(_) | nullary!(_))
+                && e.eval()
+                    .is_some_and(|a| a.interval().iter().all(|a| a.x.inf() > 0.0))
+        };
         if z.ty != ValueType::Complex {
             self.visit_expr_mut(&mut z);
             return Expr::unary(Abs, z);
@@ -1845,20 +1961,20 @@ struct SortTerms {
 
 /// Compares terms in an order that mostly follows the canonical order of Wolfram Language.
 ///
-/// Constants come first, ordered as in [`cmp_constants`]. The other terms c x₁ … xₙ,
-/// where c is the constant coefficient, which is 1 if absent, and x₁, …, xₙ are the other factors,
-/// are ordered by xₙ, xₙ₋₁, …, as in [`cmp_factors`], and then by n and c,
-/// so that like terms, which differ only in c, are adjacent.
+/// Constants come first, ordered as in [`cmp_constants`]. The other terms c y₁ … yₖ x₁ … xₙ,
+/// where c y₁ … yₖ is the coefficient as in [`monomial`], are ordered by x₁ … xₙ
+/// and then by y₁ … yₖ, as in [`cmp_products`], and then by c, which is 1 if absent,
+/// so that like terms, which differ only in their coefficients, are adjacent.
 fn cmp_terms(x: &Expr, y: &Expr) -> Ordering {
     match (x, y) {
         (constant!(x), constant!(y)) => cmp_constants(x, y),
         (constant!(_), _) => Ordering::Less,
         (_, constant!(_)) => Ordering::Greater,
         _ => {
-            let (a, xs) = monomial(x);
-            let (b, ys) = monomial(y);
-            cmp_seqs(xs.iter().rev(), ys.iter().rev(), cmp_factors)
-                .then_with(|| xs.len().cmp(&ys.len()))
+            let (a, ys, xs) = monomial(x);
+            let (b, ws, zs) = monomial(y);
+            cmp_products(xs, zs)
+                .then_with(|| cmp_products(ys, ws))
                 .then_with(|| {
                     static ONE: LazyLock<Real> = LazyLock::new(Real::one);
                     cmp_constants(a.unwrap_or(&ONE), b.unwrap_or(&ONE))
@@ -1867,11 +1983,21 @@ fn cmp_terms(x: &Expr, y: &Expr) -> Ordering {
     }
 }
 
+/// Compares products x₁ … xₙ by xₙ, xₙ₋₁, …, as in [`cmp_factors`], and then by n.
+fn cmp_products<'a>(
+    xs: impl DoubleEndedIterator<Item = &'a Expr> + Clone,
+    ys: impl DoubleEndedIterator<Item = &'a Expr> + Clone,
+) -> Ordering {
+    cmp_seqs(xs.clone().rev(), ys.clone().rev(), cmp_factors)
+        .then_with(|| xs.count().cmp(&ys.count()))
+}
+
 /// Compares factors, which are not products, in the following order:
 ///
 /// 1. Constants, ordered as in [`cmp_constants`].
-/// 2. Variables, ordered by their names.
-/// 3. The others, ordered by the numbers of operands, the operations as in [`cmp_operations`],
+/// 2. Nullary operations, in the order of declaration.
+/// 3. Variables, ordered by their names.
+/// 4. The others, ordered by the numbers of operands, the operations as in [`cmp_operations`],
 ///    and then by the operands.
 ///
 /// Except for constants, a power x^a is placed next to x, i.e., it is ordered by x and then by a,
@@ -1888,6 +2014,9 @@ fn cmp_factors(x: &Expr, y: &Expr) -> Ordering {
         }
         (binary!(Pow, x1, x2), _) => cmp_terms(x1, y).then_with(|| cmp_terms(x2, &ONE)),
         (_, binary!(Pow, y1, y2)) => cmp_terms(x, y1).then_with(|| cmp_terms(&ONE, y2)),
+        (nullary!(f), nullary!(g)) => f.cmp(g),
+        (nullary!(_), _) => Ordering::Less,
+        (_, nullary!(_)) => Ordering::Greater,
         (var!(x), var!(y)) => x.cmp(y),
         (var!(_), _) => Ordering::Less,
         (_, var!(_)) => Ordering::Greater,
@@ -1900,17 +2029,60 @@ fn cmp_factors(x: &Expr, y: &Expr) -> Ordering {
     }
 }
 
-/// Returns (c, [x₁, …, xₙ]) such that `e` = c x₁ … xₙ, where c is the constant coefficient,
-/// which is `None` if absent, and x₁, …, xₙ are the other factors.
+/// Returns (c, [y₁, …, yₖ], [x₁, …, xₙ]) such that `e` = c y₁ … yₖ x₁ … xₙ,
+/// where c y₁ … yₖ is the coefficient of `e`, i.e., c is the constant factor,
+/// which is `None` if absent, and y₁, …, yₖ are the other factors without variables.
+/// If `e` has no variables, k = 0; otherwise, all terms without variables would be like terms.
 ///
 /// Precondition: `e` is not a constant.
-fn monomial(e: &Expr) -> (Option<&Real>, &[Expr]) {
-    match e {
+fn monomial(
+    e: &Expr,
+) -> (
+    Option<&Real>,
+    impl DoubleEndedIterator<Item = &Expr> + Clone,
+    impl DoubleEndedIterator<Item = &Expr> + Clone,
+) {
+    let (c, xs) = match e {
         nary!(NaryOp::Times, xs) => match &xs[..] {
-            [constant!(a), xs @ ..] => (Some(a), xs),
+            [constant!(c), xs @ ..] => (Some(c), xs),
             xs => (None, xs),
         },
         _ => (None, slice::from_ref(e)),
+    };
+    let has_vars = !e.constant;
+    let in_coefficient = move |x: &&Expr| has_vars && x.constant;
+    (
+        c,
+        xs.iter().filter(in_coefficient),
+        xs.iter().filter(move |x| !in_coefficient(x)),
+    )
+}
+
+/// Returns (a, u) such that `e` = a u, where a is the coefficient of `e`
+/// and u is the product of the other factors; see [`monomial`].
+fn split_coefficient(e: Expr) -> (Expr, Expr) {
+    let has_vars = !e.constant;
+    let mut xs = match e {
+        nary!(NaryOp::Times, xs) => xs,
+        _ => vec![e],
+    };
+    let (a, u) = if has_vars {
+        xs.into_iter().partition(|x| x.constant)
+    } else if let Some(constant!(_)) = xs.first() {
+        let u = xs.split_off(1);
+        (xs, u)
+    } else {
+        (vec![], xs)
+    };
+    (product(a), product(u))
+}
+
+/// Returns the product of `xs`, which is 1 if `xs` is empty.
+fn product(mut xs: Vec<Expr>) -> Expr {
+    match xs.len() {
+        0 => Expr::one(),
+        1 => xs.pop().unwrap(),
+        _ => Expr::nary(NaryOp::Times, xs),
     }
 }
 
@@ -2038,20 +2210,6 @@ where
     false
 }
 
-/// If both `x` and `y` represent rational numbers, returns `f` applied to the [`Rational`] values;
-/// otherwise, returns `false`.
-fn test_rationals<F>(x: &Expr, y: &Expr, f: F) -> bool
-where
-    F: Fn(&Rational, &Rational) -> bool,
-{
-    if let (constant!(x), constant!(y)) = (x, y) {
-        if let (Some(x), Some(y)) = (x.rational(), y.rational()) {
-            return f(x, y);
-        }
-    }
-    false
-}
-
 /// Applies the rules of [`simplify`] other than flattening, sorting, and constant folding.
 #[derive(Default)]
 struct Transform {
@@ -2065,6 +2223,11 @@ impl VisitMut for Transform {
 
         self.modified |= match e {
             unary!(Cos | Sin | Tan, _) => simplify_trig_argument(e),
+            unary!(Exp, x) if x.ty == ValueType::Real && x.constant && x.exact => {
+                // exp(x) → e^x, so that it matches the powers of e written so
+                *e = Expr::binary(Pow, Expr::nullary(NullaryOp::E), take(x));
+                true
+            }
             binary!(Atan2, _, _) => simplify_atan2(e),
             binary!(Intersect, x, y) if x == y => {
                 // intersect(x, x) → x
@@ -2151,48 +2314,48 @@ fn simplify_trig_argument(e: &mut Expr) -> bool {
     }
 }
 
-/// Transforms `e`, which is atan2(y, x), into a conditional if y and x are proportional.
-/// Returns `true` if `e` is modified.
+/// Transforms `e`, which is atan2(y, x), into a conditional
+/// if y and x are proportional and have variables. Returns `true` if `e` is modified.
 fn simplify_atan2(e: &mut Expr) -> bool {
     use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
     let binary!(Atan2, y, x) = e else {
         unreachable!()
     };
-    let (b, u) = split_constant_factor(y);
-    let (a, v) = split_constant_factor(x);
-    if u != v {
+    let (b, u) = split_coefficient(y.clone());
+    let (a, v) = split_coefficient(x.clone());
+    // See `simplify_sum` for why u must be exact.
+    if u != v || u.constant || !u.exact {
         return false;
     }
     // atan2(b u, a u) → if(u > 0, atan2(b, a), if(u < 0, atan2(-b, -a), ¿))
     // The former is enclosed by a range of angles where u varies,
-    // whereas the latter is exact for each sign of u.
+    // whereas the latter is a constant for each sign of u.
+    let neg = |x| Expr::nary(Times, vec![Expr::minus_one(), x]);
     *e = Expr::ternary(
         IfThenElse,
-        Expr::unary(
-            BooleLtZero,
-            Expr::nary(Times, vec![Expr::minus_one(), u.clone()]),
-        ),
-        Expr::constant(b.clone().atan2(a.clone())),
+        Expr::unary(BooleLtZero, neg(u.clone())),
+        Expr::binary(Atan2, b.clone(), a.clone()),
         Expr::ternary(
             IfThenElse,
             Expr::unary(BooleLtZero, u),
-            Expr::constant((-b).atan2(-a)),
+            Expr::binary(Atan2, neg(b), neg(a)),
             Expr::undefined(),
         ),
     );
     true
 }
 
-/// Transforms `e`, which is ReRecip(x, y), if x and y are proportional.
+/// Transforms `e`, which is ReRecip(x, y), if x and y are proportional and have variables.
 /// Returns `true` if `e` is modified.
 fn simplify_re_recip(e: &mut Expr) -> bool {
     use {BinaryOp::*, NaryOp::*};
     let binary!(ReRecip, x, y) = e else {
         unreachable!()
     };
-    let (a, u) = split_constant_factor(x);
-    let (b, v) = split_constant_factor(y);
-    if u != v {
+    let (a, u) = split_coefficient(x.clone());
+    let (b, v) = split_coefficient(y.clone());
+    // See `simplify_sum` for why u must be exact.
+    if u != v || u.constant || !u.exact {
         return false;
     }
     // ReRecip(a u, b u) → ReRecip(a, b) u^-1
@@ -2200,7 +2363,7 @@ fn simplify_re_recip(e: &mut Expr) -> bool {
     *e = Expr::nary(
         Times,
         vec![
-            Expr::constant(a.re_recip(b)),
+            Expr::binary(ReRecip, a, b),
             Expr::binary(Pow, u, Expr::minus_one()),
         ],
     );
@@ -2266,7 +2429,8 @@ fn simplify_and_or(e: &mut Expr) -> bool {
     xs.len() < len
 }
 
-/// Drops zeros and collects like terms in the sum of `xs`. Returns `true` if `xs` is modified.
+/// Drops zeros, collects like terms, and distributes -1 over the negated sums in the sum of `xs`.
+/// Returns `true` if `xs` is modified.
 fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
     use NaryOp::*;
     let len = xs.len();
@@ -2274,49 +2438,56 @@ fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
     // Drop zeros.
     xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(0.0)));
 
-    // a x… + b x… → (a + b) x…, where a and b are the constant coefficients, which are 1 if absent.
+    // a x… + b x… → (a + b) x…, where a and b are the coefficients; see `monomial`.
     // Like terms are adjacent; see `cmp_terms`.
-    // Like terms with inexact constants are not cancelled out,
-    // since they can have different values even if they are structurally equal.
+    // Like terms are collected only if x… is exact,
+    // since structurally equal expressions that are not exact can have different values.
     transform_vec(xs, |x, y| {
         if matches!(x, constant!(_)) || matches!(y, constant!(_)) {
             return None;
         }
-        let (a, xs) = monomial(x);
-        let (b, ys) = monomial(y);
-        if xs != ys {
+        let (_, _, xs) = monomial(x);
+        let (_, _, ys) = monomial(y);
+        if !xs.clone().eq(ys) || !xs.into_iter().all(|x| x.exact) {
             return None;
         }
-        if xs.iter().any(has_inexact_constant) {
-            let a = a.cloned().unwrap_or_else(Real::one);
-            let b = b.cloned().unwrap_or_else(Real::one);
-            if (a + b).to_f64() == Some(0.0) {
-                return None;
-            }
-        }
-        // Takes the coefficient, which is 1 if absent, and the other factors of the term.
-        let take_monomial = |x: &mut Expr| {
-            let mut xs = if let nary!(Times, xs) = x {
-                take(xs)
-            } else {
-                vec![take(x)]
-            };
-            let a = if let Some(constant!(_)) = xs.first() {
-                xs.remove(0)
-            } else {
-                Expr::one()
-            };
-            (a, xs)
-        };
-        let (a, xs) = take_monomial(x);
-        let (b, _) = take_monomial(y);
-        Some(Expr::nary(
-            Times,
-            iter::once(Expr::nary(Plus, vec![a, b])).chain(xs).collect(),
-        ))
+        let (a, u) = split_coefficient(take(x));
+        let (b, _) = split_coefficient(take(y));
+        Some(Expr::nary(Times, vec![Expr::nary(Plus, vec![a, b]), u]))
     });
+    let mut modified = xs.len() < len;
 
-    xs.len() < len
+    // -(x + y + …) → -x - y - …, as in Wolfram Language, so that the terms can be collected
+    // with the other ones, unless another term is a like term of it, e.g., 2 (x + y + …).
+    let negated_sum = |x: &Expr| match x {
+        nary!(Times, ys) => match &ys[..] {
+            [constant!(a), s @ nary!(Plus, _)] if a.to_f64() == Some(-1.0) => Some(s.clone()),
+            _ => None,
+        },
+        _ => None,
+    };
+    for i in (0..xs.len()).rev() {
+        let Some(s) = negated_sum(&xs[i]) else {
+            continue;
+        };
+        let is_like_term = |x: &Expr| matches!(x, nary!(Times, _)) && monomial(x).2.eq([&s]);
+        if xs
+            .iter()
+            .enumerate()
+            .any(|(j, x)| j != i && is_like_term(x))
+        {
+            continue;
+        }
+        xs.remove(i);
+        let nary!(Plus, ys) = s else { unreachable!() };
+        xs.extend(
+            ys.into_iter()
+                .map(|y| Expr::nary(Times, vec![Expr::minus_one(), y])),
+        );
+        modified = true;
+    }
+
+    modified
 }
 
 /// Drops ones, drops totally defined factors if there is a zero, collects powers,
@@ -2342,38 +2513,25 @@ fn simplify_product(xs: &mut Vec<Expr>) -> bool {
 
     // TODO: Apply the law of exponents while preserving the domain of the expression
     // by introducing a construct like `UnaryOp::UndefAt0` but more generalized.
+    // x^a x^b → x^(a + b), where a, b ∈ ℤ and x is regarded as x^1 if it is not such a power,
+    // if a, b < 0 or a, b > 0, or x is constant and certainly nonzero.
+    // Otherwise, the domain can change, e.g., x^2 x^-1 is undefined at x = 0, whereas x is not.
+    // Powers are collected only if the base is exact; see `simplify_sum`.
     transform_vec(xs, |x, y| {
-        match (x, y) {
-            (binary!(Pow, x1, x2 @ constant!(_)), binary!(Pow, y1, y2 @ constant!(_)))
-                if x1 == y1
-                    && test_rationals(x2, y2, |a, b| {
-                        *a.denom() == 1 && *b.denom() == 1 && (*a < 0 && *b < 0 || *a > 0 && *b > 0)
-                    }) =>
-            {
-                // x^a x^b /; a, b ∈ ℤ ∧ (a, b < 0 ∨ a, b > 0) → x^(a + b)
-                // x^0 is excluded since it is undefined at x = 0.
-                Some(Expr::binary(
-                    Pow,
-                    take(x1),
-                    Expr::nary(Plus, vec![take(x2), take(y2)]),
-                ))
-            }
-            (x, binary!(Pow, y1, y2 @ constant!(_)))
-                if x == y1 && test_rational(y2, |a| *a.denom() == 1 && *a > 0) =>
-            {
-                // x x^a /; a ∈ ℤ ∧ a > 0 → x^(1 + a)
-                Some(Expr::binary(
-                    Pow,
-                    take(x),
-                    Expr::nary(Plus, vec![Expr::one(), take(y2)]),
-                ))
-            }
-            (x, y) if x == y => {
-                // x x → x^2
-                Some(Expr::binary(Pow, take(x), Expr::two()))
-            }
-            _ => None,
+        let (x, a) = integer_power(x);
+        let (y, b) = integer_power(y);
+        let sign = |a: Option<&Rational>| a.map_or(Ordering::Greater, |a| a.cmp0());
+        let same_sign = sign(a) == sign(b) && sign(a).is_ne();
+        if x != y || !x.exact || !(same_sign || is_certainly_nonzero(x)) {
+            return None;
         }
+        let one = || Rational::from(1);
+        let n = a.cloned().unwrap_or_else(one) + b.cloned().unwrap_or_else(one);
+        Some(if n == 0 {
+            Expr::one()
+        } else {
+            Expr::binary(Pow, take(x), Expr::constant(n.into()))
+        })
     });
 
     // x… if(c, 0, f) → if(c, 0, x… f) and x… if(c, t, 0) → if(c, x… t, 0),
@@ -2384,7 +2542,7 @@ fn simplify_product(xs: &mut Vec<Expr>) -> bool {
     if let Some(i) = xs.iter().position(
         |x| matches!(x, ternary!(TernaryOp::IfThenElse, _, t, f) if is_zero(t) || is_zero(f)),
     ) {
-        let movable = |x: &Expr| x.totally_defined && !x.vars.is_empty();
+        let movable = |x: &Expr| x.totally_defined && !x.constant;
         if xs.iter().enumerate().any(|(j, x)| j != i && movable(x)) {
             let mut cond = xs.remove(i);
             let (moved, kept): (Vec<_>, Vec<_>) = xs.drain(..).partition(movable);
@@ -2405,43 +2563,79 @@ fn simplify_product(xs: &mut Vec<Expr>) -> bool {
     xs.len() < len
 }
 
-/// Returns `true` if `e` contains a constant that is not exact; see [`Real::is_exact`].
-fn has_inexact_constant(e: &Expr) -> bool {
-    e.subexprs()
-        .any(|e| matches!(e, constant!(a) if !a.is_exact()))
-}
-
-/// Returns (a, u) such that `e` = a u, which is:
-///
-/// - (c, 1) if `e` is a defined constant c,
-/// - (c, x…) if `e` is a product c x… with a constant c,
-/// - (1, `e`) otherwise.
-fn split_constant_factor(e: &Expr) -> (Real, Expr) {
+/// Returns (x, n) such that `e` = x^n, where n ∈ ℤ, or (`e`, `None`) if `e` is not such a power,
+/// which stands for `e`^1.
+fn integer_power(e: &mut Expr) -> (&mut Expr, Option<&Rational>) {
     match e {
-        constant!(a) if !a.interval().is_empty() => (a.clone(), Expr::one()),
-        nary!(NaryOp::Times, xs) => match &xs[..] {
-            [constant!(a), u] => (a.clone(), u.clone()),
-            [constant!(a), us @ ..] => (a.clone(), Expr::nary(NaryOp::Times, us.to_vec())),
-            _ => (Real::one(), e.clone()),
-        },
-        _ => (Real::one(), e.clone()),
+        binary!(BinaryOp::Pow, x, constant!(n)) if n.rational().is_some_and(|n| n.is_integer()) => {
+            (x, n.rational())
+        }
+        _ => (e, None),
     }
 }
 
-/// Performs constant folding.
+/// Performs constant folding; see [`simplify`] for which subexpressions are folded.
 #[derive(Default)]
 struct FoldConstant {
     modified: bool,
+    /// The constant subexpressions that have been found to be kept symbolic.
+    kept: HashSet<Expr>,
 }
 
 impl VisitMut for FoldConstant {
     fn visit(&mut self, e: &mut Expr) {
-        use {BinaryOp::*, NaryOp::*};
+        use NaryOp::*;
         traverse_expr_mut(self, e);
 
+        if let nary!(op @ (MaxN | MinN | Plus | Times), xs) = e {
+            if let [_, constant!(_), ..] = &mut xs[..] {
+                let f = match op {
+                    MaxN => Real::max,
+                    MinN => Real::min,
+                    Plus => Real::add,
+                    Times => Real::mul,
+                    _ => unreachable!(),
+                };
+                self.modified |= transform_vec(xs, |x, y| {
+                    let (constant!(a), constant!(b)) = (&*x, &*y) else {
+                        return None;
+                    };
+                    let c = f(a.clone(), b.clone());
+                    (c.is_exact() || !a.is_exact() || !b.is_exact()).then(|| Expr::constant(c))
+                });
+            }
+        }
+
+        if !e.constant || matches!(e, bool_constant!(_) | constant!(_) | nullary!(_)) {
+            return;
+        }
+        // Update the hash, which is stale if the operands have been folded or combined,
+        // before looking up `kept`.
+        e.update_metadata();
+        if self.kept.contains(e) {
+            return;
+        }
+        match Self::fold(e) {
+            Some(x) => {
+                *e = x;
+                self.modified = true;
+            }
+            None => {
+                self.kept.insert(e.clone());
+            }
+        }
+    }
+}
+
+impl FoldConstant {
+    /// Returns `e` folded into a constant, or `None` if it is kept as it is.
+    fn fold(e: &Expr) -> Option<Expr> {
+        use {BinaryOp::*, NullaryOp::*, UnaryOp::*};
         match e {
-            constant!(_) => (),
-            binary!(op @ (Eq | Le | Lt), constant!(a), constant!(b)) if b.to_f64() == Some(0.0) => {
+            // ln(e) → 1
+            unary!(Ln, nullary!(E)) => Some(Expr::one()),
+            binary!(op @ (Eq | Le | Lt), x, constant!(b)) if b.to_f64() == Some(0.0) => {
+                let a = x.eval()?;
                 let certainly_true = match op {
                     Eq => a.to_f64() == Some(0.0),
                     Le => {
@@ -2461,43 +2655,61 @@ impl VisitMut for FoldConstant {
                     _ => unreachable!(),
                 };
                 assert!(!(certainly_true && certainly_false));
-
-                if certainly_true {
-                    *e = Expr::bool_constant(true);
-                    self.modified = true;
-                } else if certainly_false {
-                    *e = Expr::bool_constant(false);
-                    self.modified = true;
-                }
-            }
-            nary!(op @ (MaxN | MinN | Plus | Times), xs) => {
-                if let [_, constant!(_), ..] = &mut xs[..] {
-                    let bin_op = match op {
-                        MaxN => Max,
-                        MinN => Min,
-                        Plus => Add,
-                        Times => Mul,
-                        _ => unreachable!(),
-                    };
-                    self.modified |= transform_vec(xs, |x, y| {
-                        if let (x @ constant!(_), y @ constant!(_)) = (x, y) {
-                            let e = Expr::binary(bin_op, take(x), take(y));
-                            let a = e.eval().unwrap();
-                            Some(Expr::constant(a))
-                        } else {
-                            None
-                        }
-                    });
-                }
+                (certainly_true || certainly_false).then(|| Expr::bool_constant(certainly_true))
             }
             _ => {
-                if let Some(x) = e.eval() {
-                    // Only fold constants which evaluate to the empty or a single interval
-                    // since the branch cut tracking is not possible with the AST.
-                    if x.interval().len() <= 1 {
-                        *e = Expr::constant(x);
-                        self.modified = true;
-                    }
+                let x = e.eval()?;
+                // Only fold constants which evaluate to the empty or a single interval
+                // since the branch cut tracking is not possible with the AST.
+                (x.interval().len() <= 1
+                    && (x.is_exact()
+                        || e.children()
+                            .any(|x| matches!(x, constant!(a) if !a.is_exact()))))
+                .then(|| Expr::constant(x))
+            }
+        }
+    }
+}
+
+/// Evaluates the subexpressions without variables that [`simplify`] keeps symbolic,
+/// such as 1 + π, √2, and e, into constants, unless their values consist of multiple intervals.
+/// Also combines the constant operands of each sum, product, maximum, or minimum into one,
+/// which is placed first, since [`simplify`] does not combine exact constants, such as 1 and π,
+/// into one that is not exact.
+///
+/// [`simplify`] keeps the subexpressions symbolic, so that they remain exact and like terms
+/// that contain them can be collected, since structurally equal expressions that are not exact
+/// can have different values; see [`Real::is_exact`].
+pub struct FoldSymbolicConstants;
+
+impl VisitMut for FoldSymbolicConstants {
+    fn visit(&mut self, e: &mut Expr) {
+        use NaryOp::*;
+        match e {
+            bool_constant!(_) | constant!(_) => (),
+            // Evaluate the largest subexpression without variables as a whole. If e were
+            // evaluated first, e^x would be evaluated as a power of an interval, not as exp(x).
+            _ if e.constant
+                && let Some(a) = e.eval()
+                && a.interval().len() <= 1 =>
+            {
+                *e = Expr::constant(a);
+            }
+            _ => {
+                if let binary!(BinaryOp::Pow, nullary!(NullaryOp::E), x) = e {
+                    // e^x → exp(x), so that e is not evaluated by itself; see above.
+                    *e = Expr::unary(UnaryOp::Exp, take(x));
+                }
+                traverse_expr_mut(self, e);
+                if let nary!(op @ (MaxN | MinN | Plus | Times), xs) = e {
+                    let (cs, others): (Vec<_>, Vec<_>) = take(xs)
+                        .into_iter()
+                        .partition(|x| matches!(x, constant!(_)));
+                    *xs = match &cs[..] {
+                        [] | [_] => cs,
+                        _ => vec![Expr::constant(Expr::nary(*op, cs).eval().unwrap())],
+                    };
+                    xs.extend(others);
                 }
             }
         }
@@ -2506,8 +2718,8 @@ impl VisitMut for FoldConstant {
 
 /// Transforms `a n + b` into `a (n + b / a)`, where `n` is an integer parameter
 /// and `a` and `b` are rational numbers such that b / a ∈ ℤ.
-/// While `a n` is not exact unless `a` is a dyadic rational, the result is exactly zero at n = -b / a,
-/// which can be a pole or a branch point.
+/// While `a n` is not evaluated exactly unless `a` is a dyadic rational,
+/// the result is exactly zero at n = -b / a, which can be a pole or a branch point.
 ///
 /// Precondition: [`simplify`] has been applied to the expression.
 pub struct FactorIntegerParams;
@@ -2559,8 +2771,8 @@ impl VisitMut for FactorIntegerParams {
     }
 }
 
-/// Transforms `a_0 x^k_0 + a_1 x^k_1 + … + a_n x^k_n`, where `a_i` are constants
-/// and 0 < k_0 < k_1 < … < k_n are integers, into its Horner form
+/// Transforms `a_0 x^k_0 + a_1 x^k_1 + … + a_n x^k_n`, where `a_i` have no variables,
+/// 0 < k_0 < k_1 < … < k_n are integers, and x is exact, into its Horner form
 /// `x^k_0 (a_0 + x^(k_1 - k_0) (a_1 + … + x^(k_n - k_(n-1)) a_n))`.
 /// The Horner form can be wider than the original when x is bounded; for example, for x ∈ [-1, 1],
 /// x^2 + x is enclosed in [-1, 2], whereas x (1 + x) is enclosed in [-2, 2].
@@ -2573,14 +2785,21 @@ impl VisitMut for HornerForm {
         use {BinaryOp::*, NaryOp::*};
         traverse_expr_mut(self, e);
 
-        // Returns `(x, k, a)` if `term` is of the form `a x^k`, where `k` is a positive integer.
+        // Returns `(x, k, a)` if `term` is of the form `a x^k`, where `a` has no variables
+        // and `k` is a positive integer.
         fn power_monomial(term: &Expr) -> Option<(&Expr, u32, Expr)> {
+            if term.constant {
+                return None;
+            }
             let (a, x) = match term {
-                constant!(_) => return None,
-                nary!(Times, ys) => match &ys[..] {
-                    [a @ constant!(_), x] => (a.clone(), x),
-                    _ => (Expr::one(), term),
-                },
+                nary!(Times, ys) => {
+                    let (cs, xs): (Vec<_>, Vec<_>) = ys.iter().partition(|y| y.constant);
+                    match (&cs[..], &xs[..]) {
+                        ([c], [x]) => ((*c).clone(), *x),
+                        (_, [x]) => (Expr::nary(Times, cs.into_iter().cloned().collect()), *x),
+                        _ => (Expr::one(), term),
+                    }
+                }
                 _ => (Expr::one(), term),
             };
             match x {
@@ -2615,11 +2834,13 @@ impl VisitMut for HornerForm {
         };
         let mut groups: Vec<(&Expr, Vec<usize>)> = vec![];
         for (i, term) in xs.iter().enumerate() {
-            if let Some((x, _, _)) = power_monomial(term) {
-                match groups.iter_mut().find(|(y, _)| *y == x) {
+            match power_monomial(term) {
+                // See `simplify_sum` for why x must be exact.
+                Some((x, _, _)) if x.exact => match groups.iter_mut().find(|(y, _)| *y == x) {
                     Some((_, is)) => is.push(i),
                     None => groups.push((x, vec![i])),
-                }
+                },
+                _ => (),
             }
         }
         let horners = groups
@@ -2985,6 +3206,9 @@ impl<'a> CollectStatic<'a> {
             let k = match &*e {
                 bool_constant!(_) => None,
                 constant!(x) => Some(StaticTermKind::Constant(Box::new(x.interval().clone()))),
+                nullary!(_) => Some(StaticTermKind::Constant(Box::new(
+                    e.eval().unwrap().interval().clone(),
+                ))),
                 var!(_) => self
                     .var_index
                     .get(&e.vars)
@@ -3307,9 +3531,14 @@ pub fn find_explicit_relation(
 ///   thus constants come first and like terms are adjacent.
 /// - Constant subexpressions are evaluated unless their values consist of multiple intervals,
 ///   and the constant operands of each sum, product, maximum, or minimum are combined into one.
-/// - Like terms in sums are collected, i.e., a x… + b x… → (a + b) x…, where a and b are constants,
-///   unless they cancel out and x… contain constants that are not exact; see [`Real::is_exact`].
-///   Powers of the same base in products are collected as well.
+///   However, exact operands are not evaluated into a constant that is not exact,
+///   i.e., such a subexpression is kept symbolic; see [`FoldSymbolicConstants`].
+/// - exp(x) is written as e^x if x is real, exact, and has no variables, where e is [`NullaryOp::E`].
+/// - Like terms in sums are collected, i.e., a x… + b x… → (a + b) x…, where a and b are
+///   the coefficients, which are the factors without variables (see [`monomial`]),
+///   and so are powers of the same base in products, provided that x… or the base is exact,
+///   since structurally equal expressions that are not exact can have different values;
+///   see [`Real::is_exact`].
 /// - Zeros in sums and ones in products are removed, as well as the other trivial operands
 ///   and operations; see [`Transform`].
 /// - The totally defined factors of a product other than constants are moved into a conditional
@@ -3319,12 +3548,13 @@ pub fn find_explicit_relation(
 ///
 /// Precondition: [`PreTransform`] has been applied to the expression.
 pub fn simplify(e: &mut Expr) {
+    let mut f = FoldConstant::default();
     loop {
         let mut fl = Flatten::default();
         fl.visit_expr_mut(e);
         let mut s = SortTerms::default();
         s.visit_expr_mut(e);
-        let mut f = FoldConstant::default();
+        f.modified = false;
         f.visit_expr_mut(e);
         let mut t = Transform::default();
         t.visit_expr_mut(e);
@@ -3377,6 +3607,10 @@ mod tests {
         test("sin(x)/x", "(Sinc (UndefAt0 x))");
         test("x/sin(x)", "(Pow (Sinc (UndefAt0 x)) -1)");
         test("x y", "(Times x y)");
+        test("e^^2", "(Pow E 2)");
+        test("e^x", "(Exp x)");
+        test("e^^x", "(Exp x)");
+        test("exp(i)", "(Exp (Complex 0 1))");
     }
 
     #[test]
@@ -3508,7 +3742,20 @@ mod tests {
         );
         test(
             "(π x + 1) / (x - 1)",
-            "(Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 (Times @ x))) (Plus @ (Times @ (Pow (Plus -1 x) -1))))",
+            "(Intersect (Times (Pow (Plus -1 x) -1) (Plus 1 (Times @ x))) (Plus @ (Times (Pow (Plus -1 x) -1) (Plus 1 @))))",
+        );
+        test(
+            "(e x + 1) / (x + 1)",
+            "(Intersect (Times (Pow (Plus 1 x) -1) (Plus 1 (Times E x))) (Plus E (Times (Plus 1 (Times -1 E)) (Pow (Plus 1 x) -1))))",
+        );
+        test(
+            "(e (x + 1) + 2) / (x + 1)",
+            "(Intersect (Times (Pow (Plus 1 x) -1) (Plus 2 (Times E (Plus 1 x)))) (Plus E (Times 2 (Pow (Plus 1 x) -1))))",
+        );
+        // q and r are kept symbolic, so that like terms can be collected.
+        test(
+            "(x + e) / (x + 1) + (x + e) / (x + 1)",
+            "(Times 2 (Intersect (Times (Pow (Plus 1 x) -1) (Plus E x)) (Plus 1 (Times (Plus -1 E) (Pow (Plus 1 x) -1)))))",
         );
         test(
             "(2 x + i) / (x - 3)",
@@ -3723,6 +3970,49 @@ mod tests {
     }
 
     #[test]
+    fn fold_constant() {
+        let mut e = parse_expr("sin(1 + 1)", &[Context::builtin()]).unwrap();
+        PreTransform.visit_expr_mut(&mut e);
+        let mut v = FoldConstant::default();
+        v.visit_expr_mut(&mut e);
+        assert_eq!(format!("{}", e.dump_short()), "(Sin 2)");
+        assert!(v.kept.contains(&e));
+    }
+
+    #[test]
+    fn fold_symbolic_constants() {
+        fn test(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            FoldSymbolicConstants.visit_expr_mut(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
+
+        test("e x", "(Times @ x)");
+        test("γ", "@");
+        test("e^2", "@");
+        test("sqrt(2) + x", "(Plus @ x)");
+        test("1 + π + x", "(Plus @ x)");
+        test("1 + x + π", "(Plus @ x)");
+        // Constants are placed first.
+        test("x sin(1)", "(Times @ x)");
+        // e^x is replaced with exp(x) if x evaluates to multiple intervals.
+        test("exp(1/(e - 2.7182818284590452))", "(Exp (Pow @ -1))");
+
+        // e^x is evaluated as exp(x), which is tighter than with an enclosure of e.
+        let mut e = parse_expr("exp(0.123456789)", &[Context::builtin()]).unwrap();
+        PreTransform.visit_expr_mut(&mut e);
+        simplify(&mut e);
+        FoldSymbolicConstants.visit_expr_mut(&mut e);
+        let constant!(a) = &e else {
+            panic!();
+        };
+        let expected = Real::from(Rational::from((123456789, 1000000000))).exp();
+        assert_eq!(a.interval(), expected.interval());
+    }
+
+    #[test]
     fn factor_integer_params() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
@@ -3749,6 +4039,15 @@ mod tests {
             simplify(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
+        fn test_folded(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            FoldSymbolicConstants.visit_expr_mut(&mut e);
+            HornerForm.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
 
         test("t^2 - 2 t", "(Times t (Plus -2 t))");
         test("t^3 - 3 t + 1", "(Plus 1 (Times t (Plus -3 (Pow t 2))))");
@@ -3764,6 +4063,21 @@ mod tests {
         test("x^2 - y^2", "(Plus (Pow x 2) (Times -1 (Pow y 2)))");
         test("x^-1 + x", "(Plus (Pow x -1) x)");
         test("sqrt(x) + x", "(Plus (Pow x 0.5) x)");
+        test(
+            "sqrt(2) x^2 + e x",
+            "(Times x (Plus E (Times (Pow 2 0.5) x)))",
+        );
+        test(
+            "sin(x + e)^2 + sin(x + e)",
+            "(Times (Sin (Plus E x)) (Plus 1 (Sin (Plus E x))))",
+        );
+        test("e x + π x + x^2", "(Times x (Plus @ E x))");
+        // Once they are folded, bases that are not exact are not regarded as equal,
+        // since distinct constants can have the same enclosure.
+        test_folded(
+            "sin(x + e)^2 + sin(x + e)",
+            "(Plus (Sin (Plus @ x)) (Pow (Sin (Plus @ x)) 2))",
+        );
     }
 
     #[test]
@@ -3906,6 +4220,10 @@ mod tests {
             "2 sin(x) + cos(x) + sin(x) - sin(x)",
             "(Plus (Cos x) (Times -1 (Sin x)) (Sin x) (Times 2 (Sin x)))",
         );
+        test(
+            "x sin(2) + x y + π x",
+            "(Plus (Times @ x) (Times x (Sin 2)) (Times x y))",
+        );
         test("y = 1 && x = 0", "(AndN (Eq x 0) (Eq y 1))");
     }
 
@@ -3933,6 +4251,13 @@ mod tests {
             simplify(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
+        fn test_folded(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            FoldSymbolicConstants.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
 
         test(
             "sin(x) + cos(x) + sin(x)",
@@ -3940,14 +4265,75 @@ mod tests {
         );
         test("2 x y + y + x y", "(Plus y (Times 3 x y))");
         test("x - x", "0");
-        // Like terms with inexact constants are collected unless they cancel out,
-        // since distinct constants can have the same enclosure.
+        // Constant subexpressions are kept symbolic rather than evaluated into constants
+        // that are not exact, so that like terms with them can cancel out.
         test(
             "2 sin(x + sqrt(2)) + 3 sin(x + sqrt(2))",
-            "(Times 5 (Sin (Plus @ x)))",
+            "(Times 5 (Sin (Plus (Pow 2 0.5) x)))",
         );
-        test("(x + sqrt(2)) (x + sqrt(2))", "(Pow (Plus @ x) 2)");
+        test("sin(x + sqrt(2)) - sin(x + sqrt(2))", "0");
+        test("(1 + π) - (1 + π)", "0");
+        test("π^2 x - π^2 x", "0");
+        test("e^x + 1 - e^x", "1");
+        test("sin(x + e) - sin(x + e)", "0");
+        test("e x - exp(1) x", "0");
+        test("2 e x + 3 e x", "(Times 5 E x)");
+        test("γ - x + e - γ", "(Plus E (Times -1 x))");
+        test("log(e) x", "x");
+        test("x/e - x/e", "0");
+        // Powers of a base without variables are collected if the base is nonzero.
+        test("sin(2) x / sin(2)", "x");
+        test("e^2 / e", "E");
+        // Not collected, since the base can be zero, as it is in fact.
         test(
+            "x (log(e^2) - 2) / (log(e^2) - 2)",
+            "(Times x (Pow (Plus -2 (Ln (Pow E 2))) -1) (Plus -2 (Ln (Pow E 2))))",
+        );
+        test("x/e - e^-1 x + exp(-1) x", "(Times (Pow E -1) x)");
+        test("sin(e) x - sin(e) x", "0");
+        test(
+            "atan2(2 x, x) + atan2(2 x, x)",
+            "(Times 2 (IfThenElse (BooleLtZero (Times -1 x)) (Atan2 2 1) (IfThenElse (BooleLtZero x) (Atan2 -2 -1) @)))",
+        );
+        // The factors without variables are part of the coefficients.
+        test("e x + π x", "(Times x (Plus @ E))");
+        test("sqrt(2) x + x", "(Times x (Plus 1 (Pow 2 0.5)))");
+        test("x sin(2) + x y - sin(2) x", "(Times x y)");
+        test("e^0 x", "x");
+        // -(x + y) is distributed, so that the terms can be collected,
+        // unless it can be collected with another term as it is.
+        test("(x + 1) - (x + 1)", "0");
+        test("sin(x) + (1 + e) - (1 + e)", "(Sin x)");
+        test("2 (x + 1) - (x + 1) - (x + 1)", "0");
+        test("3 (x + 1) - (x + 1)", "(Times 2 (Plus 1 x))");
+        test("-(x + 1) - (x + 1) - (x + 1)", "(Times -3 (Plus 1 x))");
+        test("e (x + 1) - (x + 1)", "(Times (Plus -1 E) (Plus 1 x))");
+        test("x - (x + 1) + y (x + 1)", "(Plus -1 (Times y (Plus 1 x)))");
+        // The constant operands of a sum or a product without variables are combined as well.
+        test("sin(2 3 e) x - sin(6 e) x", "0");
+        test("(1 + π + 2) x - (3 + π) x", "0");
+        // Products of exact constants that are not combined into one, such as π (2 π),
+        // are like terms only if they differ only in the leading constant.
+        test("2 π π + 3 π π", "(Times @ @)");
+        test(
+            "π (2 π) x - π (3 π) x",
+            "(Times x (Plus (Times @ @) (Times @ @)))",
+        );
+        // Once they are folded, structurally equal expressions that are not exact
+        // are not regarded as equal, since distinct constants can have the same enclosure.
+        test_folded(
+            "2 sin(x + sqrt(2)) + 3 sin(x + sqrt(2))",
+            "(Plus (Times 2 (Sin (Plus @ x))) (Times 3 (Sin (Plus @ x))))",
+        );
+        test_folded(
+            "(x + sqrt(2)) (x + sqrt(2))",
+            "(Times (Plus @ x) (Plus @ x))",
+        );
+        test_folded(
+            "atan2(x + sqrt(2), x + sqrt(2))",
+            "(Atan2 (Plus @ x) (Plus @ x))",
+        );
+        test_folded(
             "sin(x + cos(10^-20)) - sin(x + cos(2 10^-20))",
             "(Plus (Times -1 (Sin (Plus @ x))) (Sin (Plus @ x)))",
         );
@@ -4044,15 +4430,18 @@ mod tests {
         test("x^2 x^2", "(Pow x 4)");
         test("sqrt(x) sqrt(x)", "(Pow (Pow x 0.5) 2)");
 
+        // The constants are kept symbolic, so that like terms can be collected.
         test(
             "atan2(x, x)",
-            "(IfThenElse (BooleLtZero (Times -1 x)) @ (IfThenElse (BooleLtZero x) @ @))",
+            "(IfThenElse (BooleLtZero (Times -1 x)) (Atan2 1 1) (IfThenElse (BooleLtZero x) (Atan2 -1 -1) @))",
         );
         test(
             "atan2(-2x, x)",
-            "(IfThenElse (BooleLtZero (Times -1 x)) @ (IfThenElse (BooleLtZero x) @ @))",
+            "(IfThenElse (BooleLtZero (Times -1 x)) (Atan2 -2 1) (IfThenElse (BooleLtZero x) (Atan2 2 -1) @))",
         );
-        test("atan2(sqrt(x), sqrt(x))", "(IfThenElse (BooleLtZero (Times -1 (Pow x 0.5))) @ (IfThenElse (BooleLtZero (Pow x 0.5)) @ @))");
+        test("atan2(sqrt(x), sqrt(x))", "(IfThenElse (BooleLtZero (Times -1 (Pow x 0.5))) (Atan2 1 1) (IfThenElse (BooleLtZero (Pow x 0.5)) (Atan2 -1 -1) @))");
+        test("atan2(e x, x)", "(IfThenElse (BooleLtZero (Times -1 x)) (Atan2 E 1) (IfThenElse (BooleLtZero x) (Atan2 (Times -1 E) -1) @))");
+        test("atan2(2, 1)", "(Atan2 2 1)");
         test("atan2(y, x)", "(Atan2 y x)");
 
         test(
@@ -4246,6 +4635,10 @@ mod tests {
                 "(2 if(x < 0, x + i y, 0) + 1) / if(x < 0, x + i y, 0)",
                 "intersect((2 if(x < 0, x + i y, 0) + 1) / if(x < 0, x + i y, 0), 2 + 1 / if(x < 0, x + i y, 0))",
             ),
+            (
+                "(sin(x + e) + i y + 1) / (sin(x + e) + i y)",
+                "intersect((sin(x + e) + i y + 1) / (sin(x + e) + i y), 1 + 1 / (sin(x + e) + i y))",
+            ),
         ] {
             let mut actual = rewrite(input, true);
             let mut expected = rewrite(expected, false);
@@ -4255,6 +4648,26 @@ mod tests {
             }
             assert_eq!(actual, expected, "{input}");
         }
+
+        // Terms and factors without variables are constants, which are kept symbolic,
+        // even if their values consist of multiple intervals.
+        for input in [
+            "(x + i y + e) / (x + i y)",
+            "(e (x + i y) + 1) / (x + i y)",
+            "(x + i y + 1) / (log(2) (x + i y))",
+            "(x + i y + floor(sin(1)/sin(1))) / (x + i y)",
+        ] {
+            let e = rewrite(input, true);
+            assert!(
+                format!("{}", e.dump_short()).contains("Intersect"),
+                "{input}"
+            );
+        }
+
+        // Not rewritten, since the coefficient of x in the denominator can be zero,
+        // as it is in fact.
+        let e = rewrite("(x + 1) / ((log(e^2) - 2) x + 1)", true);
+        assert!(!format!("{}", e.dump_short()).contains("Intersect"));
 
         // Not rewritten, since distinct constants can have the same enclosure.
         let e = rewrite(
@@ -4606,6 +5019,7 @@ mod tests {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
             PreTransform.visit_expr_mut(&mut e);
+            FoldSymbolicConstants.visit_expr_mut(&mut e);
             simplify(&mut e);
             PostTransform.visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);

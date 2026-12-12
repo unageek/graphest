@@ -1,11 +1,10 @@
 use crate::{
-    ast::{BinaryOp, Expr, TernaryOp, UnaryOp, ValueType},
+    ast::{BinaryOp, Expr, NullaryOp, TernaryOp, UnaryOp, ValueType},
     parse::ParseMemo,
     real::Real,
     vars::VarSet,
     visit::{Substitute, VisitMut},
 };
-use inari::{const_dec_interval, DecInterval};
 use nom::{Compare, CompareResult, Input, Needed, Offset};
 use std::{
     collections::HashMap,
@@ -66,6 +65,13 @@ impl Def {
         e.ty = props.ty;
         e.vars = props.vars;
         Self::Constant { body: e }
+    }
+
+    /// Creates a definition of a nullary function.
+    fn nullary(op: NullaryOp) -> Self {
+        Self::Constant {
+            body: Expr::nullary(op),
+        }
     }
 
     /// Creates a definition of a unary function.
@@ -159,15 +165,14 @@ impl Context {
 
 /// The context that is used when parsing relations.
 static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
-    use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
+    use {BinaryOp::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
 
-    const EULER_GAMMA: DecInterval = const_dec_interval!(0.5772156649015328, 0.5772156649015329);
     Context::new()
         .def("false", Def::bool_constant(false))
         .def("true", Def::bool_constant(true))
-        .def("e", Def::constant(DecInterval::E.into()))
-        .def("gamma", Def::constant(EULER_GAMMA.into()))
-        .def("γ", Def::constant(EULER_GAMMA.into()))
+        .def("e", Def::nullary(E))
+        .def("gamma", Def::nullary(EulerGamma))
+        .def("γ", Def::nullary(EulerGamma))
         .def("pi", Def::constant(Real::pi()))
         .def("π", Def::constant(Real::pi()))
         .def(

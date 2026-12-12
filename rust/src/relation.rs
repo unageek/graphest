@@ -7,7 +7,7 @@ use crate::{
     eval_result::{EvalArgs, EvalExplicitResult, EvalParametricResult, EvalResult},
     geom::{TransformInPlace, Transformation1D},
     interval_set::TupperIntervalSet,
-    nary,
+    nary, nullary,
     ops::{OptionalValueStore, StaticForm, StaticFormKind, StaticTerm, StaticTermKind, StoreIndex},
     parse::{format_error, parse_expr},
     pown, rational_ops,
@@ -296,7 +296,8 @@ impl Relation {
             self.ts.remove(t.store_index);
 
             // This condition is different from `let StaticTermKind::Constant(_) = t.kind`,
-            // as not all constant expressions are folded. See the comment on [`FoldConstant`].
+            // as constant expressions whose values consist of multiple intervals are not folded;
+            // see `FoldSymbolicConstants`.
             if t.vars.is_empty() {
                 t.put_eval(&self.terms[..], &mut self.ts);
             }
@@ -439,10 +440,13 @@ impl FromStr for Relation {
         expand_polar_coords(&mut e);
         simplify(&mut e);
         HornerForm.visit_expr_mut(&mut e);
+        FoldSymbolicConstants.visit_expr_mut(&mut e);
         simplify(&mut e);
         FactorIntegerParams.visit_expr_mut(&mut e);
         SubDivTransform.visit_expr_mut(&mut e);
         simplify(&mut e);
+        // `simplify` can create symbolic constants, such as atan2(2, 1) from atan2(2 u, u).
+        FoldSymbolicConstants.visit_expr_mut(&mut e);
         PostTransform.visit_expr_mut(&mut e);
         FuseMulAdd.visit_expr_mut(&mut e);
         assert_eq!(e.ty, ValueType::Boolean);
@@ -689,7 +693,7 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
 
     fn generic_function_period(e: &Expr, variable: VarSet) -> Option<Real> {
         match e {
-            bool_constant!(_) | constant!(_) => Some(Real::zero()),
+            bool_constant!(_) | constant!(_) | nullary!(_) => Some(Real::zero()),
             x @ var!(_) if x.vars.contains(variable) => None,
             var!(_) => Some(Real::zero()),
             unary!(_, x) => function_period(x, variable),
@@ -750,8 +754,8 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                                 RealUnit::Pi => RealUnit::One,
                             };
                             match op {
-                                Tan => Some(Real::from((q.clone().recip(), unit))),
-                                _ => Some(Real::from((2 * q.clone().recip(), unit))),
+                                Tan => Some(Real::from((q.clone().abs().recip(), unit))),
+                                _ => Some(Real::from((2 * q.clone().abs().recip(), unit))),
                             }
                         } else {
                             None
@@ -774,8 +778,8 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                             RealUnit::Pi => RealUnit::One,
                         };
                         match op {
-                            Tan => Some(Real::from((q.clone().recip(), unit))),
-                            _ => Some(Real::from((2 * q.clone().recip(), unit))),
+                            Tan => Some(Real::from((q.clone().abs().recip(), unit))),
+                            _ => Some(Real::from((2 * q.clone().abs().recip(), unit))),
                         }
                     } else {
                         None
@@ -864,8 +868,8 @@ impl ParamRanges {
         use {BinaryOp::*, NaryOp::*};
 
         match e {
-            binary!(Ge | Gt, var!(x), constant!(a)) | binary!(Le | Lt, constant!(a), var!(x)) => {
-                if let Some(r) = get_mut(self, x) {
+            binary!(Ge | Gt, var!(x), a) | binary!(Le | Lt, a, var!(x)) if a.constant => {
+                if let (Some(r), Some(a)) = (get_mut(self, x), a.eval()) {
                     let inf = a
                         .interval()
                         .iter()
@@ -873,8 +877,8 @@ impl ParamRanges {
                     *r = r.intersection(interval!(inf, f64::INFINITY).unwrap_or(Interval::EMPTY));
                 }
             }
-            binary!(Le | Lt, var!(x), constant!(a)) | binary!(Ge | Gt, constant!(a), var!(x)) => {
-                if let Some(r) = get_mut(self, x) {
+            binary!(Le | Lt, var!(x), a) | binary!(Ge | Gt, a, var!(x)) if a.constant => {
+                if let (Some(r), Some(a)) = (get_mut(self, x), a.eval()) {
                     let sup = a
                         .interval()
                         .iter()
@@ -883,8 +887,8 @@ impl ParamRanges {
                         .intersection(interval!(f64::NEG_INFINITY, sup).unwrap_or(Interval::EMPTY));
                 }
             }
-            binary!(Eq, var!(x), constant!(a)) | binary!(Eq, constant!(a), var!(x)) => {
-                if let Some(r) = get_mut(self, x) {
+            binary!(Eq, var!(x), a) | binary!(Eq, a, var!(x)) if a.constant => {
+                if let (Some(r), Some(a)) = (get_mut(self, x), a.eval()) {
                     *r = r.intersection(
                         a.interval()
                             .iter()
@@ -1241,7 +1245,9 @@ mod tests {
         assert_eq!(f("cos(θ) = 0"), const_interval!(0.0, 0.0));
         assert_eq!(f("tan(θ) = 0"), const_interval!(0.0, 0.0));
         assert_eq!(f("sin(3/5θ) = 0"), const_interval!(0.0, 4.0));
+        assert_eq!(f("sin(-3/5θ) = 0"), const_interval!(0.0, 4.0));
         assert_eq!(f("cos(3/5θ) = 0"), const_interval!(0.0, 4.0));
+        assert_eq!(f("cos(2 - 3/5θ) = 0"), const_interval!(0.0, 4.0));
         assert_eq!(f("tan(3/5θ) = 0"), const_interval!(0.0, 4.0));
         assert_eq!(f("sin(5/6θ) = 0"), const_interval!(0.0, 5.0));
         assert_eq!(f("cos(5/6θ) = 0"), const_interval!(0.0, 5.0));
@@ -1326,6 +1332,13 @@ mod tests {
         assert_eq!(f("y = x/(x^2 + 1) if(x < 0, 0, sin(x))"), "(ExplicitRel(Eq) y (Div (IfThenElse (BooleLtZero x) 0 (Mul x (Sin x))) (Add 1 (Sqr x))))");
         // x is moved into the innermost conditional.
         assert_eq!(f("y = x if(x < 0, 0, sin(x) if(x < 1, 0, x))"), "(ExplicitRel(Eq) y (IfThenElse (BooleLtZero x) 0 (IfThenElse (BooleLtZero (Add -1 x)) 0 (Mul (Sqr x) (Sin x)))))");
+        // Nullary operations are folded into the constants around them.
+        assert_eq!(f("y = 2 e x + e^x - e^x"), "(ExplicitRel(Eq) y (Mul @ x))");
+        // exp(1) created by `ExpandComplexFunctions` is written as e as well.
+        assert_eq!(
+            f("y = |exp(1 + i sin(x))| x - e x"),
+            "(ExplicitRel(Eq) y 0)"
+        );
     }
 
     #[test]
@@ -1453,6 +1466,26 @@ mod tests {
             .unwrap()
         );
         assert_eq!(f("mod(2/3 π t, 5/7) = 0"), Interval::ENTIRE);
+        assert_eq!(
+            f("x = sin(-t)"),
+            interval!(0.0, Interval::TAU.sup()).unwrap()
+        );
+        assert_eq!(
+            f("x = cos(2 - 3t)"),
+            interval!(
+                0.0,
+                (const_interval!(2.0, 2.0) / const_interval!(3.0, 3.0) * Interval::PI).sup()
+            )
+            .unwrap()
+        );
+        assert_eq!(
+            f("x = cos(min(1, e) t) && y = sin(min(1, e) t)"),
+            interval!(0.0, Interval::TAU.sup()).unwrap()
+        );
+        assert_eq!(
+            f("x = t && y = t && t >= 0 && t <= 2 e"),
+            interval!(0.0, (const_interval!(2.0, 2.0) * Interval::E).sup()).unwrap()
+        );
         assert_eq!(f("mod(-t, 1) = 0"), interval!(0.0, 1.0).unwrap());
         assert_eq!(f("mod(t, -1) = 0"), interval!(0.0, 1.0).unwrap());
         assert_eq!(f("mod(-t, -1) = 0"), interval!(0.0, 1.0).unwrap());

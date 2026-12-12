@@ -645,9 +645,9 @@ mod tests {
 
         test("false", "False");
         test("true", "True");
-        test("e", "@");
-        test("gamma", "@");
-        test("γ", "@");
+        test("e", "E");
+        test("gamma", "EulerGamma");
+        test("γ", "EulerGamma");
         test("pi", "@");
         test("π", "@");
         test("i", "(Complex 0 1)");
