@@ -238,7 +238,20 @@ macro_rules! impl_op {
 #[allow(unused_variables)]
 impl Real {
     impl_op!(abs(x), x.abs(), Some(x.abs()), Some(x.abs()));
-    impl_op!(acos(x));
+
+    pub fn acos(self) -> Self {
+        let y_q = match self.q {
+            Some((x, RealUnit::One)) => rational_ops::acos_pi(x).map(|q| (q, RealUnit::Pi)),
+            _ => None,
+        };
+        if let Some(y_q) = y_q {
+            y_q.into()
+        } else {
+            let x = self.x;
+            x.acos().into()
+        }
+    }
+
     impl_op!(acosh(x));
 
     pub fn add(self, rhs: Self) -> Self {
@@ -260,9 +273,35 @@ impl Real {
     impl_op!(airy_ai_prime(x));
     impl_op!(airy_bi(x));
     impl_op!(airy_bi_prime(x));
-    impl_op!(asin(x));
+
+    pub fn asin(self) -> Self {
+        let y_q = match self.q {
+            Some((x, RealUnit::One)) => rational_ops::asin_pi(x).map(|q| (q, RealUnit::Pi)),
+            _ => None,
+        };
+        if let Some(y_q) = y_q {
+            y_q.into()
+        } else {
+            let x = self.x;
+            x.asin().into()
+        }
+    }
+
     impl_op!(asinh(x));
-    impl_op!(atan(x));
+
+    pub fn atan(self) -> Self {
+        let y_q = match self.q {
+            Some((x, RealUnit::One)) => rational_ops::atan_pi(x).map(|q| (q, RealUnit::Pi)),
+            _ => None,
+        };
+        if let Some(y_q) = y_q {
+            y_q.into()
+        } else {
+            let x = self.x;
+            x.atan().into()
+        }
+    }
+
     impl_op!(atanh(x));
     impl_op!(atan2(y, x), y.atan2(&x, None));
     impl_op!(bessel_i(n, x));
@@ -640,6 +679,23 @@ mod tests {
         }
         assert!(!pi(1, 3).tan().interval().is_empty());
         assert!(!pi(1, 1).tan().interval().is_empty());
+    }
+
+    #[test]
+    fn inverse_trig_pi() {
+        let r = |p: i32, q: u32| Real::from(Rational::from((p, q)));
+        let pi = |p: i32, q: u32| Some(Rational::from((p, q)));
+
+        assert_eq!(r(1, 2).acos().rational_pi().cloned(), pi(1, 3));
+        assert_eq!(r(-1, 2).acos().rational_pi().cloned(), pi(2, 3));
+        assert_eq!(r(1, 2).asin().rational_pi().cloned(), pi(1, 6));
+        assert_eq!(r(-1, 2).asin().rational_pi().cloned(), pi(-1, 6));
+        assert_eq!(r(1, 1).atan().rational_pi().cloned(), pi(1, 4));
+
+        assert!(r(2, 1).acos().interval().is_empty());
+        assert!(r(-2, 1).asin().interval().is_empty());
+        assert!(r(1, 3).acos().rational_pi().is_none());
+        assert!(r(1, 2).atan().rational_pi().is_none());
     }
 
     #[test]

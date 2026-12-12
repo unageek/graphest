@@ -2,6 +2,32 @@ use gmp_mpfr_sys::{mpfr, mpfr::rnd_t};
 use inari::{interval, Interval};
 use rug::{Float, Integer, Rational};
 
+// See `cos_pi`.
+pub fn acos_pi(x: Rational) -> Option<Rational> {
+    asin_pi(x).map(|y| Rational::from((1, 2)) - y)
+}
+
+// See `cos_pi`.
+pub fn asin_pi(x: Rational) -> Option<Rational> {
+    match 2 * x {
+        y if y == -2 => Some((-1, 2).into()),
+        y if y == -1 => Some((-1, 6).into()),
+        y if y == 0 => Some(0.into()),
+        y if y == 1 => Some((1, 6).into()),
+        y if y == 2 => Some((1, 2).into()),
+        _ => None,
+    }
+}
+
+pub fn atan_pi(x: Rational) -> Option<Rational> {
+    match x {
+        x if x == -1 => Some((-1, 4).into()),
+        x if x == 0 => Some(0.into()),
+        x if x == 1 => Some((1, 4).into()),
+        _ => None,
+    }
+}
+
 // By Niven's theorem, cos(x π) for x ∈ ℚ is rational only if it is 0, ±1/2 or ±1.
 pub fn cos_pi(x: Rational) -> Option<Rational> {
     match modulo(6 * x, 12.into()) {
@@ -226,6 +252,46 @@ mod tests {
             test!($(@$af)* $f, $(@$ax)* $x, $(@$ay)* $y, $z);
             test!($(@$af)* $f, $(@$ax)* $x, $(@$ay)* -$y, $z.map(|z: Rational| -z));
         };
+    }
+
+    #[test]
+    fn acos_pi() {
+        use super::acos_pi;
+        test!(acos_pi, r!(-2), None);
+        test!(acos_pi, r!(-1), Some(r!(1)));
+        test!(acos_pi, r!(-1 / 2), Some(r!(2 / 3)));
+        test!(acos_pi, r!(-1 / 3), None);
+        test!(acos_pi, r!(0), Some(r!(1 / 2)));
+        test!(acos_pi, r!(1 / 3), None);
+        test!(acos_pi, r!(1 / 2), Some(r!(1 / 3)));
+        test!(acos_pi, r!(1), Some(r!(0)));
+        test!(acos_pi, r!(2), None);
+    }
+
+    #[test]
+    fn asin_pi() {
+        use super::asin_pi;
+        test!(asin_pi, r!(-2), None);
+        test!(asin_pi, r!(-1), Some(r!(-1 / 2)));
+        test!(asin_pi, r!(-1 / 2), Some(r!(-1 / 6)));
+        test!(asin_pi, r!(-1 / 3), None);
+        test!(asin_pi, r!(0), Some(r!(0)));
+        test!(asin_pi, r!(1 / 3), None);
+        test!(asin_pi, r!(1 / 2), Some(r!(1 / 6)));
+        test!(asin_pi, r!(1), Some(r!(1 / 2)));
+        test!(asin_pi, r!(2), None);
+    }
+
+    #[test]
+    fn atan_pi() {
+        use super::atan_pi;
+        test!(atan_pi, r!(-2), None);
+        test!(atan_pi, r!(-1), Some(r!(-1 / 4)));
+        test!(atan_pi, r!(-1 / 2), None);
+        test!(atan_pi, r!(0), Some(r!(0)));
+        test!(atan_pi, r!(1 / 2), None);
+        test!(atan_pi, r!(1), Some(r!(1 / 4)));
+        test!(atan_pi, r!(2), None);
     }
 
     #[test]
