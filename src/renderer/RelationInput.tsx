@@ -123,6 +123,8 @@ const insertSymbolPair = (editor: S.Editor, left: string, right: string) => {
 const withRelationEditingExtensions = (editor: S.Editor) => {
   const { deleteBackward, insertText, normalizeNode } = editor;
 
+  editor.tokens = [];
+
   editor.deleteBackward = (unit) => {
     let handled = false;
 
@@ -342,6 +344,7 @@ export const RelationInput = (props: RelationInputProps): ReactNode => {
   ]);
   const lastRelation = useRef<string>(relation);
   const lastResult = useRef<RequestRelationResult | null>(null);
+  const [selection, setSelection] = useState<S.Selection>(null);
   const [validationError, setValidationError] = useState<RelationError>();
   const [showValidationError, setShowValidationError] = useState(false);
   const styles = useStyles();
@@ -352,12 +355,13 @@ export const RelationInput = (props: RelationInputProps): ReactNode => {
       const ranges: DecoratedRange[] = [];
       if (!S.Text.isText(node)) return ranges;
 
-      const sel = editor.selection;
-      if (!sel) return ranges;
-
       const decs = getDecorations(
         editor.tokens,
-        new Range(S.Range.start(sel).offset, S.Range.end(sel).offset),
+        selection &&
+          new Range(
+            S.Range.start(selection).offset,
+            S.Range.end(selection).offset,
+          ),
       );
       for (const { range: r } of decs.highlightedLeftBrackets) {
         ranges.push({
@@ -413,7 +417,7 @@ export const RelationInput = (props: RelationInputProps): ReactNode => {
 
       return ranges;
     },
-    [editor, showValidationError, validationError],
+    [editor, selection, showValidationError, validationError],
   );
 
   const moveCursorToTheEnd = useCallback(() => {
@@ -489,21 +493,8 @@ export const RelationInput = (props: RelationInputProps): ReactNode => {
     return (
       <Slate
         editor={editor}
-        onSelectionChange={() => {
-          const sel = editor.selection;
-          if (!sel) return;
-
-          // HACK: Do some harmless operations to force Slate to re-render decorations.
-          // https://github.com/ianstormtaylor/slate/issues/4483
-          editor.withoutNormalizing(() => {
-            if (S.Range.isCollapsed(sel)) {
-              S.Editor.insertText(editor, " ");
-              S.Editor.deleteBackward(editor);
-            } else {
-              S.Editor.addMark(editor, "foo", "");
-              S.Editor.removeMark(editor, "foo");
-            }
-          });
+        onChange={() => {
+          setSelection(editor.selection);
         }}
         onValueChange={() => {
           setShowValidationError(false);

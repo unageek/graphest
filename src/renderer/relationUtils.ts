@@ -176,7 +176,7 @@ const EXPECTED_TOKENS_BEFORE_RIGHT_BRACKETS = new Set([
 
 export function getDecorations(
   tokens: Token[],
-  selection: Range,
+  selection: Range | null,
 ): {
   highlightedLeftBrackets: Token[];
   highlightedRightBrackets: Token[];
@@ -217,7 +217,7 @@ export function getDecorations(
         }
         syntaxErrors.push(token);
         leftBrackets.length = 0;
-      } else if (highlightedLeftBrackets.length === 0) {
+      } else if (selection && highlightedLeftBrackets.length === 0) {
         if (
           left.range.start < selection.start &&
           selection.end <= token.range.start
