@@ -19,6 +19,7 @@ use crate::{
 use inari::{DecInterval, Decoration};
 use rug::{Integer, Rational};
 use std::{
+    borrow::Cow,
     cmp::Ordering,
     collections::{HashMap, HashSet},
     hash::{Hash, Hasher},
@@ -193,6 +194,18 @@ fn is_certainly_nonzero(x: &Expr) -> bool {
         && x.eval().is_some_and(|a| {
             let a = a.interval();
             a.decoration() >= Decoration::Def && a.iter().all(|a| !a.x.contains(0.0))
+        })
+}
+
+/// Returns `true` if `x` is constant and its value is certainly defined and within
+/// the normal range of [`f64`], i.e., [`f64::MIN_POSITIVE`] ≤ |x| ≤ [`f64::MAX`].
+fn is_certainly_normal(x: &Expr) -> bool {
+    x.constant
+        && x.eval().is_some_and(|a| {
+            let a = a.interval();
+            a.decoration() >= Decoration::Def
+                && a.iter()
+                    .all(|a| a.x.mig() >= f64::MIN_POSITIVE && a.x.mag() <= f64::MAX)
         })
 }
 
@@ -2001,19 +2014,32 @@ fn cmp_products<'a>(
 ///    and then by the operands.
 ///
 /// Except for constants, a power x^a is placed next to x, i.e., it is ordered by x and then by a,
-/// where the other factors y are regarded as y^1.
+/// where the other factors y are regarded as y^1. UndefAt0(x)^a is placed right after x^a,
+/// so that [`simplify_product`] can collect them.
 fn cmp_factors(x: &Expr, y: &Expr) -> Ordering {
-    use BinaryOp::*;
     static ONE: LazyLock<Expr> = LazyLock::new(Expr::one);
+    // Returns (x, a, u) such that `e` = x^a if u is `false` and `e` = UndefAt0(x)^a otherwise,
+    // or `None` if `e` is not of either form, where UndefAt0(x) is regarded as UndefAt0(x)^1.
+    fn power(e: &Expr) -> Option<(&Expr, &Expr, bool)> {
+        use {BinaryOp::*, UnaryOp::*};
+        match e {
+            binary!(Pow, unary!(UndefAt0, x), a) => Some((x, a, true)),
+            binary!(Pow, x, a) => Some((x, a, false)),
+            unary!(UndefAt0, x) => Some((x, &ONE, true)),
+            _ => None,
+        }
+    }
     match (x, y) {
         (constant!(x), constant!(y)) => cmp_constants(x, y),
         (constant!(_), _) => Ordering::Less,
         (_, constant!(_)) => Ordering::Greater,
-        (binary!(Pow, x1, x2), binary!(Pow, y1, y2)) => {
-            cmp_terms(x1, y1).then_with(|| cmp_terms(x2, y2))
+        _ if power(x).is_some() || power(y).is_some() => {
+            let (x1, x2, u) = power(x).unwrap_or((x, &ONE, false));
+            let (y1, y2, v) = power(y).unwrap_or((y, &ONE, false));
+            cmp_terms(x1, y1)
+                .then_with(|| cmp_terms(x2, y2))
+                .then_with(|| u.cmp(&v))
         }
-        (binary!(Pow, x1, x2), _) => cmp_terms(x1, y).then_with(|| cmp_terms(x2, &ONE)),
-        (_, binary!(Pow, y1, y2)) => cmp_terms(x, y1).then_with(|| cmp_terms(&ONE, y2)),
         (nullary!(f), nullary!(g)) => f.cmp(g),
         (nullary!(_), _) => Ordering::Less,
         (_, nullary!(_)) => Ordering::Greater,
@@ -2239,6 +2265,7 @@ impl VisitMut for Transform {
                 *e = take(x);
                 true
             }
+            binary!(Pow, _, _) => simplify_integer_power(e),
             binary!(ReRecip, _, _) => simplify_re_recip(e),
             ternary!(IfThenElse, _, _, _) => simplify_conditional(e),
             nary!(AndN | MaxN | MinN | OrN, _) => simplify_and_or(e),
@@ -2343,6 +2370,49 @@ fn simplify_atan2(e: &mut Expr) -> bool {
         ),
     );
     true
+}
+
+/// Transforms `e`, which is a power, if the exponent is an integer.
+/// Returns `true` if `e` is modified.
+fn simplify_integer_power(e: &mut Expr) -> bool {
+    use {BinaryOp::*, NaryOp::*};
+    let (x, Some(n), false) = integer_power(e) else {
+        return false;
+    };
+    let n = n.clone();
+    match x {
+        binary!(Pow, _, _) => {
+            let (y, Some(m), u) = integer_power(x) else {
+                return false;
+            };
+            // (y^m)^n → y^(m n) /; m, n ∈ ℤ, where y^(m n) is made undefined at y = 0
+            // if (y^m)^n is, i.e., if m ≤ 0 or n ≤ 0, e.g., (y^-1)^-1 → UndefAt0(y).
+            // (UndefAt0(y)^m)^n is undefined at y = 0 as well.
+            let undef_at_0 = u || *m <= 0 || n <= 0;
+            let Some(z) = make_integer_power(y, m.clone() * n, undef_at_0) else {
+                return false;
+            };
+            *e = z;
+            true
+        }
+        nary!(Times, xs) if xs.iter().all(|x| x.constant) => {
+            // (x y …)^n → x^n y^n … /; n ∈ ℤ, if x y … is constant
+            // and x^n, y^n, … are certainly within the normal range of f64.
+            // Otherwise, a factor can overflow or underflow even if the product does not,
+            // e.g., (2 e^-1)^-1000 → 2^-1000 (e^-1)^-1000, where (e^-1)^-1000 overflows.
+            let n = Expr::constant(n.into());
+            let ys = xs
+                .iter()
+                .map(|x| Expr::binary(Pow, x.clone(), n.clone()))
+                .collect::<Vec<_>>();
+            if !ys.iter().all(is_certainly_normal) {
+                return false;
+            }
+            *e = Expr::nary(Times, ys);
+            true
+        }
+        _ => false,
+    }
 }
 
 /// Transforms `e`, which is ReRecip(x, y), if x and y are proportional and have variables.
@@ -2494,7 +2564,7 @@ fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
 /// and moves totally defined factors into a conditional with a zero branch
 /// in the product of `xs`. Returns `true` if `xs` is modified.
 fn simplify_product(xs: &mut Vec<Expr>) -> bool {
-    use {BinaryOp::*, NaryOp::*};
+    use NaryOp::*;
     let len = xs.len();
 
     // (Times … 0 … x …) → (Times … 0 …), where x is totally defined.
@@ -2511,27 +2581,22 @@ fn simplify_product(xs: &mut Vec<Expr>) -> bool {
     // Drop ones.
     xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(1.0)));
 
-    // TODO: Apply the law of exponents while preserving the domain of the expression
-    // by introducing a construct like `UnaryOp::UndefAt0` but more generalized.
-    // x^a x^b → x^(a + b), where a, b ∈ ℤ and x is regarded as x^1 if it is not such a power,
-    // if a, b < 0 or a, b > 0, or x is constant and certainly nonzero.
-    // Otherwise, the domain can change, e.g., x^2 x^-1 is undefined at x = 0, whereas x is not.
+    // x^m x^n → x^(m + n) /; m, n ∈ ℤ, where x^(m + n) is made undefined at x = 0
+    // if x^m x^n is, i.e., if m ≤ 0 or n ≤ 0, e.g., x^2 x^-1 → UndefAt0(x).
+    // UndefAt0(x)^m is regarded as x^m that is undefined at x = 0,
+    // and a factor x that is not an integer power counts as x^1.
     // Powers are collected only if the base is exact; see `simplify_sum`.
     transform_vec(xs, |x, y| {
-        let (x, a) = integer_power(x);
-        let (y, b) = integer_power(y);
-        let sign = |a: Option<&Rational>| a.map_or(Ordering::Greater, |a| a.cmp0());
-        let same_sign = sign(a) == sign(b) && sign(a).is_ne();
-        if x != y || !x.exact || !(same_sign || is_certainly_nonzero(x)) {
+        let (x, m, u) = integer_power(x);
+        let (y, n, v) = integer_power(y);
+        if x != y || !x.exact {
             return None;
         }
         let one = || Rational::from(1);
-        let n = a.cloned().unwrap_or_else(one) + b.cloned().unwrap_or_else(one);
-        Some(if n == 0 {
-            Expr::one()
-        } else {
-            Expr::binary(Pow, take(x), Expr::constant(n.into()))
-        })
+        let m = m.cloned().unwrap_or_else(one);
+        let n = n.cloned().unwrap_or_else(one);
+        let undef_at_0 = u || v || m <= 0 || n <= 0;
+        make_integer_power(x, m + n, undef_at_0)
     });
 
     // x… if(c, 0, f) → if(c, 0, x… f) and x… if(c, t, 0) → if(c, x… t, 0),
@@ -2563,15 +2628,45 @@ fn simplify_product(xs: &mut Vec<Expr>) -> bool {
     xs.len() < len
 }
 
-/// Returns (x, n) such that `e` = x^n, where n ∈ ℤ, or (`e`, `None`) if `e` is not such a power,
-/// which stands for `e`^1.
-fn integer_power(e: &mut Expr) -> (&mut Expr, Option<&Rational>) {
+/// Returns (x, n, u) such that `e` = x^n if u is `false` and `e` = UndefAt0(x)^n otherwise,
+/// where n ∈ ℤ, and `None` in place of n if n = 1 is implicit,
+/// e.g., (`e`, `None`, `false`) if `e` is not of either form.
+fn integer_power(e: &mut Expr) -> (&mut Expr, Option<&Rational>, bool) {
+    use {BinaryOp::*, UnaryOp::*};
+    let is_integer = |n: &Real| n.rational().is_some_and(|n| n.is_integer());
     match e {
-        binary!(BinaryOp::Pow, x, constant!(n)) if n.rational().is_some_and(|n| n.is_integer()) => {
-            (x, n.rational())
-        }
-        _ => (e, None),
+        binary!(Pow, unary!(UndefAt0, x), constant!(n)) if is_integer(n) => (x, n.rational(), true),
+        binary!(Pow, x, constant!(n)) if is_integer(n) => (x, n.rational(), false),
+        unary!(UndefAt0, x) => (x, None, true),
+        _ => (e, None, false),
     }
+}
+
+/// Returns x^n, where `x` is taken and n ∈ ℤ, which is made undefined at x = 0
+/// if `undef_at_0` is `true`, i.e., UndefAt0(x)^n if n > 0 and x can be zero.
+/// x^0 is simplified to 1 if x is constant and certainly nonzero.
+///
+/// Returns `None` without taking `x` if n is not exactly representable in f64, since the power
+/// is evaluated with the enclosure of the exponent, which otherwise loses its parity.
+fn make_integer_power(x: &mut Expr, n: Rational, undef_at_0: bool) -> Option<Expr> {
+    use {BinaryOp::*, UnaryOp::*};
+    let n = Real::from(n);
+    let n_f64 = n.to_f64()?;
+    let nonzero = is_certainly_nonzero(x);
+    if n_f64 == 0.0 && nonzero {
+        return Some(Expr::one());
+    }
+    let x = take(x);
+    let x = if undef_at_0 && n_f64 > 0.0 && !nonzero {
+        Expr::unary(UndefAt0, x)
+    } else {
+        x
+    };
+    Some(if n_f64 == 1.0 {
+        x
+    } else {
+        Expr::binary(Pow, x, Expr::constant(n))
+    })
 }
 
 /// Performs constant folding; see [`simplify`] for which subexpressions are folded.
@@ -2774,6 +2869,8 @@ impl VisitMut for FactorIntegerParams {
 /// Transforms `a_0 x^k_0 + a_1 x^k_1 + … + a_n x^k_n`, where `a_i` have no variables,
 /// 0 < k_0 < k_1 < … < k_n are integers, and x is exact, into its Horner form
 /// `x^k_0 (a_0 + x^(k_1 - k_0) (a_1 + … + x^(k_n - k_(n-1)) a_n))`.
+/// x^-k, where k is a positive integer, is regarded as (x^-1)^k,
+/// so that polynomials in x^-1 are transformed as well.
 /// The Horner form can be wider than the original when x is bounded; for example, for x ∈ [-1, 1],
 /// x^2 + x is enclosed in [-1, 2], whereas x (1 + x) is enclosed in [-2, 2].
 ///
@@ -2786,8 +2883,8 @@ impl VisitMut for HornerForm {
         traverse_expr_mut(self, e);
 
         // Returns `(x, k, a)` if `term` is of the form `a x^k`, where `a` has no variables
-        // and `k` is a positive integer.
-        fn power_monomial(term: &Expr) -> Option<(&Expr, u32, Expr)> {
+        // and `k` is a positive integer. x^-k is regarded as (x^-1)^k.
+        fn power_monomial(term: &Expr) -> Option<(Cow<'_, Expr>, u32, Expr)> {
             if term.constant {
                 return None;
             }
@@ -2804,11 +2901,17 @@ impl VisitMut for HornerForm {
             };
             match x {
                 binary!(Pow, x, constant!(k))
-                    if k.rational().is_some_and(|k| k.is_integer() && *k > 0) =>
+                    if k.rational().is_some_and(|k| k.is_integer() && *k != 0) =>
                 {
-                    Some((x, k.rational()?.numer().to_u32()?, a))
+                    let k = k.rational()?.numer();
+                    let x = if *k > 0 {
+                        Cow::Borrowed(x)
+                    } else {
+                        Cow::Owned(Expr::binary(Pow, x.clone(), Expr::minus_one()))
+                    };
+                    Some((x, k.as_abs().to_u32()?, a))
                 }
-                _ => Some((x, 1, a)),
+                _ => Some((Cow::Borrowed(x), 1, a)),
             }
         }
 
@@ -2832,7 +2935,7 @@ impl VisitMut for HornerForm {
         let nary!(Plus, xs) = e else {
             return;
         };
-        let mut groups: Vec<(&Expr, Vec<usize>)> = vec![];
+        let mut groups: Vec<(Cow<Expr>, Vec<usize>)> = vec![];
         for (i, term) in xs.iter().enumerate() {
             match power_monomial(term) {
                 // See `simplify_sum` for why x must be exact.
@@ -2847,7 +2950,7 @@ impl VisitMut for HornerForm {
             .into_iter()
             .filter_map(|(x, is)| {
                 let terms = is.iter().map(|&i| &xs[i]).collect::<Vec<_>>();
-                Some((horner(x, &terms)?, is))
+                Some((horner(&x, &terms)?, is))
             })
             .collect::<Vec<_>>();
         if horners.is_empty() {
@@ -3534,6 +3637,14 @@ pub fn find_explicit_relation(
 ///   However, exact operands are not evaluated into a constant that is not exact,
 ///   i.e., such a subexpression is kept symbolic; see [`FoldSymbolicConstants`].
 /// - exp(x) is written as e^x if x is real, exact, and has no variables, where e is [`NullaryOp::E`].
+/// - Integer powers are rewritten as follows, so that the powers of the same base can be collected,
+///   e.g., (2 e)^-1 2 e → 1:
+///   - (x^m)^n → x^(m n) and x^m x^n → x^(m + n) /; m, n ∈ ℤ, if the new exponent k
+///     is exactly representable in f64. If the original is undefined at x = 0 but x^k is not,
+///     i.e., if min(m, n) ≤ 0 < k, UndefAt0(x)^k is used instead,
+///     unless x is constant and certainly nonzero.
+///   - (x y …)^n → x^n y^n … /; n ∈ ℤ, if x y … is constant
+///     and x^n, y^n, … are certainly within the normal range of f64.
 /// - Like terms in sums are collected, i.e., a x… + b x… → (a + b) x…, where a and b are
 ///   the coefficients, which are the factors without variables (see [`monomial`]),
 ///   and so are powers of the same base in products, provided that x… or the base is exact,
@@ -4062,6 +4173,11 @@ mod tests {
         test("sin(x)^2 + sin(x)", "(Times (Sin x) (Plus 1 (Sin x)))");
         test("x^2 - y^2", "(Plus (Pow x 2) (Times -1 (Pow y 2)))");
         test("x^-1 + x", "(Plus (Pow x -1) x)");
+        test("x^-3 - x^-2", "(Times (Pow x -2) (Plus -1 (Pow x -1)))");
+        test(
+            "(1/x)^3 - (1/x)^2",
+            "(Times (Pow x -2) (Plus -1 (Pow x -1)))",
+        );
         test("sqrt(x) + x", "(Plus (Pow x 0.5) x)");
         test(
             "sqrt(2) x^2 + e x",
@@ -4281,13 +4397,14 @@ mod tests {
         test("γ - x + e - γ", "(Plus E (Times -1 x))");
         test("log(e) x", "x");
         test("x/e - x/e", "0");
-        // Powers of a base without variables are collected if the base is nonzero.
+        // Powers of a base without variables are collected into 1 if the base is nonzero.
         test("sin(2) x / sin(2)", "x");
         test("e^2 / e", "E");
-        // Not collected, since the base can be zero, as it is in fact.
+        // Otherwise, into c^0, which is undefined at c = 0, as is c^-1 c.
+        // Here, c can be zero, as it is in fact.
         test(
             "x (log(e^2) - 2) / (log(e^2) - 2)",
-            "(Times x (Pow (Plus -2 (Ln (Pow E 2))) -1) (Plus -2 (Ln (Pow E 2))))",
+            "(Times x (Pow (Plus -2 (Ln (Pow E 2))) 0))",
         );
         test("x/e - e^-1 x + exp(-1) x", "(Times (Pow E -1) x)");
         test("sin(e) x - sin(e) x", "0");
@@ -4426,7 +4543,7 @@ mod tests {
         test("x x^2", "(Pow x 3)");
         test("x^2 x^3", "(Pow x 5)");
         test("x^-2 x^-3", "(Pow x -5)");
-        test("x^-2 x^3", "(Times (Pow x -2) (Pow x 3))");
+        test("x^-2 x^3", "(UndefAt0 x)");
         test("x^2 x^2", "(Pow x 4)");
         test("sqrt(x) sqrt(x)", "(Pow (Pow x 0.5) 2)");
 
@@ -4656,6 +4773,7 @@ mod tests {
             "(e (x + i y) + 1) / (x + i y)",
             "(x + i y + 1) / (log(2) (x + i y))",
             "(x + i y + floor(sin(1)/sin(1))) / (x + i y)",
+            "(x + y + 1) / (-e x - e y + 1)",
         ] {
             let e = rewrite(input, true);
             assert!(
@@ -5006,12 +5124,50 @@ mod tests {
         test("x^(1/3) - x^(1/3)", "(Times 0 (Pow x @))");
         // x^0 is undefined at x = 0.
         test("0 x^0", "(Times 0 (Pow x 0))");
-        test("x x^0", "(Times (Pow x 0) x)");
-        test("x^0 x^2", "(Times (Pow x 0) (Pow x 2))");
+        test("x x^0", "(UndefAt0 x)");
+        test("x^0 x^2", "(Pow (UndefAt0 x) 2)");
+        // x^m x^n → x^(m + n) /; m, n ∈ ℤ, which is undefined at x = 0 if x^m x^n is.
+        test("x^2/x", "(UndefAt0 x)");
+        test("x x^-2", "(Pow x -1)");
+        test("x^2 x^-1 x^-1", "(Pow x 0)");
+        test("(x^2/x)^2 / x", "(UndefAt0 x)");
         test("0 x^^0", "(Times 0 (PowRational x 0))");
         test("0 x^^(-1/3)", "(Times 0 (PowRational x @))");
         test("0 x^^(1/3)", "0");
         test("0 x^3", "0");
+        // (x^m)^n → x^(m n) /; m, n ∈ ℤ.
+        test("((x^2)^3)^4", "(Pow x 24)");
+        test("(x^2)^-1", "(Pow x -2)");
+        test("(x^-1)^2", "(Pow x -2)");
+        test("(x^0)^2", "(Pow x 0)");
+        test("(e^-1)^-1", "E");
+        test("(e^2)^3 e^-6 x", "x");
+        // (x^-1)^-1 is undefined at x = 0, whereas x is not.
+        test("(x^-1)^-1", "(UndefAt0 x)");
+        test(
+            "((sqrt(2)^2 - 2)^-1)^-1",
+            "(UndefAt0 (Plus -2 (Pow (Pow 2 0.5) 2)))",
+        );
+        // x^(1/2) is undefined for x < 0, whereas x is not.
+        test("(x^(1/2))^2", "(Pow (Pow x 0.5) 2)");
+        // 3^34 is not exactly representable in f64, whereas 3^33 is.
+        test("(x^3)^5559060566555523", "(Pow (Pow x 3) 5559060566555523)");
+        // The same for x^m x^n → x^(m + n): 2^53 + 1 = 2^52 + (2^52 + 1).
+        test(
+            "x^4503599627370496 x^4503599627370497",
+            "(Times (Pow x 4503599627370496) (Pow x 4503599627370497))",
+        );
+        // (x y …)^n → x^n y^n … only if x y … is constant and n ∈ ℤ.
+        test("(2 e)^-1 2 e x", "x");
+        test("(-e)^-1 (-e) x", "x");
+        test("x/(2 e) + x e^-1/2 - x/e", "0");
+        test("(2 e)^2", "(Times 4 (Pow E 2))");
+        test("(2 e^-1)^-1 2 e^-1 x", "x");
+        test("(exp(1)/exp(1))^3 x", "x");
+        test("(2 e)^(1/2)", "(Pow (Times 2 E) 0.5)");
+        test("(2 x)^-1", "(Pow (Times 2 x) -1)");
+        // (e^-1)^-1000 overflows, whereas (2 e^-1)^-1000 does not.
+        test("(2 e^-1)^-1000", "(Pow (Times 2 (Pow E -1)) -1000)");
     }
 
     #[test]
