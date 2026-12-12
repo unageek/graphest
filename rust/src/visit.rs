@@ -1166,7 +1166,12 @@ impl ExpandComplexFunctions {
                 .def("complex", Def::binary(BinaryOp::Complex))
                 .def("hypot", Def::binary(BinaryOp::Hypot))
                 .def("intersect", Def::binary(BinaryOp::Intersect))
-                .def("ReLog", Def::binary(BinaryOp::ReLn)),
+                .def("ReLog", Def::binary(BinaryOp::ReLn))
+                .def("ReRecip", Def::binary(BinaryOp::ReRecip))
+                .def(
+                    "ReSignNonnegative",
+                    Def::binary(BinaryOp::ReSignNonnegative),
+                ),
             binary_ops: HashMap::new(),
             unary_ops: HashMap::new(),
             abs_unary_ops: HashMap::new(),
@@ -1208,8 +1213,8 @@ impl Default for ExpandComplexFunctions {
 
         let mut v = Self::new();
         // Some of the definitions may depend on previous ones.
-        // `complex(x, y)` is used instead of `x + i y` where `y` is not totally defined,
-        // as the latter adds `0 y` to the real part to preserve the domain of `y`.
+        // `complex(x, y)` is used instead of `x + i y`, which adds `0 y` to the real part
+        // to preserve the domain of `y` unless `y` is totally defined.
 
         v.real_pow = v.make_def(
             &["x", "y", "u"],
@@ -1243,9 +1248,15 @@ impl Default for ExpandComplexFunctions {
         // Every term is divided by cosh(2y) to keep it bounded, and sinh(y)^2 / cosh(2y)
         // is written as tanh(y)^2 / (1 + tanh(y)^2) to avoid overflow.
         // The former is tighter over wide regions, and the latter avoids cancellation near the poles.
+        let tan_den = |x: &str, y: &str| {
+            format!("intersect(1 + cos(2{x}) / cosh(2{y}), 2 (cos({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2)))")
+        };
         v.def_unary(
             Tan,
-            "(sin(2x) / cosh(2y) + i tanh(2y)) / intersect(1 + cos(2x) / cosh(2y), 2 (cos(x)^2 / cosh(2y) + tanh(y)^2 / (1 + tanh(y)^2)))",
+            &format!(
+                "complex(sin(2x) / cosh(2y), tanh(2y)) / {}",
+                tan_den("x", "y")
+            ),
         );
 
         // tanh(x + i y) = (sinh(2x) + i sin(2y)) / (cosh(2x) + cos(2y))
@@ -1253,7 +1264,10 @@ impl Default for ExpandComplexFunctions {
         // Evaluated in the same way as tan.
         v.def_unary(
             Tanh,
-            "(tanh(2x) + i sin(2y) / cosh(2x)) / intersect(1 + cos(2y) / cosh(2x), 2 (tanh(x)^2 / (1 + tanh(x)^2) + cos(y)^2 / cosh(2x)))",
+            &format!(
+                "complex(tanh(2x), sin(2y) / cosh(2x)) / {}",
+                tan_den("y", "x")
+            ),
         );
 
         // |tan(x + i y)|^2 = (cosh(2y) - cos(2x)) / (cosh(2y) + cos(2x))
@@ -1262,7 +1276,8 @@ impl Default for ExpandComplexFunctions {
         // At the poles, the numerators of both parts of tan vanish along with the denominator,
         // thus |tan| computed from them is enclosed by [0, ∞], whereas this is tight.
         let abs_tan = |x: &str, y: &str| {
-            format!("sqrt(intersect(1 - cos(2{x}) / cosh(2{y}), 2 (sin({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2))) / intersect(1 + cos(2{x}) / cosh(2{y}), 2 (cos({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2))))")
+            let den = tan_den(x, y);
+            format!("sqrt(intersect(1 - cos(2{x}) / cosh(2{y}), 2 (sin({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2))) / {den})")
         };
         v.def_abs_unary(Tan, &abs_tan("x", "y"));
         // |tanh(x + i y)| = |tan(y + i x)|.
@@ -1280,7 +1295,7 @@ impl Default for ExpandComplexFunctions {
         // written without `if`, which would also yield 0 where y spans 0.
         v.def_unary(
             Asin,
-            &format!("intersect(arg(i {z} + sqrt(1 - {z}^2)), -arg(sqrt(1 - {z}^2) - i {z})) + i intersect(intersect(-log(|i {z} + sqrt(1 - {z}^2)|), log(|sqrt(1 - {z}^2) - i {z}|)), sgn(2 sgn(y) - sgn(x)) {re_acosh})"),
+            &format!("complex(intersect(arg(i {z} + sqrt(1 - {z}^2)), -arg(sqrt(1 - {z}^2) - i {z})), intersect(intersect(-log(|i {z} + sqrt(1 - {z}^2)|), log(|sqrt(1 - {z}^2) - i {z}|)), sgn(2 sgn(y) - sgn(x)) {re_acosh}))"),
         );
 
         // acos(z) = π/2 + i log(i z + sqrt(1 - z^2))
@@ -1293,7 +1308,7 @@ impl Default for ExpandComplexFunctions {
         // and thus their branch cut sites; otherwise, the intersection would have too many branches.
         v.def_unary(
             Acosh,
-            &format!("intersect(intersect(log(|{z} + sqrt({z} - 1) sqrt({z} + 1)|), 2 log(|sqrt({z} + 1) + sqrt({z} - 1)|) - log(2)), {re_acosh}) + i intersect(arg({z} + sqrt({z} - 1) sqrt({z} + 1)), 2 arg(sqrt({z} + 1) + sqrt({z} - 1)))"),
+            &format!("complex(intersect(intersect(log(|{z} + sqrt({z} - 1) sqrt({z} + 1)|), 2 log(|sqrt({z} + 1) + sqrt({z} - 1)|) - log(2)), {re_acosh}), intersect(arg({z} + sqrt({z} - 1) sqrt({z} + 1)), 2 arg(sqrt({z} + 1) + sqrt({z} - 1))))"),
         );
 
         // asinh(z) = log(z + sqrt(z^2 + 1))
@@ -1302,20 +1317,25 @@ impl Default for ExpandComplexFunctions {
 
         // atan(z) = i/2 (log(1 - i z) - log(1 + i z))
         //         = 1/2 (arg(1 + i z) - arg(1 - i z)) + i/2 (log|1 - i z| - log|1 + i z|)
-        //         = 1/2 (arg(1 + i z) - arg(1 - i z)) - i/2 log|2 / (1 - i z) - 1|
-        // The last form avoids ∞ - ∞ for large |z|.
+        //         = s/2 arg(1 - |z|^2 + 2 i s x) + i/2 atanh(2 y / (1 + |z|^2)),
+        // where s = -1 if y < 0 and 1 otherwise, so that π, which arg takes on the cut,
+        // becomes -π on that of atan for y < -1. In the last form, the arguments of arg and atanh
+        // are divided by 1 + |z|^2, which makes it tight except near the poles ±i,
+        // where the second form is tight.
+        let s = "(1 - 2 ReSignNonnegative(-y, 0))";
         v.def_unary(
             Atan,
-            &format!("1/2 (arg(1 + i {z}) - arg(1 - i {z})) + i intersect(1/4 (log((1 + y)^2 + x^2) - log((1 - y)^2 + x^2)), -1/2 log(|2 / (1 - i {z}) - 1|))"),
+            &format!("complex(intersect(1/2 (arg(1 + i {z}) - arg(1 - i {z})), {s} atan2({s} 2 ReRecip(x, hypot(1, y)), 2 ReRecip(1, hypot(x, y)) - 1) / 2), intersect(1/4 (log((1 + y)^2 + x^2) - log((1 - y)^2 + x^2)), 1/2 atanh(2 ReRecip(y, hypot(1, x)))))"),
         );
 
         // atanh(z) = 1/2 (log(1 + z) - log(1 - z))
         //          = 1/2 (log|1 + z| - log|1 - z|) + i/2 (arg(1 + z) - arg(1 - z))
-        //          = 1/2 log|2 / (1 - z) - 1| + i/2 (arg(1 + z) - arg(1 - z))
-        // The last form avoids ∞ - ∞ for large |z|.
+        //          = 1/2 atanh(2 x / (1 + |z|^2)) + i s/2 arg(1 - |z|^2 + 2 i s y),
+        // where s = -1 if x > 0 and 1 otherwise, evaluated in the same way as atan.
+        let s = "(1 - 2 ReSignNonnegative(x, 0))";
         v.def_unary(
             Atanh,
-            &format!("intersect(1/4 (log((1 + x)^2 + y^2) - log((1 - x)^2 + y^2)), 1/2 log(|2 / (1 - {z}) - 1|)) + i/2 (arg(1 + {z}) - arg(1 - {z}))"),
+            &format!("complex(intersect(1/4 (log((1 + x)^2 + y^2) - log((1 - x)^2 + y^2)), 1/2 atanh(2 ReRecip(x, hypot(1, y)))), intersect(1/2 (arg(1 + {z}) - arg(1 - {z})), {s} atan2({s} 2 ReRecip(y, hypot(1, x)), 2 ReRecip(1, hypot(x, y)) - 1) / 2))"),
         );
 
         v.def_binary(Log, "log(u + i v) / log(x + i y)");
@@ -4325,6 +4345,14 @@ mod tests {
         test("atan(-2 i)", -p, -b, 1e-14);
         test("atanh(2 + 0 i)", b, -p, 1e-14);
         test("atanh(-2 + 0 i)", -b, p, 1e-14);
+        // Between the branch points.
+        test("atan(0.5 i)", 0.0, b, 1e-14);
+        test("atanh(0.5 + 0 i)", b, 0.0, 1e-14);
+        // Large arguments, where both parts are tight.
+        test_real("Re(atan(10^300 + 10^300 i))", p, 4e-16);
+        test_real("Im(atan(10^300 + 10^300 i))", 5e-301, 1e-310);
+        test_real("Re(atanh(10^300 + 10^300 i))", 5e-301, 1e-310);
+        test_real("Im(atanh(10^300 + 10^300 i))", p, 4e-16);
     }
 
     #[test]
