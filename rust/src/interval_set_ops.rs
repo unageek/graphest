@@ -924,8 +924,8 @@ impl TupperIntervalSet {
     //
     // and for any non-integer y,
     //
-    //   x^y = | 0             if x = 0 ∧ y > 0,
-    //         | exp(y log(x)) otherwise.
+    //   x^y = | 0              if x = 0 ∧ y > 0,
+    //         | exp(y log(x))  otherwise.
     //
     // 0^0 is left undefined.
     impl_op_cut!(pow_impl(x, y), {
@@ -991,8 +991,8 @@ impl TupperIntervalSet {
     //
     // And for any irrational number y,
     //
-    //   x^y = | 0             if x = 0 ∧ y > 0,
-    //         | exp(y log(x)) otherwise.
+    //   x^y = | 0              if x = 0 ∧ y > 0,
+    //         | exp(y log(x))  otherwise.
     //
     // 0^0 is left undefined.
     impl_op_cut!(pow_rational_impl(x, y), {
