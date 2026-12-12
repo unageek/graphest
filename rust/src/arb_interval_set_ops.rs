@@ -104,6 +104,9 @@ fn i(x: f64) -> Interval {
     interval!(x, x).unwrap()
 }
 
+/// The precision in bits at which Arb evaluates functions.
+const ARB_PREC: graphest_flint_sys::slong = 64;
+
 // Arb's sin/cos return relatively wide intervals around extrema.
 // In that case, we evaluate them at the endpoints instead.
 const USE_ENDPOINTS_FOR_SIN_COS_ABOVE: f64 = 0.999999;
@@ -1589,14 +1592,10 @@ macro_rules! acb_fn_reals {
 
 arb_fn!(
     arb_acos(x),
-    arb_acos(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_acos(x, x, ARB_PREC),
     const_interval!(0.0, 3.1415926535897936) // [0, π]
 );
-arb_fn!(
-    arb_acosh(x),
-    arb_acosh(x, x, f64::MANTISSA_DIGITS.into()),
-    ZERO_TO_INF
-);
+arb_fn!(arb_acosh(x), arb_acosh(x, x, ARB_PREC), ZERO_TO_INF);
 
 /// Returns an enclosure of acosh(x), where x ⊆ [1, +∞) is bounded.
 fn arb_acosh_accurate(x: Interval) -> Interval {
@@ -1612,22 +1611,22 @@ fn arb_acosh_accurate(x: Interval) -> Interval {
 
 arb_fn!(
     arb_airy_ai(x),
-    arb_hypgeom_airy(x, null(), null(), null(), x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_airy(x, null(), null(), null(), x, ARB_PREC),
     const_interval!(-0.419015478032564, 0.5356566560156999)
 );
 arb_fn!(
     arb_airy_ai_prime(x),
-    arb_hypgeom_airy(null(), x, null(), null(), x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_airy(null(), x, null(), null(), x, ARB_PREC),
     Interval::ENTIRE
 );
 arb_fn!(
     arb_airy_bi(x),
-    arb_hypgeom_airy(null(), null(), x, null(), x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_airy(null(), null(), x, null(), x, ARB_PREC),
     const_interval!(-0.4549443836396574, f64::INFINITY)
 );
 arb_fn!(
     arb_airy_bi_prime(x),
-    arb_hypgeom_airy(null(), null(), null(), x, x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_airy(null(), null(), null(), x, x, ARB_PREC),
     Interval::ENTIRE
 );
 
@@ -1645,7 +1644,7 @@ fn arb_airy_ai_prime_bi_prime(x: Interval) -> (Interval, Interval) {
             null(),
             bi_prime.as_mut_ptr(),
             x.as_mut_ptr(),
-            f64::MANTISSA_DIGITS.into(),
+            ARB_PREC,
         );
     }
     (ai_prime.to_interval(), bi_prime.to_interval())
@@ -1698,22 +1697,18 @@ fn airy_prime_osc(y: Interval, x: Interval) -> Interval {
 
 arb_fn!(
     arb_asin(x),
-    arb_asin(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_asin(x, x, ARB_PREC),
     const_interval!(-1.5707963267948968, 1.5707963267948968) // [-π/2, π/2]
 );
-arb_fn!(
-    arb_asinh(x),
-    arb_asinh(x, x, f64::MANTISSA_DIGITS.into()),
-    Interval::ENTIRE
-);
+arb_fn!(arb_asinh(x), arb_asinh(x, x, ARB_PREC), Interval::ENTIRE);
 arb_fn!(
     arb_atan(x),
-    arb_atan(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_atan(x, x, ARB_PREC),
     const_interval!(-1.5707963267948968, 1.5707963267948968) // [-π/2, π/2]
 );
 arb_fn!(
     arb_atan2(y, x),
-    arb_atan2(y, y, x, f64::MANTISSA_DIGITS.into()),
+    arb_atan2(y, y, x, ARB_PREC),
     const_interval!(-3.1415926535897936, 3.1415926535897936) // [-π, π]
 );
 
@@ -1757,11 +1752,7 @@ fn atan2_quadrant_range(y: Interval, x: Interval) -> Interval {
     }
 }
 
-arb_fn!(
-    arb_atanh(x),
-    arb_atanh(x, x, f64::MANTISSA_DIGITS.into()),
-    Interval::ENTIRE
-);
+arb_fn!(arb_atanh(x), arb_atanh(x, x, ARB_PREC), Interval::ENTIRE);
 
 /// Returns an enclosure of atanh(x), where x ⊆ (-1, 1).
 fn arb_atanh_accurate(x: Interval) -> Interval {
@@ -1776,7 +1767,7 @@ fn arb_atanh_accurate(x: Interval) -> Interval {
 
 arb_fn!(
     arb_bessel_i(n, x),
-    arb_hypgeom_bessel_i(n, n, x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_bessel_i(n, n, x, ARB_PREC),
     Interval::ENTIRE,
     arb_bessel_i_rd,
     arb_bessel_i_ru
@@ -1811,11 +1802,7 @@ fn bessel_i_neg_half_int(n: Interval, x: Interval) -> Interval {
     if is_accurate(y) {
         return y;
     }
-    let y = y.intersection(arb_bessel_i_with_prec(
-        n,
-        x,
-        (2 * f64::MANTISSA_DIGITS).into(),
-    ));
+    let y = y.intersection(arb_bessel_i_with_prec(n, x, 2 * ARB_PREC));
     if is_accurate(y) {
         return y;
     }
@@ -1834,7 +1821,7 @@ fn bessel_i_neg_half_int(n: Interval, x: Interval) -> Interval {
 
 arb_fn!(
     arb_bessel_j(n, x),
-    arb_hypgeom_bessel_j(n, n, x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_bessel_j(n, n, x, ARB_PREC),
     Interval::ENTIRE
 );
 
@@ -1969,12 +1956,12 @@ fn bessel_j_ge_one(n: Interval, x: Interval) -> Interval {
 
 arb_fn!(
     arb_bessel_k_low_prec(n, x),
-    arb_hypgeom_bessel_k(n, n, x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_bessel_k(n, n, x, ARB_PREC),
     ZERO_TO_INF
 );
 arb_fn!(
     arb_bessel_k_high_prec(n, x),
-    arb_hypgeom_bessel_k(n, n, x, 128),
+    arb_hypgeom_bessel_k(n, n, x, 2 * ARB_PREC),
     ZERO_TO_INF
 );
 
@@ -2004,7 +1991,7 @@ fn arb_bessel_k_ru(n: Interval, x: Interval) -> f64 {
 
 arb_fn!(
     arb_bessel_y(n, x),
-    arb_hypgeom_bessel_y(n, n, x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_bessel_y(n, n, x, ARB_PREC),
     Interval::ENTIRE
 );
 
@@ -2041,21 +2028,15 @@ fn arb_bessel_y_and_m(n: f64, x: f64, tol: f64) -> (Interval, f64) {
 
 arb_fn!(
     arb_chi(x),
-    arb_hypgeom_chi(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_chi(x, x, ARB_PREC),
     Interval::ENTIRE,
     arb_chi_rd,
     arb_chi_ru
 );
 // [-∞, Ci(π/2)], rounded outward.
 const CI_RANGE: Interval = const_interval!(f64::NEG_INFINITY, 0.47200065143956865);
-arb_fn!(arb_ci(x), arb_hypgeom_ci(x, x, 64), CI_RANGE);
-arb_fn!(
-    arb_cos(x),
-    arb_cos(x, x, f64::MANTISSA_DIGITS.into()),
-    M_ONE_TO_ONE
-);
-// With 64 bits, the enclosure at a point is as tight as the correctly rounded one in most cases.
-arb_fn!(arb_cos_64(x), arb_cos(x, x, 64), M_ONE_TO_ONE);
+arb_fn!(arb_ci(x), arb_hypgeom_ci(x, x, ARB_PREC), CI_RANGE);
+arb_fn!(arb_cos(x), arb_cos(x, x, ARB_PREC), M_ONE_TO_ONE);
 
 /// Returns an enclosure of cos(`x`) computed from enclosures at the endpoints,
 /// in the same way as [`Interval::cos`].
@@ -2070,13 +2051,13 @@ fn cos_from_endpoints(x: Interval) -> Interval {
 
     // cos is decreasing on [2kπ, (2k + 1)π] and increasing on [(2k + 1)π, (2k + 2)π].
     if n == 0.0 && q == 0.0 {
-        interval!(arb_cos_64(i(b)).inf(), arb_cos_64(i(a)).sup()).unwrap()
+        interval!(arb_cos(i(b)).inf(), arb_cos(i(a)).sup()).unwrap()
     } else if n == 0.0 && q == 1.0 {
-        interval!(arb_cos_64(i(a)).inf(), arb_cos_64(i(b)).sup()).unwrap()
+        interval!(arb_cos(i(a)).inf(), arb_cos(i(b)).sup()).unwrap()
     } else if n == 1.0 && q == 0.0 {
-        interval!(-1.0, arb_cos_64(i(a)).sup().max(arb_cos_64(i(b)).sup())).unwrap()
+        interval!(-1.0, arb_cos(i(a)).sup().max(arb_cos(i(b)).sup())).unwrap()
     } else if n == 1.0 && q == 1.0 {
-        interval!(arb_cos_64(i(a)).inf().min(arb_cos_64(i(b)).inf()), 1.0).unwrap()
+        interval!(arb_cos(i(a)).inf().min(arb_cos(i(b)).inf()), 1.0).unwrap()
     } else {
         M_ONE_TO_ONE
     }
@@ -2084,7 +2065,7 @@ fn cos_from_endpoints(x: Interval) -> Interval {
 
 arb_fn!(
     arb_cosh(x),
-    arb_cosh(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_cosh(x, x, ARB_PREC),
     ONE_TO_INF,
     arb_cosh_rd,
     arb_cosh_ru
@@ -2116,9 +2097,7 @@ fn arb_digamma_point(x: f64) -> Interval {
         // MPFR is as fast or faster here.
         interval_set_ops::digamma_point(x)
     } else {
-        // `arb_digamma` loses a few bits on [-5, -1); start with extra bits to avoid retries.
-        let prec = if (-5.0..-1.0).contains(&x) { 64 } else { 53 };
-        arb_eval_accurate(graphest_flint_sys::arb_digamma, x, prec).to_interval()
+        arb_eval_accurate(graphest_flint_sys::arb_digamma, x, ARB_PREC).to_interval()
     }
 }
 
@@ -2154,56 +2133,49 @@ fn arb_eval_accurate(
 }
 arb_fn!(
     _arb_ei(x),
-    arb_hypgeom_ei(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_ei(x, x, ARB_PREC),
     Interval::ENTIRE,
     arb_ei_rd,
     arb_ei_ru
 );
 acb_fn_reals!(
     arb_elliptic_e(x),
-    // 64 bits cost the same as 53 bits (one limb) and give tighter results, especially for -m ≫ 1.
-    acb_elliptic_e(x, x, 64),
+    acb_elliptic_e(x, x, ARB_PREC),
     ONE_TO_INF,
     arb_elliptic_e_rd,
     arb_elliptic_e_ru
 );
 acb_fn_reals!(
     arb_elliptic_k(x),
-    // See `arb_elliptic_e`.
-    acb_elliptic_k(x, x, 64),
+    acb_elliptic_k(x, x, ARB_PREC),
     ZERO_TO_INF,
     arb_elliptic_k_rd,
     arb_elliptic_k_ru
 );
 arb_fn!(
     arb_erf(x),
-    // `+ 3` completes the graphing of "y = erf(1/x^21)".
-    arb_hypgeom_erf(x, x, (f64::MANTISSA_DIGITS + 3).into()),
+    arb_hypgeom_erf(x, x, ARB_PREC),
     M_ONE_TO_ONE,
     arb_erf_rd,
     arb_erf_ru
 );
 arb_fn!(
     arb_erfc(x),
-    // `+ 3` completes the graphing of "y = erfc(1/x^21) + 1".
-    arb_hypgeom_erfc(x, x, (f64::MANTISSA_DIGITS + 3).into()),
+    arb_hypgeom_erfc(x, x, ARB_PREC),
     const_interval!(0.0, 2.0),
     arb_erfc_rd,
     arb_erfc_ru
 );
 arb_fn!(
     arb_erfcinv(x),
-    // `+ 7` makes most of the results 1 ulp wide instead of 4.
-    arb_hypgeom_erfcinv(x, x, (f64::MANTISSA_DIGITS + 7).into()),
+    arb_hypgeom_erfcinv(x, x, ARB_PREC),
     Interval::ENTIRE,
     arb_erfcinv_rd,
     arb_erfcinv_ru
 );
 arb_fn!(
     arb_erfi(x),
-    // `+ 4` avoids [±∞] for 2^-64 ≤ |x| < 2^-(prec + 8),
-    // where FLINT 3.4.0 uses the asymptotic expansion.
-    arb_hypgeom_erfi(x, x, (f64::MANTISSA_DIGITS + 4).into()),
+    arb_hypgeom_erfi(x, x, ARB_PREC),
     Interval::ENTIRE,
     arb_erfi_rd,
     arb_erfi_ru
@@ -2218,15 +2190,14 @@ fn erf_ball_is_tight(x: Interval) -> bool {
 
 arb_fn!(
     arb_erfinv(x),
-    // `+ 7` makes most of the results 1 ulp wide instead of 4.
-    arb_hypgeom_erfinv(x, x, (f64::MANTISSA_DIGITS + 7).into()),
+    arb_hypgeom_erfinv(x, x, ARB_PREC),
     Interval::ENTIRE,
     arb_erfinv_rd,
     arb_erfinv_ru
 );
 arb_fn!(
     arb_exp(x),
-    arb_exp(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_exp(x, x, ARB_PREC),
     ZERO_TO_INF,
     arb_exp_rd,
     arb_exp_ru
@@ -2285,17 +2256,17 @@ fn clamp_increasing(a: f64, b: f64, y: Interval, c: f64, v: f64) -> Interval {
 
 arb_fn!(
     arb_fresnel_c(x),
-    arb_hypgeom_fresnel(null(), x, x, 1, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_fresnel(null(), x, x, 1, ARB_PREC),
     const_interval!(-0.7798934003768229, 0.7798934003768229) // [C(-1), C(1)]
 );
 arb_fn!(
     arb_fresnel_s(x),
-    arb_hypgeom_fresnel(x, null(), x, 1, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_fresnel(x, null(), x, 1, ARB_PREC),
     const_interval!(-0.7139722140219397, 0.7139722140219397) // [S(-√2), S(√2)]
 );
 arb_fn!(
     arb_gamma(x),
-    arb_gamma(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_gamma(x, x, ARB_PREC),
     Interval::ENTIRE,
     arb_gamma_rd,
     arb_gamma_ru
@@ -2306,12 +2277,12 @@ fn arb_gamma_inc(a: Interval, x: Interval) -> Interval {
     use graphest_flint_sys::{arb_hypgeom_gamma_upper, slong};
     // Arb can lose most of the precision to cancellation, e.g., in Γ(1e-15, 1e-10),
     // or give up, e.g., in Γ(100, -40). So we retry with higher precision.
-    const MAX_PREC: slong = 4 * f64::MANTISSA_DIGITS as slong;
+    const MAX_PREC: slong = 4 * ARB_PREC;
     const REL_TOL: f64 = 1.4901161193847656e-8; // 2^-26
     let mut a = Arb::from_interval(a);
     let mut x = Arb::from_interval(x);
     let mut y = Arb::new();
-    let mut prec = f64::MANTISSA_DIGITS as slong;
+    let mut prec = ARB_PREC;
     loop {
         unsafe {
             arb_hypgeom_gamma_upper(y.as_mut_ptr(), a.as_mut_ptr(), x.as_mut_ptr(), 0, prec);
@@ -2380,36 +2351,35 @@ fn gamma_off_poles(x: Interval) -> Interval {
 
 arb_fn!(
     arb_lambert_w_0(x),
-    arb_lambertw(x, x, 0, f64::MANTISSA_DIGITS.into()),
+    arb_lambertw(x, x, 0, ARB_PREC),
     const_interval!(-1.0, f64::INFINITY),
     arb_lambert_w_0_rd,
     arb_lambert_w_0_ru
 );
 arb_fn!(
     arb_lambert_w_m1(x),
-    arb_lambertw(x, x, 1, f64::MANTISSA_DIGITS.into()),
+    arb_lambertw(x, x, 1, ARB_PREC),
     const_interval!(f64::NEG_INFINITY, -1.0),
     arb_lambert_w_m1_rd,
     arb_lambert_w_m1_ru
 );
 arb_fn!(
     arb_ln_gamma(x),
-    arb_lgamma(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_lgamma(x, x, ARB_PREC),
     const_interval!(-0.12148629053584961, f64::INFINITY),
     arb_ln_gamma_rd,
     arb_ln_gamma_ru
 );
 arb_fn!(
     _arb_li(x),
-    // `+ 2` determines the sign of li(x) at the floating-point numbers closest to its zero.
-    arb_hypgeom_li(x, x, 0, (f64::MANTISSA_DIGITS + 2).into()),
+    arb_hypgeom_li(x, x, 0, ARB_PREC),
     Interval::ENTIRE,
     arb_li_rd,
     arb_li_ru
 );
 arb_fn!(
     arb_ln(x),
-    arb_log(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_log(x, x, ARB_PREC),
     Interval::ENTIRE,
     arb_ln_rd,
     arb_ln_ru
@@ -2436,28 +2406,22 @@ fn ln(x: Interval) -> Interval {
 
 arb_fn!(
     arb_pow(x, y),
-    arb_pow(x, x, y, f64::MANTISSA_DIGITS.into()),
+    arb_pow(x, x, y, ARB_PREC),
     ZERO_TO_INF,
     arb_pow_rd,
     arb_pow_ru
 );
 arb_fn!(
     arb_shi(x),
-    arb_hypgeom_shi(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_hypgeom_shi(x, x, ARB_PREC),
     Interval::ENTIRE,
     arb_shi_rd,
     arb_shi_ru
 );
 // [Si(-π), Si(π)], rounded outward.
 const SI_RANGE: Interval = const_interval!(-1.8519370519824663, 1.8519370519824663);
-arb_fn!(arb_si(x), arb_hypgeom_si(x, x, 64), SI_RANGE);
-arb_fn!(
-    arb_sin(x),
-    arb_sin(x, x, f64::MANTISSA_DIGITS.into()),
-    M_ONE_TO_ONE
-);
-// See `arb_cos_64`.
-arb_fn!(arb_sin_64(x), arb_sin(x, x, 64), M_ONE_TO_ONE);
+arb_fn!(arb_si(x), arb_hypgeom_si(x, x, ARB_PREC), SI_RANGE);
+arb_fn!(arb_sin(x), arb_sin(x, x, ARB_PREC), M_ONE_TO_ONE);
 
 /// Returns an enclosure of sin(`x`) computed from enclosures at the endpoints,
 /// in the same way as [`Interval::sin`].
@@ -2472,13 +2436,13 @@ fn sin_from_endpoints(x: Interval) -> Interval {
 
     // sin is increasing on [(2k - 1/2)π, (2k + 1/2)π] and decreasing on [(2k + 1/2)π, (2k + 3/2)π].
     if q == 0.0 && n < 1.0 || q == 3.0 && n < 2.0 {
-        interval!(arb_sin_64(i(a)).inf(), arb_sin_64(i(b)).sup()).unwrap()
+        interval!(arb_sin(i(a)).inf(), arb_sin(i(b)).sup()).unwrap()
     } else if q == 1.0 && n < 2.0 || q == 2.0 && n < 1.0 {
-        interval!(arb_sin_64(i(b)).inf(), arb_sin_64(i(a)).sup()).unwrap()
+        interval!(arb_sin(i(b)).inf(), arb_sin(i(a)).sup()).unwrap()
     } else if q == 0.0 && n < 3.0 || q == 3.0 && n < 4.0 {
-        interval!(arb_sin_64(i(a)).inf().min(arb_sin_64(i(b)).inf()), 1.0).unwrap()
+        interval!(arb_sin(i(a)).inf().min(arb_sin(i(b)).inf()), 1.0).unwrap()
     } else if q == 1.0 && n < 4.0 || q == 2.0 && n < 3.0 {
-        interval!(-1.0, arb_sin_64(i(a)).sup().max(arb_sin_64(i(b)).sup())).unwrap()
+        interval!(-1.0, arb_sin(i(a)).sup().max(arb_sin(i(b)).sup())).unwrap()
     } else {
         M_ONE_TO_ONE
     }
@@ -2486,7 +2450,7 @@ fn sin_from_endpoints(x: Interval) -> Interval {
 
 arb_fn!(
     arb_sinc(x),
-    arb_sinc(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_sinc(x, x, ARB_PREC),
     const_interval!(-0.21723362821122166, 1.0)
 );
 
@@ -2501,12 +2465,7 @@ fn arb_sin_cos(x: Interval) -> (Interval, Interval) {
     let mut s = Arb::new();
     let mut c = Arb::new();
     unsafe {
-        graphest_flint_sys::arb_sin_cos(
-            s.as_mut_ptr(),
-            c.as_mut_ptr(),
-            x.as_mut_ptr(),
-            f64::MANTISSA_DIGITS.into(),
-        );
+        graphest_flint_sys::arb_sin_cos(s.as_mut_ptr(), c.as_mut_ptr(), x.as_mut_ptr(), ARB_PREC);
     }
     (
         s.to_interval().intersection(M_ONE_TO_ONE),
@@ -2516,7 +2475,7 @@ fn arb_sin_cos(x: Interval) -> (Interval, Interval) {
 
 arb_fn!(
     arb_sinh(x),
-    arb_sinh(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_sinh(x, x, ARB_PREC),
     Interval::ENTIRE,
     arb_sinh_rd,
     arb_sinh_ru
@@ -2544,21 +2503,17 @@ fn sinh_ru(x: f64) -> f64 {
     }
 }
 
-arb_fn!(
-    arb_tan(x),
-    arb_tan(x, x, f64::MANTISSA_DIGITS.into()),
-    Interval::ENTIRE
-);
+arb_fn!(arb_tan(x), arb_tan(x, x, ARB_PREC), Interval::ENTIRE);
 arb_fn!(
     arb_tanh(x),
-    arb_tanh(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_tanh(x, x, ARB_PREC),
     M_ONE_TO_ONE,
     arb_tanh_rd,
     arb_tanh_ru
 );
 arb_fn!(
     arb_zeta(x),
-    arb_zeta(x, x, f64::MANTISSA_DIGITS.into()),
+    arb_zeta(x, x, ARB_PREC),
     Interval::ENTIRE,
     arb_zeta_rd,
     arb_zeta_ru
@@ -2877,11 +2832,7 @@ macro_rules! acb_fn_parts {
             let mut x = Acb::from_parts(re_x, im_x);
             let mut y = Acb::new();
             unsafe {
-                graphest_flint_sys::$f_acb(
-                    y.as_mut_ptr(),
-                    x.as_mut_ptr(),
-                    f64::MANTISSA_DIGITS.into(),
-                );
+                graphest_flint_sys::$f_acb(y.as_mut_ptr(), x.as_mut_ptr(), ARB_PREC);
             }
             (y.real().to_interval(), y.imag().to_interval())
         }
@@ -3009,6 +2960,9 @@ fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
 fn zeta_is_continuous(x: Interval, y: Interval) -> bool {
     !(x.contains(1.0) && y.contains(0.0))
 }
+
+#[cfg(test)]
+mod precision;
 
 #[cfg(test)]
 mod tests {
@@ -4634,10 +4588,10 @@ mod tests {
 
         // Monotonicity on [0, |n|].
         let y = j(20.0, 1.0, 19.0);
-        assert!(y.inf() <= 3.873503008524657e-25 && y.sup() >= 0.11164834708850506);
+        assert!(y.inf() <= 3.8735030085246576e-25 && y.sup() >= 0.11164834708850507);
         assert!(y.subset(const_interval!(0.0, 0.1117)));
         let y = j(-30.5, 1.0, 30.0);
-        assert!(y.inf() <= 0.2859447504160306 && y.sup() >= 2.350909847556494e40);
+        assert!(y.inf() <= 0.2859447504160307 && y.sup() >= 2.350909847556495e40);
         assert!(y.subset(const_interval!(0.28, 2.36e40)));
 
         // |Jₙ(x)| ≤ 1.
