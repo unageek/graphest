@@ -5,7 +5,7 @@ use std::{
     collections::hash_map::DefaultHasher,
     fmt,
     hash::{Hash, Hasher},
-    ops::Range,
+    ops::{BitOr, Range},
 };
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -21,6 +21,52 @@ pub enum ExplicitRelOp {
 pub enum NullaryOp {
     E,
     EulerGamma,
+}
+
+/// Where [`UnaryOp::UndefinedFor`] makes its operand x undefined in addition to where x is:
+/// for x < 0 if `below_0` is `true` and at x = 0 if `at_0` is `true`.
+#[derive(Clone, Copy, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct UndefinedDomain {
+    pub below_0: bool,
+    pub at_0: bool,
+}
+
+impl UndefinedDomain {
+    pub const NONE: Self = Self {
+        below_0: false,
+        at_0: false,
+    };
+    pub const AT_0: Self = Self {
+        below_0: false,
+        at_0: true,
+    };
+    pub const BELOW_0: Self = Self {
+        below_0: true,
+        at_0: false,
+    };
+}
+
+impl BitOr for UndefinedDomain {
+    type Output = Self;
+
+    fn bitor(self, rhs: Self) -> Self {
+        Self {
+            below_0: self.below_0 || rhs.below_0,
+            at_0: self.at_0 || rhs.at_0,
+        }
+    }
+}
+
+impl fmt::Debug for UndefinedDomain {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let name = match (self.below_0, self.at_0) {
+            (false, false) => "None",
+            (false, true) => "At0",
+            (true, false) => "Below0",
+            (true, true) => "AtOrBelow0",
+        };
+        write!(f, "{}", name)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -79,8 +125,7 @@ pub enum UnaryOp {
     Sqrt,
     Tan,
     Tanh,
-    UndefAt0,
-    UndefBelow0,
+    UndefinedFor(UndefinedDomain),
     Zeta,
 }
 
@@ -525,8 +570,7 @@ impl Expr {
             unary!(Sinh, x) => Some(x.eval()?.sinh()),
             unary!(Tan, x) => Some(x.eval()?.tan()),
             unary!(Tanh, x) => Some(x.eval()?.tanh()),
-            unary!(UndefAt0, x) => Some(x.eval()?.undef_at_0()),
-            unary!(UndefBelow0, x) => Some(x.eval()?.undef_below_0()),
+            unary!(UndefinedFor(u), x) => Some(x.eval()?.undefined_for(*u)),
             unary!(Zeta, x) => Some(x.eval()?.zeta()),
             unary!(
                 Arg | Boole | Conj | Im | Neg | Not | Re | Recip | Sign | Sqr | Sqrt,
@@ -852,7 +896,7 @@ impl Expr {
                     | Sqrt
                     | Tan
                     | Tanh
-                    | UndefAt0
+                    | UndefinedFor(UndefinedDomain { below_0: false, .. })
                     | Zeta,
                 x
             ) if complex(x) => ComplexT,
@@ -929,8 +973,7 @@ impl Expr {
                     | Sqrt
                     | Tan
                     | Tanh
-                    | UndefAt0
-                    | UndefBelow0
+                    | UndefinedFor(_)
                     | Zeta,
                 x
             ) if real(x) => Real,

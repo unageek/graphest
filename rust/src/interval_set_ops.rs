@@ -1,4 +1,5 @@
 use crate::{
+    ast::UndefinedDomain,
     interval_set::{
         Branch, BranchMap, DecSignSet, SignSet, Site, TupperInterval, TupperIntervalSet,
     },
@@ -1458,28 +1459,25 @@ impl TupperIntervalSet {
     #[cfg(not(feature = "arb"))]
     impl_op!(tanh(x), x.tanh());
 
-    // f(x) = | x          if x ≠ 0,
-    //        | undefined  otherwise.
-    impl_op!(undef_at_0(x), {
-        if x.contains(0.0) {
+    // f(x) = | undefined  if x < 0 and `u.below_0` is `true` or x = 0 and `u.at_0` is `true`,
+    //        | x          otherwise.
+    impl_op!(undefined_for(x, u: UndefinedDomain), {
+        let x = if u.below_0 && x.inf() < 0.0 {
+            let x = x.interval().unwrap();
+            DecInterval::set_dec(
+                x.intersection(const_interval!(0.0, f64::INFINITY)),
+                Decoration::Trv,
+            )
+        } else {
+            x
+        };
+        if u.at_0 && x.contains(0.0) {
             if x.is_singleton() {
                 // x = {0}.
                 DecInterval::EMPTY
             } else {
                 DecInterval::set_dec(x.interval().unwrap(), Decoration::Trv)
             }
-        } else {
-            x
-        }
-    });
-
-    impl_op!(undef_below_0(x), {
-        if x.inf() < 0.0 {
-            let x = x.interval().unwrap();
-            DecInterval::set_dec(
-                x.intersection(const_interval!(0.0, f64::INFINITY)),
-                Decoration::Trv,
-            )
         } else {
             x
         }
@@ -3628,9 +3626,9 @@ mod tests {
     }
 
     #[test]
-    fn undef_at_0() {
+    fn undefined_for_at_0() {
         fn f(x: &TupperIntervalSet) -> TupperIntervalSet {
-            x.undef_at_0()
+            x.undefined_for(UndefinedDomain::AT_0)
         }
 
         test!(f, i!(0.0), (vec![], Trv));
@@ -3737,7 +3735,11 @@ mod tests {
             TupperIntervalSet::sqr,
             TupperIntervalSet::sqrt,
             TupperIntervalSet::tanh,
-            TupperIntervalSet::undef_at_0,
+            |x: &TupperIntervalSet| x.undefined_for(UndefinedDomain::AT_0),
+            |x: &TupperIntervalSet| x.undefined_for(UndefinedDomain::BELOW_0),
+            |x: &TupperIntervalSet| {
+                x.undefined_for(UndefinedDomain::AT_0 | UndefinedDomain::BELOW_0)
+            },
         ];
         for f in &fs {
             for x in &xs {
@@ -4424,14 +4426,27 @@ mod tests {
     }
 
     #[test]
-    fn undef_below_0() {
+    fn undefined_for_below_0() {
         fn f(x: &TupperIntervalSet) -> TupperIntervalSet {
-            x.undef_below_0()
+            x.undefined_for(UndefinedDomain::BELOW_0)
         }
 
         test!(f, i!(-2.0, -1.0), (vec![], Trv));
         test!(f, i!(-1.0, 1.0), (vec![i!(0.0, 1.0)], Trv));
         test!(f, i!(0.0), (vec![i!(0.0)], Com));
         test!(f, i!(0.0, 1.0), (vec![i!(0.0, 1.0)], Com));
+    }
+
+    #[test]
+    fn undefined_for_at_or_below_0() {
+        fn f(x: &TupperIntervalSet) -> TupperIntervalSet {
+            x.undefined_for(UndefinedDomain::AT_0 | UndefinedDomain::BELOW_0)
+        }
+
+        test!(f, i!(-2.0, -1.0), (vec![], Trv));
+        test!(f, i!(-1.0, 0.0), (vec![], Trv));
+        test!(f, i!(-1.0, 1.0), (vec![i!(0.0, 1.0)], Trv));
+        test!(f, i!(0.0, 1.0), (vec![i!(0.0, 1.0)], Trv));
+        test!(f, i!(1.0), (vec![i!(1.0)], Com));
     }
 }

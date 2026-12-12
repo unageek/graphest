@@ -1,4 +1,5 @@
 use crate::{
+    ast::UndefinedDomain,
     interval_set::{DecSignSet, Site, TupperIntervalSet},
     vars::{VarIndex, VarSet, VarType},
 };
@@ -89,8 +90,7 @@ pub enum ScalarUnaryOp {
     Sqrt,
     Tan,
     Tanh,
-    UndefAt0,
-    UndefBelow0,
+    UndefinedFor(UndefinedDomain),
     Zeta,
 }
 
@@ -290,8 +290,7 @@ impl StaticTerm {
             Unary(Sqrt, x) => self.put(ts, ts.get(*x).unwrap().sqrt()),
             Unary(Tan, x) => self.put(ts, ts.get(*x).unwrap().tan(self.site)),
             Unary(Tanh, x) => self.put(ts, ts.get(*x).unwrap().tanh()),
-            Unary(UndefAt0, x) => self.put(ts, ts.get(*x).unwrap().undef_at_0()),
-            Unary(UndefBelow0, x) => self.put(ts, ts.get(*x).unwrap().undef_below_0()),
+            Unary(UndefinedFor(u), x) => self.put(ts, ts.get(*x).unwrap().undefined_for(*u)),
             Unary(Zeta, x) => self.put(ts, ts.get(*x).unwrap().zeta()),
             Binary(Add, x, y) => self.put(ts, ts.get(*x).unwrap() + ts.get(*y).unwrap()),
             Binary(Atan2, y, x) => self.put(

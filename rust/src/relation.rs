@@ -1293,7 +1293,9 @@ mod tests {
             assert!(f(&format!("y = {}(0, x)", name)));
             assert!(f(&format!("y = {}(-3/2, x)", name)));
             assert!(!f(&format!("y = {}(1/3, x)", name)));
-            assert!(!f(&format!("y = {}(sqrt(2)^2, x)", name)));
+            assert!(f(&format!("y = {}(sqrt(2)^2, x)", name)));
+            assert!(f(&format!("y = {}(2^(3/2)/2^(3/2), x)", name)));
+            assert!(!f(&format!("y = {}(log(e^2), x)", name)));
             assert!(!f(&format!("y = {}(x, 1)", name)));
             assert!(!f(&format!("y = {}(n, x)", name)));
         }

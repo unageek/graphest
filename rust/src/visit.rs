@@ -1,5 +1,5 @@
 use crate::{
-    ast::{BinaryOp, Expr, NaryOp, NullaryOp, TernaryOp, UnaryOp, ValueType},
+    ast::{BinaryOp, Expr, NaryOp, NullaryOp, TernaryOp, UnaryOp, UndefinedDomain, ValueType},
     binary, bool_constant, constant,
     context::{Context, Def, VarProps},
     error,
@@ -19,9 +19,8 @@ use crate::{
 use inari::{DecInterval, Decoration};
 use rug::{Integer, Rational};
 use std::{
-    borrow::Cow,
     cmp::Ordering,
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     hash::{Hash, Hasher},
     iter,
     marker::Sized,
@@ -194,6 +193,15 @@ fn is_certainly_nonzero(x: &Expr) -> bool {
         && x.eval().is_some_and(|a| {
             let a = a.interval();
             a.decoration() >= Decoration::Def && a.iter().all(|a| !a.x.contains(0.0))
+        })
+}
+
+/// Returns `true` if `x` is constant and its value is certainly defined and nonnegative.
+fn is_certainly_nonnegative(x: &Expr) -> bool {
+    x.constant
+        && x.eval().is_some_and(|a| {
+            let a = a.interval();
+            a.decoration() >= Decoration::Def && a.iter().all(|a| a.x.inf() >= 0.0)
         })
 }
 
@@ -626,15 +634,21 @@ impl VisitMut for PreTransform {
             }
             binary!(Div, unary!(Sin, x), y) if x == y => {
                 // Ad-hoc.
-                // (Div (Sin x) x) → (Sinc (UndefAt0 x))
-                *e = Expr::unary(Sinc, Expr::unary(UndefAt0, take(x)));
+                // (Div (Sin x) x) → (Sinc (UndefinedFor(At0) x))
+                *e = Expr::unary(
+                    Sinc,
+                    Expr::unary(UndefinedFor(UndefinedDomain::AT_0), take(x)),
+                );
             }
             binary!(Div, x, unary!(Sin, y)) if y == x => {
                 // Ad-hoc.
-                // (Div x (Sin x)) → (Pow (Sinc (UndefAt0 x)) -1)
+                // (Div x (Sin x)) → (Pow (Sinc (UndefinedFor(At0) x)) -1)
                 *e = Expr::binary(
                     Pow,
-                    Expr::unary(Sinc, Expr::unary(UndefAt0, take(x))),
+                    Expr::unary(
+                        Sinc,
+                        Expr::unary(UndefinedFor(UndefinedDomain::AT_0), take(x)),
+                    ),
                     Expr::minus_one(),
                 );
             }
@@ -1629,16 +1643,23 @@ impl ExpandComplexFunctions {
                     ],
                 );
             }
-            unary!(op @ (Sinc | UndefAt0 | Zeta), binary!(Complex, x, y)) => {
+            unary!(UndefinedFor(UndefinedDomain::NONE), x) => {
+                // UndefinedFor(NONE)(x) → x
+                *e = take(x);
+            }
+            unary!(
+                op @ (Sinc | UndefinedFor(UndefinedDomain::AT_0) | Zeta),
+                binary!(Complex, x, y)
+            ) => {
                 let re_op = match op {
                     Sinc => ReSinc,
-                    UndefAt0 => ReUndefAt0,
+                    UndefinedFor(_) => ReUndefAt0,
                     Zeta => ReZeta,
                     _ => unreachable!(),
                 };
                 let im_op = match op {
                     Sinc => ImSinc,
-                    UndefAt0 => ImUndefAt0,
+                    UndefinedFor(_) => ImUndefAt0,
                     Zeta => ImZeta,
                     _ => unreachable!(),
                 };
@@ -2014,19 +2035,23 @@ fn cmp_products<'a>(
 ///    and then by the operands.
 ///
 /// Except for constants, a power x^a is placed next to x, i.e., it is ordered by x and then by a,
-/// where the other factors y are regarded as y^1. UndefAt0(x)^a is placed right after x^a,
+/// where the other factors y are regarded as y^1. UndefinedFor(u)(x)^a is placed right after x^a,
 /// so that [`simplify_product`] can collect them.
 fn cmp_factors(x: &Expr, y: &Expr) -> Ordering {
     static ONE: LazyLock<Expr> = LazyLock::new(Expr::one);
-    // Returns (x, a, u) such that `e` = x^a if u is `false` and `e` = UndefAt0(x)^a otherwise,
-    // or `None` if `e` is not of either form, where UndefAt0(x) is regarded as UndefAt0(x)^1.
-    fn power(e: &Expr) -> Option<(&Expr, &Expr, bool)> {
-        use {BinaryOp::*, UnaryOp::*};
+    // Returns (x, a, u) such that `e` = UndefinedFor(u)(x)^a, regarding x as
+    // UndefinedFor(NONE)(x), or `None` if `e` is neither a power nor UndefinedFor,
+    // where UndefinedFor(u)(x) is regarded as UndefinedFor(u)(x)^1.
+    fn power(e: &Expr) -> Option<(&Expr, &Expr, UndefinedDomain)> {
         match e {
-            binary!(Pow, unary!(UndefAt0, x), a) => Some((x, a, true)),
-            binary!(Pow, x, a) => Some((x, a, false)),
-            unary!(UndefAt0, x) => Some((x, &ONE, true)),
-            _ => None,
+            binary!(BinaryOp::Pow, x, a) => {
+                let (x, u) = strip_undefined_for(x);
+                Some((x, a, u))
+            }
+            _ => match strip_undefined_for(e) {
+                (_, UndefinedDomain::NONE) => None,
+                (x, u) => Some((x, &ONE, u)),
+            },
         }
     }
     match (x, y) {
@@ -2034,8 +2059,8 @@ fn cmp_factors(x: &Expr, y: &Expr) -> Ordering {
         (constant!(_), _) => Ordering::Less,
         (_, constant!(_)) => Ordering::Greater,
         _ if power(x).is_some() || power(y).is_some() => {
-            let (x1, x2, u) = power(x).unwrap_or((x, &ONE, false));
-            let (y1, y2, v) = power(y).unwrap_or((y, &ONE, false));
+            let (x1, x2, u) = power(x).unwrap_or((x, &ONE, UndefinedDomain::NONE));
+            let (y1, y2, v) = power(y).unwrap_or((y, &ONE, UndefinedDomain::NONE));
             cmp_terms(x1, y1)
                 .then_with(|| cmp_terms(x2, y2))
                 .then_with(|| u.cmp(&v))
@@ -2254,6 +2279,11 @@ impl VisitMut for Transform {
                 *e = Expr::binary(Pow, Expr::nullary(NullaryOp::E), take(x));
                 true
             }
+            unary!(UndefinedFor(u), unary!(UndefinedFor(v), x)) => {
+                // UndefinedFor(u)(UndefinedFor(v)(x)) → UndefinedFor(u ∪ v)(x)
+                *e = Expr::unary(UndefinedFor(*u | *v), take(x));
+                true
+            }
             binary!(Atan2, _, _) => simplify_atan2(e),
             binary!(Intersect, x, y) if x == y => {
                 // intersect(x, x) → x
@@ -2376,20 +2406,32 @@ fn simplify_atan2(e: &mut Expr) -> bool {
 /// Returns `true` if `e` is modified.
 fn simplify_integer_power(e: &mut Expr) -> bool {
     use {BinaryOp::*, NaryOp::*};
-    let (x, Some(n), false) = integer_power(e) else {
+    let (x, Some(n), UndefinedDomain::NONE) = rational_power(e) else {
         return false;
     };
+    if !n.is_integer() {
+        return false;
+    }
     let n = n.clone();
     match x {
         binary!(Pow, _, _) => {
-            let (y, Some(m), u) = integer_power(x) else {
+            // See `FlattenAtomicPowers` for the case where y^a is regarded as a base.
+            if is_atomic_fractional_power(x) {
+                return false;
+            }
+            let (y, Some(a), u) = rational_power_raw(x) else {
                 return false;
             };
-            // (y^m)^n → y^(m n) /; m, n ∈ ℤ, where y^(m n) is made undefined at y = 0
-            // if (y^m)^n is, i.e., if m ≤ 0 or n ≤ 0, e.g., (y^-1)^-1 → UndefAt0(y).
-            // (UndefAt0(y)^m)^n is undefined at y = 0 as well.
-            let undef_at_0 = u || *m <= 0 || n <= 0;
-            let Some(z) = make_integer_power(y, m.clone() * n, undef_at_0) else {
+            if !a.is_integer() && y.ty != ValueType::Real {
+                return false;
+            }
+            // (y^a)^n → y^(a n) /; a ∈ ℚ ∧ n ∈ ℤ ∧ (a ∈ ℤ ∨ y ∈ ℝ),
+            // where y^(a n) is made undefined wherever (y^a)^n is,
+            // i.e., for y < 0 if a ∉ ℤ, and at y = 0 if a ≤ 0 or n ≤ 0,
+            // e.g., (y^-1)^-1 → UndefinedFor(At0)(y) and (y^(1/2))^2 → UndefinedFor(Below0)(y);
+            // see `make_power`.
+            let undef = u | UndefinedDomain::of_power(a) | UndefinedDomain::of_power(&n);
+            let Some(z) = make_power(y, a.clone() * n, undef) else {
                 return false;
             };
             *e = z;
@@ -2581,23 +2623,32 @@ fn simplify_product(xs: &mut Vec<Expr>) -> bool {
     // Drop ones.
     xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(1.0)));
 
-    // x^m x^n → x^(m + n) /; m, n ∈ ℤ, where x^(m + n) is made undefined at x = 0
-    // if x^m x^n is, i.e., if m ≤ 0 or n ≤ 0, e.g., x^2 x^-1 → UndefAt0(x).
-    // UndefAt0(x)^m is regarded as x^m that is undefined at x = 0,
-    // and a factor x that is not an integer power counts as x^1.
+    // x^a x^b → x^(a + b) /; a, b ∈ ℚ ∧ (a, b ∈ ℤ ∨ x ∈ ℝ),
+    // where x^(a + b) is made undefined wherever x^a x^b is,
+    // i.e., for x < 0 if a ∉ ℤ or b ∉ ℤ, and at x = 0 if a ≤ 0 or b ≤ 0,
+    // e.g., x^2 x^-1 → UndefinedFor(At0)(x) and x^(1/2) x^(1/2) → UndefinedFor(Below0)(x);
+    // see `make_power`.
+    // UndefinedFor(u)(x)^a is regarded as x^a that is also undefined wherever u says,
+    // and a factor x that is not a rational power counts as x^1.
+    // Some fractional powers are regarded as bases; see `is_atomic_fractional_power`.
     // Powers are collected only if the base is exact; see `simplify_sum`.
-    transform_vec(xs, |x, y| {
-        let (x, m, u) = integer_power(x);
-        let (y, n, v) = integer_power(y);
-        if x != y || !x.exact {
-            return None;
+    // All pairs of factors are tried, since powers of the same base are not always adjacent,
+    // e.g., √2 √3 (√2)^-1, where √2 is ordered by 2 and (√2)^-1 by √2.
+    let mut i = 0;
+    while i < xs.len() {
+        let mut j = i + 1;
+        while j < xs.len() {
+            let (l, r) = xs.split_at_mut(j);
+            match collect_powers(&mut l[i], &mut r[0]) {
+                Some(z) => {
+                    xs[i] = z;
+                    xs.remove(j);
+                }
+                None => j += 1,
+            }
         }
-        let one = || Rational::from(1);
-        let m = m.cloned().unwrap_or_else(one);
-        let n = n.cloned().unwrap_or_else(one);
-        let undef_at_0 = u || v || m <= 0 || n <= 0;
-        make_integer_power(x, m + n, undef_at_0)
-    });
+        i += 1;
+    }
 
     // x… if(c, 0, f) → if(c, 0, x… f) and x… if(c, t, 0) → if(c, x… t, 0),
     // where x… are the totally defined factors that depend on variables,
@@ -2628,44 +2679,144 @@ fn simplify_product(xs: &mut Vec<Expr>) -> bool {
     xs.len() < len
 }
 
-/// Returns (x, n, u) such that `e` = x^n if u is `false` and `e` = UndefAt0(x)^n otherwise,
-/// where n ∈ ℤ, and `None` in place of n if n = 1 is implicit,
-/// e.g., (`e`, `None`, `false`) if `e` is not of either form.
-fn integer_power(e: &mut Expr) -> (&mut Expr, Option<&Rational>, bool) {
-    use {BinaryOp::*, UnaryOp::*};
-    let is_integer = |n: &Real| n.rational().is_some_and(|n| n.is_integer());
-    match e {
-        binary!(Pow, unary!(UndefAt0, x), constant!(n)) if is_integer(n) => (x, n.rational(), true),
-        binary!(Pow, x, constant!(n)) if is_integer(n) => (x, n.rational(), false),
-        unary!(UndefAt0, x) => (x, None, true),
-        _ => (e, None, false),
+/// Returns x^(a + b) if `x` and `y` are x^a and x^b, respectively; see [`simplify_product`].
+fn collect_powers(x: &mut Expr, y: &mut Expr) -> Option<Expr> {
+    let (x, a, u) = rational_power(x);
+    let (y, b, v) = rational_power(y);
+    if x != y || !x.exact {
+        return None;
+    }
+    let one = || Rational::from(1);
+    let a = a.cloned().unwrap_or_else(one);
+    let b = b.cloned().unwrap_or_else(one);
+    if !(a.is_integer() && b.is_integer()) && x.ty != ValueType::Real {
+        return None;
+    }
+    let undef = u | v | UndefinedDomain::of_power(&a) | UndefinedDomain::of_power(&b);
+    make_power(x, a + b, undef)
+}
+
+impl UndefinedDomain {
+    /// Returns where x^a is undefined in addition to where x is, where x is real and a ∈ ℚ.
+    fn of_power(a: &Rational) -> Self {
+        Self {
+            below_0: !a.is_integer(),
+            at_0: *a <= 0,
+        }
     }
 }
 
-/// Returns x^n, where `x` is taken and n ∈ ℤ, which is made undefined at x = 0
-/// if `undef_at_0` is `true`, i.e., UndefAt0(x)^n if n > 0 and x can be zero.
-/// x^0 is simplified to 1 if x is constant and certainly nonzero.
+/// Returns UndefinedFor(u ∪ Below0)(y) if `x` is UndefinedFor(u)(y),
+/// and UndefinedFor(Below0)(x) otherwise.
+fn undefined_below_0(mut x: Expr) -> Expr {
+    if let unary!(UnaryOp::UndefinedFor(u), y) = &mut x {
+        return Expr::unary(
+            UnaryOp::UndefinedFor(*u | UndefinedDomain::BELOW_0),
+            take(y),
+        );
+    }
+    Expr::unary(UnaryOp::UndefinedFor(UndefinedDomain::BELOW_0), x)
+}
+
+/// Returns (x, u) such that `e` = UndefinedFor(u)(x), or (`e`, `UndefinedDomain::NONE`)
+/// if `e` is not of this form.
+fn strip_undefined_for(e: &Expr) -> (&Expr, UndefinedDomain) {
+    match e {
+        unary!(UnaryOp::UndefinedFor(u), x) => (x, *u),
+        _ => (e, UndefinedDomain::NONE),
+    }
+}
+
+/// The same as [`strip_undefined_for`], but for a mutable reference.
+fn strip_undefined_for_mut(e: &mut Expr) -> (&mut Expr, UndefinedDomain) {
+    match e {
+        unary!(UnaryOp::UndefinedFor(u), x) => (x, *u),
+        _ => (e, UndefinedDomain::NONE),
+    }
+}
+
+/// Returns `true` if `e` is x^a, where a ∈ ℚ \ ℤ and x is constant or not real.
 ///
-/// Returns `None` without taking `x` if n is not exactly representable in f64, since the power
-/// is evaluated with the enclosure of the exponent, which otherwise loses its parity.
-fn make_integer_power(x: &mut Expr, n: Rational, undef_at_0: bool) -> Option<Expr> {
+/// Such a power is regarded as a base rather than as a power of x, but for real constant x,
+/// its powers are reduced to integer powers of x after all, e.g., √2 √2 → (√2)^2 → 2;
+/// see [`FlattenAtomicPowers`]. For constant x, c^a c^b → c^(a + b) can be evaluated
+/// less tightly, e.g., e^(1/3) e^100 → e^(301/3), and break like terms, e.g., 2 √2 → 2^(3/2),
+/// which is not a like term of √2. For complex x, the domain of x^a is not described
+/// by [`UndefinedDomain::of_power`].
+fn is_atomic_fractional_power(e: &Expr) -> bool {
+    matches!(e, binary!(BinaryOp::Pow, x, constant!(a))
+        if (x.constant || x.ty != ValueType::Real) && a.rational().is_some_and(|a| !a.is_integer()))
+}
+
+/// Returns (x, a, u) such that `e` = UndefinedFor(u)(x)^a, where a ∈ ℚ,
+/// and `None` in place of a if a = 1 is implicit, regarding x as UndefinedFor(NONE)(x),
+/// e.g., (`e`, `None`, `UndefinedDomain::NONE`) if `e` is neither a power nor UndefinedFor.
+/// Some fractional powers are regarded as bases; see [`is_atomic_fractional_power`].
+fn rational_power(e: &mut Expr) -> (&mut Expr, Option<&Rational>, UndefinedDomain) {
+    if is_atomic_fractional_power(e) {
+        return (e, None, UndefinedDomain::NONE);
+    }
+    rational_power_raw(e)
+}
+
+/// The same as [`rational_power`], but no power is regarded as a base.
+fn rational_power_raw(e: &mut Expr) -> (&mut Expr, Option<&Rational>, UndefinedDomain) {
+    use BinaryOp::*;
+    match e {
+        binary!(Pow, x, constant!(a)) if a.rational().is_some() => {
+            let (x, u) = strip_undefined_for_mut(x);
+            (x, a.rational(), u)
+        }
+        _ => {
+            let (x, u) = strip_undefined_for_mut(e);
+            (x, None, u)
+        }
+    }
+}
+
+/// Returns x^a, where `x` is taken and a ∈ ℚ, which is made undefined wherever `required` says,
+/// in addition to where x^a is, i.e., UndefinedFor(u)(x)^a, where u includes:
+///
+/// - x = 0 if `required.at_0` is `true`, a > 0, and x can be zero.
+/// - x < 0 if `required.below_0` is `true`, x can be negative,
+///   and either a ∈ ℤ or u includes x = 0.
+///
+/// x must be real unless a ∈ ℤ and `required.below_0` is `false`.
+/// x^0 is simplified to 1 if x is constant and certainly nonzero,
+/// and certainly nonnegative if `required.below_0` is `true`.
+///
+/// Returns `None` without taking `x` unless the denominator of a fits in `u32`
+/// and the numerator is exactly representable in f64, since [`PostTransform`] evaluates
+/// x^(p/q) with integer powers of x^(1/q) and of x, such as (x^(1/q))^p,
+/// which are evaluated with the enclosures of their exponents, which otherwise lose the parity.
+fn make_power(x: &mut Expr, a: Rational, required: UndefinedDomain) -> Option<Expr> {
     use {BinaryOp::*, UnaryOp::*};
-    let n = Real::from(n);
-    let n_f64 = n.to_f64()?;
-    let nonzero = is_certainly_nonzero(x);
-    if n_f64 == 0.0 && nonzero {
+    if a.denom().to_u32().is_none() || Real::from(Rational::from(a.numer())).to_f64().is_none() {
+        return None;
+    }
+    let inherent = UndefinedDomain::of_power(&a);
+    let at_0 = required.at_0 && !inherent.at_0 && !is_certainly_nonzero(x);
+    // With x = 0, x < 0 is included even if x^a is undefined there,
+    // so that x^a is enclosed by ∅ rather than {0} for x ∈ [-δ, 0].
+    // x cannot be negative if it is of the form |y|, hypot(y, z),
+    // or y^b /; y ∈ ℝ ∧ (b ∈ ℚ \ ℤ ∨ b ∈ 2ℤ).
+    let below_0 = required.below_0
+        && (!inherent.below_0 || at_0)
+        && !matches!(x, unary!(Abs, _) | binary!(Hypot, _, _))
+        && !matches!(x, binary!(Pow, y, constant!(b)) if y.ty == ValueType::Real
+            && b.rational().is_some_and(|b| !b.is_integer() || b.numer().is_even()))
+        && !is_certainly_nonnegative(x);
+    if a == 0 && !below_0 && is_certainly_nonzero(x) {
         return Some(Expr::one());
     }
-    let x = take(x);
-    let x = if undef_at_0 && n_f64 > 0.0 && !nonzero {
-        Expr::unary(UndefAt0, x)
-    } else {
-        x
-    };
-    Some(if n_f64 == 1.0 {
+    let mut x = take(x);
+    if below_0 || at_0 {
+        x = Expr::unary(UndefinedFor(UndefinedDomain { below_0, at_0 }), x);
+    }
+    Some(if a == 1 {
         x
     } else {
-        Expr::binary(Pow, x, Expr::constant(n))
+        Expr::binary(Pow, x, Expr::constant(a.into()))
     })
 }
 
@@ -2869,8 +3020,12 @@ impl VisitMut for FactorIntegerParams {
 /// Transforms `a_0 x^k_0 + a_1 x^k_1 + … + a_n x^k_n`, where `a_i` have no variables,
 /// 0 < k_0 < k_1 < … < k_n are integers, and x is exact, into its Horner form
 /// `x^k_0 (a_0 + x^(k_1 - k_0) (a_1 + … + x^(k_n - k_(n-1)) a_n))`.
-/// x^-k, where k is a positive integer, is regarded as (x^-1)^k,
-/// so that polynomials in x^-1 are transformed as well.
+/// More generally, a_0 x^r_0 + … + a_n x^r_n, where r_i ∈ ℚ are nonzero and have the same sign,
+/// is regarded as a polynomial in w = x^(1/q) or x^(-1/q), where q is the least common
+/// denominator of r_i, so that polynomials in x^-1 or √x are transformed as well.
+/// If q > 1, the sum is undefined for x < 0, as is w. UndefinedFor(u)(x)^r is regarded as
+/// x^r that is also undefined wherever u says, and w is made undefined wherever any term is;
+/// see [`make_power`].
 /// The Horner form can be wider than the original when x is bounded; for example, for x ∈ [-1, 1],
 /// x^2 + x is enclosed in [-1, 2], whereas x (1 + x) is enclosed in [-2, 2].
 ///
@@ -2882,9 +3037,9 @@ impl VisitMut for HornerForm {
         use {BinaryOp::*, NaryOp::*};
         traverse_expr_mut(self, e);
 
-        // Returns `(x, k, a)` if `term` is of the form `a x^k`, where `a` has no variables
-        // and `k` is a positive integer. x^-k is regarded as (x^-1)^k.
-        fn power_monomial(term: &Expr) -> Option<(Cow<'_, Expr>, u32, Expr)> {
+        // Returns `(x, r, u, a)` if `term` is of the form `a UndefinedFor(u)(x)^r`,
+        // where `a` has no variables and r ∈ ℚ is nonzero.
+        fn power_monomial(term: &Expr) -> Option<(&Expr, Rational, UndefinedDomain, Expr)> {
             if term.constant {
                 return None;
             }
@@ -2899,59 +3054,89 @@ impl VisitMut for HornerForm {
                 }
                 _ => (Expr::one(), term),
             };
-            match x {
-                binary!(Pow, x, constant!(k))
-                    if k.rational().is_some_and(|k| k.is_integer() && *k != 0) =>
-                {
-                    let k = k.rational()?.numer();
-                    let x = if *k > 0 {
-                        Cow::Borrowed(x)
-                    } else {
-                        Cow::Owned(Expr::binary(Pow, x.clone(), Expr::minus_one()))
-                    };
-                    Some((x, k.as_abs().to_u32()?, a))
+            let (x, r) = match x {
+                binary!(Pow, x, constant!(r)) if r.rational().is_some_and(|r| *r != 0) => {
+                    (x, r.rational()?.clone())
                 }
-                _ => Some((Cow::Borrowed(x), 1, a)),
-            }
+                _ => (x, Rational::from(1)),
+            };
+            let (x, u) = strip_undefined_for(x);
+            Some((x, r, u, a))
         }
 
-        // Returns the Horner form of the sum of `terms`, which are monomials in `x`,
-        // if they have at least two terms with distinct degrees.
-        fn horner(x: &Expr, terms: &[&Expr]) -> Option<Expr> {
-            let mut ts = terms
+        // Returns the Horner form of the sum of the terms with indices `is`, which are monomials
+        // in `x` with exponents of the same sign as `sign`, and the indices of the terms
+        // it includes, if they have at least two distinct degrees.
+        // The terms whose degrees do not fit in `u32` are excluded, and so are the terms
+        // with non-integer exponents if their common denominator does not fit in `u32`.
+        fn horner(xs: &[Expr], x: &Expr, sign: i32, is: &[usize]) -> Option<(Expr, Vec<usize>)> {
+            let mut ts = is
                 .iter()
-                .map(|t| {
-                    let (_, k, a) = power_monomial(t).unwrap();
-                    (k, a)
+                .map(|&i| {
+                    let (_, r, u, a) = power_monomial(&xs[i]).unwrap();
+                    (i, r, u, a)
                 })
                 .collect::<Vec<_>>();
-            ts.sort_by_key(|(k, _)| *k);
-            if ts.len() < 2 || ts.windows(2).any(|w| w[0].0 == w[1].0) {
+            let common_denom = |ts: &[(usize, Rational, UndefinedDomain, Expr)]| {
+                ts.iter()
+                    .fold(Integer::from(1), |q, (_, r, _, _)| q.lcm(r.denom()))
+                    .to_u32()
+            };
+            let degree = |r: &Rational, q: u32| {
+                let k = Rational::from(r * q);
+                if k.is_integer() {
+                    k.numer().as_abs().to_u32()
+                } else {
+                    None
+                }
+            };
+            let q = common_denom(&ts).unwrap_or(1);
+            ts.retain(|(_, r, _, _)| degree(r, q).is_some());
+            // The common denominator of the remaining terms divides `q`.
+            let q = common_denom(&ts).unwrap();
+            let u = ts.iter().fold(UndefinedDomain::NONE, |u, (_, r, v, _)| {
+                u | *v | UndefinedDomain::of_power(r)
+            });
+            let is = ts.iter().map(|(i, _, _, _)| *i).collect::<Vec<_>>();
+            // Terms of the same degree, such as x^2 and UndefinedFor(At0)(x)^2, are combined.
+            let mut cs = BTreeMap::<u32, Vec<Expr>>::new();
+            for (_, r, _, a) in ts {
+                cs.entry(degree(&r, q).unwrap()).or_default().push(a);
+            }
+            if cs.len() < 2 {
                 return None;
             }
-            Some(horner_form(x, ts))
+            let ts = cs
+                .into_iter()
+                .map(|(k, mut cs)| match cs.len() {
+                    1 => (k, cs.pop().unwrap()),
+                    _ => (k, Expr::nary(Plus, cs)),
+                })
+                .collect();
+            let w = make_power(&mut x.clone(), Rational::from((sign, q)), u)?;
+            Some((horner_form(&w, ts), is))
         }
 
         let nary!(Plus, xs) = e else {
             return;
         };
-        let mut groups: Vec<(Cow<Expr>, Vec<usize>)> = vec![];
+        let mut groups: Vec<((&Expr, i32), Vec<usize>)> = vec![];
         for (i, term) in xs.iter().enumerate() {
             match power_monomial(term) {
                 // See `simplify_sum` for why x must be exact.
-                Some((x, _, _)) if x.exact => match groups.iter_mut().find(|(y, _)| *y == x) {
-                    Some((_, is)) => is.push(i),
-                    None => groups.push((x, vec![i])),
-                },
+                Some((x, r, _, _)) if x.exact => {
+                    let key = (x, r.cmp0() as i32);
+                    match groups.iter_mut().find(|(k, _)| *k == key) {
+                        Some((_, is)) => is.push(i),
+                        None => groups.push((key, vec![i])),
+                    }
+                }
                 _ => (),
             }
         }
         let horners = groups
             .into_iter()
-            .filter_map(|(x, is)| {
-                let terms = is.iter().map(|&i| &xs[i]).collect::<Vec<_>>();
-                Some((horner(&x, &terms)?, is))
-            })
+            .filter_map(|((x, sign), is)| horner(xs, x, sign, &is))
             .collect::<Vec<_>>();
         if horners.is_empty() {
             return;
@@ -3064,27 +3249,45 @@ impl VisitMut for PostTransform {
                     .or_else(|| a.to_f64().and_then(Rational::from_f64));
                 if let Some(q) = q {
                     if let Some(d) = q.denom().to_u32() {
-                        // For x < 0, x^q is undefined unless q ∈ ℤ, whereas x^^q is defined if d is odd.
-                        let x = if *op == Pow && d % 2 == 1 && d != 1 {
-                            Expr::unary(UndefBelow0, take(x))
-                        } else {
-                            take(x)
+                        let is_pow = *op == Pow;
+                        let power = |x: Expr, n: &Integer| match n.to_i32() {
+                            Some(-1) => Expr::unary(Recip, x),
+                            Some(1) => x,
+                            Some(2) => Expr::unary(Sqr, x),
+                            Some(n) => Expr::pown(x, n),
+                            _ => Expr::binary(Pow, x, Expr::constant(Rational::from(n).into())),
                         };
+                        let x = take(x);
                         let root = match d {
-                            1 => x,
-                            2 => Expr::unary(Sqrt, x),
-                            _ => Expr::rootn(x, d),
+                            1 => x.clone(),
+                            2 => Expr::unary(Sqrt, x.clone()),
+                            // For x < 0, x^q is undefined unless q ∈ ℤ,
+                            // whereas x^^q is defined if d is odd.
+                            _ if is_pow && d % 2 == 1 => {
+                                Expr::rootn(undefined_below_0(x.clone()), d)
+                            }
+                            _ => Expr::rootn(x.clone(), d),
                         };
-                        *e = match q.numer().to_i32() {
-                            Some(-1) => Expr::unary(Recip, root),
-                            Some(1) => root,
-                            Some(2) => Expr::unary(Sqr, root),
-                            Some(n) => Expr::pown(root, n),
-                            _ => Expr::binary(
-                                Pow,
-                                root,
-                                Expr::constant(Rational::from(q.numer()).into()),
-                            ),
+                        let (n, r) = q.numer().clone().div_rem(Integer::from(d));
+                        // Only a leaf is split, as x is duplicated.
+                        let is_leaf = strip_undefined_for(&x).0.node_count() == 1;
+                        *e = if is_pow && d != 1 && n != 0 && is_leaf {
+                            // x^(p/d) → x^n (x^(1/d))^r, where p = n d + r, |r| < d,
+                            // and n and r have the same sign,
+                            // as the error of (x^(1/d))^p grows with |p|.
+                            // x^n is evaluated for x ≥ 0, to which x^(1/d) restricts x.
+                            let y = Expr::binary(
+                                Mul,
+                                power(undefined_below_0(x), &n.abs()),
+                                power(root, &r.abs()),
+                            );
+                            if q < 0 {
+                                Expr::unary(Recip, y)
+                            } else {
+                                y
+                            }
+                        } else {
+                            power(root, q.numer())
                         };
                     } else if *op == PowRational {
                         if q.denom().is_even() {
@@ -3365,8 +3568,7 @@ impl<'a> CollectStatic<'a> {
                         Sqrt => ScalarUnaryOp::Sqrt,
                         Tan => ScalarUnaryOp::Tan,
                         Tanh => ScalarUnaryOp::Tanh,
-                        UndefAt0 => ScalarUnaryOp::UndefAt0,
-                        UndefBelow0 => ScalarUnaryOp::UndefBelow0,
+                        UndefinedFor(u) => ScalarUnaryOp::UndefinedFor(*u),
                         Zeta => ScalarUnaryOp::Zeta,
                         Arg | Boole | Conj | Im | Re | Not | Sign => return None,
                     })
@@ -3637,12 +3839,16 @@ pub fn find_explicit_relation(
 ///   However, exact operands are not evaluated into a constant that is not exact,
 ///   i.e., such a subexpression is kept symbolic; see [`FoldSymbolicConstants`].
 /// - exp(x) is written as e^x if x is real, exact, and has no variables, where e is [`NullaryOp::E`].
-/// - Integer powers are rewritten as follows, so that the powers of the same base can be collected,
-///   e.g., (2 e)^-1 2 e → 1:
-///   - (x^m)^n → x^(m n) and x^m x^n → x^(m + n) /; m, n ∈ ℤ, if the new exponent k
-///     is exactly representable in f64. If the original is undefined at x = 0 but x^k is not,
-///     i.e., if min(m, n) ≤ 0 < k, UndefAt0(x)^k is used instead,
-///     unless x is constant and certainly nonzero.
+/// - Rational powers are rewritten as follows,
+///   so that the powers of the same base can be collected, e.g., (2 e)^-1 2 e → 1:
+///   - x^a x^b → x^(a + b) /; a, b ∈ ℚ and (x^a)^n → x^(a n) /; a ∈ ℚ, n ∈ ℤ,
+///     if the new exponent can be evaluated exactly (see [`make_power`]).
+///     x^a with a ∉ ℤ is regarded as a base rather than as a power of x if x is constant
+///     or complex, except that its integer powers are reduced to those of x
+///     where possible after all (see [`is_atomic_fractional_power`]).
+///     Where the original is undefined but the new power is not, x is made undefined there
+///     with UndefinedFor, e.g., x^2 x^-1 → UndefinedFor(At0)(x)
+///     and x^(1/2) x^(1/2) → UndefinedFor(Below0)(x).
 ///   - (x y …)^n → x^n y^n … /; n ∈ ℤ, if x y … is constant
 ///     and x^n, y^n, … are certainly within the normal range of f64.
 /// - Like terms in sums are collected, i.e., a x… + b x… → (a + b) x…, where a and b are
@@ -3670,7 +3876,48 @@ pub fn simplify(e: &mut Expr) {
         let mut t = Transform::default();
         t.visit_expr_mut(e);
         if !fl.modified && !s.modified && !f.modified && !t.modified {
-            break;
+            let mut fa = FlattenAtomicPowers::default();
+            fa.visit_expr_mut(e);
+            if !fa.modified {
+                break;
+            }
+        }
+    }
+}
+
+/// Rewrites (c^a)^n → c^(a n) /; a ∈ ℚ \ ℤ, n ∈ ℤ, a n ∈ ℤ, where c is a real constant,
+/// e.g., (√2)^2 → 2.
+///
+/// This is applied only where the other rules of [`simplify`] no longer apply,
+/// so that the powers of c^a in each product have been collected into one,
+/// e.g., √2 √2 (√2)^-1 → √2 rather than 2 (√2)^-1; see [`is_atomic_fractional_power`].
+#[derive(Default)]
+struct FlattenAtomicPowers {
+    modified: bool,
+}
+
+impl VisitMut for FlattenAtomicPowers {
+    fn visit(&mut self, e: &mut Expr) {
+        traverse_expr_mut(self, e);
+
+        let (x, Some(n), UndefinedDomain::NONE) = rational_power(e) else {
+            return;
+        };
+        if !n.is_integer() || !is_atomic_fractional_power(x) {
+            return;
+        }
+        let n = n.clone();
+        let (c, Some(a), u) = rational_power_raw(x) else {
+            return;
+        };
+        let an = a.clone() * &n;
+        if !(c.constant && c.ty == ValueType::Real && an.is_integer()) {
+            return;
+        }
+        let required = u | UndefinedDomain::of_power(a) | UndefinedDomain::of_power(&n);
+        if let Some(z) = make_power(c, an, required) {
+            *e = z;
+            self.modified = true;
         }
     }
 }
@@ -3715,8 +3962,8 @@ mod tests {
         test("sqrt(x)", "(Pow x 0.5)");
         test("x - y", "(Plus x (Times -1 y))");
         test("x/y", "(Times x (Pow y -1))");
-        test("sin(x)/x", "(Sinc (UndefAt0 x))");
-        test("x/sin(x)", "(Pow (Sinc (UndefAt0 x)) -1)");
+        test("sin(x)/x", "(Sinc (UndefinedFor(At0) x))");
+        test("x/sin(x)", "(Pow (Sinc (UndefinedFor(At0) x)) -1)");
         test("x y", "(Times x y)");
         test("e^^2", "(Pow E 2)");
         test("e^x", "(Exp x)");
@@ -3775,7 +4022,7 @@ mod tests {
             "(Complex (Pow x -1) (Times -2 (Pow x -1)))",
         );
         // The domain of sqrt(x) is preserved.
-        test("Re(1 / (i sqrt(x)))", "(Times 0 (Pow (Pow x 0.5) -1))");
+        test("Re(1 / (i sqrt(x)))", "(Times 0 (Pow x -0.5))");
         test(
             "1 / ((1 + i) x y)",
             "(Complex (Times 0.5 (Pow (Times x y) -1)) (Times -0.5 (Pow (Times x y) -1)))",
@@ -3915,7 +4162,7 @@ mod tests {
         assert!(expand("(x + i y)^5").contains("Intersect"));
         assert!(!expand("(x + i y)^100000").contains("Intersect"));
         test_different("1 / (x + i y)^(-1/2)", "(x + i y)^(1/2)");
-        test_different("1 / sqrt(u)", "u^(-1/2)");
+        test_same("1 / sqrt(u)", "u^(-1/2)");
         test_same("(x + i y)^(-1)", "1 / (x + i y)");
         test_same("(x + i y)^(1 + 1)", "(x + i y)^2");
         test_same("(x + i y)^(2/2)", "x + i y");
@@ -4178,7 +4425,49 @@ mod tests {
             "(1/x)^3 - (1/x)^2",
             "(Times (Pow x -2) (Plus -1 (Pow x -1)))",
         );
-        test("sqrt(x) + x", "(Plus (Pow x 0.5) x)");
+        test("sqrt(x) + x", "(Times (Pow x 0.5) (Plus 1 (Pow x 0.5)))");
+        test(
+            "x^(-3/2) - x^(-1/2)",
+            "(Times (Pow x -0.5) (Plus -1 (Pow (UndefinedFor(Below0) x) -1)))",
+        );
+        test(
+            "1/sqrt(x)^3 - 1/sqrt(x)",
+            "(Times (Pow x -0.5) (Plus -1 (Pow (UndefinedFor(Below0) x) -1)))",
+        );
+        test(
+            "x^(1/3) + x^(1/2) + x",
+            "(Times (Pow x @) (Plus 1 (Times (Pow x @) (Plus 1 (Pow x 0.5)))))",
+        );
+        test(
+            "sqrt(x)^-2 - sqrt(x)^-1",
+            "(Times (Pow x -0.5) (Plus -1 (Pow x -0.5)))",
+        );
+        // Terms of the same degree are combined.
+        test(
+            "x^3 + x^2 + x^3/x",
+            "(Times (Pow (UndefinedFor(At0) x) 2) (Plus 2 (UndefinedFor(At0) x)))",
+        );
+        // w is undefined wherever any term is.
+        test(
+            "x^2/x + sqrt(x)",
+            "(Times (Pow (UndefinedFor(AtOrBelow0) x) 0.5) (Plus 1 (Pow (UndefinedFor(AtOrBelow0) x) 0.5)))",
+        );
+        // Terms whose degrees do not fit in u32 are excluded.
+        test(
+            "x^5000000000 + x^2 + x",
+            "(Plus (Pow x 5000000000) (Times x (Plus 1 x)))",
+        );
+        test(
+            "x^(5000000001/2) + x^2 + x",
+            "(Plus (Pow x 2500000000.5) (Times x (Plus 1 x)))",
+        );
+        // Terms with non-integer exponents are excluded
+        // if their common denominator does not fit in u32.
+        test("x^(1/65537) + x^(1/65539)", "(Plus (Pow x @) (Pow x @))");
+        test(
+            "x^(1/65537) + x^(1/65539) + x^2 + x",
+            "(Plus (Pow x @) (Pow x @) (Times x (Plus 1 x)))",
+        );
         test(
             "sqrt(2) x^2 + e x",
             "(Times x (Plus E (Times (Pow 2 0.5) x)))",
@@ -4543,9 +4832,9 @@ mod tests {
         test("x x^2", "(Pow x 3)");
         test("x^2 x^3", "(Pow x 5)");
         test("x^-2 x^-3", "(Pow x -5)");
-        test("x^-2 x^3", "(UndefAt0 x)");
+        test("x^-2 x^3", "(UndefinedFor(At0) x)");
         test("x^2 x^2", "(Pow x 4)");
-        test("sqrt(x) sqrt(x)", "(Pow (Pow x 0.5) 2)");
+        test("sqrt(x) sqrt(x)", "(UndefinedFor(Below0) x)");
 
         // The constants are kept symbolic, so that like terms can be collected.
         test(
@@ -5124,13 +5413,57 @@ mod tests {
         test("x^(1/3) - x^(1/3)", "(Times 0 (Pow x @))");
         // x^0 is undefined at x = 0.
         test("0 x^0", "(Times 0 (Pow x 0))");
-        test("x x^0", "(UndefAt0 x)");
-        test("x^0 x^2", "(Pow (UndefAt0 x) 2)");
+        test("x x^0", "(UndefinedFor(At0) x)");
+        test("x^0 x^2", "(Pow (UndefinedFor(At0) x) 2)");
         // x^m x^n → x^(m + n) /; m, n ∈ ℤ, which is undefined at x = 0 if x^m x^n is.
-        test("x^2/x", "(UndefAt0 x)");
+        test("x^2/x", "(UndefinedFor(At0) x)");
         test("x x^-2", "(Pow x -1)");
         test("x^2 x^-1 x^-1", "(Pow x 0)");
-        test("(x^2/x)^2 / x", "(UndefAt0 x)");
+        test("(x^2/x)^2 / x", "(UndefinedFor(At0) x)");
+        // x^a x^b → x^(a + b) /; a, b ∈ ℚ, which is undefined for x < 0 if a ∉ ℤ or b ∉ ℤ.
+        test("sqrt(x) sqrt(x)", "(UndefinedFor(Below0) x)");
+        test("x^(1/3) x^(2/3)", "(UndefinedFor(Below0) x)");
+        test("x^(3/2)/x", "(Pow (UndefinedFor(AtOrBelow0) x) 0.5)");
+        test("x/sqrt(x)", "(Pow (UndefinedFor(AtOrBelow0) x) 0.5)");
+        test("sqrt(x)/sqrt(x)", "(Pow (UndefinedFor(Below0) x) 0)");
+        test("sqrt(2) sqrt(2) x", "(Times 2 x)");
+        test("sqrt(2) sqrt(2) x - 2 x", "0");
+        test("sqrt(e) sqrt(e)", "E");
+        test("2 sqrt(2) - sqrt(2)", "(Pow 2 0.5)");
+        // Fractional powers of a constant are collected as bases,
+        // and then reduced to integer powers of the constant if possible.
+        test("2/sqrt(2)", "(Times 2 (Pow (Pow 2 0.5) -1))");
+        test("sqrt(2)^2", "2");
+        test("sqrt(2) sqrt(2)/sqrt(2)", "(Pow 2 0.5)");
+        // Powers of the same base are collected even if they are not adjacent.
+        test("sqrt(2) sqrt(3)/sqrt(2)", "(Pow 3 0.5)");
+        test("x^(1/3) x^(1/2) x^(2/3)", "(Pow x 1.5)");
+        test("sqrt(2)^3 - sqrt(2) sqrt(2) sqrt(2)", "0");
+        test("(2^(1/3))^2 (2^(1/3))^2 - 2^(1/3) (2^(1/3))^3", "0");
+        test("2^(1/3) 2^(2/3) x", "(Times (Pow 2 @) (Pow 2 @) x)");
+        test("2^(3/2)/2^(3/2) x", "x");
+        test("sqrt(2)^3 sqrt(2)^-1 sqrt(2)^-2 x", "x");
+        test("e^(1/3) e^100", "(Times (Pow E @) (Pow E 100))");
+        test("2^(1/3) 2^(1/3)", "(Pow (Pow 2 @) 2)");
+        test("2^(1/3) 2^(1/3) 2^(1/3) x", "(Times 2 x)");
+        // Fractional powers of complex values are regarded as bases.
+        test("i^(1/2) i^(1/2)", "(Pow (Pow (Complex 0 1) 0.5) 2)");
+        test(
+            "sqrt(i x) sqrt(i x)",
+            "(Pow (Pow (Times x (Complex 0 1)) 0.5) 2)",
+        );
+        // x^(p/q) is evaluated as x^n (x^(1/q))^r, where p = n q + r and |r| < q;
+        // see `PostTransform`.
+        test("x sqrt(x)", "(Pow x 1.5)");
+        test("sqrt(x)^2 sqrt(x) - sqrt(x)^3", "(Times 0 (Pow x 1.5))");
+        test("x^(1/3) x^100", "(Pow x @)");
+        test(
+            "(x^(1/6))^2 (x^(1/6))^3 - (x^(1/6))^5",
+            "(Times 0 (Pow x @))",
+        );
+        test("x (x^(2/3))^(-1) (x^(-1))^2 / sqrt(x)", "(Pow x @)");
+        // The denominator of 1/65537 + 1/65539 does not fit in u32.
+        test("x^(1/65537) x^(1/65539)", "(Times (Pow x @) (Pow x @))");
         test("0 x^^0", "(Times 0 (PowRational x 0))");
         test("0 x^^(-1/3)", "(Times 0 (PowRational x @))");
         test("0 x^^(1/3)", "0");
@@ -5143,13 +5476,21 @@ mod tests {
         test("(e^-1)^-1", "E");
         test("(e^2)^3 e^-6 x", "x");
         // (x^-1)^-1 is undefined at x = 0, whereas x is not.
-        test("(x^-1)^-1", "(UndefAt0 x)");
+        test("(x^-1)^-1", "(UndefinedFor(At0) x)");
+        // (x^a)^n → x^(a n) /; a ∈ ℚ, n ∈ ℤ, which is undefined for x < 0 if a ∉ ℤ.
+        test("sqrt(x)^-1", "(Pow x -0.5)");
+        test("(x^(1/3))^3", "(UndefinedFor(Below0) x)");
+        test("(sqrt(i x))^2", "(Pow (Pow (Times x (Complex 0 1)) 0.5) 2)");
         test(
-            "((sqrt(2)^2 - 2)^-1)^-1",
-            "(UndefAt0 (Plus -2 (Pow (Pow 2 0.5) 2)))",
+            "((log(e^2) - 2)^-1)^-1",
+            "(UndefinedFor(At0) (Plus -2 (Ln (Pow E 2))))",
         );
-        // x^(1/2) is undefined for x < 0, whereas x is not.
-        test("(x^(1/2))^2", "(Pow (Pow x 0.5) 2)");
+        test("(x^(1/2))^2", "(UndefinedFor(Below0) x)");
+        // y^a cannot be negative if a ∉ ℤ or a is even, and nor can |y|.
+        test("sqrt(sqrt(x))^4", "(UndefinedFor(Below0) x)");
+        test("sqrt(x^2)^2", "(Pow x 2)");
+        test("sqrt(abs(x))^2", "(Abs x)");
+        test("sqrt(x^3)^2", "(UndefinedFor(Below0) (Pow x 3))");
         // 3^34 is not exactly representable in f64, whereas 3^33 is.
         test("(x^3)^5559060566555523", "(Pow (Pow x 3) 5559060566555523)");
         // The same for x^m x^n → x^(m + n): 2^53 + 1 = 2^52 + (2^52 + 1).
@@ -5181,15 +5522,22 @@ mod tests {
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
 
-        test("x^(1/3)", "(Rootn (UndefBelow0 x) 3)");
-        test("x^(-2/3)", "(Pown (Rootn (UndefBelow0 x) 3) -2)");
-        test("x^(3/2)", "(Pown (Sqrt x) 3)");
-        test("x^1.5", "(Pown (Sqrt x) 3)");
+        test("x^(1/3)", "(Rootn (UndefinedFor(Below0) x) 3)");
+        test("x^(-2/3)", "(Pown (Rootn (UndefinedFor(Below0) x) 3) -2)");
+        // x^(p/q) → x^n (x^(1/q))^r, where p = n q + r and |r| < q.
+        test("x^(3/2)", "(Mul (UndefinedFor(Below0) x) (Sqrt x))");
+        test("x^1.5", "(Mul (UndefinedFor(Below0) x) (Sqrt x))");
+        test(
+            "x^(-7/3)",
+            "(Recip (Mul (Sqr (UndefinedFor(Below0) x)) (Rootn (UndefinedFor(Below0) x) 3)))",
+        );
+        // Only a leaf is split, as x is duplicated.
+        test("(x - 1)^(5/2)", "(Pown (Sqrt (Add -1 x)) 5)");
         test("x^0.25", "(Rootn x 4)");
         test("x^5000000001", "(Pow x 5000000001)");
         test(
             "x^(5000000002/3)",
-            "(Pow (Rootn (UndefBelow0 x) 3) 5000000002)",
+            "(Mul (Pown (UndefinedFor(Below0) x) 1666666667) (Rootn (UndefinedFor(Below0) x) 3))",
         );
         test("x^^(5000000002/3)", "(Pow (Rootn x 3) 5000000002)");
         test("x^^pi", "(Pow x @)");

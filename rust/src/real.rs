@@ -1,4 +1,4 @@
-use crate::{interval_set::TupperIntervalSet, rational_ops};
+use crate::{ast::UndefinedDomain, interval_set::TupperIntervalSet, rational_ops};
 use inari::{const_interval, DecInterval, Decoration, Interval};
 use rug::Rational;
 use std::ops::{Add, Div, Mul, Neg, Sub};
@@ -408,9 +408,17 @@ impl Real {
         let x = self.x;
         if let Some(y) = rhs.rational() {
             if let (Some(p), Some(q)) = (y.numer().to_i32(), y.denom().to_u32()) {
+                let nonnegative = x.iter().all(|x| x.x.inf() >= 0.0);
+                if q != 1 && p.unsigned_abs() >= q && nonnegative {
+                    // For x ≥ 0, where x^^(p/q) = x^(p/q), evaluate it as x^n (x^(1/q))^r,
+                    // where p = n q + r and |r| < q, as `PostTransform` does for a leaf x.
+                    let (n, r) = (p.unsigned_abs() / q, p.unsigned_abs() % q);
+                    let z = &x.pown(n as i32, None) * &x.rootn(q).pown(r as i32, None);
+                    return if p < 0 { z.recip(None) } else { z }.into();
+                }
                 // Evaluate x^(p/q) as (x^(1/q))^p, in the same way as `PowRational` is evaluated.
                 // x^(p/q) and x^^(p/q) are the same unless x < 0 and q is odd and greater than 1.
-                if rational || q == 1 || q % 2 == 0 || x.iter().all(|x| x.x.inf() >= 0.0) {
+                if rational || q == 1 || q % 2 == 0 || nonnegative {
                     let root = if q == 1 { x } else { x.rootn(q) };
                     return root.pown(p, None).into();
                 }
@@ -516,13 +524,14 @@ impl Real {
     }
 
     impl_op!(tanh(x));
-    impl_op!(undef_at_0(x));
-    impl_op!(
-        undef_below_0(x),
-        x.undef_below_0(),
-        (x >= 0).then_some(x),
-        (x >= 0).then_some(x)
-    );
+
+    pub fn undefined_for(self, u: UndefinedDomain) -> Self {
+        match self.q {
+            Some((q, unit)) if !(u.below_0 && q < 0 || u.at_0 && q == 0) => (q, unit).into(),
+            _ => self.x.undefined_for(u).into(),
+        }
+    }
+
     impl_op!(zeta(x));
 }
 
@@ -654,6 +663,12 @@ mod tests {
         let y = (-Real::pi()).pow_rational(r(1, 3));
         assert_eq!(*y.interval(), (-&x).rootn(3));
         assert!((-Real::pi()).pow(r(1, 3)).interval().is_empty());
+
+        // For x ≥ 0, evaluated as x^n (x^(1/q))^r, as `PostTransform` does for a leaf x.
+        let y = Real::pi().pow(r(7, 2));
+        assert_eq!(*y.interval(), &x.pown(3, None) * &x.rootn(2));
+        let y = Real::pi().pow_rational(r(-7, 3));
+        assert_eq!(*y.interval(), (&x.pown(2, None) * &x.rootn(3)).recip(None));
 
         assert_eq!(r(2, 1).pow(r(i32::MIN, 1)).interval().len(), 1);
         assert_eq!(r(-1, 1).pow(r(i32::MIN, 1)).rational(), Some(&1.into()));
