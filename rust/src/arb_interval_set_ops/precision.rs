@@ -161,6 +161,22 @@ fn functions() -> Vec<Function> {
             y.real()
         })
     };
+    let elliptic_inc = |f: unsafe extern "C" fn(
+        *mut acb_struct,
+        *const acb_struct,
+        *const acb_struct,
+        std::os::raw::c_int,
+        slong,
+    )|
+     -> Eval {
+        Box::new(move |a, prec| {
+            let mut y = Acb::new();
+            let phi = Acb::from(point(a[0]));
+            let m = Acb::from(point(a[1]));
+            unsafe { f(y.as_mut_ptr(), phi.as_ptr(), m.as_ptr(), 0, prec) };
+            y.real()
+        })
+    };
     vec![
         Function {
             name: "acos",
@@ -287,6 +303,18 @@ fn functions() -> Vec<Function> {
             range: ONE_TO_INF,
             eval: elliptic(acb_elliptic_e),
             inputs: points(|x| x < 1.0),
+        },
+        Function {
+            name: "elliptic_e_inc",
+            range: Interval::ENTIRE,
+            eval: elliptic_inc(acb_elliptic_e_inc),
+            inputs: with_second(&[-10.0, 0.5, 0.9, 0.999999], any),
+        },
+        Function {
+            name: "elliptic_f",
+            range: Interval::ENTIRE,
+            eval: elliptic_inc(acb_elliptic_f),
+            inputs: with_second(&[-10.0, 0.5, 0.9, 0.999999], any),
         },
         Function {
             name: "elliptic_k",

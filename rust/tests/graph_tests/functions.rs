@@ -24,6 +24,9 @@ t!(
     "y = E(x)",
     @timeout(2000),
 );
+t!(t_2b942e80222e4aaca1939e5cbdeeb249, "y = E(x, 1/2)");
+t!(t_2d9056d6e315417f8ca8c7933b60398b, "y = E(x, 1)");
+t!(t_112860d06058472a874953bb188d5cc2, "y = E(2, x)");
 t!(t_db337020ebbb4d4f82d930d38c09ee7c, "y = Ei(x)");
 t!(t_ae7ed0eb236e4e579b04aadf26a2d767, "y = erf(x)");
 t!(t_93156a90660c43ce987d0cab7316cba3, "y = erfc(x)");
@@ -31,6 +34,10 @@ t!(t_1cc0b236a5c34d2a81bc5dc6f3152fcf, "y = erfc⁻¹(x)");
 t!(t_99de97a06c824edfbccd3e425633a290, "y = erfi(x)");
 t!(t_41c51c4052894908ad252aa1f45f30ac, "y = erf⁻¹(x)");
 t!(t_944c89064a004af9bcda883f98785d4c, "y = exp(x)");
+t!(t_0dbe026f9d984fbb88b9a8bb379e426c, "y = F(x, 1/2)");
+t!(t_8c2db2d8fd214d8fa5e937a513581060, "y = F(x, 1)");
+t!(t_ad480329e44e4b139377d7a8f4be8aef, "y = F(2, x)");
+t!(t_ad654707c95042cdb7aba7df243c46c9, "F(x, y) = 1");
 t!(t_0d3db3fb75604b85893ef6935b6f6ce8, "y = floor(x)");
 t!(t_4e62c6b2dc704f47a8275b5f412b6f6c, "y = Γ(x)");
 t!(t_50f32698582b4c4da21202d71998a54b, "y = logΓ(x)");

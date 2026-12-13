@@ -1281,6 +1281,8 @@ mod tests {
         assert!(!f("y = W(zeta(2), x)"));
         assert!(!f("y = Gamma(Ai(0), x)"));
         assert!(!f("y = Li(2, x)"));
+        assert!(!f("y = E(x, 1/2)"));
+        assert!(!f("y = F(x, 1/2)"));
     }
 
     #[test]

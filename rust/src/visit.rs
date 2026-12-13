@@ -3603,6 +3603,8 @@ impl<'a> CollectStatic<'a> {
                         BesselK => ScalarBinaryOp::BesselK,
                         BesselY => ScalarBinaryOp::BesselY,
                         Div => ScalarBinaryOp::Div,
+                        EllipticEInc => ScalarBinaryOp::EllipticEInc,
+                        EllipticF => ScalarBinaryOp::EllipticF,
                         GammaInc => ScalarBinaryOp::GammaInc,
                         Gcd => ScalarBinaryOp::Gcd,
                         Hypot => ScalarBinaryOp::Hypot,
@@ -3775,6 +3777,8 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | BesselJ
                     | BesselK
                     | BesselY
+                    | EllipticEInc
+                    | EllipticF
                     | GammaInc
                     | ImSinc
                     | ImZeta

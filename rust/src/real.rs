@@ -352,6 +352,8 @@ impl Real {
 
     impl_op!(ei(x));
     impl_op!(elliptic_e(x));
+    impl_op!(elliptic_e_inc(phi, m));
+    impl_op!(elliptic_f(phi, m));
     impl_op!(elliptic_k(x));
     impl_op!(erf(x));
     impl_op!(erfc(x));

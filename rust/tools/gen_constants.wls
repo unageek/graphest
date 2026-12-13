@@ -85,6 +85,9 @@ section["ei"];
 def["OVERFLOW_X_RU", ru[overflowPoint[ExpIntegralEi, 716]]];
 def["ZERO_RU", ru[root[ExpIntegralEi[x] == 0, {x, 0.37}]]];
 
+section["elliptic_f"];
+def["FRAC_PI_2_RD", rd[Pi/2]];
+
 section["erfi"];
 def["X_LIMIT", Ceiling[overflowPoint[Erfi, 26.7]]];
 

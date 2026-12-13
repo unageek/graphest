@@ -731,6 +731,8 @@ mod tests {
         test("J(n, x)", "(BesselJ n x)");
         test("K(n, x)", "(BesselK n x)");
         test("Y(n, x)", "(BesselY n x)");
+        test("E(x, m)", "(EllipticEInc x m)");
+        test("F(x, m)", "(EllipticF x m)");
         test("Gamma(a, x)", "(GammaInc a x)");
         test("Γ(a, x)", "(GammaInc a x)");
         test("W(x)", "(LambertW 0 x)");
