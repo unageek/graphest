@@ -1037,8 +1037,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sinc/[WFS]
 
 |`zeta(s)` or `ζ(s)`
 |stem:[ζ(s)]
-|The https://en.wikipedia.org/wiki/Riemann_zeta_function[Riemann zeta function]. +
-Undefined for stem:[s = 1].
+|The https://en.wikipedia.org/wiki/Riemann_zeta_function[Riemann zeta function].
 |https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[WFS]
 |===
