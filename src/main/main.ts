@@ -105,9 +105,9 @@ const GRAPH_TASK_MEM_LIMIT = 1024;
 const JOB_MEM_LIMIT = 64;
 
 const SAMPLE_DOCUMENT_URL =
-  "graphest://eyJjZW50ZXIiOlswLDBdLCJncmFwaHMiOlt7ImNvbG9yIjoicmdiYSgwLCA3OCwgMTQwLCAwLjgpIiwicmVsYXRpb24iOiJ5ID0gc2luKHgpIiwidGhpY2tuZXNzIjoxfV0sInZlcnNpb24iOjEsInpvb21MZXZlbCI6Nn0=";
+  "graphest:///eyJjZW50ZXIiOlswLDBdLCJncmFwaHMiOlt7ImNvbG9yIjoicmdiYSgwLCA3OCwgMTQwLCAwLjgpIiwicmVsYXRpb24iOiJ5ID0gc2luKHgpIiwidGhpY2tuZXNzIjoxfV0sInZlcnNpb24iOjEsInpvb21MZXZlbCI6Nn0=";
 
-const URL_PREFIX = "graphest://";
+const URL_PREFIX = "graphest:///";
 
 interface GraphTask {
   args: string[];
@@ -991,7 +991,7 @@ function loadSettings(): Settings {
 
 function newDocument() {
   openUrl(
-    "graphest://eyJncmFwaHMiOlt7ImNvbG9yIjoicmdiYSgwLCA3OCwgMTQwLCAwLjgpIiwicmVsYXRpb24iOiIiLCJ0aGlja25lc3MiOjF9XSwidmVyc2lvbiI6MX0=",
+    "graphest:///eyJncmFwaHMiOlt7ImNvbG9yIjoicmdiYSgwLCA3OCwgMTQwLCAwLjgpIiwicmVsYXRpb24iOiIiLCJ0aGlja25lc3MiOjF9XSwidmVyc2lvbiI6MX0=",
   );
 }
 
@@ -1070,12 +1070,7 @@ async function openFile(path: string) {
     doc = deserialize(data);
   } catch (e) {
     console.log("open failed", e);
-    dialog.showMessageBox(mainWindow, {
-      message:
-        `The document “${getFilenameForDisplay(path)}”` +
-        " could not be opened.",
-      type: "warning",
-    });
+    showOpenFailedWarning(path);
     return;
   }
 
@@ -1092,11 +1087,19 @@ async function openFile(path: string) {
 async function openFileOrUrl(s: string) {
   if (s.startsWith(URL_PREFIX)) {
     openUrl(s);
-  } else {
-    await openFile(
-      s.startsWith("file:") ? url.fileURLToPath(s) : path.resolve(s),
-    );
+    return;
   }
+
+  let filePath: string;
+  try {
+    filePath = s.startsWith("file:") ? url.fileURLToPath(s) : path.resolve(s);
+  } catch (e) {
+    console.log("open failed", e);
+    showOpenFailedWarning(s);
+    return;
+  }
+
+  await openFile(filePath);
 }
 
 async function openFromClipboard() {
@@ -1283,6 +1286,16 @@ async function unload(doc: Document) {
     postUnload?.();
     postUnload = undefined;
   }
+}
+
+function showOpenFailedWarning(path: string) {
+  if (!mainWindow) return;
+
+  dialog.showMessageBox(mainWindow, {
+    message:
+      `The document “${getFilenameForDisplay(path)}”` + " could not be opened.",
+    type: "warning",
+  });
 }
 
 function showSettingsWindow() {
