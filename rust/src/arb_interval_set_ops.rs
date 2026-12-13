@@ -121,6 +121,7 @@ const MAX_REL_WID_FOR_BALL: f64 = 0.5;
 // M₁(1) = √[J₁(1)^2 + Y₁(1)^2], rounded up.
 const M_1_1_RU: f64 = 0.8966258919852895;
 const M_ONE_TO_ONE: Interval = const_interval!(-1.0, 1.0);
+const N_INF_TO_ONE: Interval = const_interval!(f64::NEG_INFINITY, 1.0);
 const N_INF_TO_ZERO: Interval = const_interval!(f64::NEG_INFINITY, 0.0);
 const ONE_HALF: Interval = const_interval!(0.5, 0.5);
 const ONE_TO_INF: Interval = const_interval!(1.0, f64::INFINITY);
@@ -1239,6 +1240,51 @@ impl TupperIntervalSet {
             }
         },
         gt!(x, 0.0)
+    );
+
+    impl_arb_op!(
+        polylog(n, x),
+        {
+            // Liₙ is increasing on (-∞, 1]: Liₙ(x) = x/Γ(n) ∫₀^∞ tⁿ⁻¹/(eᵗ - x) dt (DLMF 25.12.11),
+            // where d/dx x/(eᵗ - x) = eᵗ/(eᵗ - x)² > 0.
+            let n = n.inf();
+            let x = x.intersection(N_INF_TO_ONE);
+            let a = x.inf();
+            let b = x.sup();
+            let y = if a == b {
+                arb_polylog(n, a)
+            } else {
+                // The ball is much looser than the endpoints, even when it is narrow.
+                let inf = if a == f64::NEG_INFINITY {
+                    a
+                } else {
+                    arb_polylog(n, a).inf()
+                };
+                let sup = if b == 1.0 && n <= 1.0 {
+                    // Liₙ(x) → +∞ as x → 1⁻.
+                    f64::INFINITY
+                } else {
+                    arb_polylog(n, b).sup()
+                };
+                interval!(inf, sup).unwrap()
+            };
+            // Liₙ(0) = 0.
+            clamp_increasing(a, b, y, 0.0, 0.0)
+        },
+        {
+            assert!(
+                n.is_singleton()
+                    && n.inf() > 0.0
+                    && n.inf() < (1u64 << 63) as f64
+                    && n.inf() % 0.5 == 0.0,
+                "`n` must be a positive integer or a half-integer in `Li(n, x)`"
+            );
+            if n.inf() > 1.0 {
+                le!(x, 1.0)
+            } else {
+                lt!(x, 1.0)
+            }
+        }
     );
 
     pub fn pow(&self, rhs: &Self, site: Option<Site>) -> Self {
@@ -2404,6 +2450,37 @@ fn ln(x: Interval) -> Interval {
     }
 }
 
+/// Returns an enclosure of Liₙ(`x`), where `x` ≤ 1 must be finite, and n > 1 if `x` = 1.
+fn arb_polylog(n: f64, x: f64) -> Interval {
+    use crate::arb::Arb;
+    use graphest_flint_sys::{arb_polylog, arb_zeta, slong};
+    // Arb loses precision as n grows, e.g., it gives only 9 bits of Li₁₀(1/2)
+    // at 64-bit precision. So we retry with higher precision.
+    const MAX_PREC: slong = 4 * ARB_PREC;
+    const REL_TOL: f64 = 1.4901161193847656e-8; // 2^-26
+    let n = Arb::from_interval(i(n));
+    let x_is_one = x == 1.0;
+    let x = Arb::from_interval(i(x));
+    let mut y = Arb::new();
+    let mut prec = ARB_PREC;
+    loop {
+        unsafe {
+            if x_is_one {
+                // Liₙ(1) = ζ(n), at which Arb's polylog gives NaN.
+                arb_zeta(y.as_mut_ptr(), n.as_ptr(), prec);
+            } else {
+                arb_polylog(y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
+            }
+        }
+        let z = y.to_interval();
+        let underflows = z.mag() <= f64::MIN_POSITIVE;
+        if underflows || z.wid() <= REL_TOL * z.mig() || prec >= MAX_PREC {
+            return z;
+        }
+        prec *= 2;
+    }
+}
+
 arb_fn!(
     arb_pow(x, y),
     arb_pow(x, x, y, ARB_PREC),
@@ -3089,6 +3166,16 @@ mod tests {
         for k in &ks {
             for x in &xs {
                 TupperIntervalSet::lambert_w(k, x);
+            }
+        }
+
+        let ns = vec![0.5, 1.0, 1.5, 2.0, 10.0]
+            .into_iter()
+            .map(|n| TupperIntervalSet::from(dec_interval!(n, n).unwrap()))
+            .collect::<Vec<_>>();
+        for n in &ns {
+            for x in &xs {
+                TupperIntervalSet::polylog(n, x);
             }
         }
     }
@@ -4724,6 +4811,125 @@ mod tests {
             iv(0.0, f64::MAX),
             iv(-1e-15, f64::INFINITY),
             Decoration::Trv,
+        );
+    }
+
+    #[test]
+    fn polylog() {
+        use Decoration::{Dac, Trv};
+        const INF: f64 = f64::INFINITY;
+        fn f(n: f64, a: f64, b: f64) -> TupperIntervalSet {
+            let n = TupperIntervalSet::from(dec_interval!(n, n).unwrap());
+            let x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
+            n.polylog(&x)
+        }
+
+        // `inner` is the exact range rounded outward to f64.
+        let check = |n: f64, a: f64, b: f64, inner: Interval, outer: Interval, d: Decoration| {
+            let y = f(n, a, b).into_iter().exactly_one().unwrap();
+            assert!(inner.subset(y.x) && y.x.subset(outer), "{y:?}");
+            assert_eq!(y.d, d);
+        };
+
+        // Monotonicity.
+        check(
+            0.5,
+            -10.0,
+            0.5,
+            const_interval!(-1.5882851378891345, 0.8061267230428523),
+            const_interval!(-1.58828513789, 0.80612672305),
+            Dac,
+        );
+        check(
+            3.0,
+            -100.0,
+            0.0,
+            const_interval!(-23.862617597794987, 0.0),
+            const_interval!(-23.8626175978, 0.0),
+            Dac,
+        );
+        check(
+            2.5,
+            -0.5,
+            0.0,
+            const_interval!(-0.46229778219006346, 0.0),
+            const_interval!(-0.4622977822, 0.0),
+            Dac,
+        );
+
+        // Liₙ(1) = ζ(n) for n > 1.
+        check(
+            2.0,
+            -1.0,
+            1.0,
+            const_interval!(-0.8224670334241133, 1.6449340668482266),
+            const_interval!(-0.82246703343, 1.64493406685),
+            Dac,
+        );
+        check(
+            3.0,
+            f64::NEG_INFINITY,
+            1.0,
+            const_interval!(f64::NEG_INFINITY, 1.2020569031595945),
+            const_interval!(f64::NEG_INFINITY, 1.20205690316),
+            Dac,
+        );
+        check(
+            3.0,
+            1.0,
+            1.0,
+            const_interval!(1.2020569031595942, 1.2020569031595945),
+            const_interval!(1.20205690315, 1.20205690316),
+            Dac,
+        );
+
+        // Partially defined.
+        check(
+            2.0,
+            0.5,
+            2.0,
+            const_interval!(0.5822405264650125, 1.6449340668482266),
+            const_interval!(0.58224052646, 1.64493406685),
+            Trv,
+        );
+        check(
+            0.5,
+            0.5,
+            2.0,
+            const_interval!(0.8061267230428522, INF),
+            const_interval!(0.80612672304, INF),
+            Trv,
+        );
+        check(
+            1.0,
+            0.0,
+            1.0,
+            const_interval!(0.0, INF),
+            const_interval!(0.0, INF),
+            Trv,
+        );
+
+        // Undefined.
+        for (n, a, b) in [(0.5, 1.0, 1.0), (1.0, 1.0, INF), (2.0, 1.5, 2.0)] {
+            assert!(f(n, a, b).is_empty());
+        }
+
+        // Precision loss in Arb.
+        check(
+            10.0,
+            -1.0,
+            -1.0,
+            const_interval!(-0.9990395075982716, -0.9990395075982715),
+            const_interval!(-0.999039507599, -0.999039507598),
+            Dac,
+        );
+        check(
+            10.0,
+            0.5,
+            0.5,
+            const_interval!(0.5002463206060067, 0.5002463206060068),
+            const_interval!(0.500246320606, 0.500246320607),
+            Dac,
         );
     }
 

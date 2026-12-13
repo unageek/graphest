@@ -383,6 +383,12 @@ fn functions() -> Vec<Function> {
             inputs: points(|x| x > 0.0),
         },
         Function {
+            name: "polylog",
+            range: Interval::ENTIRE,
+            eval: binary(arb_polylog),
+            inputs: with_first(&[0.5, 1.0, 1.5, 2.0, 2.5, 3.0], |x| x < 1.0),
+        },
+        Function {
             name: "pow",
             range: ZERO_TO_INF,
             eval: binary(arb_pow),

@@ -429,6 +429,8 @@ impl Real {
     }
 
     impl_op!(neg(x), -&x, Some(-x), Some(-x));
+    impl_op!(polylog(n, x));
+
     pub fn pow(self, rhs: Self) -> Self {
         self.pow_impl(rhs, false)
     }

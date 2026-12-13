@@ -46,7 +46,7 @@ x = cos(t) ∧ y = sin(t)
 x + i y = exp(i t)
 ----
 
-In Graphest, each of the above formulae is called a _relation_.
+In Graphest, each of the above formulas is called a _relation_.
 
 
 == Entering a Relation
@@ -331,7 +331,7 @@ https://functions.wolfram.com/ComplexComponents/Abs/[WFS]
 https://functions.wolfram.com/ComplexComponents/Sign/[WFS]
 |===
 
-==== Exponentiation and Logarithm
+==== Powers and Logarithms
 
 [cols="3a,3,3,1"]
 |===
@@ -402,7 +402,7 @@ stem:[x^y = \begin{cases}
 
 ** Otherwise, `x^^y` gives the same result as `x^y` described above.
 
-==== Trigonometry
+==== Trigonometric and Hyperbolic Functions
 
 [cols="3a,3,3,1"]
 |===
@@ -527,7 +527,7 @@ Undefined if any of the numbers is irrational.
 https://functions.wolfram.com/IntegerFunctions/LCM/[WFS]
 |===
 
-==== Ordering
+==== Maximum and Minimum
 
 [cols="3a,3,3,1"]
 |===
@@ -628,7 +628,8 @@ https://functions.wolfram.com/ComplexComponents/Abs/[WFS]
 |`arg(z)`
 |stem:[\arg z]
 |The argument of stem:[z]. +
-Undefined for stem:[z = 0].
+Undefined for stem:[z = 0]. +
+The range is stem:[(−π, π\]].
 |https://mathworld.wolfram.com/ComplexArgument.html[MW]
 https://functions.wolfram.com/ComplexComponents/Arg/[WFS]
 
@@ -649,7 +650,7 @@ https://functions.wolfram.com/ComplexComponents/Conjugate/[WFS]
 https://functions.wolfram.com/ComplexComponents/Sign/[WFS]
 |===
 
-==== Exponentiation and Logarithm
+==== Powers and Logarithms
 
 [cols="3a,3,3,1"]
 |===
@@ -693,7 +694,7 @@ Branch cuts for a fixed stem:[z]: stem:[(−∞, 0)], continuous from above.
 https://functions.wolfram.com/ElementaryFunctions/Log2/[WFS]
 |===
 
-==== Trigonometry
+==== Trigonometric and Hyperbolic Functions
 
 [cols="3a,3,3,1"]
 |===
@@ -777,7 +778,7 @@ https://functions.wolfram.com/ElementaryFunctions/ArcTanh/[WFS]
 |===
 
 [#formulae]
-=== Formulae
+=== Formulas
 
 ==== Equations and Inequalities
 
@@ -828,7 +829,7 @@ These operators can be chained. For example, `0 ≤ θ < 2π` is equivalent to `
 |https://en.wikipedia.org/wiki/Negation[Negation] (logical NOT).
 |===
 
-stem:[P] and stem:[Q] must be formulae.
+stem:[P] and stem:[Q] must be formulas.
 
 === Conditional Expressions
 
@@ -847,12 +848,11 @@ stem:[x] and/or stem:[y] can be either real or complex.
 
 === Special Functions
 
-All functions accept only real inputs at the moment, unless otherwise noted.
-
 [cols="3a,3,3,1"]
 |===
 |Input |Interpreted as |Notes |Links
 
+4+s|Real Functions
 |`W(x)` +
 `W(k, x)`
 |stem:[W(x) = W_0(x)] +
@@ -879,7 +879,8 @@ https://functions.wolfram.com/GammaBetaErf/Gamma2/[WFS]
 
 |`logGamma(x)` or `logΓ(x)`
 |stem:[\log Γ(x)]
-|The https://en.wikipedia.org/wiki/Gamma_function[log-gamma function].
+|The https://en.wikipedia.org/wiki/Gamma_function[log-gamma function]. +
+Undefined for stem:[x ≤ 0].
 |https://mathworld.wolfram.com/LogGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogGamma/[WFS]
 
@@ -957,8 +958,8 @@ https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[WFS]
 
 |`S(x)` +
 `C(x)`
-|stem:[S(x)] +
-stem:[C(x)]
+|stem:[S(x) = \displaystyle\int_0^x \sin \left( \dfrac{π}{2} t^2 \right) \, dt] +
+stem:[C(x) = \displaystyle\int_0^x \cos \left( \dfrac{π}{2} t^2 \right) \, dt]
 |The https://en.wikipedia.org/wiki/Fresnel_integral[Fresnel integrals].
 |https://mathworld.wolfram.com/FresnelIntegrals.html[MW]
 https://functions.wolfram.com/GammaBetaErf/FresnelS/[WFS] +
@@ -1005,31 +1006,38 @@ https://functions.wolfram.com/Bessel-TypeFunctions/AiryAiPrime/[WFS] +
 https://mathworld.wolfram.com/AiryFunctions.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/AiryBiPrime/[WFS]
 
-|`sinc(x)`
-|stem:[\operatorname{sinc}(x) = \begin{cases}
-  1                 & \if x = 0, \\
-  \dfrac{\sin x}{x} & \if x ≠ 0
- \end{cases}]
-|The (unnormalized) https://en.wikipedia.org/wiki/Sinc_function[sinc function].
-|https://mathworld.wolfram.com/SincFunction.html[MW]
-https://functions.wolfram.com/ElementaryFunctions/Sinc/[WFS]
-
 |`K(m)`
-|stem:[K(m)]
+|stem:[K(m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ]
 |The https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind[complete elliptic integral of the first kind].
 |https://mathworld.wolfram.com/CompleteEllipticIntegraloftheFirstKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticK/[WFS]
 
 |`E(m)`
-|stem:[E(m)]
+|stem:[E(m) = \displaystyle\int_0^{\frac{π}{2}} \sqrt{1 − m \sin^2 θ} \, dθ]
 |The https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_second_kind[complete elliptic integral of the second kind].
 |https://mathworld.wolfram.com/CompleteEllipticIntegraloftheSecondKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticE/[WFS]
 
+|`Li(n, x)`
+|stem:[\operatorname{Li}_n(x)]
+|The https://en.wikipedia.org/wiki/Polylogarithm[polylogarithm]. +
+stem:[n] must be a positive integer or a half-integer.
+|https://mathworld.wolfram.com/Polylogarithm.html[MW]
+https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[WFS]
+
+4+s|Complex Functions
+|`sinc(z)`
+|stem:[\operatorname{sinc}(z) = \begin{cases}
+  1                 & \if z = 0, \\
+  \dfrac{\sin z}{z} & \if z ≠ 0
+ \end{cases}]
+|The (unnormalized) https://en.wikipedia.org/wiki/Sinc_function[sinc function].
+|https://mathworld.wolfram.com/SincFunction.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sinc/[WFS]
+
 |`zeta(s)` or `ζ(s)`
 |stem:[ζ(s)]
 |The https://en.wikipedia.org/wiki/Riemann_zeta_function[Riemann zeta function]. +
-stem:[s] can be complex. +
 Undefined for stem:[s = 1].
 |https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[WFS]

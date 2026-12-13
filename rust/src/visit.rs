@@ -3618,6 +3618,7 @@ impl<'a> CollectStatic<'a> {
                         Mod => ScalarBinaryOp::Mod,
                         ModCentered => ScalarBinaryOp::ModCentered,
                         Mul => ScalarBinaryOp::Mul,
+                        PolyLog => ScalarBinaryOp::PolyLog,
                         Pow => ScalarBinaryOp::Pow,
                         PowRational => ScalarBinaryOp::PowRational,
                         ReLn => ScalarBinaryOp::ReLn,
@@ -3778,6 +3779,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | ImSinc
                     | ImZeta
                     | LambertW
+                    | PolyLog
                     | ReSinc
                     | ReZeta,
                 _,
@@ -3811,6 +3813,11 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
         binary!(LambertW, k, _) => match value(k) {
             Some(k) if k == 0.0 || k == -1.0 => None,
             _ => Some((k, "the branch index must be either 0 or -1")),
+        },
+        binary!(PolyLog, n, _) => match value(n) {
+            // FLINT aborts if n does not fit in `slong`.
+            Some(n) if n > 0.0 && n < (1u64 << 63) as f64 && n % 0.5 == 0.0 => None,
+            _ => Some((n, "the order must be a positive integer or a half-integer")),
         },
         _ => None,
     })

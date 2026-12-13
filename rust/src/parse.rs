@@ -737,6 +737,7 @@ mod tests {
         test("W(k, x)", "(LambertW k x)");
         test("log(b, x)", "(Log b x)");
         test("mod(x, y)", "(Mod x y)");
+        test("Li(n, x)", "(PolyLog n x)");
         test("gcd(x, y, z)", "(Gcd (Gcd x y) z)");
         test("lcm(x, y, z)", "(Lcm (Lcm x y) z)");
         test("max(x, y, z)", "(Max (Max x y) z)");

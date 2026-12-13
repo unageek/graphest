@@ -118,6 +118,7 @@ pub enum ScalarBinaryOp {
     Mod,
     ModCentered,
     Mul,
+    PolyLog,
     Pow,
     PowRational,
     ReLn,
@@ -356,6 +357,7 @@ impl StaticTerm {
                     .modulo_centered(ts.get(*y).unwrap(), self.site),
             ),
             Binary(Mul, x, y) => self.put(ts, ts.get(*x).unwrap() * ts.get(*y).unwrap()),
+            Binary(PolyLog, n, x) => self.put(ts, ts.get(*n).unwrap().polylog(ts.get(*x).unwrap())),
             Binary(Pow, x, y) => {
                 self.put(ts, ts.get(*x).unwrap().pow(ts.get(*y).unwrap(), self.site))
             }
