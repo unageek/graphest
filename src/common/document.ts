@@ -5,6 +5,7 @@ import {
   INITIAL_ZOOM_LEVEL,
   MAX_PEN_THICKNESS,
 } from "./constants";
+import { normalizeRelation } from "./normalize";
 
 const graphSchema = z.object({
   color: z
@@ -18,7 +19,7 @@ const graphSchema = z.object({
       }
     })
     .default(DEFAULT_PEN_COLOR),
-  relation: z.string().default(""),
+  relation: z.string().transform(normalizeRelation).default(""),
   show: z.boolean().default(true),
   thickness: z
     .number()

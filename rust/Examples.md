@@ -99,7 +99,7 @@
   - 📄 Step.gqs
 
     ```text
-    "y = atan(9^9^9 (x-1))"
+    "y = tan⁻¹(9^9^9 (x-1))"
     ```
 
   - 📄 Upper Triangle.gqs
@@ -162,7 +162,7 @@
 
     ```text
     "sin(20x) - cos(20y) + 2 > 4 (3/4 - 1/15 sqrt((x+4)^2 + (y-3)^2)) && (x+1)^2 + (y-1)^2 < 25 || \
-     sin(20x) - cos(20y) + 2 > 4 (0.65 + 1/π atan(6 (sqrt((x-1)^2/30 + (y+1)^2/9) - 1))) && (x+1)^2 + (y-1)^2 > 25"
+     sin(20x) - cos(20y) + 2 > 4 (0.65 + 1/π tan⁻¹(6 (sqrt((x-1)^2/30 + (y+1)^2/9) - 1))) && (x+1)^2 + (y-1)^2 > 25"
     ```
 
   - 📄 Tube.gqs
@@ -170,7 +170,7 @@
     ```text
     "cos(5x) + cos(5/2 (x - sqrt(3) y)) + cos(5/2 (x + sqrt(3) y)) > 1 + 3/2 sin(1/4 sqrt((x+3)^2 + 2 (y-3)^2)) && \
      (x^2 + 2y^2 - 1600) (x^2 + 3 (y-2)^2 - 700) ≤ 0 || \
-     cos(5x) + cos(5/2 (x - sqrt(3) y)) + cos(5/2 (x + sqrt(3) y)) > 1 + 2 atan(1/8 sqrt(4 (x-2)^2 + 10 (y+4)^2) - 9)^2 && \
+     cos(5x) + cos(5/2 (x - sqrt(3) y)) + cos(5/2 (x + sqrt(3) y)) > 1 + 2 tan⁻¹(1/8 sqrt(4 (x-2)^2 + 10 (y+4)^2) - 9)^2 && \
      (x^2 + 2y^2 - 1600) (x^2 + 3 (y-2)^2 - 700) > 0" -b -50 50 -50 50
     ```
 
@@ -227,8 +227,8 @@
   - 📄 Sharp Threesome.gqs
 
     ```text
-    "sin(sqrt((x+5)^2 + y^2)) cos(8 atan(y / (x+5))) sin(sqrt((x-5)^2 + (y-5)^2)) \
-     cos(8 atan((y-5) / (x-5))) sin(sqrt(x^2 + (y+5)^2)) cos(8 atan((y+5) / x)) > 0"
+    "sin(sqrt((x+5)^2 + y^2)) cos(8 tan⁻¹(y / (x+5))) sin(sqrt((x-5)^2 + (y-5)^2)) \
+     cos(8 tan⁻¹((y-5) / (x-5))) sin(sqrt(x^2 + (y+5)^2)) cos(8 tan⁻¹((y+5) / x)) > 0"
     ```
 
   - 📄 The Disco Hall.gqs

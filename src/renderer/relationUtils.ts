@@ -96,19 +96,6 @@ export class Token {
   }
 }
 
-export const NormalizationRules: [string, string][] = [
-  ["-", "−"], // a hyphen-minus → a minus sign
-  ["<=", "≤"],
-  [">=", "≥"],
-  [" ", " "], // a non-breaking space → a space
-  ["\t", "    "], // a horizontal tab → four spaces
-  ["\r\n", " "],
-  ["\r", " "],
-  ["\n", " "],
-  ["ln", "log"],
-  ["inv", "⁻¹"],
-];
-
 const leftBracketToRight = new Map([
   ["(", ")"],
   ["[", "]"],

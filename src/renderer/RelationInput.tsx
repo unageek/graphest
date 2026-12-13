@@ -20,9 +20,9 @@ import {
   withReact,
 } from "slate-react";
 import { RelationError, RequestRelationResult } from "../common/ipc";
+import { NormalizationRules } from "../common/normalize";
 import { Range } from "../common/range";
 import {
-  NormalizationRules,
   Token,
   TokenKind,
   areBracketsBalanced,
@@ -247,21 +247,23 @@ const withRelationEditingExtensions = (editor: S.Editor) => {
       let text = node.text;
       for (const [pat, replace] of NormalizationRules) {
         for (;;) {
-          const offset = text.search(pat);
-          if (offset === -1) break;
+          const match = pat.exec(text);
+          if (!match) break;
+
+          const from = match.index;
+          const to = from + match[0].length;
 
           S.Transforms.delete(editor, {
             at: {
-              anchor: { path, offset },
-              focus: { path, offset: offset + pat.length },
+              anchor: { path, offset: from },
+              focus: { path, offset: to },
             },
           });
           S.Transforms.insertText(editor, replace, {
-            at: { path, offset },
+            at: { path, offset: from },
           });
 
-          text =
-            text.slice(0, offset) + replace + text.slice(offset + pat.length);
+          text = text.slice(0, from) + replace + text.slice(to);
         }
       }
     } else {

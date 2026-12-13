@@ -1285,7 +1285,7 @@ impl Default for ExpandComplexFunctions {
 
         let z = "(x + i y)";
         // Re(acosh(z)) = acosh((|z + 1| + |z - 1|) / 2), which is tight even where arg(z) varies widely.
-        let re_acosh = format!("acosh((|{z} + 1| + |{z} - 1|) / 2)");
+        let re_acosh = format!("cosh⁻¹((|{z} + 1| + |{z} - 1|) / 2)");
 
         // asin(z) = -i log(i z + sqrt(1 - z^2))
         //         = i log(sqrt(1 - z^2) - i z)
@@ -1300,7 +1300,7 @@ impl Default for ExpandComplexFunctions {
 
         // acos(z) = π/2 + i log(i z + sqrt(1 - z^2))
         //         = π/2 - asin(z)
-        v.def_unary(Acos, "π/2 - asin(x + i y)");
+        v.def_unary(Acos, "π/2 - sin⁻¹(x + i y)");
 
         // acosh(z) = log(z + sqrt(z - 1) sqrt(z + 1))
         //          = 2 log(sqrt(z + 1) + sqrt(z - 1)) - log(2)
@@ -1313,7 +1313,7 @@ impl Default for ExpandComplexFunctions {
 
         // asinh(z) = log(z + sqrt(z^2 + 1))
         //          = -i asin(i z)
-        v.def_unary(Asinh, "-i asin(i (x + i y))");
+        v.def_unary(Asinh, "-i sin⁻¹(i (x + i y))");
 
         // atan(z) = i/2 (log(1 - i z) - log(1 + i z))
         //         = 1/2 (arg(1 + i z) - arg(1 - i z)) + i/2 (log|1 - i z| - log|1 + i z|)
@@ -1325,7 +1325,7 @@ impl Default for ExpandComplexFunctions {
         let s = "(1 - 2 ReSignNonnegative(-y, 0))";
         v.def_unary(
             Atan,
-            &format!("complex(intersect(1/2 (arg(1 + i {z}) - arg(1 - i {z})), {s} atan2({s} 2 ReRecip(x, hypot(1, y)), 2 ReRecip(1, hypot(x, y)) - 1) / 2), intersect(1/4 (log((1 + y)^2 + x^2) - log((1 - y)^2 + x^2)), 1/2 atanh(2 ReRecip(y, hypot(1, x)))))"),
+            &format!("complex(intersect(1/2 (arg(1 + i {z}) - arg(1 - i {z})), {s} atan2({s} 2 ReRecip(x, hypot(1, y)), 2 ReRecip(1, hypot(x, y)) - 1) / 2), intersect(1/4 (log((1 + y)^2 + x^2) - log((1 - y)^2 + x^2)), 1/2 tanh⁻¹(2 ReRecip(y, hypot(1, x)))))"),
         );
 
         // atanh(z) = 1/2 (log(1 + z) - log(1 - z))
@@ -1335,7 +1335,7 @@ impl Default for ExpandComplexFunctions {
         let s = "(1 - 2 ReSignNonnegative(x, 0))";
         v.def_unary(
             Atanh,
-            &format!("complex(intersect(1/4 (log((1 + x)^2 + y^2) - log((1 - x)^2 + y^2)), 1/2 atanh(2 ReRecip(x, hypot(1, y)))), intersect(1/2 (arg(1 + {z}) - arg(1 - {z})), {s} atan2({s} 2 ReRecip(y, hypot(1, x)), 2 ReRecip(1, hypot(x, y)) - 1) / 2))"),
+            &format!("complex(intersect(1/4 (log((1 + x)^2 + y^2) - log((1 - x)^2 + y^2)), 1/2 tanh⁻¹(2 ReRecip(x, hypot(1, y)))), intersect(1/2 (arg(1 + {z}) - arg(1 - {z})), {s} atan2({s} 2 ReRecip(y, hypot(1, x)), 2 ReRecip(1, hypot(x, y)) - 1) / 2))"),
         );
 
         v.def_binary(Log, "log(u + i v) / log(x + i y)");
@@ -4285,43 +4285,43 @@ mod tests {
         }
 
         test(
-            "asin(0.3 + 0.7 i)",
+            "sin⁻¹(0.3 + 0.7 i)",
             0.2457320061010797,
             0.6703367429877897,
             1e-14,
         );
         test(
-            "acos(0.3 + 0.7 i)",
+            "cos⁻¹(0.3 + 0.7 i)",
             1.3250643206938169,
             -0.6703367429877897,
             1e-14,
         );
         test(
-            "asinh(0.3 + 0.7 i)",
+            "sinh⁻¹(0.3 + 0.7 i)",
             0.38559098731817487,
             0.7089034409655052,
             1e-14,
         );
         test(
-            "acosh(-0.3 - 0.7 i)",
+            "cosh⁻¹(-0.3 - 0.7 i)",
             0.6703367429877897,
             -1.8165283328959763,
             1e-14,
         );
         test(
-            "acosh(0.3 + 0.7 i)",
+            "cosh⁻¹(0.3 + 0.7 i)",
             0.6703367429877897,
             1.3250643206938169,
             1e-14,
         );
         test(
-            "atan(0.3 + 0.7 i)",
+            "tan⁻¹(0.3 + 0.7 i)",
             0.480035181202844,
             0.7016804321523099,
             1e-14,
         );
         test(
-            "atanh(0.3 + 0.7 i)",
+            "tanh⁻¹(0.3 + 0.7 i)",
             0.19988189602962927,
             0.6396697661585148,
             1e-14,
@@ -4330,29 +4330,29 @@ mod tests {
         let a = 1.3169578969248166; // acosh(2)
         let b = 0.5493061443340549; // atanh(1/2)
         let p = std::f64::consts::FRAC_PI_2;
-        test("asin(2 + 0 i)", p, -a, 1e-14);
-        test("asin(-2 + 0 i)", -p, a, 1e-14);
-        test("acos(2 + 0 i)", 0.0, a, 1e-14);
-        test("acos(-2 + 0 i)", 2.0 * p, -a, 1e-14);
-        test("asinh(2 i)", a, p, 1e-14);
-        test("asinh(-2 i)", -a, -p, 1e-14);
-        test("acosh(0.5 + 0 i)", 0.0, 1.0471975511965979, 1e-14);
-        test("asin(1 + 0 i)", p, 0.0, 1e-14);
-        test("asin(-1 + 0 i)", -p, 0.0, 1e-14);
-        test("acosh(1 + 0 i)", 0.0, 0.0, 1e-14);
-        test("acosh(-1 + 0 i)", 0.0, 2.0 * p, 1e-14);
-        test("atan(2 i)", p, b, 1e-14);
-        test("atan(-2 i)", -p, -b, 1e-14);
-        test("atanh(2 + 0 i)", b, -p, 1e-14);
-        test("atanh(-2 + 0 i)", -b, p, 1e-14);
+        test("sin⁻¹(2 + 0 i)", p, -a, 1e-14);
+        test("sin⁻¹(-2 + 0 i)", -p, a, 1e-14);
+        test("cos⁻¹(2 + 0 i)", 0.0, a, 1e-14);
+        test("cos⁻¹(-2 + 0 i)", 2.0 * p, -a, 1e-14);
+        test("sinh⁻¹(2 i)", a, p, 1e-14);
+        test("sinh⁻¹(-2 i)", -a, -p, 1e-14);
+        test("cosh⁻¹(0.5 + 0 i)", 0.0, 1.0471975511965979, 1e-14);
+        test("sin⁻¹(1 + 0 i)", p, 0.0, 1e-14);
+        test("sin⁻¹(-1 + 0 i)", -p, 0.0, 1e-14);
+        test("cosh⁻¹(1 + 0 i)", 0.0, 0.0, 1e-14);
+        test("cosh⁻¹(-1 + 0 i)", 0.0, 2.0 * p, 1e-14);
+        test("tan⁻¹(2 i)", p, b, 1e-14);
+        test("tan⁻¹(-2 i)", -p, -b, 1e-14);
+        test("tanh⁻¹(2 + 0 i)", b, -p, 1e-14);
+        test("tanh⁻¹(-2 + 0 i)", -b, p, 1e-14);
         // Between the branch points.
-        test("atan(0.5 i)", 0.0, b, 1e-14);
-        test("atanh(0.5 + 0 i)", b, 0.0, 1e-14);
+        test("tan⁻¹(0.5 i)", 0.0, b, 1e-14);
+        test("tanh⁻¹(0.5 + 0 i)", b, 0.0, 1e-14);
         // Large arguments, where both parts are tight.
-        test_real("Re(atan(10^300 + 10^300 i))", p, 4e-16);
-        test_real("Im(atan(10^300 + 10^300 i))", 5e-301, 1e-310);
-        test_real("Re(atanh(10^300 + 10^300 i))", 5e-301, 1e-310);
-        test_real("Im(atanh(10^300 + 10^300 i))", p, 4e-16);
+        test_real("Re(tan⁻¹(10^300 + 10^300 i))", p, 4e-16);
+        test_real("Im(tan⁻¹(10^300 + 10^300 i))", 5e-301, 1e-310);
+        test_real("Re(tanh⁻¹(10^300 + 10^300 i))", 5e-301, 1e-310);
+        test_real("Im(tanh⁻¹(10^300 + 10^300 i))", p, 4e-16);
     }
 
     #[test]
