@@ -104,6 +104,9 @@ const GRAPH_TASK_MEM_LIMIT = 1024;
 /** The maximum amount of memory in MiB that each running job can use. */
 const JOB_MEM_LIMIT = 64;
 
+const SAMPLE_DOCUMENT_URL =
+  "graphest://eyJjZW50ZXIiOlswLDBdLCJncmFwaHMiOlt7ImNvbG9yIjoicmdiYSgwLCA3OCwgMTQwLCAwLjgpIiwicmVsYXRpb24iOiJ5ID0gc2luKHgpIiwidGhpY2tuZXNzIjoxfV0sInZlcnNpb24iOjEsInpvb21MZXZlbCI6Nn0=";
+
 const URL_PREFIX = "graphest://";
 
 interface GraphTask {
@@ -167,18 +170,16 @@ let mainMenu: Menu | undefined;
 let mainWindow: BrowserWindowWithTypedWebContents | undefined;
 let nextExportImageId = 0;
 let nextRelId = 0;
-let postStartup: (() => void | Promise<void>) | undefined = () => {
-  const args = process.argv.slice(process.defaultApp ? 2 : 1);
-  let _ =
-    args.length > 0
-      ? openFileOrUrl(args[0])
-      : openUrl(
-          "graphest://eyJjZW50ZXIiOlswLDBdLCJncmFwaHMiOlt7ImNvbG9yIjoicmdiYSgwLCA3OCwgMTQwLCAwLjgpIiwicmVsYXRpb24iOiJ5ID0gc2luKHgpIiwidGhpY2tuZXNzIjoxfV0sInZlcnNpb24iOjEsInpvb21MZXZlbCI6Nn0=",
-        );
+let postStartup: (() => void | Promise<void>) | undefined = async () => {
+  const arg = getDocumentArg(process.argv);
+  if (arg !== undefined) {
+    await openFileOrUrl(arg);
+  }
 };
 let postUnload: (() => void | Promise<void>) | undefined;
 const relationById = new Map<string, Relation>();
 const relKeyToRelId = new Map<string, string>();
+let rendererIsReady = false;
 let settings: Settings = loadSettings();
 let settingsWindow: BrowserWindow | undefined;
 
@@ -213,6 +214,7 @@ function createMainWindow() {
     })
     .on("closed", () => {
       mainWindow = undefined;
+      rendererIsReady = false;
       if (settingsWindow && !settingsWindow.isDestroyed()) {
         settingsWindow.close();
       }
@@ -275,9 +277,10 @@ function resetBrowserZoom() {
 
 // https://www.electronjs.org/docs/latest/tutorial/launch-app-from-url-in-another-app
 if (process.defaultApp) {
-  if (process.argv.length >= 2) {
+  const [appPath] = getPositionalArgs(process.argv);
+  if (appPath !== undefined) {
     app.setAsDefaultProtocolClient("graphest", process.execPath, [
-      path.resolve(process.argv[1]),
+      path.resolve(appPath),
     ]);
   }
 } else {
@@ -343,20 +346,23 @@ app.whenReady().then(async () => {
   });
   Menu.setApplicationMenu(mainMenu);
 
-  try {
-    // https://github.com/MarshallOfSound/electron-devtools-installer/issues/195#issuecomment-932634933
-    await installExtension([REACT_DEVELOPER_TOOLS, REDUX_DEVTOOLS], {
-      loadExtensionOptions: { allowFileAccess: true },
-    });
-  } catch {
-    // Maybe no internet connection.
+  if (!app.isPackaged) {
+    try {
+      // https://github.com/MarshallOfSound/electron-devtools-installer/issues/195#issuecomment-932634933
+      await installExtension([REACT_DEVELOPER_TOOLS, REDUX_DEVTOOLS], {
+        loadExtensionOptions: { allowFileAccess: true },
+      });
+    } catch {
+      // Maybe no internet connection.
+    }
   }
 
   createMainWindow();
   autoUpdater.checkForUpdatesAndNotify();
 });
 
-app.on("open-file", (_, path) => {
+app.on("open-file", (e, path) => {
+  e.preventDefault();
   openFile(path);
 });
 
@@ -669,8 +675,13 @@ ipcMain.handle<ipc.GetSystemInformation>(ipc.getSystemInformation, async () => {
 });
 
 ipcMain.handle<ipc.Ready>(ipc.ready, async () => {
-  postStartup?.();
+  rendererIsReady = true;
+  const f = postStartup;
   postStartup = undefined;
+  await f?.();
+  if (!documentIsOpen) {
+    openUrl(SAMPLE_DOCUMENT_URL);
+  }
 });
 
 ipcMain.handle<ipc.RequestRelation>(
@@ -900,6 +911,11 @@ function getCurrentFilenameForDisplay(): string {
   return getFilenameForDisplay(currentPath);
 }
 
+function getDocumentArg(argv: string[]): string | undefined {
+  // In development, the first one is the app path.
+  return getPositionalArgs(argv)[process.defaultApp ? 1 : 0];
+}
+
 function getFilenameForDisplay(thePath?: string): string {
   if (thePath !== undefined) {
     return path.basename(thePath, ".graphest");
@@ -916,6 +932,11 @@ function getMaxActiveJobs(): number {
 /** Returns the maximum number of running (both active and sleeping) jobs. */
 function getMaxJobs(): number {
   return (settings.memoryLimit * 1024) / JOB_MEM_LIMIT;
+}
+
+// Chromium and Electron leave their switches in `process.argv`.
+function getPositionalArgs(argv: string[]): string[] {
+  return argv.slice(1).filter((arg) => !arg.startsWith("-"));
 }
 
 function getSettingsFile(): string {
@@ -937,6 +958,17 @@ function getTitleBarOverlay(): Electron.TitleBarOverlay {
     // Fluent UI's `colorNeutralForeground1`.
     symbolColor: nativeTheme.shouldUseDarkColors ? "#ffffff" : "#242424",
   };
+}
+
+function loadDocument(doc: Document, path?: string) {
+  if (!mainWindow) return;
+
+  currentPath = path;
+  documentIsOpen = true;
+  lastSavedDoc = doc;
+  mainWindow.setRepresentedFilename(path ?? "");
+  updateTitle();
+  mainWindow.webContents.send<ipc.Load>(ipc.load, doc);
 }
 
 function loadSettings(): Settings {
@@ -1018,26 +1050,15 @@ async function open() {
 }
 
 async function openFile(path: string) {
-  if (!mainWindow) {
+  if (!mainWindow || !rendererIsReady) {
     postStartup = () => openFile(path);
     return;
   }
 
-  if (documentIsOpen) {
-    postUnload = () => openFile(path);
-    mainWindow.webContents.send<ipc.InitiateUnload>(ipc.initiateUnload);
-    return;
-  }
-
+  let doc: Document;
   try {
     const data = await fsPromises.readFile(path, { encoding: "utf8" });
-    const doc = deserialize(data);
-    currentPath = path;
-    documentIsOpen = true;
-    lastSavedDoc = doc;
-    mainWindow.setRepresentedFilename(path);
-    updateTitle();
-    mainWindow.webContents.send<ipc.Load>(ipc.load, doc);
+    doc = deserialize(data);
   } catch (e) {
     console.log("open failed", e);
     dialog.showMessageBox(mainWindow, {
@@ -1046,6 +1067,26 @@ async function openFile(path: string) {
         " could not be opened.",
       type: "warning",
     });
+    return;
+  }
+
+  if (documentIsOpen) {
+    // Unloading can save the current document to `path`, so read it again afterwards.
+    postUnload = () => openFile(path);
+    mainWindow.webContents.send<ipc.InitiateUnload>(ipc.initiateUnload);
+    return;
+  }
+
+  loadDocument(doc, path);
+}
+
+async function openFileOrUrl(s: string) {
+  if (s.startsWith(URL_PREFIX)) {
+    openUrl(s);
+  } else {
+    await openFile(
+      s.startsWith("file:") ? url.fileURLToPath(s) : path.resolve(s),
+    );
   }
 }
 
@@ -1054,8 +1095,23 @@ async function openFromClipboard() {
 }
 
 function openUrl(url: string) {
-  if (!mainWindow) {
+  if (!mainWindow || !rendererIsReady) {
     postStartup = () => openUrl(url);
+    return;
+  }
+
+  if (!url.startsWith(URL_PREFIX)) return;
+
+  let doc: Document;
+  try {
+    const data = fromBase64Url(url.substring(URL_PREFIX.length));
+    doc = deserialize(data);
+  } catch (e) {
+    console.log("open failed", e);
+    dialog.showMessageBox(mainWindow, {
+      message: "The link could not be opened.",
+      type: "warning",
+    });
     return;
   }
 
@@ -1065,28 +1121,7 @@ function openUrl(url: string) {
     return;
   }
 
-  if (url.startsWith(URL_PREFIX)) {
-    try {
-      const data = fromBase64Url(url.substring(URL_PREFIX.length));
-      const doc = deserialize(data);
-      currentPath = undefined;
-      documentIsOpen = true;
-      lastSavedDoc = doc;
-      mainWindow.setRepresentedFilename("");
-      updateTitle();
-      mainWindow.webContents.send<ipc.Load>(ipc.load, doc);
-    } catch (e) {
-      console.log("open failed", e);
-    }
-  }
-}
-
-function openFileOrUrl(s: string) {
-  if (s.startsWith(URL_PREFIX)) {
-    openUrl(s);
-  } else {
-    openFile(s);
-  }
+  loadDocument(doc);
 }
 
 function popJob(job: Job) {
