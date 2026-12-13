@@ -151,7 +151,10 @@ let queuedJobs: Job[] = [];
 let activeJobs: Job[] = [];
 let sleepingJobs: Job[] = [];
 
-const baseOutDir: string = fs.mkdtempSync(path.join(os.tmpdir(), "graphest-"));
+// The PID lets `removeStaleOutDirs` tell whether the owner is still running.
+const baseOutDir: string = fs.mkdtempSync(
+  path.join(os.tmpdir(), `graphest-${process.pid}-`),
+);
 const composeExec: string = getBundledExecutable("compose");
 const concatenateExec: string = getBundledExecutable("concatenate");
 let currentPath: string | undefined;
@@ -359,6 +362,7 @@ app.whenReady().then(async () => {
 
   createMainWindow();
   autoUpdater.checkForUpdatesAndNotify();
+  removeStaleOutDirs();
 });
 
 app.on("open-file", (e, path) => {
@@ -372,7 +376,12 @@ app.on("open-url", (_, url) => {
 
 app.on("quit", () => {
   abortJobs();
-  fs.rmSync(baseOutDir, { recursive: true });
+  exportImageAbortController?.abort();
+  try {
+    fs.rmSync(baseOutDir, { force: true, recursive: true });
+  } catch {
+    // Left for `removeStaleOutDirs` of the next launch.
+  }
 });
 
 app.on("window-all-closed", () => {
@@ -1133,8 +1142,58 @@ function popJob(job: Job) {
   assert(nBefore === nAfter + 1);
 }
 
+function processExists(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    // Only ESRCH means that no such process exists.
+    return !(e instanceof Error && "code" in e && e.code === "ESRCH");
+  }
+}
+
 function pushJob(job: Job) {
   queuedJobs.push(job);
+}
+
+/** Removes the temporary directories of instances that did not quit normally. */
+async function removeStaleOutDirs() {
+  const tmpDir = os.tmpdir();
+  let names: string[];
+  try {
+    names = await fsPromises.readdir(tmpDir);
+  } catch {
+    return;
+  }
+
+  for (const name of names) {
+    const match = name.match(/^graphest-(\d+)-[0-9A-Za-z]{6}$/);
+    if (!match || name === path.basename(baseOutDir)) continue;
+
+    const pid = Number(match[1]);
+    if (pid !== process.pid && processExists(pid)) continue;
+
+    const dir = path.join(tmpDir, name);
+    try {
+      const stats = await fsPromises.lstat(dir);
+      // Skip anything but directories owned by the current user. On Linux,
+      // another user can create a directory with a matching name in the
+      // shared /tmp and make it writable by everyone. While `fs.rm` walks
+      // through it, they can swap one of its subdirectories for a symlink to
+      // one of the current user's directories, such as ~/Documents, and
+      // `fs.rm` then deletes the files there.
+      if (
+        !stats.isDirectory() ||
+        (process.getuid !== undefined && stats.uid !== process.getuid())
+      ) {
+        continue;
+      }
+
+      await fsPromises.rm(dir, { force: true, recursive: true });
+    } catch {
+      // Retried at the next launch.
+    }
+  }
 }
 
 async function save(doc: Document, to: SaveTo): Promise<boolean> {
