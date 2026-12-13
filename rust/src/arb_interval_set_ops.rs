@@ -847,7 +847,7 @@ impl TupperIntervalSet {
     impl_arb_op!(
         elliptic_e(x),
         if x.is_singleton() {
-            arb_elliptic_e(x)
+            elliptic_e_point(x.inf())
         } else {
             // E is decreasing on (-∞, 1]: E'(m) = (E(m) - K(m))/(2m) < 0 (DLMF 19.4.1 with m = k²).
             let a = x.inf();
@@ -855,12 +855,12 @@ impl TupperIntervalSet {
             let inf = if b >= 1.0 {
                 1.0
             } else {
-                arb_elliptic_e_rd(i(b))
+                elliptic_e_point(b).inf()
             };
             let sup = if a == f64::NEG_INFINITY {
                 f64::INFINITY
             } else {
-                arb_elliptic_e_ru(i(a))
+                elliptic_e_point(a).sup()
             };
             interval!(inf, sup).unwrap()
         },
@@ -1026,7 +1026,7 @@ impl TupperIntervalSet {
 
     impl_arb_op!(fresnel_c(x), fresnel(x, arb_fresnel_c, 1));
 
-    impl_arb_op!(fresnel_s(x), fresnel(x, arb_fresnel_s, 2));
+    impl_arb_op!(fresnel_s(x), fresnel(x, arb_fresnel_s_accurate, 2));
 
     pub fn gamma(&self, site: Option<Site>) -> Self {
         if self.iter().all(|x| {
@@ -2061,14 +2061,34 @@ fn arb_bessel_k(n: Interval, x: Interval) -> Interval {
     // Where the series loses accuracy, Arb falls back to slow numerical integration if n > -1/2.
     // For small |n|, retrying at a higher precision with n ≤ -1/2 is much faster.
     let n = if n.mag() <= 20.0 { -n.abs() } else { n.abs() };
-    let y = arb_bessel_k_low_prec(n, x);
-    let tight = y.sup() <= y.inf() * (1.0 + 1e-12) || y.sup() < f64::MIN_POSITIVE;
+    // At double precision, Arb can lose all significant bits, e.g., for n = 0 and 20 ≤ x ≤ 30.
     // For larger |n|, retrying is slow and rarely helps.
-    if tight || n.mag() > 1000.0 {
-        y
+    if n.mag() > 1000.0 {
+        arb_bessel_k_low_prec(n, x)
+    } else if x.is_singleton() {
+        use crate::arb::Arb;
+        let n = Arb::from_interval(n);
+        let x = Arb::from_interval(x);
+        let mut y = Arb::new();
+        eval_until_accurate(4 * ARB_PREC, |prec| {
+            unsafe {
+                graphest_flint_sys::arb_hypgeom_bessel_k(
+                    y.as_mut_ptr(),
+                    n.as_ptr(),
+                    x.as_ptr(),
+                    prec,
+                );
+            }
+            y.to_interval().intersection(ZERO_TO_INF)
+        })
     } else {
-        // At double precision, Arb can lose all significant bits, e.g., for n = 0 and 16 < x < 26.5.
-        y.intersection(arb_bessel_k_high_prec(n, x))
+        let y = arb_bessel_k_low_prec(n, x);
+        let tight = y.sup() <= y.inf() * (1.0 + 1e-12) || y.sup() < f64::MIN_POSITIVE;
+        if tight {
+            y
+        } else {
+            y.intersection(arb_bessel_k_high_prec(n, x))
+        }
     }
 }
 
@@ -2222,6 +2242,26 @@ fn arb_eval_accurate(
         prec += ACCURACY.saturating_sub(accuracy).min(prec) + 10;
     }
 }
+
+/// Evaluates `f` at precision [`ARB_PREC`], doubling the precision up to `max_prec`
+/// until the result is accurate to a few ulps, overflows or underflows.
+fn eval_until_accurate(
+    max_prec: graphest_flint_sys::slong,
+    mut f: impl FnMut(graphest_flint_sys::slong) -> Interval,
+) -> Interval {
+    const REL_TOL: f64 = 4.0 * f64::EPSILON;
+    let mut prec = ARB_PREC;
+    loop {
+        let y = f(prec);
+        let overflows = y.inf() >= f64::MAX || y.sup() <= -f64::MAX;
+        let underflows = y.mag() <= f64::MIN_POSITIVE;
+        if overflows || underflows || y.wid() <= REL_TOL * y.mig() || prec >= max_prec {
+            return y;
+        }
+        prec *= 2;
+    }
+}
+
 arb_fn!(
     _arb_ei(x),
     arb_hypgeom_ei(x, x, ARB_PREC),
@@ -2229,13 +2269,21 @@ arb_fn!(
     arb_ei_rd,
     arb_ei_ru
 );
-acb_fn_reals!(
-    arb_elliptic_e(x),
-    acb_elliptic_e(x, x, ARB_PREC),
-    ONE_TO_INF,
-    arb_elliptic_e_rd,
-    arb_elliptic_e_ru
-);
+
+/// Returns an enclosure of E(`m`), where `m` ≤ 1 must be finite.
+fn elliptic_e_point(m: f64) -> Interval {
+    use crate::arb::{Acb, Arb};
+    // Arb loses precision as m → -∞, e.g., it gives 41 bits of E(-10^300) at 64-bit precision.
+    // So we retry with higher precision.
+    let m = Acb::from(Arb::from_interval(i(m)));
+    let mut y = Acb::new();
+    eval_until_accurate(4 * ARB_PREC, |prec| {
+        unsafe {
+            graphest_flint_sys::acb_elliptic_e(y.as_mut_ptr(), m.as_ptr(), prec);
+        }
+        y.real().to_interval().intersection(ONE_TO_INF)
+    })
+}
 
 /// Returns an enclosure of E(`phi`, `m`), where `m` ≤ 1.
 fn elliptic_e_inc_point(phi: f64, m: f64) -> Interval {
@@ -2285,28 +2333,18 @@ fn acb_elliptic_inc(
     m: f64,
 ) -> Interval {
     use crate::arb::{Acb, Arb};
-    use graphest_flint_sys::slong;
     // Arb reduces φ modulo π, which takes more precision as |φ| grows: at 64-bit precision,
     // it gives NaN for |φ| ≳ 10^19, and |φ| close to f64::MAX takes 2048 bits.
     // It also loses precision near φ = ±π/2 when m is close to 1. So we retry with higher precision.
-    const MAX_PREC: slong = 32 * ARB_PREC;
-    const REL_TOL: f64 = 4.0 * f64::EPSILON;
     let phi = Acb::from(Arb::from_interval(i(phi)));
     let m = Acb::from(Arb::from_interval(i(m)));
     let mut y = Acb::new();
-    let mut prec = ARB_PREC;
-    loop {
+    eval_until_accurate(32 * ARB_PREC, |prec| {
         unsafe {
             f(y.as_mut_ptr(), phi.as_ptr(), m.as_ptr(), 0, prec);
         }
-        let z = y.real().to_interval();
-        let overflows = z.inf() >= f64::MAX || z.sup() <= -f64::MAX;
-        let underflows = z.mag() <= f64::MIN_POSITIVE;
-        if overflows || underflows || z.wid() <= REL_TOL * z.mig() || prec >= MAX_PREC {
-            return z;
-        }
-        prec *= 2;
-    }
+        y.real().to_interval()
+    })
 }
 
 acb_fn_reals!(
@@ -2423,11 +2461,38 @@ arb_fn!(
     arb_hypgeom_fresnel(null(), x, x, 1, ARB_PREC),
     const_interval!(-0.7798934003768229, 0.7798934003768229) // [C(-1), C(1)]
 );
+// [S(-√2), S(√2)], rounded outward.
+const FRESNEL_S_RANGE: Interval = const_interval!(-0.7139722140219397, 0.7139722140219397);
 arb_fn!(
     arb_fresnel_s(x),
     arb_hypgeom_fresnel(x, null(), x, 1, ARB_PREC),
-    const_interval!(-0.7139722140219397, 0.7139722140219397) // [S(-√2), S(√2)]
+    FRESNEL_S_RANGE
 );
+
+/// Returns an enclosure of S(`x`), evaluated with higher precision if `x` is a point.
+fn arb_fresnel_s_accurate(x: Interval) -> Interval {
+    if x.is_singleton() {
+        use crate::arb::Arb;
+        // Arb loses precision near x = 0, e.g., it gives only 2 bits of S(10^-10)
+        // at 64-bit precision. So we retry with higher precision.
+        let x = Arb::from_interval(x);
+        let mut y = Arb::new();
+        eval_until_accurate(16 * ARB_PREC, |prec| {
+            unsafe {
+                graphest_flint_sys::arb_hypgeom_fresnel(
+                    y.as_mut_ptr(),
+                    std::ptr::null_mut(),
+                    x.as_ptr(),
+                    1,
+                    prec,
+                );
+            }
+            y.to_interval().intersection(FRESNEL_S_RANGE)
+        })
+    } else {
+        arb_fresnel_s(x)
+    }
+}
 arb_fn!(
     arb_gamma(x),
     arb_gamma(x, x, ARB_PREC),
@@ -2438,27 +2503,18 @@ arb_fn!(
 
 fn arb_gamma_inc(a: Interval, x: Interval) -> Interval {
     use crate::arb::Arb;
-    use graphest_flint_sys::{arb_hypgeom_gamma_upper, slong};
+    use graphest_flint_sys::arb_hypgeom_gamma_upper;
     // Arb can lose most of the precision to cancellation, e.g., in Γ(1e-15, 1e-10),
     // or give up, e.g., in Γ(100, -40). So we retry with higher precision.
-    const MAX_PREC: slong = 4 * ARB_PREC;
-    const REL_TOL: f64 = 1.4901161193847656e-8; // 2^-26
-    let mut a = Arb::from_interval(a);
-    let mut x = Arb::from_interval(x);
+    let a = Arb::from_interval(a);
+    let x = Arb::from_interval(x);
     let mut y = Arb::new();
-    let mut prec = ARB_PREC;
-    loop {
+    eval_until_accurate(4 * ARB_PREC, |prec| {
         unsafe {
-            arb_hypgeom_gamma_upper(y.as_mut_ptr(), a.as_mut_ptr(), x.as_mut_ptr(), 0, prec);
+            arb_hypgeom_gamma_upper(y.as_mut_ptr(), a.as_ptr(), x.as_ptr(), 0, prec);
         }
-        let z = y.to_interval();
-        let overflows = z.inf() >= f64::MAX || z.sup() <= -f64::MAX;
-        let underflows = z.mag() <= f64::MIN_POSITIVE;
-        if overflows || underflows || z.wid() <= REL_TOL * z.mig() || prec >= MAX_PREC {
-            return z;
-        }
-        prec *= 2;
-    }
+        y.to_interval()
+    })
 }
 
 /// Returns an enclosure of Γ(s, x), assuming `x` ⊆ [0, +∞] or s = 1, 3, 5, …,
@@ -2571,17 +2627,14 @@ fn ln(x: Interval) -> Interval {
 /// Returns an enclosure of Liₙ(`x`), where `x` ≤ 1 must be finite, and n > 1 if `x` = 1.
 fn arb_polylog(n: f64, x: f64) -> Interval {
     use crate::arb::Arb;
-    use graphest_flint_sys::{arb_polylog, arb_zeta, slong};
+    use graphest_flint_sys::{arb_polylog, arb_zeta};
     // Arb loses precision as n grows, e.g., it gives only 9 bits of Li₁₀(1/2)
     // at 64-bit precision. So we retry with higher precision.
-    const MAX_PREC: slong = 4 * ARB_PREC;
-    const REL_TOL: f64 = 4.0 * f64::EPSILON;
     let n = Arb::from_interval(i(n));
     let x_is_one = x == 1.0;
     let x = Arb::from_interval(i(x));
     let mut y = Arb::new();
-    let mut prec = ARB_PREC;
-    loop {
+    eval_until_accurate(4 * ARB_PREC, |prec| {
         unsafe {
             if x_is_one {
                 // Liₙ(1) = ζ(n), at which Arb's polylog gives NaN.
@@ -2590,13 +2643,8 @@ fn arb_polylog(n: f64, x: f64) -> Interval {
                 arb_polylog(y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
             }
         }
-        let z = y.to_interval();
-        let underflows = z.mag() <= f64::MIN_POSITIVE;
-        if underflows || z.wid() <= REL_TOL * z.mig() || prec >= MAX_PREC {
-            return z;
-        }
-        prec *= 2;
-    }
+        y.to_interval()
+    })
 }
 
 arb_fn!(
@@ -2706,13 +2754,27 @@ arb_fn!(
     arb_tanh_rd,
     arb_tanh_ru
 );
-arb_fn!(
-    arb_zeta(x),
-    arb_zeta(x, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_zeta_rd,
-    arb_zeta_ru
-);
+arb_fn!(arb_zeta(x), arb_zeta(x, x, ARB_PREC), Interval::ENTIRE);
+
+/// Returns an enclosure of ζ(`s`), where `s` ≠ 1 must be finite.
+fn arb_zeta_point(s: f64) -> Interval {
+    use crate::arb::Arb;
+    if s < 0.0 && s % 2.0 == 0.0 {
+        // ζ(-2n) = 0. Arb fails to evaluate ζ(s) for some of them, such as s = -10^300.
+        ZERO
+    } else {
+        // Arb loses precision near s = 0⁻, e.g., it gives no significant bits of ζ(-10^-30)
+        // at 64-bit precision. So we retry with higher precision.
+        let s = Arb::from_interval(i(s));
+        let mut y = Arb::new();
+        eval_until_accurate(32 * ARB_PREC, |prec| {
+            unsafe {
+                graphest_flint_sys::arb_zeta(y.as_mut_ptr(), s.as_ptr(), prec);
+            }
+            y.to_interval()
+        })
+    }
+}
 
 /// Returns enclosures of ζ(x ∩ (-∞, 1)) and ζ(x ∩ (1, +∞)), or their convex hull
 /// and the empty interval if they overlap.
@@ -2726,21 +2788,16 @@ fn zeta_pieces(x: Interval) -> [Interval; 2] {
     let y0 = if a >= 1.0 {
         Interval::EMPTY
     } else if a == b {
-        if a < 0.0 && a % 2.0 == 0.0 {
-            // ζ(-2n) = 0. Arb fails to evaluate ζ(s) for some of them, such as s = -10^300.
-            ZERO
-        } else {
-            arb_zeta(x)
-        }
+        arb_zeta_point(a)
     } else if b <= ARGMAX_RU {
         arb_zeta(x)
     } else {
         let inf = if b >= 1.0 {
             f64::NEG_INFINITY
         } else {
-            arb_zeta_rd(i(b))
+            arb_zeta_point(b).inf()
         };
-        let sup = arb_zeta_ru(i(a.max(ARGMAX_RU)));
+        let sup = arb_zeta_point(a.max(ARGMAX_RU)).sup();
         let y = interval!(inf, sup).unwrap();
         if a < ARGMAX_RU {
             y.convex_hull(arb_zeta(interval!(a, ARGMAX_RU).unwrap()))
@@ -2752,17 +2809,17 @@ fn zeta_pieces(x: Interval) -> [Interval; 2] {
     let y1 = if b <= 1.0 {
         Interval::EMPTY
     } else if a == b {
-        arb_zeta(x).intersection(ONE_TO_INF)
+        arb_zeta_point(a).intersection(ONE_TO_INF)
     } else {
         let inf = if b == f64::INFINITY {
             1.0
         } else {
-            arb_zeta_rd(i(b)).max(1.0)
+            arb_zeta_point(b).inf().max(1.0)
         };
         let sup = if a <= 1.0 {
             f64::INFINITY
         } else {
-            arb_zeta_ru(i(a))
+            arb_zeta_point(a).sup()
         };
         interval!(inf, sup).unwrap()
     };
@@ -3757,6 +3814,82 @@ mod tests {
             const_interval!(9.940911213655458, 9.94091121365546),
             const_interval!(9.94091121365545, 9.940911213655466),
             Dac,
+        );
+    }
+
+    #[test]
+    fn accurate_at_points() {
+        // `inner` is the exact value rounded outward to f64, and `outer` is 4 ulps wider on each side.
+        fn check(y: TupperIntervalSet, inner: Interval, outer: Interval) {
+            let y = y.into_iter().exactly_one().unwrap().x;
+            assert!(inner.subset(y) && y.subset(outer), "{y:?}");
+        }
+        let p = |x: f64| TupperIntervalSet::from(dec_interval!(x, x).unwrap());
+
+        check(
+            p(-1e50).elliptic_e(),
+            const_interval!(9.999999999999999e24, 1.0e25),
+            const_interval!(9.99999999999999e24, 1.000000000000001e25),
+        );
+        check(
+            p(-1e300).elliptic_e(),
+            const_interval!(1.0e150, 1.0000000000000002e150),
+            const_interval!(9.999999999999993e149, 1.0000000000000009e150),
+        );
+        check(
+            p(1e-3).fresnel_s(),
+            const_interval!(5.235987755982065e-10, 5.235987755982066e-10),
+            const_interval!(5.235987755982061e-10, 5.23598775598207e-10),
+        );
+        check(
+            p(1e-10).fresnel_s(),
+            const_interval!(5.235987755982989e-31, 5.23598775598299e-31),
+            const_interval!(5.2359877559829855e-31, 5.235987755982993e-31),
+        );
+        check(
+            p(1e-100).fresnel_s(),
+            const_interval!(5.2359877559829885e-301, 5.235987755982989e-301),
+            const_interval!(5.235987755982985e-301, 5.235987755982993e-301),
+        );
+        check(
+            p(-1e-8).zeta(),
+            const_interval!(-0.4999999908106148, -0.49999999081061475),
+            const_interval!(-0.499999990810615, -0.4999999908106145),
+        );
+        check(
+            p(-1e-17).zeta(),
+            const_interval!(-0.5, -0.49999999999999994),
+            const_interval!(-0.5000000000000002, -0.4999999999999997),
+        );
+        check(
+            p(-1e-300).zeta(),
+            const_interval!(-0.5, -0.49999999999999994),
+            const_interval!(-0.5000000000000002, -0.4999999999999997),
+        );
+        check(
+            p(0.0).bessel_k(&p(5.0)),
+            const_interval!(3.6910983340425942e-3, 3.6910983340425947e-3),
+            const_interval!(3.6910983340425925e-3, 3.6910983340425964e-3),
+        );
+        check(
+            p(0.0).bessel_k(&p(30.0)),
+            const_interval!(2.1324774964630563e-14, 2.1324774964630566e-14),
+            const_interval!(2.132477496463055e-14, 2.1324774964630578e-14),
+        );
+        check(
+            p(1.0).bessel_k(&p(25.0)),
+            const_interval!(3.5327780731999337e-12, 3.532778073199934e-12),
+            const_interval!(3.532778073199932e-12, 3.5327780731999358e-12),
+        );
+        check(
+            p(0.5).gamma_inc(&p(24.0)),
+            const_interval!(7.554537910895103e-12, 7.554537910895104e-12),
+            const_interval!(7.554537910895096e-12, 7.55453791089511e-12),
+        );
+        check(
+            p(-2.0).gamma_inc(&p(10.0)),
+            const_interval!(3.5487625530843816e-8, 3.548762553084382e-8),
+            const_interval!(3.548762553084379e-8, 3.548762553084385e-8),
         );
     }
 

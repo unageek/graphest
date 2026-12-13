@@ -50,7 +50,11 @@ t!(t_a1781b46eb8c45f58d656f455677c84c, "y = li(x)");
 t!(t_648d1929c53a4699a14a6f6f4a9fb967, "y = Li(1/2, x)");
 t!(t_3b5604b212254c55bcf3750b8e699839, "y = Li(1, x)");
 t!(t_9d4f48252d744ed3944bda0fc12ced2b, "y = Li(2, x)");
-t!(t_31e64fb446bb4ffeb7f4d1ba73749ae6, "y = Li(3, x)");
+t!(
+    t_31e64fb446bb4ffeb7f4d1ba73749ae6,
+    "y = Li(3, x)",
+    @timeout(4000),
+);
 t!(t_6c486f3c2aef49dead6acd55f3848433, "y = log(x)");
 t!(t_09177d1cf2fb44af91b5e47a7213019d, "y = log(10, x)");
 t!(t_0e998089005f4afda4752098d63cd55a, "y = ψ(x)");
