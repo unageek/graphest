@@ -159,6 +159,7 @@ pub enum BinaryOp {
     Max,
     Min,
     Mod,
+    ModCentered,
     Mul,
     Or,
     Pow,
@@ -410,11 +411,6 @@ impl Expr {
         Self::constant(Rational::from(-1).into())
     }
 
-    /// Creates a constant node with value -1/2.
-    pub fn minus_one_half() -> Self {
-        Self::constant(Rational::from((-1, 2)).into())
-    }
-
     /// Creates a new expression of kind [`ExprKind::Nary`].
     pub fn nary(op: NaryOp, xs: Vec<Expr>) -> Self {
         Self::new(ExprKind::Nary(op, xs))
@@ -596,6 +592,7 @@ impl Expr {
             binary!(Max, x, y) => Some(x.eval()?.max(y.eval()?)),
             binary!(Min, x, y) => Some(x.eval()?.min(y.eval()?)),
             binary!(Mod, x, y) => Some(x.eval()?.modulo(y.eval()?)),
+            binary!(ModCentered, x, y) => Some(x.eval()?.modulo_centered(y.eval()?)),
             binary!(Mul, x, y) => Some(x.eval()? * y.eval()?),
             binary!(Pow | PowRational, nullary!(E), x) => Some(x.eval()?.exp()),
             binary!(Pow, x, y) => Some(x.eval()?.pow(y.eval()?)),
@@ -997,6 +994,7 @@ impl Expr {
                     | Max
                     | Min
                     | Mod
+                    | ModCentered
                     | Mul
                     | Pow
                     | PowRational

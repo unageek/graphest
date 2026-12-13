@@ -789,14 +789,14 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
             },
             _ => generic_function_period(e, variable),
         },
-        binary!(Mod, x, constant!(y))
+        binary!(Mod | ModCentered, x, constant!(y))
             if x.vars.contains(variable) && y.rational_unit().is_some() =>
         {
             let p = y.clone().abs();
 
             match x {
                 var!(_) => {
-                    // mod(t, y)
+                    // op(t, y)
                     Some(p)
                 }
                 nary!(Plus, xs) => match xs
@@ -805,12 +805,12 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                     .exactly_one()
                 {
                     Ok(var!(_)) => {
-                        // mod(… + t + …, y)
+                        // op(… + t + …, y)
                         Some(p)
                     }
                     Ok(nary!(Times, xs)) => match &xs[..] {
                         [constant!(a), var!(_)] => {
-                            // mod(… + a t + …, y)
+                            // op(… + a t + …, y)
                             match p / a.clone().abs() {
                                 p if p.rational_unit().is_some() => Some(p),
                                 _ => None,
@@ -822,7 +822,7 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                 },
                 nary!(Times, xs) => match &xs[..] {
                     [constant!(a), var!(_)] => {
-                        // mod(a t, y)
+                        // op(a t, y)
                         match p / a.clone().abs() {
                             p if p.rational_unit().is_some() => Some(p),
                             _ => None,
@@ -830,7 +830,7 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                     }
                     _ => generic_function_period(e, variable),
                 },
-                _ => generic_function_period(x, variable),
+                _ => generic_function_period(e, variable),
             }
         }
         binary!(Intersect, x, y) => {
@@ -1491,7 +1491,9 @@ mod tests {
         assert_eq!(f("mod(-t, 1) = 0"), interval!(0.0, 1.0).unwrap());
         assert_eq!(f("mod(t, -1) = 0"), interval!(0.0, 1.0).unwrap());
         assert_eq!(f("mod(-t, -1) = 0"), interval!(0.0, 1.0).unwrap());
+        assert_eq!(f("mod(-t, -1) < 1/2"), interval!(0.0, 1.0).unwrap());
         assert_eq!(f("mod(sin(π t), 1) = 0"), interval!(0.0, 2.0).unwrap());
+        assert_eq!(f("mod(sin(π t), 1) < 1/2"), interval!(0.0, 2.0).unwrap());
         assert_eq!(f("mod(x sin(π t), 1) = 0"), interval!(0.0, 2.0).unwrap());
         assert_eq!(f("mod(y + sin(π t), 1) = 0"), interval!(0.0, 2.0).unwrap());
         assert_eq!(

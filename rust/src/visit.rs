@@ -1903,14 +1903,17 @@ impl VisitMut for ExpandBoole {
 }
 
 /// Transforms `M1 ... Mn = 0` into `M1' ... Mn' = 0`,
-/// where `Mi = mod(xi, yi)` and `Mi' = mod(xi + yi / 2, yi) - yi / 2`.
+/// where `Mi = mod(xi, yi)` and `Mi' = mod_centered(xi, yi)`.
+/// `mod_centered(x, y)` is a single operation that computes `mod(x + y / 2, y) - y / 2`.
+/// It gives a tighter enclosure than evaluating that expression as written,
+/// in which `y` occurs three times.
 ///
 /// Precondition: [`PreTransform`], [`NormalizeRelationalExprs`], and then [`simplify`]
 /// have been applied to the expression.
 ///
 /// It might be better to also apply [`ExpandBoole`] before this one,
 /// since transforming equations in the conditions of `if` expressions
-/// will not likely to help improve quality of the output.
+/// is not likely to improve the quality of the output.
 pub struct ModEqTransform;
 
 impl VisitMut for ModEqTransform {
@@ -1920,12 +1923,12 @@ impl VisitMut for ModEqTransform {
 
         match e {
             binary!(Eq, z, _) if matches!(z, binary!(Mod, _, _)) => {
-                *z = Self::shift(z);
+                *z = Self::center(z);
             }
             binary!(Eq, z, _) if matches!(&*z, nary!(Times, zs) if zs.iter().all(|z| matches!(z, binary!(Mod, _, _)))) =>
             {
                 let nary!(Times, zs) = z else { unreachable!() };
-                *z = Expr::nary(Times, zs.iter_mut().map(Self::shift).collect());
+                *z = Expr::nary(Times, zs.iter_mut().map(Self::center).collect());
             }
             _ => (),
         }
@@ -1933,29 +1936,13 @@ impl VisitMut for ModEqTransform {
 }
 
 impl ModEqTransform {
-    /// Returns `mod(x + y / 2, y) - y / 2`, where `z` is `mod(x, y)`.
-    fn shift(z: &mut Expr) -> Expr {
-        use {BinaryOp::*, NaryOp::*};
+    /// Returns `mod_centered(x, y)`, where `z` is `mod(x, y)`.
+    fn center(z: &mut Expr) -> Expr {
+        use BinaryOp::*;
         let binary!(Mod, x, y) = z else {
             unreachable!()
         };
-        Expr::nary(
-            Plus,
-            vec![
-                Expr::binary(
-                    Mod,
-                    Expr::nary(
-                        Plus,
-                        vec![
-                            take(x),
-                            Expr::nary(Times, vec![Expr::one_half(), y.clone()]),
-                        ],
-                    ),
-                    y.clone(),
-                ),
-                Expr::nary(Times, vec![Expr::minus_one_half(), y.clone()]),
-            ],
-        )
+        Expr::binary(ModCentered, take(x), take(y))
     }
 }
 
@@ -3453,6 +3440,7 @@ impl AssignSite {
                     | Lcm
                     | Log
                     | Mod
+                    | ModCentered
                     | Pow
                     | PowRational
                     | RankedMax
@@ -3628,6 +3616,7 @@ impl<'a> CollectStatic<'a> {
                         Max => ScalarBinaryOp::Max,
                         Min => ScalarBinaryOp::Min,
                         Mod => ScalarBinaryOp::Mod,
+                        ModCentered => ScalarBinaryOp::ModCentered,
                         Mul => ScalarBinaryOp::Mul,
                         Pow => ScalarBinaryOp::Pow,
                         PowRational => ScalarBinaryOp::PowRational,
@@ -4564,13 +4553,10 @@ mod tests {
             assert_eq!(format!("{}", e.dump_short()), expected);
         };
 
-        test(
-            "mod(x, y) = 0",
-            "(Eq (Plus (Mod (Plus x (Times 0.5 y)) y) (Times -0.5 y)) 0)",
-        );
+        test("mod(x, y) = 0", "(Eq (ModCentered x y) 0)");
         test(
             "mod(x, y) mod(z, w) = 0",
-            "(Eq (Times (Plus (Mod (Plus x (Times 0.5 y)) y) (Times -0.5 y)) (Plus (Mod (Plus z (Times 0.5 w)) w) (Times -0.5 w))) 0)",
+            "(Eq (Times (ModCentered x y) (ModCentered z w)) 0)",
         );
     }
 

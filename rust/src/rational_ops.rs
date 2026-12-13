@@ -98,6 +98,15 @@ pub fn modulo(x: Rational, y: Rational) -> Option<Rational> {
     }
 }
 
+pub fn modulo_centered(x: Rational, y: Rational) -> Option<Rational> {
+    if y == 0 {
+        None
+    } else {
+        let q = (Rational::from(&x / &y) + Rational::from((1, 2))).floor();
+        Some(&x - &y * q)
+    }
+}
+
 pub fn pow(x: Rational, y: Rational) -> Option<Rational> {
     pow_impl(x, y, false)
 }
@@ -369,6 +378,25 @@ mod tests {
         test!(modulo, r!(-2 / 3), r!(-4 / 5), Some(r!(-2 / 3)));
         test!(modulo, r!(-4 / 5), r!(2 / 3), Some(r!(8 / 15)));
         test!(modulo, r!(-4 / 5), r!(-2 / 3), Some(r!(-2 / 15)));
+    }
+
+    #[test]
+    fn modulo_centered() {
+        use super::modulo_centered;
+        test!(modulo_centered, r!(0), r!(0), None);
+        test!(modulo_centered, r!(0), r!(4 / 5), Some(r!(0)));
+        test!(modulo_centered, r!(0), r!(-4 / 5), Some(r!(0)));
+        test!(modulo_centered, r!(2 / 3), r!(0), None);
+        test!(modulo_centered, r!(1 / 3), r!(4 / 5), Some(r!(1 / 3)));
+        test!(modulo_centered, r!(2 / 3), r!(4 / 5), Some(r!(-2 / 15)));
+        test!(modulo_centered, r!(2 / 3), r!(-4 / 5), Some(r!(-2 / 15)));
+        test!(modulo_centered, r!(-2 / 3), r!(4 / 5), Some(r!(2 / 15)));
+        test!(modulo_centered, r!(-2 / 3), r!(-4 / 5), Some(r!(2 / 15)));
+        test!(modulo_centered, @odd r!(7 / 3), @even r!(4 / 5), Some(r!(-1 / 15)));
+        test!(modulo_centered, r!(1 / 2), r!(1), Some(r!(-1 / 2)));
+        test!(modulo_centered, r!(-1 / 2), r!(1), Some(r!(-1 / 2)));
+        test!(modulo_centered, r!(1 / 2), r!(-1), Some(r!(1 / 2)));
+        test!(modulo_centered, r!(-1 / 2), r!(-1), Some(r!(1 / 2)));
     }
 
     #[test]

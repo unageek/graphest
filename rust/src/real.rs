@@ -405,6 +405,12 @@ impl Real {
         rational_ops::modulo(x, y),
         rational_ops::modulo(x, y)
     );
+    impl_op!(
+        modulo_centered(x, y),
+        x.modulo_centered(&y, None),
+        rational_ops::modulo_centered(x, y),
+        rational_ops::modulo_centered(x, y)
+    );
 
     pub fn mul(self, rhs: Self) -> Self {
         let z_q = match (self.q, rhs.q) {

@@ -116,6 +116,7 @@ pub enum ScalarBinaryOp {
     Max,
     Min,
     Mod,
+    ModCentered,
     Mul,
     Pow,
     PowRational,
@@ -347,6 +348,12 @@ impl StaticTerm {
             Binary(Mod, x, y) => self.put(
                 ts,
                 ts.get(*x).unwrap().modulo(ts.get(*y).unwrap(), self.site),
+            ),
+            Binary(ModCentered, x, y) => self.put(
+                ts,
+                ts.get(*x)
+                    .unwrap()
+                    .modulo_centered(ts.get(*y).unwrap(), self.site),
             ),
             Binary(Mul, x, y) => self.put(ts, ts.get(*x).unwrap() * ts.get(*y).unwrap()),
             Binary(Pow, x, y) => {

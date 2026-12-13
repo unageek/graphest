@@ -891,6 +891,65 @@ impl TupperIntervalSet {
         }
     });
 
+    // f(x, y) = x - y ⌊x / y + 1/2⌋.
+    impl_op_cut!(modulo_centered(x, y), {
+        let a = x.inf();
+        let b = y.inf();
+        if x.is_singleton() && y.is_singleton() && b != 0.0 {
+            // a % b (fmod) is exact and equal to r := a - b trunc(a / b), which satisfies
+            // |r| < |b|.  f(a, b) is the one of r - |b|, r, and r + |b| that lies in
+            // [-|b|/2, |b|/2) if b > 0 and in (-|b|/2, |b|/2] if b < 0.
+            // By Sterbenz's lemma, r - |b| and r + |b| are exact when chosen.
+            let r = a % b;
+            let s = b.abs();
+            let z = if 2.0 * r > s || 2.0 * r == s && b > 0.0 {
+                r - s
+            } else if 2.0 * r < -s || 2.0 * r == -s && b < 0.0 {
+                r + s
+            } else {
+                r
+            };
+            let d = x.decoration().min(y.decoration());
+            let d = if (2.0 * r).abs() == s {
+                // ⌊x / y + 1/2⌋ is discontinuous at (a, b).
+                d.min(Decoration::Dac)
+            } else {
+                d
+            };
+            (DecInterval::set_dec(interval!(z, z).unwrap(), d), None)
+        } else {
+            let u = x / y + const_dec_interval!(0.5, 0.5);
+            let q = u.floor();
+            let qa = q.inf();
+            let qb = q.sup();
+            let h = y.interval().unwrap() * const_interval!(0.5, 0.5);
+            let range = h.convex_hull(-h);
+            // An enclosure of f(x, y) over the points where ⌊x / y + 1/2⌋ ∈ q.
+            let rem = |q: DecInterval| {
+                let z = (-y).mul_add(q, x);
+                DecInterval::set_dec(z.interval().unwrap().intersection(range), z.decoration())
+            };
+            if qb - qa == 1.0 {
+                let z1 = rem(DecInterval::set_dec(
+                    interval!(qb, qb).unwrap(),
+                    q.decoration(),
+                ));
+                if z1.is_empty() {
+                    // No point satisfies ⌊x / y + 1/2⌋ = qb, since it would give f(x, y) ∈ z1.
+                    // Thus ⌊x / y + 1/2⌋ = qa everywhere, and f is continuous where defined.
+                    let q0 = interval!(qa, qa).unwrap();
+                    let d = u.decoration().min(Decoration::Dac);
+                    (rem(DecInterval::set_dec(q0, d)), None)
+                } else {
+                    let q0 = DecInterval::set_dec(interval!(qa, qa).unwrap(), q.decoration());
+                    (rem(q0), Some(z1))
+                }
+            } else {
+                (rem(q), None)
+            }
+        }
+    });
+
     pub fn mul_add(&self, rhs: &Self, addend: &Self) -> Self {
         let mut rs = Self::new();
         for x in self {
@@ -2987,6 +3046,73 @@ mod tests {
     }
 
     #[test]
+    fn modulo_centered() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.modulo_centered(y, None)
+        }
+
+        let y = i!(-3.0);
+        test!(f, i!(-1.5), y, (vec![i!(1.5)], Dac));
+        test!(f, i!(-1.0), y, (vec![i!(-1.0)], Com));
+        test!(f, i!(0.0), y, (vec![i!(0.0)], Com));
+        test!(f, i!(1.0), y, (vec![i!(1.0)], Com));
+        test!(f, i!(1.5), y, (vec![i!(1.5)], Dac));
+        test!(f, i!(-1.0, 1.0), y, (vec![i!(-1.0, 1.0)], Com));
+        test!(f, i!(1.0, 1.5), y, (vec![i!(1.0, 1.5)], Dac));
+        test!(
+            f,
+            i!(1.0, 2.0),
+            y,
+            (vec![i!(-1.5, -1.0), i!(1.0, 1.5)], Def)
+        );
+
+        let y = i!(0.0);
+        test!(f, i!(-1.0, 1.0), y, (vec![], Trv));
+        test!(f, i!(1.0), y, (vec![], Trv));
+
+        let y = i!(3.0);
+        test!(f, i!(-1.5), y, (vec![i!(-1.5)], Dac));
+        test!(f, i!(-1.0), y, (vec![i!(-1.0)], Com));
+        test!(f, i!(0.0), y, (vec![i!(0.0)], Com));
+        test!(f, i!(1.0), y, (vec![i!(1.0)], Com));
+        test!(f, i!(1.5), y, (vec![i!(-1.5)], Dac));
+        test!(f, i!(-1.0, 1.0), y, (vec![i!(-1.0, 1.0)], Com));
+        test!(f, i!(1.0, 1.5), y, (vec![i!(-1.5), i!(1.0, 1.5)], Def));
+        test!(
+            f,
+            i!(1.0, 2.0),
+            y,
+            (vec![i!(-1.5, -1.0), i!(1.0, 1.5)], Def)
+        );
+        test!(f, i!(1.0, f64::INFINITY), @even y, (vec![i!(-1.5, 1.5)], Def));
+
+        let y = i!(1.5, 2.5);
+        test!(f, @odd i!(2.0), @even y, (vec![i!(-0.5, 0.5)], Com));
+        // NOTE: This is not the tightest enclosure,
+        // which is modulo_centered({1}, [1.5, 2] ∪ (2, 2.5]) = [-1, -0.5] ∪ {1}.
+        test!(f, @odd i!(1.0), @even y, (vec![i!(-1.25, -0.5), i!(1.0)], Def));
+
+        // `y` is not a singleton, but ⌊x / y + 1/2⌋ is.
+        test!(f, i!(-1.0), i!(46080.0, 46336.0), (vec![i!(-1.0)], Com));
+        test!(
+            f,
+            i!(-1.0),
+            i!(46080.0, f64::INFINITY),
+            (vec![i!(-1.0)], Dac)
+        );
+        test!(
+            f,
+            i!(1.0, 1.01),
+            i!(100.0, 200.0),
+            (vec![i!(1.0, 1.01)], Com)
+        );
+
+        let y = i!(-3.0, 3.0);
+        test!(f, i!(0.0), y, (vec![i!(0.0)], Trv));
+        test!(f, i!(-3.0, 3.0), y, (vec![i!(-1.5, 1.5)], Trv));
+    }
+
+    #[test]
     fn pow() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
             x.pow(y, None)
@@ -3791,6 +3917,7 @@ mod tests {
             TupperIntervalSet::lcm,
             TupperIntervalSet::log,
             TupperIntervalSet::modulo,
+            TupperIntervalSet::modulo_centered,
             TupperIntervalSet::pow,
             TupperIntervalSet::pow_rational,
             TupperIntervalSet::re_recip,
@@ -4006,6 +4133,36 @@ mod tests {
             interval!(2.5, 3.0 + 2f64.powi(-51)).unwrap(),
             y,
             (vec![interval!(0.5 - 2f64.powi(-51), 1.0).unwrap()], Dac)
+        );
+    }
+
+    #[test]
+    fn modulo_centered_singletons_and_rounding() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.modulo_centered(y, None)
+        }
+
+        let s = |a: f64| interval!(a, a).unwrap();
+        // x / y is not representable.
+        let x = s(2f64.powi(60) + 1024.0);
+        test!(f, @odd x, @even i!(3.0), (vec![i!(-1.0)], Com));
+        // The results are exact.
+        test!(f, s(-1e-300), i!(1.0), (vec![s(-1e-300)], Com));
+        test!(
+            f,
+            @odd i!(1.0),
+            @even s(1.0 + 2f64.powi(-52)),
+            (vec![s(-2f64.powi(-52))], Com)
+        );
+
+        // x / y + 1/2 < 3, but the computed sup of x / y + 1/2 is 3.
+        let y = s(1.0 + 2f64.powi(-52));
+        test!(f, s(2.5 + 2f64.powi(-51)), y, (vec![i!(0.5)], Com));
+        test!(
+            f,
+            @odd interval!(2.0, 2.5 + 2f64.powi(-51)).unwrap(),
+            @even y,
+            (vec![interval!(-2f64.powi(-51), 0.5).unwrap()], Dac)
         );
     }
 

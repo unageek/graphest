@@ -28,6 +28,15 @@ t!(
     @timeout(2000),
 );
 
+// Check if `mod(…, 4 m) = 0` can be disproved for a range of `m`.
+t!(
+    t_84db6105618d4b2094f99106d0ccabf7,
+    "(2 m x - n)^2 + (2 m y)^2 = 1 ∧ mod(n^2 - 1, 4 m) = 0 ∧ m > 0",
+    @bounds(-2, 2, -2, 2),
+    @size(256, 256),
+    @timeout(2000),
+);
+
 // Non-square
 t!(
     t_3d0c421d8fed4ea58e286d3bf1b1fb3a,
