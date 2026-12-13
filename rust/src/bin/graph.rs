@@ -393,6 +393,14 @@ fn main() {
                 .help("Maximum limit of evaluation time in milliseconds.")
                 .value_parser(value_parser!(u64)),
         )
+        .arg(
+            Arg::new("eval-count-limit")
+                .long("eval-count-limit")
+                .alias("eval-count")
+                .value_name("count")
+                .help("Maximum limit of the number of relation evaluations.")
+                .value_parser(value_parser!(usize)),
+        )
         .group(
             ArgGroup::new("relation-or-input")
                 .args(["relation", "input"])
@@ -453,6 +461,7 @@ fn main() {
     let timeout = matches
         .remove_one::<u64>("timeout")
         .map(Duration::from_millis);
+    let eval_count_limit = matches.remove_one::<usize>("eval-count-limit");
 
     if ssaa > 1 && dilation != "1" {
         println!("`--dilate` and `--ssaa` cannot be used together.");
@@ -504,6 +513,7 @@ fn main() {
         pause_per_iteration,
         resampling_radius,
         timeout,
+        eval_count_limit,
     };
     let region = Box2D::new(bounds[0], bounds[1], bounds[2], bounds[3]);
 
@@ -561,6 +571,7 @@ struct PlotOptions {
     pause_per_iteration: bool,
     resampling_radius: u32,
     timeout: Option<Duration>,
+    eval_count_limit: Option<usize>,
 }
 
 fn plot<G: Graph>(mut graph: G, opts: PlotOptions) {
@@ -677,6 +688,14 @@ fn plot<G: Graph>(mut graph: G, opts: PlotOptions) {
 
         if !opts.output_once {
             save_image(&graph);
+        }
+
+        if opts
+            .eval_count_limit
+            .is_some_and(|limit| prev_stat.eval_count >= limit)
+        {
+            eprintln!("Warning: reached the evaluation count limit");
+            break;
         }
 
         match result {
