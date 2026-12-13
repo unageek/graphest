@@ -10,7 +10,7 @@
 
 == Graphing a Circle
 
-You can express a unit circle centered at origin in many ways:
+You can express a unit circle centered at the origin in many ways:
 
 * Implicit relation
 +
@@ -55,7 +55,7 @@ In Graphest, each of the above formulas is called a _relation_.
 ** It can also be a <<logical-connectives,compound formula>>, such as `y = sin(x) ∨ y = cos(x)`.
 
 * Enter the product of `x` and `y` as `x y`, instead of [red]`xy`.
-** You don't need a space around parentheses or in a expression like `2x`.
+** You don't need a space around parentheses or in an expression like `2x`.
 
 * Enter the sine of stem:[x] as `sin(x)`, instead of [red]`sinx` or [red]`sin x`.
 
@@ -214,7 +214,7 @@ Zoom out faster
 
 |`e`
 |stem:[e ≈ 2.71828]
-|The base of natural logarithms.
+|The base of the natural logarithm.
 |https://mathworld.wolfram.com/e.html[MW]
 https://functions.wolfram.com/Constants/E/[WFS]
 
@@ -244,7 +244,7 @@ https://functions.wolfram.com/Constants/I/[WFS]
 |===
 |Input |Interpreted as |Notes
 
-3+s|Cartesian Coordinate System
+3+s|Cartesian Coordinates
 |`x`
 |stem:[x]
 |The horizontal coordinate.
@@ -253,7 +253,7 @@ https://functions.wolfram.com/Constants/I/[WFS]
 |stem:[y]
 |The vertical coordinate.
 
-3+s|Polar Coordinate System
+3+s|Polar Coordinates
 |`r`
 |stem:[r]
 |The radial coordinate.
@@ -376,9 +376,9 @@ https://functions.wolfram.com/ElementaryFunctions/Log2/[WFS]
 
 ===== Comparison of `x^y` and `x^^y`
 
-For stem:[x ≥ 0], both `x^y` and `x^^y` gives the same value, stem:[x^y]. For stem:[x < 0], `x^y` is only defined for integer exponents, while `x^^y` is also defined for rational number exponents with odd denominators. The exact definition of these operators are as follows.
+For stem:[x ≥ 0], both `x^y` and `x^^y` give the same value, stem:[x^y]. For stem:[x < 0], `x^y` is only defined for integer exponents, while `x^^y` is also defined for rational number exponents with odd denominators. The exact definitions of these operators are as follows.
 
-* For an _integer_ stem:[n], both `x^n` and `x^^n` gives:
+* For an _integer_ stem:[n], both `x^n` and `x^^n` give:
 +
 stem:[x^n = \begin{cases}
   \overbrace{x × ⋯ × x}^{(n \text{ copies})} & \if n > 0, \\
@@ -398,7 +398,7 @@ stem:[x^y = \begin{cases}
  \end{cases}]
 +
 
-** If stem:[y] is a rational number stem:[p/q] with odd stem:[q], assuming stem:[p] and stem:[q] stem:[(> 0)] be coprime integers, `x^^y` gives stem:[(\sqrt[q\]{x})^p], where stem:[\sqrt[q\]{x}] is the real-valued stem:[q]th root of stem:[x].
+** If stem:[y] is a rational number stem:[p/q] with odd stem:[q], assuming stem:[p] and stem:[q] stem:[(> 0)] are coprime integers, `x^^y` gives stem:[(\sqrt[q\]{x})^p], where stem:[\sqrt[q\]{x}] is the real-valued stem:[q]th root of stem:[x].
 
 ** Otherwise, `x^^y` gives the same result as `x^y` described above.
 
@@ -543,8 +543,8 @@ https://functions.wolfram.com/ElementaryFunctions/Max/[WFS] +
 https://mathworld.wolfram.com/Minimum.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Min/[WFS]
 
-|`rankedMax([x~1~, …, x~n~], k)`
-`rankedMin([x~1~, …, x~n~], k)` +
+|`rankedMax([x~1~, …, x~n~], k)` +
+`rankedMin([x~1~, …, x~n~], k)`
 |
 |The stem:[k]th largest and the stem:[k]th smallest elements of the list stem:[\list{x_1, …, x_n}], respectively.
 |
@@ -681,7 +681,7 @@ https://functions.wolfram.com/ElementaryFunctions/Exp/[WFS]
 |`log(z)`
 |stem:[\log z = \log_e z]
 |Undefined for stem:[z = 0]. +
-Branch cuts: (−∞, 0), continuous from above.
+Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/NaturalLogarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log/[WFS]
 
