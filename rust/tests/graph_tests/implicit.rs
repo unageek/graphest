@@ -1,31 +1,31 @@
 t!(
     t_7a39ab5463814093913a2ab0ae8ba0bc,
     "1 < gcd(x, y) < 2",
-    @timeout(4000),
+    @eval_count(1400000),
 );
 
 t!(
     t_84a2738be35745da97a9b120c563b4b3,
     "y = t",
-    @timeout(8000),
+    @eval_count(10900000),
 );
 
 t!(
     t_7f25b9f2bd3746b3ae8f95a82921de2b,
     "mod(cos(n/12 π) x + sin(n/12 π) y, 3) = 0",
-    @timeout(2000),
+    @eval_count(1300000),
 );
 
 t!(
     t_37b042e4a46346fda37c9af4b71fb404,
     "⌊16/(2π) log(r)⌋ = ⌊16/(2π) θ⌋ + n ∧ mod(n, 2) = 0 ∧ 0 ≤ n < 16",
-    @timeout(6000),
+    @eval_count(600000),
 );
 
 t!(
     t_7f564d75d3de45faa732ffdcec3f7ea5,
     "θ = 2π n/12 ∧ 0 ≤ n < 12",
-    @timeout(2000),
+    @eval_count(400000),
 );
 
 // Check if `mod(…, 4 m) = 0` can be disproved for a range of `m`.
@@ -34,7 +34,7 @@ t!(
     "(2 m x - n)^2 + (2 m y)^2 = 1 ∧ mod(n^2 - 1, 4 m) = 0 ∧ m > 0",
     @bounds(-2, 2, -2, 2),
     @size(256, 256),
-    @timeout(2000),
+    @eval_count(400000),
 );
 
 // Non-square

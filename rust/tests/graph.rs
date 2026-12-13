@@ -37,8 +37,11 @@ pub fn test(id: &str, args: &[String]) {
 
         let mut cmd = Command::new(graph);
         cmd.args(args).arg("--output").arg(actual_img_path.clone());
-        if !args.iter().any(|a| a == "--timeout") {
-            cmd.args(["--timeout", "1000"]);
+        if !args
+            .iter()
+            .any(|a| a == "--eval-count-limit" || a == "--eval-count")
+        {
+            cmd.args(["--eval-count-limit", "100000"]);
         }
         assert!(execute(&mut cmd));
 
@@ -57,8 +60,11 @@ pub fn test(id: &str, args: &[String]) {
     } else {
         let mut cmd = Command::new(graph);
         cmd.args(args).arg("--output").arg(ref_img_path);
-        if !args.iter().any(|a| a == "--timeout") {
-            cmd.args(["--timeout", "1000"]);
+        if !args
+            .iter()
+            .any(|a| a == "--eval-count-limit" || a == "--eval-count")
+        {
+            cmd.args(["--eval-count-limit", "100000"]);
         }
         assert!(execute(&mut cmd));
     }
@@ -102,8 +108,8 @@ macro_rules! t {
         t!($id, $($arg),+, "--ssaa", stringify!($ssaa) $(, @$opt($($opt_arg),+))*);
     };
 
-    ($id:ident, $($arg:expr),+, @timeout($timeout:expr) $(, @$opt:ident($($opt_arg:expr),+))* $(,)?) => {
-        t!($id, $($arg),+, "--timeout", stringify!($timeout) $(, @$opt($($opt_arg),+))*);
+    ($id:ident, $($arg:expr),+, @eval_count($eval_count_limit:expr) $(, @$opt:ident($($opt_arg:expr),+))* $(,)?) => {
+        t!($id, $($arg),+, "--eval-count-limit", stringify!($eval_count_limit) $(, @$opt($($opt_arg),+))*);
     };
 
     ($id:ident, $($arg:expr),+ $(,)?) => {

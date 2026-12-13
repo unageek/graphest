@@ -10,20 +10,21 @@ t!(
     t_0b3b446edb104b2680bdb05fcdbef602,
     "((x-2)^2+(y-2)^2-0.4)((x-2)^2+(y-1)^2-0.4)((x-2)^2+y^2-0.4)((x-2)^2+(y+1)^2-0.4)((x-2)^2+(y+2)^2-0.4) ((x-1)^2+(y-2)^2-0.4)((x-1)^2+(y-1)^2-0.4)((x-1)^2+y^2-0.4)((x-1)^2+(y+1)^2-0.4)((x-1)^2+(y+2)^2-0.4) (x^2+(y-2)^2-0.4)(x^2+(y-1)^2-0.4)(x^2+y^2-0.4)(x^2+(y+1)^2-0.4)(x^2+(y+2)^2-0.4) ((x+1)^2+(y-2)^2-0.4)((x+1)^2+(y-1)^2-0.4)((x+1)^2+y^2-0.4)((x+1)^2+(y+1)^2-0.4)((x+1)^2+(y+2)^2-0.4) ((x+2)^2+(y-2)^2-0.4)((x+2)^2+(y-1)^2-0.4)((x+2)^2+y^2-0.4)((x+2)^2+(y+1)^2-0.4)((x+2)^2+(y+2)^2-0.4) = 0",
     @bounds(-3, 3, -3, 3),
+    @eval_count(200000),
 );
 
 // Irrationally Contin
 t!(
     t_c130725c25914756aa959dcbad0edc87,
     "y = gcd(x, 1)",
-    @timeout(3000),
+    @eval_count(1100000),
 );
 
 // Parabolic Waves
 t!(
     t_23ac7cf5b57d4c7388397379cd277762,
     "|sin(sqrt(x^2 + y^2))| = |cos(x)|",
-    @timeout(2000),
+    @eval_count(400000),
 );
 
 // Prime Bars
@@ -31,6 +32,7 @@ t!(
     t_402ef2fd017a41d088525e08fb27e03c,
     "gcd(⌊x⌋, Γ(⌊sqrt(2⌊x⌋) + 1/2⌋)) ≤ 1 < x - 1",
     @bounds(0, 40, -20, 20),
+    @eval_count(200000),
 );
 
 // Pythagorean Pairs
@@ -48,7 +50,7 @@ t!(
     t_305f167fd5ba4d0e8b6c5408f01cdab6,
     "gcd(x, y) > 1",
     @bounds(0.3, 8.9, 0.4, 9.0),
-    @timeout(5000),
+    @eval_count(1600000),
 );
 
 // Infinite Frequency
@@ -58,14 +60,14 @@ t!(t_f2c337b79a9843aa898fb494c3869916, "y = sin(40 / x)");
 t!(
     t_0fcfd060295c411d8724a7872c071315,
     "(x (x-3) / (x-3.001))^2 + (y (y-3) / (y-3.001))^2 = 81",
-    @timeout(2000),
+    @eval_count(1700000),
 );
 
 // Solid Disc
 t!(
     t_8c9209237ba04e67a715382c7bcbf5e0,
     "81 - x^2 - y^2 = |81 - x^2 - y^2|",
-    @timeout(3000),
+    @eval_count(1600000),
 );
 
 // Spike
@@ -81,7 +83,7 @@ t!(t_f8c6fb04be6f464ebb4f12ff2bb52638, "y = tan⁻¹(9^9^9 (x-1))");
 t!(
     t_d2a0e9e88c41406a80a266d78f6dc7a5,
     "x + y = |x + y|",
-    @timeout(2000),
+    @eval_count(1300000),
 );
 
 // Wave
@@ -112,14 +114,14 @@ t!(
 t!(
     t_ed8070659e554cc881b864687658ee9b,
     "sin(2^⌊y⌋ x + π/4 (y - ⌊y⌋) - π/2) = 0 ∨ sin(2^⌊y⌋ x - π/4 (y - ⌊y⌋) - π/2) = 0",
-    @timeout(6000),
+    @eval_count(1100000),
 );
 
 // Simply Spherical
 t!(
     t_7c22e4322e2c4388adf50668b15cadb0,
     "sin(20x) - cos(20y) + 2 > 4 if((x+1)^2 + (y-1)^2 < 25, (3/4 - 1/15 sqrt((x+4)^2 + (y-3)^2)), (0.65 + 1/π tan⁻¹(6 (sqrt((x-1)^2/30 + (y+1)^2/9) - 1))))",
-    @timeout(2000),
+    @eval_count(300000),
 );
 
 // Tube
@@ -127,21 +129,21 @@ t!(
     t_bfd842225b5a499bba4be9a08feecd2a,
     "cos(5x) + cos(5/2 (x - sqrt(3) y)) + cos(5/2 (x + sqrt(3) y)) > 1 + if((x^2 + 2y^2 - 1600) (x^2 + 3 (y-2)^2 - 700) ≤ 0, 3/2 sin(1/4 sqrt((x+3)^2 + 2 (y-3)^2)), 2 tan⁻¹(1/8 sqrt(4 (x-2)^2 + 10 (y+4)^2) - 9)^2)",
     @bounds(-50, 50, -50, 50),
-    @timeout(4000),
+    @eval_count(500000),
 );
 
 // Frontispiece #2
 t!(
     t_70f11f255fe54073996223eec75840f4,
     "x / cos(x) + y / cos(y) = x y / cos(x y) ∨ x / cos(x) + y / cos(y) = -(x y / cos(x y)) ∨ x / cos(x) - y / cos(y) = x y / cos(x y) ∨ x / cos(x) - y / cos(y) = -(x y / cos(x y))",
-    @timeout(5000),
+    @eval_count(1500000),
 );
 
 // Frontispiece
 t!(
     t_29f17030e314469e816e03979778f244,
     "x / sin(x) + y / sin(y) = x y / sin(x y) ∨ x / sin(x) + y / sin(y) = -(x y / sin(x y)) ∨ x / sin(x) - y / sin(y) = x y / sin(x y) ∨ x / sin(x) - y / sin(y) = -(x y / sin(x y))",
-    @timeout(7000),
+    @eval_count(1400000),
 );
 
 // Highwire
@@ -149,7 +151,7 @@ t!(
     t_564aaa5e88a54895b1851a1f1e5ffa3c,
     "|x cos(x) - y sin(y)| = |x cos(y) - y sin(x)|",
     @bounds(-10.1, 9.9, -9.8, 10.2),
-    @timeout(9000),
+    @eval_count(8000000),
 );
 
 // Trapezoidal Fortress
@@ -157,21 +159,21 @@ t!(
     t_b0175d3b58ed46158ba72bbd85670fc9,
     "|x cos(x) + y sin(y)| = x cos(y) - y sin(x)",
     @bounds(-10.1, 9.9, -9.8, 10.2),
-    @timeout(8000),
+    @eval_count(7400000),
 );
 
 // Sharp Threesome
 t!(
     t_2bd34182bf58454bb6b7ce7d72548588,
     "sin(sqrt((x+5)^2 + y^2)) cos(8 tan⁻¹(y / (x+5))) sin(sqrt((x-5)^2 + (y-5)^2)) cos(8 tan⁻¹((y-5) / (x-5))) sin(sqrt(x^2 + (y+5)^2)) cos(8 tan⁻¹((y+5) / x)) > 0",
-    @timeout(7000),
+    @eval_count(400000),
 );
 
 // The Disco Hall
 t!(
     t_8b36e2e711b7491f9af53daf696053a9,
     "sin(|x + y|) > max(cos(x^2), sin(y^2))",
-    @timeout(2000),
+    @eval_count(500000),
 );
 
 // “the patterned star”
@@ -179,5 +181,5 @@ t!(
     t_40c29ccd39684aa7847dc32caf5bcab6,
     "0.15 > |rankedMin([cos(8y), cos(4(y-sqrt(3)x)), cos(4(y+sqrt(3)x))], 2) - cos(⌊3/π mod(atan2(y,x),2π) - 0.5⌋) - 0.1| ∧ rankedMin([|2x|, |x-sqrt(3)y|, |x+sqrt(3)y|], 2) < 10",
     @bounds(-10.1, 9.9, -9.8, 10.2),
-    @timeout(5000),
+    @eval_count(400000),
 );
