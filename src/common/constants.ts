@@ -72,12 +72,14 @@ export const DEFAULT_PEN_COLOR = "rgba(0, 78, 140, 0.8)"; // `SharedColors.cyanB
  */
 export const MAX_PEN_THICKNESS = 1000;
 
+const GOLDEN_RATIO = 1.618033988749895;
+
 /**
  * The amount of coordinate perturbation in horizontal direction in pixels.
  */
-export const PERTURBATION_X = 1.2345678901234567e-3;
+export const PERTURBATION_X = GOLDEN_RATIO ** -15;
 
 /**
  * The amount of coordinate perturbation in vertical direction in pixels.
  */
-export const PERTURBATION_Y = 1.3456789012345678e-3;
+export const PERTURBATION_Y = GOLDEN_RATIO ** -14;
