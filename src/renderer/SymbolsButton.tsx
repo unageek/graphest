@@ -86,7 +86,7 @@ export const SymbolsButton = (props: SymbolsButtonProps): ReactNode => {
           style={{
             display: "grid",
             gridAutoRows: "32px",
-            gridTemplateColumns: "repeat(6, 1fr)",
+            gridTemplateColumns: "repeat(3, 1fr)",
           }}
         >
           <Button
@@ -96,7 +96,6 @@ export const SymbolsButton = (props: SymbolsButtonProps): ReactNode => {
               props.onSymbolChosen("π");
               dismiss();
             }}
-            style={{ gridColumn: "span 3" }}
             title="pi"
           >
             π
@@ -108,7 +107,6 @@ export const SymbolsButton = (props: SymbolsButtonProps): ReactNode => {
               props.onSymbolChosen("θ");
               dismiss();
             }}
-            style={{ gridColumn: "span 3" }}
             title="theta"
           >
             θ
@@ -117,25 +115,12 @@ export const SymbolsButton = (props: SymbolsButtonProps): ReactNode => {
             appearance="subtle"
             className={styles.symbolButton}
             onClick={() => {
-              props.onSymbolPairChosen("(", ")");
+              props.onSymbolChosen("⁻¹");
               dismiss();
             }}
-            style={{ gridColumn: "span 3" }}
-            title="Parentheses"
+            title="Inverse function"
           >
-            ( )
-          </Button>
-          <Button
-            appearance="subtle"
-            className={styles.symbolButton}
-            onClick={() => {
-              props.onSymbolPairChosen("[", "]");
-              dismiss();
-            }}
-            style={{ gridColumn: "span 3" }}
-            title="Square brackets"
-          >
-            [ ]
+            ⁻¹
           </Button>
           <Button
             appearance="subtle"
@@ -144,7 +129,6 @@ export const SymbolsButton = (props: SymbolsButtonProps): ReactNode => {
               props.onSymbolPairChosen("|", "|");
               dismiss();
             }}
-            style={{ gridColumn: "span 2" }}
             title="Absolute value"
           >
             | |
@@ -156,8 +140,7 @@ export const SymbolsButton = (props: SymbolsButtonProps): ReactNode => {
               props.onSymbolPairChosen("⌊", "⌋");
               dismiss();
             }}
-            style={{ gridColumn: "span 2" }}
-            title="Floor function"
+            title="Floor"
           >
             ⌊ ⌋
           </Button>
@@ -168,8 +151,7 @@ export const SymbolsButton = (props: SymbolsButtonProps): ReactNode => {
               props.onSymbolPairChosen("⌈", "⌉");
               dismiss();
             }}
-            style={{ gridColumn: "span 2" }}
-            title="Ceiling function"
+            title="Ceiling"
           >
             ⌈ ⌉
           </Button>
@@ -180,7 +162,6 @@ export const SymbolsButton = (props: SymbolsButtonProps): ReactNode => {
               props.onSymbolChosen("∧");
               dismiss();
             }}
-            style={{ gridColumn: "span 2" }}
             title="Logical AND"
           >
             ∧
@@ -192,7 +173,6 @@ export const SymbolsButton = (props: SymbolsButtonProps): ReactNode => {
               props.onSymbolChosen("∨");
               dismiss();
             }}
-            style={{ gridColumn: "span 2" }}
             title="Logical OR"
           >
             ∨
@@ -204,7 +184,6 @@ export const SymbolsButton = (props: SymbolsButtonProps): ReactNode => {
               props.onSymbolChosen("¬");
               dismiss();
             }}
-            style={{ gridColumn: "span 2" }}
             title="Logical NOT"
           >
             ¬
