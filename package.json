@@ -1,6 +1,6 @@
 {
   "name": "graphest",
-  "version": "1.9.1",
+  "version": "2.0.0",
   "description": "A faithful graphing calculator",
   "main": "dist/main.js",
   "type": "module",
