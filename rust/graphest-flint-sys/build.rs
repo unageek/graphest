@@ -11,7 +11,7 @@ const FLINT_GIT_COMMIT: &str = "4e4d9e909742f577d0f9ebff5b9e0ff36459cf76";
 const FLINT_GIT_URL: &str = "https://github.com/flintlib/flint.git";
 // Setting CFLAGS replaces FLINT's default flags, including -O3 and -std=c11.
 // GCC 15 and later default to C23, in which GCC 15.2.0 miscompiles FLINT (flintlib/flint#2340).
-const FLINT_CFLAGS: &str = "-O2 -std=c11 -Wno-error";
+const FLINT_CFLAGS: &str = "-O3 -std=c11 -Wno-error";
 
 struct Environment {
     build_dir: PathBuf,
