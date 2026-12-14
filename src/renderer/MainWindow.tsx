@@ -1,6 +1,7 @@
 import { FluentProvider, tokens } from "@fluentui/react-components";
 import "@fontsource/noto-sans/400.css";
 import Color from "color";
+import { isEqual } from "lodash";
 import { StrictMode, useCallback, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider, useDispatch } from "react-redux";
@@ -105,6 +106,20 @@ const requestRelation = async (
     rel,
     graphId,
     highRes,
+  );
+};
+
+let sentViewOptions: ipc.ViewOptions | undefined;
+
+const sendViewOptions = () => {
+  const { highRes, showAxes, showMajorGrid, showMinorGrid } = store.getState();
+  const viewOptions = { highRes, showAxes, showMajorGrid, showMinorGrid };
+  if (isEqual(viewOptions, sentViewOptions)) return;
+
+  sentViewOptions = viewOptions;
+  window.ipcRenderer.invoke<ipc.ViewOptionsChanged>(
+    ipc.viewOptionsChanged,
+    viewOptions,
   );
 };
 
@@ -307,5 +322,8 @@ window.ipcRenderer.on<ipc.Load>(ipc.load, (_, state) => {
 window.ipcRenderer.on<ipc.TitleChanged>(ipc.titleChanged, (_, title) => {
   store.dispatch(setTitle(title));
 });
+
+store.subscribe(sendViewOptions);
+sendViewOptions();
 
 window.ipcRenderer.invoke<ipc.Ready>(ipc.ready);

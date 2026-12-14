@@ -1,20 +1,57 @@
 import { Menu, MenuItemConstructorOptions, screen, shell } from "electron";
 import { Command } from "../common/command";
+import { ViewOptions } from "../common/ipc";
 
-export type MenuActions = {
-  [key in Command]?: () => void;
-};
+/** The state that the main menu shows. */
+export interface MenuState {
+  /** Whether any relation is being graphed. */
+  graphing: boolean;
+  rendererIsReady: boolean;
+  viewOptions: ViewOptions;
+}
 
-export function createMainMenu(actions: MenuActions): Menu {
+let isRetina: boolean | undefined;
+
+export function isCommandEnabled(command: Command, state: MenuState): boolean {
+  switch (command) {
+    case Command.AbortGraphing:
+      return state.graphing;
+
+    case Command.HighResolution:
+    case Command.NewDocument:
+    case Command.Open:
+    case Command.OpenFromClipboard:
+    case Command.Save:
+    case Command.SaveAs:
+    case Command.SaveToClipboard:
+    case Command.ShowAxes:
+    case Command.ShowMajorGrid:
+    case Command.ShowMinorGrid:
+      return state.rendererIsReady;
+
+    case Command.Settings:
+      return true;
+  }
+}
+
+export function createMainMenu(
+  state: MenuState,
+  invoke: (command: Command) => void,
+): Menu {
   // https://www.electronjs.org/docs/api/menu#examples
   // https://github.com/electron/electron/blob/main/lib/browser/api/menu-item-roles.ts
   const isMac = process.platform === "darwin";
-  const isRetina = screen.getPrimaryDisplay().scaleFactor === 2;
+  // Determined once, so that the High Resolution item does not disappear while it is checked.
+  isRetina ??= screen.getPrimaryDisplay().scaleFactor === 2;
+  const commandItem = (command: Command) => ({
+    id: command,
+    enabled: isCommandEnabled(command, state),
+    click: () => invoke(command),
+  });
   const settings = {
-    id: Command.Settings,
+    ...commandItem(Command.Settings),
     label: "Se&ttings…",
     accelerator: "CmdOrCtrl+,",
-    click: actions[Command.Settings],
   };
   return Menu.buildFromTemplate([
     ...(isMac
@@ -43,41 +80,35 @@ export function createMainMenu(actions: MenuActions): Menu {
       label: "&File",
       submenu: [
         {
-          id: Command.NewDocument,
+          ...commandItem(Command.NewDocument),
           label: "&New",
           accelerator: "CmdOrCtrl+N",
-          click: actions[Command.NewDocument],
         },
         {
-          id: Command.Open,
+          ...commandItem(Command.Open),
           label: "&Open…",
           accelerator: "CmdOrCtrl+O",
-          click: actions[Command.Open],
         },
         // {
-        //   id: Command.OpenFromClipboard,
+        //   ...commandItem(Command.OpenFromClipboard),
         //   label: "Open from Clipboard",
-        //   click: actions[Command.OpenFromClipboard],
         // },
         { type: "separator" },
         // The Close menu is required for closing the about panel.
         { role: "close" },
         {
-          id: Command.Save,
+          ...commandItem(Command.Save),
           label: "&Save",
           accelerator: "CmdOrCtrl+S",
-          click: actions[Command.Save],
         },
         {
-          id: Command.SaveAs,
+          ...commandItem(Command.SaveAs),
           label: "Save &As…",
           accelerator: "CmdOrCtrl+Shift+S",
-          click: actions[Command.SaveAs],
         },
         // {
-        //   id: Command.SaveToClipboard,
+        //   ...commandItem(Command.SaveToClipboard),
         //   label: "Save to Clipboard",
-        //   click: actions[Command.SaveToClipboard],
         // },
         { type: "separator" },
         ...(isMac ? [] : [settings, { type: "separator" }, { role: "quit" }]),
@@ -88,28 +119,25 @@ export function createMainMenu(actions: MenuActions): Menu {
       label: "&Graph",
       submenu: [
         {
-          id: Command.ShowAxes,
+          ...commandItem(Command.ShowAxes),
           label: "Show &Axes",
           accelerator: isMac ? "Cmd+1" : "Alt+1",
           type: "checkbox",
-          checked: true,
-          click: actions[Command.ShowAxes],
+          checked: state.viewOptions.showAxes,
         },
         {
-          id: Command.ShowMajorGrid,
+          ...commandItem(Command.ShowMajorGrid),
           label: "Show Major &Grid",
           accelerator: isMac ? "Cmd+2" : "Alt+2",
           type: "checkbox",
-          checked: true,
-          click: actions[Command.ShowMajorGrid],
+          checked: state.viewOptions.showMajorGrid,
         },
         {
-          id: Command.ShowMinorGrid,
+          ...commandItem(Command.ShowMinorGrid),
           label: "Show &Minor Grid",
           accelerator: isMac ? "Cmd+3" : "Alt+3",
           type: "checkbox",
-          checked: true,
-          click: actions[Command.ShowMinorGrid],
+          checked: state.viewOptions.showMinorGrid,
         },
         {
           type: "separator",
@@ -117,10 +145,10 @@ export function createMainMenu(actions: MenuActions): Menu {
         ...(isRetina
           ? [
               {
-                id: Command.HighResolution,
+                ...commandItem(Command.HighResolution),
                 label: "&High Resolution",
                 type: "checkbox",
-                click: actions[Command.HighResolution],
+                checked: state.viewOptions.highRes,
               },
             ]
           : []),
@@ -128,21 +156,9 @@ export function createMainMenu(actions: MenuActions): Menu {
           type: "separator",
         },
         {
-          enabled: false,
-          id: Command.AbortGraphing,
+          ...commandItem(Command.AbortGraphing),
           label: "A&bort Graphing",
           accelerator: "CmdOrCtrl+.",
-          click: actions[Command.AbortGraphing],
-        },
-        // This is a workaround for an issue where the keybinding for the "Abort Graphing" menu
-        // does not work if the menu item was disabled when the menu was last opened.
-        {
-          id: `${Command.AbortGraphing}-hidden`,
-          label: "Abort Graphing (Hidden)",
-          accelerator: "CmdOrCtrl+.",
-          acceleratorWorksWhenHidden: true,
-          click: actions[Command.AbortGraphing],
-          visible: false,
         },
       ],
     },

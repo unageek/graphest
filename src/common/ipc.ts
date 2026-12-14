@@ -36,6 +36,14 @@ export interface SystemInformation {
   memory: number;
 }
 
+/** The options of the graph view that the main menu shows as checkboxes. */
+export interface ViewOptions {
+  highRes: boolean;
+  showAxes: boolean;
+  showMajorGrid: boolean;
+  showMinorGrid: boolean;
+}
+
 export enum SaveTo {
   Clipboard = "clipboard",
   CurrentFile = "current-file",
@@ -159,6 +167,13 @@ export interface ShowSaveDialog extends MessageToMain {
   channel: typeof showSaveDialog;
   args: [path: string];
   result: string | undefined;
+}
+
+export const viewOptionsChanged = "view-options-changed";
+export interface ViewOptionsChanged extends MessageToMain {
+  channel: typeof viewOptionsChanged;
+  args: [options: ViewOptions];
+  result: void;
 }
 
 export interface MessageToRenderer {

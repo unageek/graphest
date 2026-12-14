@@ -58,7 +58,7 @@ import {
   settingsSchema,
 } from "../common/settings";
 import { fromBase64Url, toBase64Url } from "./base64Url";
-import { createMainMenu } from "./mainMenu";
+import { createMainMenu, isCommandEnabled, MenuState } from "./mainMenu";
 import { deserialize, serialize } from "./serialize";
 
 const fsPromises = fs.promises;
@@ -170,9 +170,11 @@ let lastSavedDoc: Document = {
   zoomLevel: INITIAL_ZOOM_LEVEL,
 };
 let mainMenu: Menu | undefined;
+let mainMenuState: MenuState | undefined;
 let mainWindow: BrowserWindowWithTypedWebContents | undefined;
 let nextExportImageId = 0;
 let nextRelId = 0;
+const pendingWarnings: string[] = [];
 let postStartup: (() => void | Promise<void>) | undefined = async () => {
   const arg = getDocumentArg(process.argv);
   if (arg !== undefined) {
@@ -185,11 +187,16 @@ const relKeyToRelId = new Map<string, string>();
 let rendererIsReady = false;
 let settings: Settings = loadSettings();
 let settingsWindow: BrowserWindow | undefined;
+let viewOptions: ipc.ViewOptions = {
+  highRes: false,
+  showAxes: true,
+  showMajorGrid: true,
+  showMinorGrid: true,
+};
 
 function createMainWindow() {
   const width = 1200;
   const height = 800;
-  const { workArea } = screen.getPrimaryDisplay();
   mainWindow = new BrowserWindow({
     height,
     minHeight: 300,
@@ -204,9 +211,7 @@ function createMainWindow() {
       spellcheck: false,
     },
     width,
-    // Workaround to the issue where the window is not centered on macOS.
-    x: Math.floor(workArea.x + Math.max(0, (workArea.width - width) / 2)),
-    y: Math.floor(workArea.y + Math.max(0, (workArea.height - height) / 2)),
+    ...getCenteredPosition(width, height),
   })
     .on("close", (e) => {
       if (documentIsOpen) {
@@ -218,6 +223,7 @@ function createMainWindow() {
     .on("closed", () => {
       mainWindow = undefined;
       rendererIsReady = false;
+      updateMainMenu();
       if (settingsWindow && !settingsWindow.isDestroyed()) {
         settingsWindow.close();
       }
@@ -239,28 +245,31 @@ function createMainWindow() {
 }
 
 function createSettingsWindow() {
+  const width = 320;
+  const height = 240;
   settingsWindow = new BrowserWindow({
+    // On Windows and Linux, Electron sets the application menu on a new window,
+    // and `removeMenu` removes the menu again. With `useContentSize`, each change resizes
+    // the window unless the menu bar is hidden automatically.
+    autoHideMenuBar: true,
     fullscreenable: false,
+    height,
     maximizable: false,
     minimizable: false,
     // On macOS, settings windows are independent of document windows.
     parent: process.platform === "darwin" ? undefined : mainWindow,
     resizable: false,
-    show: false,
+    useContentSize: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       spellcheck: false,
     },
-  })
-    .on("closed", () => {
-      settingsWindow = undefined;
-    })
-    .once("ready-to-show", () => {
-      settingsWindow?.show();
-    });
+    width,
+    ...getCenteredPosition(width, height),
+  }).on("closed", () => {
+    settingsWindow = undefined;
+  });
   settingsWindow.removeMenu();
-  settingsWindow.setContentSize(320, 240);
-  settingsWindow.center();
   settingsWindow.loadFile(path.join(__dirname, "settings.html"));
 }
 
@@ -297,57 +306,7 @@ if (process.platform === "linux") {
 
 app.whenReady().then(async () => {
   resetBrowserZoom();
-
-  mainMenu = createMainMenu({
-    [Command.AbortGraphing]: () => abortJobs(),
-    [Command.HighResolution]: () => {
-      mainWindow?.webContents.send<ipc.CommandInvoked>(
-        ipc.commandInvoked,
-        Command.HighResolution,
-      );
-    },
-    [Command.NewDocument]: () => newDocument(),
-    [Command.Open]: () => open(),
-    [Command.OpenFromClipboard]: () => openFromClipboard(),
-    [Command.Save]: () => {
-      mainWindow?.webContents.send<ipc.InitiateSave>(
-        ipc.initiateSave,
-        SaveTo.CurrentFile,
-      );
-    },
-    [Command.SaveAs]: () => {
-      mainWindow?.webContents.send<ipc.InitiateSave>(
-        ipc.initiateSave,
-        SaveTo.NewFile,
-      );
-    },
-    [Command.SaveToClipboard]: () => {
-      mainWindow?.webContents.send<ipc.InitiateSave>(
-        ipc.initiateSave,
-        SaveTo.Clipboard,
-      );
-    },
-    [Command.Settings]: () => showSettingsWindow(),
-    [Command.ShowAxes]: () => {
-      mainWindow?.webContents.send<ipc.CommandInvoked>(
-        ipc.commandInvoked,
-        Command.ShowAxes,
-      );
-    },
-    [Command.ShowMajorGrid]: () => {
-      mainWindow?.webContents.send<ipc.CommandInvoked>(
-        ipc.commandInvoked,
-        Command.ShowMajorGrid,
-      );
-    },
-    [Command.ShowMinorGrid]: () => {
-      mainWindow?.webContents.send<ipc.CommandInvoked>(
-        ipc.commandInvoked,
-        Command.ShowMinorGrid,
-      );
-    },
-  });
-  Menu.setApplicationMenu(mainMenu);
+  updateMainMenu();
 
   if (!app.isPackaged) {
     try {
@@ -685,11 +644,15 @@ ipcMain.handle<ipc.GetSystemInformation>(ipc.getSystemInformation, async () => {
 
 ipcMain.handle<ipc.Ready>(ipc.ready, async () => {
   rendererIsReady = true;
+  updateMainMenu();
   const f = postStartup;
   postStartup = undefined;
   await f?.();
   if (!documentIsOpen) {
     openUrl(SAMPLE_DOCUMENT_URL);
+  }
+  for (const message of pendingWarnings.splice(0)) {
+    showWarning(message);
   }
 });
 
@@ -853,6 +816,14 @@ ipcMain.handle<ipc.ShowSaveDialog>(ipc.showSaveDialog, async (_, path) => {
   return result.filePath;
 });
 
+ipcMain.handle<ipc.ViewOptionsChanged>(
+  ipc.viewOptionsChanged,
+  async (_, options) => {
+    viewOptions = options;
+    updateMainMenu();
+  },
+);
+
 function abortJobs(filter: JobFilter = () => true) {
   const jobsToAbort = queuedJobs
     .concat(activeJobs, sleepingJobs)
@@ -870,11 +841,7 @@ function abortJobs(filter: JobFilter = () => true) {
 }
 
 function checkAndNotifyGraphingStatusChanged(relId: string) {
-  const nJobs = countJobs();
-  const abortGraphingMenu = mainMenu?.getMenuItemById(Command.AbortGraphing);
-  if (abortGraphingMenu) {
-    abortGraphingMenu.enabled = nJobs > 0;
-  }
+  updateMainMenu();
 
   const nRelJobs = countJobs((j) => j.relId === relId);
   if (nRelJobs === 1) {
@@ -916,6 +883,23 @@ function deprioritize(job: Job) {
   updateQueue();
 }
 
+/**
+ * Returns the position of a window of the given size centered in the work area of the primary display.
+ *
+ * Passing the position to the constructor works around the issue where the window is not centered
+ * on macOS.
+ */
+function getCenteredPosition(
+  width: number,
+  height: number,
+): { x: number; y: number } {
+  const { workArea } = screen.getPrimaryDisplay();
+  return {
+    x: Math.floor(workArea.x + Math.max(0, (workArea.width - width) / 2)),
+    y: Math.floor(workArea.y + Math.max(0, (workArea.height - height) / 2)),
+  };
+}
+
 function getCurrentFilenameForDisplay(): string {
   return getFilenameForDisplay(currentPath);
 }
@@ -943,6 +927,10 @@ function getMaxJobs(): number {
   return (settings.memoryLimit * 1024) / JOB_MEM_LIMIT;
 }
 
+function getMenuState(): MenuState {
+  return { graphing: countJobs() > 0, rendererIsReady, viewOptions };
+}
+
 // Chromium and Electron leave their switches in `process.argv`.
 function getPositionalArgs(argv: string[]): string[] {
   return argv.slice(1).filter((arg) => !arg.startsWith("-"));
@@ -967,6 +955,70 @@ function getTitleBarOverlay(): Electron.TitleBarOverlay {
     // Fluent UI's `colorNeutralForeground1`.
     symbolColor: nativeTheme.shouldUseDarkColors ? "#ffffff" : "#242424",
   };
+}
+
+function invokeCommand(command: Command) {
+  if (!isCommandEnabled(command, getMenuState())) {
+    // On macOS, a native menu item is enabled until its menu is shown for the first time,
+    // so the accelerator of a disabled item can activate the item.
+    // Rebuilding the menu restores the checked state that Electron has toggled.
+    mainMenuState = undefined;
+    updateMainMenu();
+    return;
+  }
+
+  switch (command) {
+    case Command.AbortGraphing:
+      abortJobs();
+      break;
+
+    case Command.HighResolution:
+    case Command.ShowAxes:
+    case Command.ShowMajorGrid:
+    case Command.ShowMinorGrid:
+      mainWindow?.webContents.send<ipc.CommandInvoked>(
+        ipc.commandInvoked,
+        command,
+      );
+      break;
+
+    case Command.NewDocument:
+      newDocument();
+      break;
+
+    case Command.Open:
+      open();
+      break;
+
+    case Command.OpenFromClipboard:
+      openFromClipboard();
+      break;
+
+    case Command.Save:
+      mainWindow?.webContents.send<ipc.InitiateSave>(
+        ipc.initiateSave,
+        SaveTo.CurrentFile,
+      );
+      break;
+
+    case Command.SaveAs:
+      mainWindow?.webContents.send<ipc.InitiateSave>(
+        ipc.initiateSave,
+        SaveTo.NewFile,
+      );
+      break;
+
+    case Command.SaveToClipboard:
+      mainWindow?.webContents.send<ipc.InitiateSave>(
+        ipc.initiateSave,
+        SaveTo.Clipboard,
+      );
+      break;
+
+    case Command.Settings:
+      showSettingsWindow();
+      break;
+  }
 }
 
 function loadDocument(doc: Document, path?: string) {
@@ -1059,11 +1111,6 @@ async function open() {
 }
 
 async function openFile(path: string) {
-  if (!mainWindow || !rendererIsReady) {
-    postStartup = () => openFile(path);
-    return;
-  }
-
   let doc: Document;
   try {
     const data = await fsPromises.readFile(path, { encoding: "utf8" });
@@ -1071,6 +1118,11 @@ async function openFile(path: string) {
   } catch (e) {
     console.log("open failed", e);
     showOpenFailedWarning(path);
+    return;
+  }
+
+  if (!mainWindow || !rendererIsReady) {
+    postStartup = () => loadDocument(doc, path);
     return;
   }
 
@@ -1107,11 +1159,6 @@ async function openFromClipboard() {
 }
 
 function openUrl(url: string) {
-  if (!mainWindow || !rendererIsReady) {
-    postStartup = () => openUrl(url);
-    return;
-  }
-
   if (!url.startsWith(URL_PREFIX)) return;
 
   let doc: Document;
@@ -1120,10 +1167,12 @@ function openUrl(url: string) {
     doc = deserialize(data);
   } catch (e) {
     console.log("open failed", e);
-    dialog.showMessageBox(mainWindow, {
-      message: "The link could not be opened.",
-      type: "warning",
-    });
+    showWarning("The link could not be opened.");
+    return;
+  }
+
+  if (!mainWindow || !rendererIsReady) {
+    postStartup = () => loadDocument(doc);
     return;
   }
 
@@ -1264,6 +1313,29 @@ function serializeMenu(menu: Menu): ipc.MenuItemData[] {
   }));
 }
 
+function showOpenFailedWarning(path: string) {
+  showWarning(
+    `The document “${getFilenameForDisplay(path)}”` + " could not be opened.",
+  );
+}
+
+function showSettingsWindow() {
+  if (settingsWindow) {
+    settingsWindow.focus();
+  } else {
+    createSettingsWindow();
+  }
+}
+
+function showWarning(message: string) {
+  if (!mainWindow || !rendererIsReady) {
+    pendingWarnings.push(message);
+    return;
+  }
+
+  dialog.showMessageBox(mainWindow, { message, type: "warning" });
+}
+
 async function unload(doc: Document) {
   if (_.isEqual(doc, lastSavedDoc)) {
     documentIsOpen = false;
@@ -1288,22 +1360,22 @@ async function unload(doc: Document) {
   }
 }
 
-function showOpenFailedWarning(path: string) {
-  if (!mainWindow) return;
+/**
+ * Rebuilds the main menu if the menu state has changed.
+ *
+ * Menu items are never updated in place, as Electron applies a change of a menu item
+ * to the native menu item only when the menu is shown.
+ */
+function updateMainMenu() {
+  const state = getMenuState();
+  if (_.isEqual(state, mainMenuState)) return;
 
-  dialog.showMessageBox(mainWindow, {
-    message:
-      `The document “${getFilenameForDisplay(path)}”` + " could not be opened.",
-    type: "warning",
-  });
-}
+  mainMenuState = state;
+  mainMenu = createMainMenu(state, invokeCommand);
+  Menu.setApplicationMenu(mainMenu);
 
-function showSettingsWindow() {
-  if (settingsWindow) {
-    settingsWindow.focus();
-  } else {
-    createSettingsWindow();
-  }
+  // On Windows and Linux, setting the application menu sets the menu of every window.
+  settingsWindow?.removeMenu();
 }
 
 function updateQueue() {
