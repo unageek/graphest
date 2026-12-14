@@ -6,7 +6,8 @@ use std::{
 
 // https://gitlab.com/tspiteri/gmp-mpfr-sys/-/blob/master/build.rs
 
-const FLINT_GIT_TAG: &str = "v3.4.0";
+// The main branch as of 2026-12-13.
+const FLINT_GIT_COMMIT: &str = "4e4d9e909742f577d0f9ebff5b9e0ff36459cf76";
 const FLINT_GIT_URL: &str = "https://github.com/flintlib/flint.git";
 // Setting CFLAGS replaces FLINT's default flags, including -O3 and -std=c11.
 // GCC 15 and later default to C23, in which GCC 15.2.0 miscompiles FLINT (flintlib/flint#2340).
@@ -23,7 +24,11 @@ struct Environment {
 }
 
 fn main() {
-    let build_key = format!("{FLINT_GIT_TAG}{}", FLINT_CFLAGS.replace([' ', '='], ""));
+    let build_key = format!(
+        "{}{}",
+        &FLINT_GIT_COMMIT[..12],
+        FLINT_CFLAGS.replace([' ', '='], "")
+    );
     // Cargo reuses OUT_DIR when this script changes, so keep the outputs of each build apart.
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(&build_key);
     let pkg_name = env::var("CARGO_PKG_NAME").unwrap();
@@ -61,15 +66,19 @@ fn build_flint(env: &Environment) {
 
     let build_dir = env.build_dir.join("flint-build");
     if !build_dir.exists() {
-        execute_or_panic(Command::new("git").current_dir(&env.build_dir).args([
-            "clone",
-            "--branch",
-            FLINT_GIT_TAG,
-            "--depth",
-            "1",
-            FLINT_GIT_URL,
-            build_dir.to_str().unwrap(),
-        ]));
+        // `git clone` cannot check out an arbitrary commit, so fetch it into a new repository,
+        // which is moved into place only if that succeeds.
+        let fetch_dir = env.build_dir.join("flint-fetch");
+        let _ = fs::remove_dir_all(&fetch_dir);
+        fs::create_dir_all(&fetch_dir).unwrap();
+        for args in [
+            &["init", "--quiet"][..],
+            &["fetch", "--depth", "1", FLINT_GIT_URL, FLINT_GIT_COMMIT],
+            &["checkout", "--quiet", "FETCH_HEAD"],
+        ] {
+            execute_or_panic(Command::new("git").current_dir(&fetch_dir).args(args));
+        }
+        fs::rename(&fetch_dir, &build_dir).unwrap();
     }
 
     execute_or_panic(
@@ -154,6 +163,13 @@ fn run_arb_bindgen(env: &Environment) {
             env.include_dir
                 .join("flint")
                 .join("acb.h")
+                .to_str()
+                .unwrap(),
+        )
+        .header(
+            env.include_dir
+                .join("flint")
+                .join("acb_dirichlet.h")
                 .to_str()
                 .unwrap(),
         )

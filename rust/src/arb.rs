@@ -180,6 +180,7 @@ unsafe impl Send for Arb {}
 unsafe impl Sync for Arb {}
 
 /// A wrapper for the `acb_t` type.
+#[repr(transparent)]
 pub struct Acb(acb_struct);
 
 impl Acb {

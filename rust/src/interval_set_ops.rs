@@ -1758,6 +1758,7 @@ mpfr_fn!(tan, tan_rd, tan_ru);
 /// Returns an enclosure of ψ(`x`).
 ///
 /// `x` must be finite and must not be a pole.
+#[cfg(not(feature = "arb"))]
 pub(crate) fn digamma_point(x: f64) -> Interval {
     let mut y = Float::with_val(f64::MANTISSA_DIGITS, x);
     let (inf, sup) = unsafe {

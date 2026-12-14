@@ -113,9 +113,8 @@ const USE_ENDPOINTS_FOR_SIN_COS_ABOVE: f64 = 0.999999;
 
 // Arb overestimates the range of a function on a wide ball, sometimes to [-∞, +∞].
 // A monotone function is evaluated on the ball only if its width relative to the scale
-// on which the function varies is at most this, and at the endpoints, which costs
-// twice as much, otherwise. The range is then overestimated by a factor of at most 1.5,
-// or 2.2 for atanh on intervals containing 0.
+// on which the function varies is at most this, and at the endpoints, which costs up to
+// twice as much, otherwise. The range is then overestimated by a factor of at most 1.5.
 const MAX_REL_WID_FOR_BALL: f64 = 0.5;
 
 const FRAC_PI_2_RD: f64 = 1.5707963267948966; // π/2, rounded down.
@@ -134,7 +133,7 @@ impl TupperIntervalSet {
 
     impl_arb_op!(
         acos(x),
-        if x.interior(M_ONE_TO_ONE) {
+        if x.interior(M_ONE_TO_ONE) && x.wid() <= MAX_REL_WID_FOR_BALL * (1.0 - x.mag()) {
             // acos(x) = atan2(√(1 - x²), x).
             arb_acos(x).intersection(atan2_quadrant_range(ZERO_TO_INF, x))
         } else {
@@ -150,15 +149,15 @@ impl TupperIntervalSet {
             let a = x.inf();
             let b = x.sup();
             if x.wid() <= MAX_REL_WID_FOR_BALL * (a - 1.0) {
-                arb_acosh_accurate(x)
+                arb_acosh(x)
             } else {
                 // acosh is increasing.
                 let sup = if b == f64::INFINITY {
                     b
                 } else {
-                    arb_acosh_accurate(i(b)).sup()
+                    arb_acosh(i(b)).sup()
                 };
-                interval!(arb_acosh_accurate(i(a)).inf(), sup).unwrap()
+                interval!(arb_acosh(i(a)).inf(), sup).unwrap()
             }
         },
         ge!(x, 1.0)
@@ -252,7 +251,7 @@ impl TupperIntervalSet {
 
     impl_arb_op!(
         asin(x),
-        if x.interior(M_ONE_TO_ONE) {
+        if x.interior(M_ONE_TO_ONE) && x.wid() <= MAX_REL_WID_FOR_BALL * (1.0 - x.mag()) {
             // asin(x) has the same sign as x.
             arb_asin(x).intersection(sign_range(x))
         } else {
@@ -309,7 +308,7 @@ impl TupperIntervalSet {
                     if let Some(g) = x.g.union(y.g) {
                         let (y, x) = (x, y);
                         let dec = Decoration::Com.min(x.d).min(y.d);
-                        let z = arb_atan2(y.x, x.x).intersection(atan2_quadrant_range(y.x, x.x));
+                        let z = atan2_corners(y.x, x.x);
                         rs.insert(TupperInterval::new(DecInterval::set_dec(z, dec), g));
                     }
                 }
@@ -414,11 +413,11 @@ impl TupperIntervalSet {
                     } else {
                         let a = x.inf();
                         let b = x.sup();
-                        let inf = bessel_i_neg_half_int(n, i(b)).inf();
+                        let inf = arb_bessel_i_rd(n, i(b));
                         let sup = if a == 0.0 {
                             f64::INFINITY
                         } else {
-                            bessel_i_neg_half_int(n, i(a)).sup()
+                            arb_bessel_i_ru(n, i(a))
                         };
                         interval!(inf, sup).unwrap()
                     }
@@ -428,12 +427,8 @@ impl TupperIntervalSet {
                     if x.is_empty() {
                         Interval::EMPTY
                     } else {
-                        let y = if x.is_singleton() {
-                            bessel_i_neg_half_int(n, x)
-                        } else {
-                            arb_bessel_i(n, x)
-                        };
-                        // Arb's enclosure gets loose on wide intervals or for large |n|.
+                        let y = arb_bessel_i(n, x);
+                        // Arb's enclosure gets loose on wide intervals.
                         if y.wid() <= y.mig() {
                             y
                         } else {
@@ -455,9 +450,7 @@ impl TupperIntervalSet {
                             let sup = if b == f64::INFINITY {
                                 b
                             } else {
-                                bessel_i_neg_half_int(n, i(a))
-                                    .sup()
-                                    .max(bessel_i_neg_half_int(n, i(b)).sup())
+                                arb_bessel_i_ru(n, i(a)).max(arb_bessel_i_ru(n, i(b)))
                             };
                             interval!(inf, sup).unwrap().intersection(y)
                         }
@@ -475,12 +468,12 @@ impl TupperIntervalSet {
                     let inf = if a == 0.0 {
                         f64::NEG_INFINITY
                     } else {
-                        bessel_i_neg_half_int(n, i(a.min(BESSEL_I_MAX_ARB_X))).inf()
+                        arb_bessel_i_rd(n, i(a.min(BESSEL_I_MAX_ARB_X)))
                     };
                     let sup = if b == f64::INFINITY {
                         b
                     } else {
-                        bessel_i_neg_half_int(n, i(b)).sup()
+                        arb_bessel_i_ru(n, i(b))
                     };
                     interval!(inf, sup).unwrap()
                 }
@@ -582,7 +575,7 @@ impl TupperIntervalSet {
         bessel_y(n, x),
         {
             let n = n.inf();
-            let y = |x: f64| arb_bessel_y_and_m(n, x, 0.0).0;
+            let y = |x: f64| arb_bessel_y_point(n, x, 0.0);
             let x = x.intersection(ZERO_TO_INF);
             if x == ZERO {
                 // Yₙ(0) = 0 for n = -1/2, -3/2, …, as Yₙ = ±J₋ₙ.
@@ -642,14 +635,15 @@ impl TupperIntervalSet {
                         } else {
                             (b - a) / (64.0 * a.sqrt())
                         };
-                        let (ya, m_sup) = arb_bessel_y_and_m(n, a, tol);
+                        let ya = arb_bessel_y_point(n, a, tol);
+                        let m_sup = bessel_m_sup_at(n, a, ya);
                         // |Yₙ(x)| ≤ Mₙ(x) ≤ Mₙ(a) for x ≥ a, as M_ν is decreasing
                         // by Nicholson's formula.
                         let env = interval!(-m_sup, m_sup).unwrap();
                         if b == f64::INFINITY {
                             env
                         } else {
-                            let yb = arb_bessel_y_and_m(n, b, tol).0;
+                            let yb = arb_bessel_y_point(n, b, tol);
                             let a_iv = i(a);
                             let m = interval!(0.0, m_sup).unwrap();
                             // An upper bound of |Yₙ'| on [a, +∞).
@@ -778,7 +772,13 @@ impl TupperIntervalSet {
         // cosh is decreasing on (-∞, 0] and increasing on [0, ∞), and cosh(0) = 1.
         if a <= 0.0 && b >= 0.0 {
             interval!(1.0, cosh_ru(b.max(-a))).unwrap()
-        } else if a > -SINH_OVERFLOW_X && b < SINH_OVERFLOW_X && exp_ball_is_tight(a, b) {
+        } else if a > -SINH_OVERFLOW_X
+            && b < SINH_OVERFLOW_X
+            && exp_ball_is_tight(a, b)
+            // Arb bounds the variation over the ball by the radius times cosh(x) instead of |sinh(x)|,
+            // which overestimates it by the factor coth|x|, at most coth(1) < 1.5 for |x| ≥ 1.
+            && (a == b || x.mig() >= 1.0)
+        {
             arb_cosh(x)
         } else if a > 0.0 {
             interval!(cosh_rd(a), cosh_ru(b)).unwrap()
@@ -1024,7 +1024,7 @@ impl TupperIntervalSet {
         clamp_increasing(a, b, y, 0.0, 1.0)
     });
 
-    impl_arb_op!(fresnel_c(x), fresnel(x, arb_fresnel_c, 1));
+    impl_arb_op!(fresnel_c(x), fresnel(x, arb_fresnel_c_accurate, 1));
 
     impl_arb_op!(fresnel_s(x), fresnel(x, arb_fresnel_s_accurate, 2));
 
@@ -1268,8 +1268,7 @@ impl TupperIntervalSet {
                     arb_ln_gamma_ru(i(x))
                 }
             };
-            if a == b || b - a <= a / 64.0 {
-                // For such narrow intervals, Arb is nearly as tight as evaluating at the endpoints.
+            if a == b {
                 arb_ln_gamma(x)
             } else if b <= ARGMIN_RD {
                 interval!(arb_ln_gamma_rd(i(b)), ru(a)).unwrap()
@@ -1385,7 +1384,7 @@ impl TupperIntervalSet {
             // For such narrow boxes, Arb is nearly as tight as evaluating at the corners.
             return arb_pow(x, y);
         }
-        // For wider boxes, Arb can be much wider, e.g., [-9.8e-4, 1.4e6] for [1e-12, 1]^[2, 3],
+        // For wider boxes, Arb can be much wider, e.g., [0, +∞] for [1e-12, 1]^[2, 3],
         // whose range is [1e-36, 1]. Instead, evaluate x^y = exp(y ln(x)) at the corners
         // where y ln(x), a bilinear function of (ln(x), y), takes its extrema.
         let rd = |x: f64, y: f64| arb_pow_rd(i(x), i(y));
@@ -1524,7 +1523,7 @@ impl TupperIntervalSet {
         if x.is_common_interval() {
             let a = x.inf();
             let b = x.sup();
-            // Measured: the ball is about (1 + rad(x)) times as wide as the range.
+            // Measured: the ball is at most 1.34 times as wide as the range.
             let y = if b - a <= 1.0 / 16.0 {
                 arb_tanh(x)
             } else {
@@ -1688,18 +1687,6 @@ arb_fn!(
 );
 arb_fn!(arb_acosh(x), arb_acosh(x, x, ARB_PREC), ZERO_TO_INF);
 
-/// Returns an enclosure of acosh(x), where x ⊆ [1, +∞) is bounded.
-fn arb_acosh_accurate(x: Interval) -> Interval {
-    if x.sup() <= 1.0 + 1.0 / 256.0 {
-        // Arb computes log(x + √(x² - 1)), where x² - 1 cancels near x = 1. Instead, use
-        // acosh(x) = asinh(√((x - 1)(x + 1))), where x - 1 is exact (Sterbenz).
-        let one = const_interval!(1.0, 1.0);
-        arb_asinh(((x - one) * (x + one)).sqrt()).intersection(ZERO_TO_INF)
-    } else {
-        arb_acosh(x)
-    }
-}
-
 arb_fn!(
     arb_airy_ai(x),
     arb_hypgeom_airy(x, null(), null(), null(), x, ARB_PREC),
@@ -1818,6 +1805,21 @@ fn sign_range(x: Interval) -> Interval {
     }
 }
 
+/// Returns an enclosure of atan2(`y`, `x`), where `y` × `x` must be bounded
+/// and must not contain a point on (-∞, 0] × {0}.
+fn atan2_corners(y: Interval, x: Interval) -> Interval {
+    // atan2 has no critical points and is monotone along each edge of `y` × `x`,
+    // so it attains the extrema at the corners. Evaluating it there avoids Arb's ball,
+    // which can extend across the branch cut when `y` or `x` is close to 0.
+    [y.inf(), y.sup()]
+        .into_iter()
+        .cartesian_product([x.inf(), x.sup()])
+        .fold(Interval::EMPTY, |acc, (y, x)| {
+            acc.convex_hull(arb_atan2(i(y), i(x)))
+        })
+        .intersection(atan2_quadrant_range(y, x))
+}
+
 /// Returns an enclosure of {atan2(y', x') | (y', x') ∈ `y` × `x` \ {(0, 0)}}
 /// that only depends on the closed quadrants that `y` × `x` meets.
 fn atan2_quadrant_range(y: Interval, x: Interval) -> Interval {
@@ -1847,8 +1849,9 @@ arb_fn!(arb_atanh(x), arb_atanh(x, x, ARB_PREC), Interval::ENTIRE);
 
 /// Returns an enclosure of atanh(x), where x ⊆ (-1, 1).
 fn arb_atanh_accurate(x: Interval) -> Interval {
-    // Arb computes log1p(-2x / (x - 1)) / 2, which cancels near x = -1 and overestimates
-    // the range for x < 0. Since atanh is odd, evaluate it on balls centered at x ≥ 0 instead.
+    // Unless the ball is very narrow, Arb computes log1p(-2x / (x - 1)) / 2, which overestimates
+    // the range for x < 0, e.g., by a factor of 3.4 for [-0.995, -0.9925]. Since atanh is odd,
+    // evaluate it on balls centered at x ≥ 0 instead.
     if x.mid() < 0.0 {
         -arb_atanh(-x)
     } else {
@@ -1864,51 +1867,9 @@ arb_fn!(
     arb_bessel_i_ru
 );
 
-// Arb fails to enclose Iₙ(x) for |x| ≳ 10^50. Where Iₙ is monotone, we evaluate it at
-// ±`BESSEL_I_MAX_ARB_X` instead; |Iₙ(10^20)| > `f64::MAX` unless n is huge.
+// Arb fails to enclose Iₙ(x) for |x| ≥ 2^900 ≈ 8.5 × 10^270. Where Iₙ is monotone,
+// we evaluate it at ±`BESSEL_I_MAX_ARB_X` instead; |Iₙ(10^20)| > `f64::MAX` unless n is huge.
 const BESSEL_I_MAX_ARB_X: f64 = 1e20;
-
-fn arb_bessel_i_with_prec(n: Interval, x: Interval, prec: graphest_flint_sys::slong) -> Interval {
-    use crate::arb::Arb;
-    let mut y = Arb::from_interval(n);
-    let mut x = Arb::from_interval(x);
-    unsafe {
-        graphest_flint_sys::arb_hypgeom_bessel_i(
-            y.as_mut_ptr(),
-            y.as_mut_ptr(),
-            x.as_mut_ptr(),
-            prec,
-        );
-    }
-    y.to_interval()
-}
-
-/// Returns an enclosure of Iₙ(x) for n ∈ {-1/2, -3/2, …} and x > 0.
-fn bessel_i_neg_half_int(n: Interval, x: Interval) -> Interval {
-    // Arb loses accuracy for large |n| due to cancellation,
-    // so we retry with a higher precision and then with the reflection formula.
-    let is_accurate =
-        |y: Interval| y.wid() <= 1e-8 * y.mig() || y.inf() == f64::MAX || y.sup() == f64::MIN;
-    let y = arb_bessel_i(n, x);
-    if is_accurate(y) {
-        return y;
-    }
-    let y = y.intersection(arb_bessel_i_with_prec(n, x, 2 * ARB_PREC));
-    if is_accurate(y) {
-        return y;
-    }
-    // Iₙ(x) = I₋ₙ(x) + (2/π) sin(-nπ) K₋ₙ(x), where sin(-nπ) = ±1.
-    let nu = -n;
-    let k_inf = arb_bessel_k_rd(nu, x);
-    let k_sup = arb_bessel_k_ru(nu, x);
-    let k = interval!(k_inf, k_sup).unwrap_or(ZERO_TO_INF);
-    let z = if n.inf() % 2.0 == -0.5 {
-        arb_bessel_i(nu, x) + Interval::FRAC_2_PI * k
-    } else {
-        arb_bessel_i(nu, x) - Interval::FRAC_2_PI * k
-    };
-    y.intersection(z)
-}
 
 arb_fn!(
     arb_bessel_j(n, x),
@@ -1919,24 +1880,17 @@ arb_fn!(
 /// Returns an enclosure of Jₙ(x) at a point.
 fn arb_bessel_j_point(n: Interval, x: f64) -> Interval {
     use crate::arb::Arb;
-    let mut y = arb_bessel_j(n, i(x));
-    // Arb can lose about |n| bits for x close to |n|.
-    let mut prec = (64.0 + 1.25 * n.inf().abs()).max(128.0) as graphest_flint_sys::slong;
-    while y.wid() > 1e-9 * y.mag().max(f64::MIN_POSITIVE) && prec <= 4096 {
-        let mut n = Arb::from_interval(n);
-        let mut z = Arb::from_interval(i(x));
+    // Arb gives no bits for x ≳ 10^293 and loses many of them near the zeros for large |n|
+    // (e.g., it gives 28 bits of J₁₀₀₀(1018.6608809679079)).
+    let n = Arb::from_interval(n);
+    let x = Arb::from_interval(i(x));
+    let mut y = Arb::new();
+    eval_until_accurate(ARB_PREC, 64 * ARB_PREC, |prec| {
         unsafe {
-            graphest_flint_sys::arb_hypgeom_bessel_j(
-                z.as_mut_ptr(),
-                n.as_mut_ptr(),
-                z.as_mut_ptr(),
-                prec,
-            );
+            graphest_flint_sys::arb_hypgeom_bessel_j(y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
         }
-        y = y.intersection(z.to_interval());
-        prec *= 2;
-    }
-    y
+        y.to_interval()
+    })
 }
 
 /// Returns an enclosure of Jₙ(x) for x ⊆ [0, +∞), where `n` is an integer or a half-integer.
@@ -2045,51 +1999,24 @@ fn bessel_j_ge_one(n: Interval, x: Interval) -> Interval {
     }
 }
 
-arb_fn!(
-    arb_bessel_k_low_prec(n, x),
-    arb_hypgeom_bessel_k(n, n, x, ARB_PREC),
-    ZERO_TO_INF
-);
-arb_fn!(
-    arb_bessel_k_high_prec(n, x),
-    arb_hypgeom_bessel_k(n, n, x, 2 * ARB_PREC),
-    ZERO_TO_INF
-);
-
 fn arb_bessel_k(n: Interval, x: Interval) -> Interval {
-    // K₋ₙ(x) = Kₙ(x).
-    // Where the series loses accuracy, Arb falls back to slow numerical integration if n > -1/2.
-    // For small |n|, retrying at a higher precision with n ≤ -1/2 is much faster.
-    let n = if n.mag() <= 20.0 { -n.abs() } else { n.abs() };
-    // At double precision, Arb can lose all significant bits, e.g., for n = 0 and 20 ≤ x ≤ 30.
+    use crate::arb::Arb;
+    // At double precision, Arb fails to enclose Kₙ(x), e.g., for n = 1000 and x < 10^-300.
     // For larger |n|, retrying is slow and rarely helps.
-    if n.mag() > 1000.0 {
-        arb_bessel_k_low_prec(n, x)
-    } else if x.is_singleton() {
-        use crate::arb::Arb;
-        let n = Arb::from_interval(n);
-        let x = Arb::from_interval(x);
-        let mut y = Arb::new();
-        eval_until_accurate(4 * ARB_PREC, |prec| {
-            unsafe {
-                graphest_flint_sys::arb_hypgeom_bessel_k(
-                    y.as_mut_ptr(),
-                    n.as_ptr(),
-                    x.as_ptr(),
-                    prec,
-                );
-            }
-            y.to_interval().intersection(ZERO_TO_INF)
-        })
+    let max_prec = if n.mag() > 1000.0 {
+        ARB_PREC
     } else {
-        let y = arb_bessel_k_low_prec(n, x);
-        let tight = y.sup() <= y.inf() * (1.0 + 1e-12) || y.sup() < f64::MIN_POSITIVE;
-        if tight {
-            y
-        } else {
-            y.intersection(arb_bessel_k_high_prec(n, x))
+        4 * ARB_PREC
+    };
+    let n = Arb::from_interval(n);
+    let x = Arb::from_interval(x);
+    let mut y = Arb::new();
+    eval_until_accurate(ARB_PREC, max_prec, |prec| {
+        unsafe {
+            graphest_flint_sys::arb_hypgeom_bessel_k(y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
         }
-    }
+        y.to_interval().intersection(ZERO_TO_INF)
+    })
 }
 
 fn arb_bessel_k_rd(n: Interval, x: Interval) -> f64 {
@@ -2106,35 +2033,35 @@ arb_fn!(
     Interval::ENTIRE
 );
 
-/// Returns an enclosure of Yₙ(x) and an upper bound of Mₙ(x) = √[Jₙ(x)^2 + Yₙ(x)^2].
+/// Returns an enclosure of Yₙ(x).
 ///
-/// Arb can lose many bits of Yₙ(x) even for small `n` (e.g., 44 bits of Y₁(25))
-/// and all of them around x ≈ n for large `n`. So the working precision is raised
-/// until Yₙ(x) gets 40 accurate bits or its enclosure gets narrower than `tol`,
-/// unless `n` is too large for that to be affordable.
-fn arb_bessel_y_and_m(n: f64, x: f64, tol: f64) -> (Interval, f64) {
+/// Arb loses many bits of Yₙ(x) near the zeros for large |n| (e.g., it gives 28 bits of
+/// Y₁₀₀₀(1009.3418149978422)), and all of them for x ≳ 10^293 if `n` is a half-integer.
+/// So the working precision is raised until Yₙ(x) gets 40 accurate bits or its enclosure
+/// gets narrower than `tol`.
+fn arb_bessel_y_point(n: f64, x: f64, tol: f64) -> Interval {
     use crate::arb::Arb;
-    use graphest_flint_sys::{arb_hypgeom_bessel_jy, arb_hypot, arb_rel_accuracy_bits, slong};
-    let max_prec: slong = if n.abs() <= 512.0 { 1024 } else { 64 };
+    use graphest_flint_sys::{arb_hypgeom_bessel_y, arb_rel_accuracy_bits};
     let n = Arb::from_interval(i(n));
     let x = Arb::from_interval(i(x));
-    let mut prec: slong = 64;
+    let mut y = Arb::new();
+    let mut prec = ARB_PREC;
     loop {
-        let mut j = Arb::new();
-        let mut y = Arb::new();
         let acc = unsafe {
-            arb_hypgeom_bessel_jy(j.as_mut_ptr(), y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
+            arb_hypgeom_bessel_y(y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
             arb_rel_accuracy_bits(y.as_ptr())
         };
         let y_iv = y.to_interval();
-        if acc >= 40 || y_iv.wid() <= tol || prec >= max_prec {
-            unsafe {
-                arb_hypot(j.as_mut_ptr(), j.as_ptr(), y.as_ptr(), prec);
-            }
-            return (y_iv, j.sup());
+        if acc >= 40 || y_iv.wid() <= tol || prec >= 64 * ARB_PREC {
+            return y_iv;
         }
-        prec = (2 * prec).min(max_prec);
+        prec *= 2;
     }
+}
+
+/// Returns an upper bound of Mₙ(x) = √[Jₙ(x)^2 + Yₙ(x)^2], where `y` is an enclosure of Yₙ(x).
+fn bessel_m_sup_at(n: f64, x: f64, y: Interval) -> f64 {
+    interval_set_ops::hypot(arb_bessel_j_point(i(n), x), y).sup()
 }
 
 arb_fn!(
@@ -2204,53 +2131,27 @@ fn cosh_ru(x: f64) -> f64 {
 ///
 /// `x` must be finite and must not be a pole.
 fn arb_digamma_point(x: f64) -> Interval {
-    if x >= 0.5 {
-        // MPFR is as fast or faster here.
-        interval_set_ops::digamma_point(x)
-    } else {
-        arb_eval_accurate(graphest_flint_sys::arb_digamma, x, ARB_PREC).to_interval()
-    }
-}
-
-/// Evaluates `f` at `x`, starting at precision `prec` and raising it until the result
-/// has about the relative accuracy of `f64`.
-///
-/// `x` must be finite.
-fn arb_eval_accurate(
-    f: unsafe extern "C" fn(
-        graphest_flint_sys::arb_ptr,
-        graphest_flint_sys::arb_srcptr,
-        graphest_flint_sys::slong,
-    ),
-    x: f64,
-    mut prec: graphest_flint_sys::slong,
-) -> crate::arb::Arb {
     use crate::arb::Arb;
-    use graphest_flint_sys::{arb_rel_accuracy_bits, slong};
-    const ACCURACY: slong = f64::MANTISSA_DIGITS as slong - 2;
-    const MAX_PREC: slong = 1024;
-    let x = Arb::from_interval(interval!(x, x).unwrap());
-    loop {
-        let mut y = Arb::new();
-        let accuracy = unsafe {
-            f(y.as_mut_ptr(), x.as_ptr(), prec);
-            arb_rel_accuracy_bits(y.as_ptr())
-        };
-        if accuracy >= ACCURACY || prec >= MAX_PREC {
-            return y;
+    // Arb loses precision near the poles and the zeros, e.g., it gives only 12 bits
+    // of ψ(-4 - 2^-50) at 64-bit precision. So we retry with higher precision.
+    let x = Arb::from_interval(i(x));
+    let mut y = Arb::new();
+    eval_until_accurate(ARB_PREC, 16 * ARB_PREC, |prec| {
+        unsafe {
+            graphest_flint_sys::arb_digamma(y.as_mut_ptr(), x.as_ptr(), prec);
         }
-        prec += ACCURACY.saturating_sub(accuracy).min(prec) + 10;
-    }
+        y.to_interval()
+    })
 }
 
-/// Evaluates `f` at precision [`ARB_PREC`], doubling the precision up to `max_prec`
+/// Evaluates `f` at precision `prec`, doubling the precision up to `max_prec`
 /// until the result is accurate to a few ulps, overflows or underflows.
 fn eval_until_accurate(
+    mut prec: graphest_flint_sys::slong,
     max_prec: graphest_flint_sys::slong,
     mut f: impl FnMut(graphest_flint_sys::slong) -> Interval,
 ) -> Interval {
     const REL_TOL: f64 = 4.0 * f64::EPSILON;
-    let mut prec = ARB_PREC;
     loop {
         let y = f(prec);
         let overflows = y.inf() >= f64::MAX || y.sup() <= -f64::MAX;
@@ -2277,7 +2178,7 @@ fn elliptic_e_point(m: f64) -> Interval {
     // So we retry with higher precision.
     let m = Acb::from(Arb::from_interval(i(m)));
     let mut y = Acb::new();
-    eval_until_accurate(4 * ARB_PREC, |prec| {
+    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
         unsafe {
             graphest_flint_sys::acb_elliptic_e(y.as_mut_ptr(), m.as_ptr(), prec);
         }
@@ -2334,12 +2235,18 @@ fn acb_elliptic_inc(
 ) -> Interval {
     use crate::arb::{Acb, Arb};
     // Arb reduces φ modulo π, which takes more precision as |φ| grows: at 64-bit precision,
-    // it gives NaN for |φ| ≳ 10^19, and |φ| close to f64::MAX takes 2048 bits.
+    // it gives NaN for |φ| ≳ 10^18, and |φ| close to f64::MAX takes 2048 bits.
     // It also loses precision near φ = ±π/2 when m is close to 1. So we retry with higher precision.
+    // Starting at a precision of at least log2|φ| + ARB_PREC skips the attempts that fail
+    // to reduce φ, which can take long, e.g., about 5 ms for E(10^308, 1/2).
+    let mut prec = ARB_PREC;
+    while (prec as f64) < phi.abs().log2() + ARB_PREC as f64 {
+        prec *= 2;
+    }
     let phi = Acb::from(Arb::from_interval(i(phi)));
     let m = Acb::from(Arb::from_interval(i(m)));
     let mut y = Acb::new();
-    eval_until_accurate(32 * ARB_PREC, |prec| {
+    eval_until_accurate(prec, 32 * ARB_PREC, |prec| {
         unsafe {
             f(y.as_mut_ptr(), phi.as_ptr(), m.as_ptr(), 0, prec);
         }
@@ -2438,7 +2345,7 @@ fn exp_ru(x: f64) -> f64 {
 
 /// Returns `true` if evaluating exp, sinh or cosh over the ball enclosing [`a`, `b`]
 /// is about as tight as at the endpoints and cheaper.
-/// Over wider inputs, the ball can lose the lower bound entirely: e.g., it gives [0, +∞]
+/// Over wider inputs, the ball can lose the lower bound entirely: e.g., it gives [0, 1.8e308]
 /// for exp([0, 709.78]).
 fn exp_ball_is_tight(a: f64, b: f64) -> bool {
     b - a <= 1.0
@@ -2456,10 +2363,12 @@ fn clamp_increasing(a: f64, b: f64, y: Interval, c: f64, v: f64) -> Interval {
     }
 }
 
+// [C(-1), C(1)], rounded outward.
+const FRESNEL_C_RANGE: Interval = const_interval!(-0.7798934003768229, 0.7798934003768229);
 arb_fn!(
     arb_fresnel_c(x),
     arb_hypgeom_fresnel(null(), x, x, 1, ARB_PREC),
-    const_interval!(-0.7798934003768229, 0.7798934003768229) // [C(-1), C(1)]
+    FRESNEL_C_RANGE
 );
 // [S(-√2), S(√2)], rounded outward.
 const FRESNEL_S_RANGE: Interval = const_interval!(-0.7139722140219397, 0.7139722140219397);
@@ -2469,29 +2378,49 @@ arb_fn!(
     FRESNEL_S_RANGE
 );
 
-/// Returns an enclosure of S(`x`), evaluated with higher precision if `x` is a point.
+fn arb_fresnel_c_accurate(x: Interval) -> Interval {
+    arb_fresnel_accurate(x, true)
+}
+
 fn arb_fresnel_s_accurate(x: Interval) -> Interval {
-    if x.is_singleton() {
-        use crate::arb::Arb;
-        // Arb loses precision near x = 0, e.g., it gives only 2 bits of S(10^-10)
-        // at 64-bit precision. So we retry with higher precision.
-        let x = Arb::from_interval(x);
-        let mut y = Arb::new();
-        eval_until_accurate(16 * ARB_PREC, |prec| {
-            unsafe {
-                graphest_flint_sys::arb_hypgeom_fresnel(
-                    y.as_mut_ptr(),
-                    std::ptr::null_mut(),
-                    x.as_ptr(),
-                    1,
-                    prec,
-                );
-            }
-            y.to_interval().intersection(FRESNEL_S_RANGE)
-        })
-    } else {
-        arb_fresnel_s(x)
+    arb_fresnel_accurate(x, false)
+}
+
+/// Returns an enclosure of C(`x`) if `c` is `true` and S(`x`) otherwise, where `x` ⊆ [0, +∞),
+/// evaluated with higher precision if `x` is a point.
+fn arb_fresnel_accurate(x: Interval, c: bool) -> Interval {
+    use crate::arb::Arb;
+    use std::ptr::null_mut;
+    if !x.is_singleton() {
+        return if c {
+            arb_fresnel_c(x)
+        } else {
+            arb_fresnel_s(x)
+        };
     }
+    // Arb loses precision near x = 0 for S and as x grows for both, e.g., it gives only 2 bits
+    // of S(10^-10) and 30 bits of C(10^7) at 64-bit precision. So we retry with higher precision,
+    // unless the envelope is tight enough, which is the case for x ≳ 10^16.
+    let range = if c { FRESNEL_C_RANGE } else { FRESNEL_S_RANGE };
+    let range = if x.inf() > 0.0 {
+        range.intersection(fresnel_envelope_centered(x) + ONE_HALF)
+    } else {
+        range
+    };
+    let x = Arb::from_interval(x);
+    let mut y = Arb::new();
+    eval_until_accurate(ARB_PREC, 16 * ARB_PREC, |prec| {
+        let y_ptr = y.as_mut_ptr();
+        let (s_ptr, c_ptr) = if c {
+            (null_mut(), y_ptr)
+        } else {
+            (y_ptr, null_mut())
+        };
+        unsafe {
+            graphest_flint_sys::arb_hypgeom_fresnel(s_ptr, c_ptr, x.as_ptr(), 1, prec);
+        }
+        y.to_interval().intersection(range)
+    })
 }
 arb_fn!(
     arb_gamma(x),
@@ -2504,12 +2433,12 @@ arb_fn!(
 fn arb_gamma_inc(a: Interval, x: Interval) -> Interval {
     use crate::arb::Arb;
     use graphest_flint_sys::arb_hypgeom_gamma_upper;
-    // Arb can lose most of the precision to cancellation, e.g., in Γ(1e-15, 1e-10),
-    // or give up, e.g., in Γ(100, -40). So we retry with higher precision.
+    // Arb can lose all precision for tiny s, e.g., in Γ(10^-300, 10^-300),
+    // or give up, e.g., in Γ(-10^250, 10^300). So we retry with higher precision.
     let a = Arb::from_interval(a);
     let x = Arb::from_interval(x);
     let mut y = Arb::new();
-    eval_until_accurate(4 * ARB_PREC, |prec| {
+    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
         unsafe {
             arb_hypgeom_gamma_upper(y.as_mut_ptr(), a.as_ptr(), x.as_ptr(), 0, prec);
         }
@@ -2547,8 +2476,9 @@ fn gamma_off_poles(x: Interval) -> Interval {
     let a = x.inf();
     let b = x.sup();
     if a > 0.0 {
-        if b < 128.0 && (a == b || b - a <= a / 32.0) {
-            // For such narrow intervals, Arb is nearly as tight as evaluating at the endpoints.
+        // Arb's enclosure over a ball around the minimum point of Γ can be too narrow, since it
+        // bounds the propagated error to first order in the radius, which vanishes where ψ = 0.
+        if b < 128.0 && a == b {
             arb_gamma(x)
         } else {
             interval_set_ops::gamma_nonneg(a, b, |x| arb_gamma_rd(i(x)), |x| arb_gamma_ru(i(x)))
@@ -2624,17 +2554,43 @@ fn ln(x: Interval) -> Interval {
     }
 }
 
+/// Returns an enclosure of Liₙ(`x`), where n > 0 and `x` < 1, which is tight for large n.
+fn polylog_bounds(n: f64, x: f64) -> Interval {
+    // Liₙ(x) = x E[1/(1 - x e^(-T))], where T ~ Gamma(n, 1) and E[e^(-T)] = 2^(-n) (DLMF 25.12.11).
+    // For x < 0, 1 - |x| e^(-T) ≤ 1/(1 + |x| e^(-T)) ≤ 1, so x ≤ Liₙ(x) ≤ x (1 - |x| 2^(-n)).
+    // For 0 ≤ x < 1, 1 + x e^(-T) ≤ 1/(1 - x e^(-T)) ≤ 1 + x e^(-T)/(1 - x),
+    // so x (1 + x 2^(-n)) ≤ Liₙ(x) ≤ x (1 + x 2^(-n)/(1 - x)).
+    let one = const_interval!(1.0, 1.0);
+    let x = i(x);
+    let e = (-i(n)).exp2();
+    if x.sup() < 0.0 {
+        interval!(x.inf(), (x * (one + x * e)).sup().min(0.0)).unwrap()
+    } else {
+        let t = x * e;
+        interval!((x * (one + t)).inf(), (x * (one + t / (one - x))).sup()).unwrap()
+    }
+}
+
 /// Returns an enclosure of Liₙ(`x`), where `x` ≤ 1 must be finite, and n > 1 if `x` = 1.
 fn arb_polylog(n: f64, x: f64) -> Interval {
     use crate::arb::Arb;
     use graphest_flint_sys::{arb_polylog, arb_zeta};
-    // Arb loses precision as n grows, e.g., it gives only 9 bits of Li₁₀(1/2)
+    let y = if x < 1.0 {
+        polylog_bounds(n, x)
+    } else {
+        Interval::ENTIRE
+    };
+    if y.wid() <= 4.0 * f64::EPSILON * y.mig() {
+        // Arb takes long for large n, e.g., about 0.1 s for Li₁₀₀₀(1/2), and still loses all precision.
+        return y;
+    }
+    // Arb loses precision as n grows, e.g., it gives only 10 bits of Li₁₀(1/2)
     // at 64-bit precision. So we retry with higher precision.
     let n = Arb::from_interval(i(n));
     let x_is_one = x == 1.0;
     let x = Arb::from_interval(i(x));
     let mut y = Arb::new();
-    eval_until_accurate(4 * ARB_PREC, |prec| {
+    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
         unsafe {
             if x_is_one {
                 // Liₙ(1) = ζ(n), at which Arb's polylog gives NaN.
@@ -2767,7 +2723,7 @@ fn arb_zeta_point(s: f64) -> Interval {
         // at 64-bit precision. So we retry with higher precision.
         let s = Arb::from_interval(i(s));
         let mut y = Arb::new();
-        eval_until_accurate(32 * ARB_PREC, |prec| {
+        eval_until_accurate(ARB_PREC, 32 * ARB_PREC, |prec| {
             unsafe {
                 graphest_flint_sys::arb_zeta(y.as_mut_ptr(), s.as_ptr(), prec);
             }
@@ -2845,8 +2801,21 @@ fn zeta_minus_one_bound(re_x: Interval) -> Interval {
     }
 }
 
-/// `acb_zeta` takes time roughly proportional to √|Im(s)|; it is skipped above this.
-const ACB_ZETA_MAX_IM: f64 = 1099511627776.0; // 2^40
+/// Returns `true` if `acb_zeta` is too slow to evaluate on `x` + i `y`.
+fn acb_zeta_is_too_slow(x: Interval, y: Interval) -> bool {
+    // At precision p, Arb uses the Riemann–Siegel formula if |Im(s)| ≥ 24 p^(3/2) and
+    // |Re(s)| ≤ 10 + p/10 at the midpoint, which takes time roughly proportional to √|Im(s)|.
+    // Otherwise, it uses the Euler–Maclaurin formula, which takes time roughly proportional
+    // to |Im(s)|, and does not finish in reasonable time if |Im(s)| > 1000
+    // and Re(s) spans more than about 0.5. The limits keep each evaluation within about 0.3 s.
+    let p = ARB_PREC as f64;
+    let riemann_siegel = y.mid().abs() >= 24.0 * p * p.sqrt() && x.mid().abs() <= 10.0 + p / 10.0;
+    if riemann_siegel {
+        y.mag() > 1099511627776.0 // 2^40
+    } else {
+        y.mag() > 1048576.0 /* 2^20 */ || y.mag() > 1000.0 && x.wid() > 0.5
+    }
+}
 
 // Envelope functions for real functions
 
@@ -2884,7 +2853,11 @@ fn bessel_m_sup(nu: f64, a: f64) -> f64 {
     let m = bessel_envelope_elementary(nu, a);
     if a < 2.0 * nu.abs() {
         // The elementary bound is loose near x = |n|.
-        m.min(arb_bessel_y_and_m(nu, a, f64::INFINITY).1)
+        m.min(bessel_m_sup_at(
+            nu,
+            a,
+            arb_bessel_y_point(nu, a, f64::INFINITY),
+        ))
     } else {
         m
     }
@@ -3029,15 +3002,20 @@ fn fresnel(x: Interval, arb_f: fn(Interval) -> Interval, m0: u64) -> Interval {
 fn fresnel_nonneg(x: Interval, arb_f: fn(Interval) -> Interval, m0: u64) -> Interval {
     // Above this, the envelope is nearly as tight as the extrema.
     const ENVELOPE_FOR_EXTREMA_ABOVE: f64 = 32.0;
-    // Above this, Arb is no more accurate than the envelope.
-    const ENVELOPE_ONLY_ABOVE: f64 = 4194304.0; // 2^22
+    // Below this, the indices m ≤ 2^52 of the critical points √m in `x` are exact in f64.
+    const ENVELOPE_ONLY_ABOVE: f64 = 67108864.0; // 2^26
 
     let a = x.inf();
     let b = x.sup();
-    let y = if a >= ENVELOPE_ONLY_ABOVE {
+    let env = if a > 0.0 {
         fresnel_envelope_centered(x) + ONE_HALF
-    } else if a == b {
+    } else {
+        Interval::ENTIRE
+    };
+    let y = if a == b {
         arb_f(x)
+    } else if a >= ENVELOPE_ONLY_ABOVE {
+        env
     } else {
         // The first critical point √m that can be in `x`.
         let x2 = x.sqr();
@@ -3065,11 +3043,11 @@ fn fresnel_nonneg(x: Interval, arb_f: fn(Interval) -> Interval, m0: u64) -> Inte
             let sup = fa.sup().max(arb_f_sqrt(first_max).sup());
             interval!(inf, sup).unwrap()
         } else {
-            fresnel_envelope_centered(x) + ONE_HALF
+            env
         }
     };
     // C, S ≥ 0 on [0, ∞): they increase from 0 to the first maximum, and the minima are positive.
-    y.intersection(ZERO_TO_INF)
+    y.intersection(env).intersection(ZERO_TO_INF)
 }
 
 // Complex functions
@@ -3193,10 +3171,18 @@ fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
     }
     cached(&CACHE, x, y, || {
         let bound = zeta_minus_one_bound(x);
-        let (re, im) = if y.mag() > ACB_ZETA_MAX_IM {
+        let (re, im) = if acb_zeta_is_too_slow(x, y) {
             (Interval::ENTIRE, Interval::ENTIRE)
         } else {
-            acb_zeta_parts(x, y)
+            let (re, im) = acb_zeta_parts(x, y);
+            // Evaluating the derivatives of ζ takes time roughly proportional to |Im(s)|,
+            // e.g., about 1.5 ms for |Im(s)| = 10^4.
+            if x.is_singleton() && y.is_singleton() || y.mag() > 8192.0 {
+                (re, im)
+            } else {
+                let (re_t, im_t) = zeta_taylor_parts(x, y);
+                (re.intersection(re_t), im.intersection(im_t))
+            }
         };
         (
             [
@@ -3206,6 +3192,52 @@ fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
             im.intersection(bound),
         )
     })
+}
+
+/// Returns enclosures of the real and imaginary parts of ζ over `x` + i `y` by
+/// ζ(s) ∈ ζ(m) + ζ'(m) (s - m) + ζ''(m)/2 (s - m)^2 + ζ'''(B)/6 (s - m)^3,
+/// where m is the midpoint of the box B.
+///
+/// For narrow boxes, this is much tighter than Arb's enclosure over the box,
+/// which overestimates the variation of ζ by a factor of 10 to 1000.
+fn zeta_taylor_parts(x: Interval, y: Interval) -> (Interval, Interval) {
+    use crate::arb::{Acb, Arb};
+    use graphest_flint_sys::{acb_add, acb_dirichlet_zeta_jet, acb_mul, acb_struct, acb_sub};
+    let s = Acb::from_parts(Arb::from_interval(x), Arb::from_interval(y));
+    let m = Acb::from_parts(
+        Arb::from_interval(i(x.mid())),
+        Arb::from_interval(i(y.mid())),
+    );
+    // [ζ(m), ζ'(m), ζ''(m)/2] and [ζ(B), ζ'(B), ζ''(B)/2, ζ'''(B)/6].
+    let mut zm = [Acb::new(), Acb::new(), Acb::new()];
+    let mut zb = [Acb::new(), Acb::new(), Acb::new(), Acb::new()];
+    let mut ds = Acb::new();
+    let mut t = Acb::new();
+    unsafe {
+        // `Acb` is a transparent wrapper of `acb_struct`.
+        acb_dirichlet_zeta_jet(
+            zm.as_mut_ptr().cast::<acb_struct>(),
+            m.as_ptr(),
+            0,
+            3,
+            ARB_PREC,
+        );
+        acb_dirichlet_zeta_jet(
+            zb.as_mut_ptr().cast::<acb_struct>(),
+            s.as_ptr(),
+            0,
+            4,
+            ARB_PREC,
+        );
+        acb_sub(ds.as_mut_ptr(), s.as_ptr(), m.as_ptr(), ARB_PREC);
+        acb_mul(t.as_mut_ptr(), zb[3].as_ptr(), ds.as_ptr(), ARB_PREC);
+        acb_add(t.as_mut_ptr(), t.as_ptr(), zm[2].as_ptr(), ARB_PREC);
+        acb_mul(t.as_mut_ptr(), t.as_ptr(), ds.as_ptr(), ARB_PREC);
+        acb_add(t.as_mut_ptr(), t.as_ptr(), zm[1].as_ptr(), ARB_PREC);
+        acb_mul(t.as_mut_ptr(), t.as_ptr(), ds.as_ptr(), ARB_PREC);
+        acb_add(t.as_mut_ptr(), t.as_ptr(), zm[0].as_ptr(), ARB_PREC);
+    }
+    (t.real().to_interval(), t.imag().to_interval())
 }
 
 /// Returns `false` if x + i y contains the pole of ζ.
@@ -3867,29 +3899,53 @@ mod tests {
             const_interval!(-0.5000000000000002, -0.4999999999999997),
         );
         check(
-            p(0.0).bessel_k(&p(5.0)),
-            const_interval!(3.6910983340425942e-3, 3.6910983340425947e-3),
-            const_interval!(3.6910983340425925e-3, 3.6910983340425964e-3),
+            p(1e-300).gamma_inc(&p(1e-300)),
+            const_interval!(690.1983122333121, 690.1983122333122),
+            const_interval!(690.1983122333116, 690.1983122333127),
+        );
+    }
+
+    #[test]
+    fn gamma_near_minimum() {
+        // `inner` is the exact range rounded outward to f64.
+        fn check(y: TupperIntervalSet, inner: Interval) {
+            let y = y.into_iter().exactly_one().unwrap().x;
+            assert!(inner.subset(y), "{y:?}");
+        }
+        let x = |a: f64, b: f64| TupperIntervalSet::from(dec_interval!(a, b).unwrap());
+
+        check(
+            x(1.4616314141522897, 1.4616328757844348).gamma(None),
+            const_interval!(0.8856031944108886, 0.8856031944111176),
         );
         check(
-            p(0.0).bessel_k(&p(30.0)),
-            const_interval!(2.1324774964630563e-14, 2.1324774964630566e-14),
-            const_interval!(2.132477496463055e-14, 2.1324774964630578e-14),
+            x(1.4616314141522897, 1.4616328757844348).ln_gamma(),
+            const_interval!(-0.12148629053584961, -0.1214862905355912),
         );
+        // Γ(x) = π / (sin(π x) Γ(1 - x)), where 1 - x is close to the minimum point of Γ.
         check(
-            p(1.0).bessel_k(&p(25.0)),
-            const_interval!(3.5327780731999337e-12, 3.532778073199934e-12),
-            const_interval!(3.532778073199932e-12, 3.5327780731999358e-12),
+            x(-0.4616322449683622, -0.4616320449683622).gamma(None),
+            const_interval!(-3.5733315150423666, -3.5733312430974165),
         );
-        check(
-            p(0.5).gamma_inc(&p(24.0)),
-            const_interval!(7.554537910895103e-12, 7.554537910895104e-12),
-            const_interval!(7.554537910895096e-12, 7.55453791089511e-12),
+    }
+
+    #[test]
+    fn polylog_large_order() {
+        let p = |x: f64| TupperIntervalSet::from(dec_interval!(x, x).unwrap());
+        let single = |y: TupperIntervalSet| y.into_iter().exactly_one().unwrap().x;
+
+        // x ≤ Liₙ(x) ≤ x (1 + x 2^(-n)/(1 - x)) for 0 ≤ x < 1, and x ≤ Liₙ(x) ≤ x (1 - |x| 2^(-n)) for x < 0.
+        let y = single(p(1000.0).polylog(&p(0.5)));
+        assert!(y.subset(const_interval!(0.5, 0.5000000000000001)), "{y:?}");
+        let y = single(p(100.0).polylog(&p(-1e10)));
+        assert!(
+            y.subset(const_interval!(-1e10, -9999999999.999998)),
+            "{y:?}"
         );
-        check(
-            p(-2.0).gamma_inc(&p(10.0)),
-            const_interval!(3.5487625530843816e-8, 3.548762553084382e-8),
-            const_interval!(3.548762553084379e-8, 3.548762553084385e-8),
+        let y = single(p(1e15).polylog(&p(-1e170)));
+        assert!(
+            y.subset(interval!(-1e170, (-1e170f64).next_up()).unwrap()),
+            "{y:?}"
         );
     }
 
@@ -4268,15 +4324,7 @@ mod tests {
         assert!(y.subset(const_interval!(5.43, 6.01)));
         test(2.0, (-INF, 1.0), (-INF, 1.0), Dac);
 
-        let y = test(
-            1e-15,
-            (1e-10, 1e-10),
-            (22.44863526513866, 22.448635265138662),
-            Dac,
-        );
-        assert!(y.wid() < 1e-6);
-        let y = (-2.707290468407377e175, -2.7072904684073766e175);
-        assert!(test(100.0, (-40.0, -40.0), y, Dac).wid() < 1e165);
+        assert_eq!(test(-1e250, (1e300, 1e300), (0.0, 0.0), Dac).sup(), 5e-324);
     }
 
     #[test]
@@ -4435,7 +4483,26 @@ mod tests {
         let (re, im) = re_im(2.0, 2.0, 1e18, 1e18);
         assert!(re[0].subset(const_interval!(0.2499, 1.7501)));
         assert!(im[0].subset(const_interval!(-0.7501, 0.7501)));
+        // Away from where Arb uses the Riemann–Siegel formula, it is slow for large |Im(s)|
+        // and does not finish for wide Re(s). There, |ζ(s) - 1| ≤ 2^-17 (1 + 2/16) < 1e-5 for Re(s) ≥ 17.
+        let (re, im) = re_im(17.0, 17.0, 1e10, 1e10);
+        assert!(re[0].subset(const_interval!(0.99999, 1.00001)));
+        assert!(im[0].subset(const_interval!(-0.00001, 0.00001)));
+        let (re, im) = re_im(-50.0, -50.0, 1e10, 1e10);
+        assert_eq!(re, [Interval::ENTIRE]);
+        assert_eq!(im, [Interval::ENTIRE]);
+        let (re, im) = re_im(0.0, 1.0, 5000.0, 5000.0);
+        assert_eq!(re, [Interval::ENTIRE]);
+        assert_eq!(im, [Interval::ENTIRE]);
         assert!(start.elapsed() < Duration::from_secs(1));
+
+        // Narrow boxes, where Arb overestimates the variation of ζ by a factor of 14 and 1000.
+        let (re, _) = re_im(0.5, 0.501, 14.13, 14.131);
+        assert!(re[0].contains(0.00046878475944650826) && re[0].contains(0.001377976816763797));
+        assert!(re[0].wid() < 1e-3, "{re:?}");
+        let (re, _) = re_im(-0.001, -0.000999999999, -5e-13, 5e-13);
+        assert!(re[0].contains(-0.499082063645237) && re[0].contains(-0.4990820636461539));
+        assert!(re[0].wid() < 2e-12, "{re:?}");
     }
 
     fn bessel_k_single(n: f64, x: Interval) -> DecInterval {
@@ -4449,23 +4516,6 @@ mod tests {
 
     #[test]
     fn bessel_k_tight() {
-        // (n, x, lo, hi), where lo and hi are Kₙ(x) rounded down and up to f64 (by mpmath).
-        let cases = [
-            (0.0, 10.0, 1.778006231616765e-5, 1.7780062316167654e-5),
-            (0.0, 18.0, 4.468753337309383e-9, 4.468753337309384e-9),
-            (-0.5, 20.0, 5.776373974707444e-10, 5.776373974707445e-10),
-            (-1.0, 25.0, 3.5327780731999337e-12, 3.532778073199934e-12),
-            (1.0, 7.0, 0.00045418248688489695, 0.000454182486884897),
-            (10.5, 10.0, 0.0024998245591333354, 0.002499824559133336),
-        ];
-        for (n, x, lo, hi) in cases {
-            let y = bessel_k_single(n, interval!(x, x).unwrap());
-            assert_eq!(y.decoration(), Decoration::Dac);
-            let y = y.interval().unwrap();
-            assert!(y.inf() <= lo && hi <= y.sup());
-            assert!(y.sup() - y.inf() <= 1e-12 * y.inf());
-        }
-
         // [K₀(21), K₀(20)].
         let y = bessel_k_single(0.0, const_interval!(20.0, 21.0));
         assert_eq!(y.decoration(), Decoration::Dac);
@@ -4481,8 +4531,8 @@ mod tests {
         let y = y.interval().unwrap();
         assert!(y.inf() <= 0.4210244382407083 && y.sup() == f64::INFINITY);
 
-        // K₁₀₀₀(10^-10) ≈ 2.16 × 10^12865.
-        let y = bessel_k_single(1000.0, const_interval!(1e-10, 1e-10));
+        // K₁₀₀₀(10^-301) ≈ 2.16 × 10^303865.
+        let y = bessel_k_single(1000.0, const_interval!(1e-301, 1e-301));
         assert_eq!(
             y.interval().unwrap(),
             const_interval!(f64::MAX, f64::INFINITY)
@@ -4641,20 +4691,10 @@ mod tests {
         let contains = |y: Interval, a: f64, b: f64| y.inf() <= a && b <= y.sup();
         let max_to_inf = interval!(f64::MAX, f64::INFINITY).unwrap();
 
-        // Large negative orders, at which Arb loses accuracy due to cancellation.
-        let y = f(-50.5, 30.0, 30.0);
-        assert!(contains(y, 70.98300638588705, 70.98300638588707) && y.wid() < 1e-10);
-        let y = f(-51.5, 30.0, 30.0);
-        assert!(contains(y, -258.7818635668668, -258.7818635668667) && y.wid() < 1e-10);
-        let y = f(-100.5, 50.0, 50.0);
-        assert!(contains(y, 21461779361330.008, 21461779361330.01) && y.wid() < 1e2);
+        // Wide intervals, where n ∈ {-1/2, -5/2, …}.
         let y = f(-50.5, 60.0, 80.0);
         assert!(contains(y, 8662968952535036.0, 4.375027998943543e26));
         assert!(y.inf() > 8.66296895e15 && y.sup() < 4.37502800e26);
-        let y = f(-1000.5, 100.0, 100.0);
-        assert!(y.inf() > 1e308 && y.sup() == f64::INFINITY);
-
-        // Wide intervals, where n ∈ {-1/2, -5/2, …}.
         // The minimum of I₋₁/₂ on (0, +∞) is 1.19240986344577247… at x = 0.77170231920910422…
         let y = f(-0.5, 1.0, 10.0);
         assert!(contains(y, 1.2312002145929672, 2778.784615329575));
@@ -4671,7 +4711,7 @@ mod tests {
         assert_eq!(f(1.0, -1e301, -1e300), -max_to_inf);
         assert_eq!(f(0.5, 1e300, f64::INFINITY), max_to_inf);
         assert_eq!(f(-0.5, 1e300, 1e301), max_to_inf);
-        assert_eq!(f(-1.5, 1e50, 1e51), max_to_inf);
+        assert_eq!(f(-1.5, 1e300, 1e301), max_to_inf);
     }
 
     #[test]
@@ -5111,13 +5151,13 @@ mod tests {
         assert!(r.contains(-4.776690378041764e215) && r.contains(-3.000826048857451e155));
         assert!(r.inf() >= -4.78e215 && r.sup() <= -3.0e155);
 
-        let r = y(100.0, 100.0, 100.0);
-        assert!(r.contains(-0.16692141141757652));
-        assert!(r.wid() <= 1e-14);
-
-        let r = y(1.0, 25.0, 25.0);
-        assert!(r.contains(-0.09882996478323741));
-        assert!(r.wid() <= 1e-15);
+        // Precision loss in Arb.
+        let r = y(1000.0, 1009.3418149978422, 1009.3418149978422);
+        assert!(r.contains(-3.3149975700218006e-16));
+        assert!(r.wid() <= 1e-27);
+        let r = y(2.5, 1e305, 1e305);
+        assert!(r.contains(-1.689642211383753e-153));
+        assert!(r.wid() <= 1e-164);
     }
 
     #[test]
@@ -5161,9 +5201,12 @@ mod tests {
         assert_eq!(j(0.0, -40.0, -30.0), j(0.0, 30.0, 40.0));
 
         // Precision loss in Arb.
-        let y = j(30.0, 26.50025, 26.50025);
-        assert!(y.contains(0.03092455797398402));
-        assert!(y.wid() < 1e-12);
+        let y = j(1000.0, 1018.6608809679079, 1018.6608809679079);
+        assert!(y.contains(3.6133077132910515e-16));
+        assert!(y.wid() < 1e-28);
+        let y = j(0.0, 1e300, 1e300);
+        assert!(y.contains(-7.860673062724093e-151));
+        assert!(y.wid() < 1e-162);
     }
 
     #[test]
@@ -5569,17 +5612,6 @@ mod tests {
     fn acosh() {
         let f = TupperIntervalSet::acosh;
         let iv = |a: f64, b: f64| interval!(a, b).unwrap();
-        // Near 1, where Arb's acosh cancels.
-        assert_tight(
-            eval(f, iv(1.0000000000000002, 1.0000000000000002)),
-            2.1073424255447014e-8,
-            2.1073424255447017e-8,
-        );
-        assert_tight(
-            eval(f, iv(1.0000000001, 1.0000000001)),
-            1.414213620867586e-5,
-            1.4142136208675862e-5,
-        );
         // Wide inputs.
         assert_tight(
             eval(f, iv(1.0000000000000002, 2.0)),
@@ -5633,11 +5665,12 @@ mod tests {
     fn atanh() {
         let f = TupperIntervalSet::atanh;
         let iv = |a: f64, b: f64| interval!(a, b).unwrap();
-        // Near -1, where Arb's atanh cancels.
-        assert_tight(
-            eval(f, iv(-0.9999999999999999, -0.9999999999999999)),
-            -18.714973875118524,
-            -18.71497387511852,
+        // For x < 0, where Arb's ball can be much wider than the range.
+        let y = eval(f, iv(-0.995, -0.9925));
+        assert!(
+            iv(-2.9944807084449314, -2.7911211950610557).subset(y)
+                && y.subset(iv(-2.9944808, -2.7911211)),
+            "{y:?}"
         );
         // Wide inputs.
         assert_tight(
@@ -5763,6 +5796,47 @@ mod tests {
     }
 
     #[test]
+    fn asin_acos_atan2_near_branch_points() {
+        // `inner` is the exact range rounded outward to f64.
+        fn check(y: TupperIntervalSet, inner: Interval, outer: Interval) {
+            let y = y.into_iter().exactly_one().unwrap().x;
+            assert!(inner.subset(y) && y.subset(outer), "{y:?}");
+        }
+        let x = |a: f64, b: f64| TupperIntervalSet::from(dec_interval!(a, b).unwrap());
+
+        check(
+            x(0.9999, 0.9999999999999).asin(),
+            const_interval!(1.5566540733173844, 1.5707958795117771),
+            const_interval!(1.556654073317384, 1.5707958795117776),
+        );
+        check(
+            x(-0.9999999, -0.99).asin(),
+            const_interval!(-1.5703491131957876, -1.4292568534704693),
+            const_interval!(-1.570349113195788, -1.4292568534704688),
+        );
+        check(
+            x(0.9999, 0.9999999999999).acos(),
+            const_interval!(4.472831195534396e-7, 1.41422534775121e-2),
+            const_interval!(4.4728311955343947e-7, 1.4142253477512103e-2),
+        );
+        check(
+            x(1e-12, 0.01).atan2(&x(-1.0, -1.0), None),
+            const_interval!(3.1315929869031276, 3.1415926535887935),
+            const_interval!(3.1315929869031267, 3.1415926535887944),
+        );
+        check(
+            x(1e-300, 1e-200).atan2(&x(-1.0, -1.0), None),
+            const_interval!(3.141592653589793, 3.1415926535897936),
+            const_interval!(3.1415926535897922, 3.1415926535897944),
+        );
+        check(
+            x(-1.0, 1.0).atan2(&x(1e-12, 0.01), None),
+            const_interval!(-1.5707963267938967, 1.5707963267938967),
+            const_interval!(-1.5707963267938971, 1.5707963267938971),
+        );
+    }
+
+    #[test]
     fn atan() {
         let f = |a: f64, b: f64| TupperIntervalSet::from(DecInterval::new(iv(a, b))).atan();
         let pi_2 = Interval::FRAC_PI_2;
@@ -5874,6 +5948,35 @@ mod tests {
             let x = interval!(-h, h).unwrap();
             assert_tight(eval(f, x), 1.0, x.cosh().sup());
         }
+    }
+
+    #[test]
+    fn cosh_near_zero() {
+        // `inner` is the exact range rounded outward to f64.
+        let check = |a: f64, b: f64, inner: Interval, outer: Interval| {
+            let x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
+            let y = x.cosh().into_iter().exactly_one().unwrap().x;
+            assert!(inner.subset(y) && y.subset(outer), "{y:?}");
+        };
+
+        check(
+            1e-5,
+            1.0001e-5,
+            const_interval!(1.0000000000499998, 1.0000000000500102),
+            const_interval!(1.0000000000499993, 1.0000000000500107),
+        );
+        check(
+            0.5,
+            0.50000005,
+            const_interval!(1.1276259652063807, 1.1276259912611475),
+            const_interval!(1.1276259652063803, 1.127625991261148),
+        );
+        check(
+            -0.1,
+            -0.0999999,
+            const_interval!(1.0050041580391336, 1.0050041680558037),
+            const_interval!(1.0050041580391331, 1.0050041680558042),
+        );
     }
 
     #[test]
