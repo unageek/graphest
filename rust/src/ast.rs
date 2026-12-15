@@ -143,6 +143,7 @@ pub enum BinaryOp {
     EllipticEInc,
     EllipticF,
     Eq,
+    ExpIntegralE,
     ExplicitRel(ExplicitRelOp),
     GammaInc,
     GammaIncLower,
@@ -584,6 +585,7 @@ impl Expr {
             binary!(BesselY, n, x) => Some(n.eval()?.bessel_y(x.eval()?)),
             binary!(EllipticEInc, phi, m) => Some(phi.eval()?.elliptic_e_inc(m.eval()?)),
             binary!(EllipticF, phi, m) => Some(phi.eval()?.elliptic_f(m.eval()?)),
+            binary!(ExpIntegralE, n, x) => Some(n.eval()?.exp_integral_e(x.eval()?)),
             binary!(GammaInc, a, x) => Some(a.eval()?.gamma_inc(x.eval()?)),
             binary!(GammaIncLower, a, x) => Some(a.eval()?.gamma_inc_lower(x.eval()?)),
             binary!(Gcd, x, y) => Some(x.eval()?.gcd(y.eval()?)),
@@ -991,6 +993,7 @@ impl Expr {
                     | Div
                     | EllipticEInc
                     | EllipticF
+                    | ExpIntegralE
                     | GammaInc
                     | GammaIncLower
                     | Gcd

@@ -105,6 +105,7 @@ pub enum ScalarBinaryOp {
     Div,
     EllipticEInc,
     EllipticF,
+    ExpIntegralE,
     GammaInc,
     GammaIncLower,
     Gcd,
@@ -323,6 +324,9 @@ impl StaticTerm {
             ),
             Binary(EllipticF, phi, m) => {
                 self.put(ts, ts.get(*phi).unwrap().elliptic_f(ts.get(*m).unwrap()))
+            }
+            Binary(ExpIntegralE, n, x) => {
+                self.put(ts, ts.get(*n).unwrap().exp_integral_e(ts.get(*x).unwrap()))
             }
             Binary(GammaInc, a, x) => {
                 self.put(ts, ts.get(*a).unwrap().gamma_inc(ts.get(*x).unwrap()))

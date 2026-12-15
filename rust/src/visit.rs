@@ -3605,6 +3605,7 @@ impl<'a> CollectStatic<'a> {
                         Div => ScalarBinaryOp::Div,
                         EllipticEInc => ScalarBinaryOp::EllipticEInc,
                         EllipticF => ScalarBinaryOp::EllipticF,
+                        ExpIntegralE => ScalarBinaryOp::ExpIntegralE,
                         GammaInc => ScalarBinaryOp::GammaInc,
                         GammaIncLower => ScalarBinaryOp::GammaIncLower,
                         Gcd => ScalarBinaryOp::Gcd,
@@ -3780,6 +3781,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | BesselY
                     | EllipticEInc
                     | EllipticF
+                    | ExpIntegralE
                     | GammaInc
                     | GammaIncLower
                     | ImSinc
@@ -3821,6 +3823,13 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
             Some(n) if n % 0.5 == 0.0 => None,
             _ => Some((n, "the order must be an integer or a half-integer")),
         },
+        binary!(ExpIntegralE, n, _) => {
+            if is_real_constant(n) {
+                None
+            } else {
+                Some((n, "the order must be a real constant"))
+            }
+        }
         binary!(GammaInc | GammaIncLower, a, _) => {
             if is_real_constant(a) {
                 None

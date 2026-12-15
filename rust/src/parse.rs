@@ -741,6 +741,7 @@ mod tests {
         test("Y(n, x)", "(BesselY n x)");
         test("E(x, m)", "(EllipticEInc x m)");
         test("F(x, m)", "(EllipticF x m)");
+        test("En(n, x)", "(ExpIntegralE n x)");
         test("Gamma(a, x)", "(GammaInc a x)");
         test("Γ(a, x)", "(GammaInc a x)");
         test("gamma(a, x)", "(GammaIncLower a x)");

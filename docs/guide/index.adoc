@@ -933,6 +933,13 @@ https://functions.wolfram.com/GammaBetaErf/InverseErfc/[WFS]
 |https://mathworld.wolfram.com/ExponentialIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[WFS]
 
+|`En(n, x)`
+|stem:[E_n(x)]
+|The https://en.wikipedia.org/wiki/Exponential_integral#Generalization[generalized exponential integral]. +
+stem:[n] must be a real constant.
+|https://mathworld.wolfram.com/En-Function.html[MW]
+https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[WFS]
+
 |`li(x)`
 |stem:[\operatorname{li}(x)]
 |The https://en.wikipedia.org/wiki/Logarithmic_integral_function[logarithmic integral].

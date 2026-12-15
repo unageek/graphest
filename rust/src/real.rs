@@ -359,6 +359,7 @@ impl Real {
     impl_op!(erfc(x));
     impl_op!(erfi(x));
     impl_op!(exp(x));
+    impl_op!(exp_integral_e(n, x));
     impl_op!(floor(x), x.floor(None), Some(x.floor()), None);
     impl_op!(fresnel_c(x));
     impl_op!(fresnel_s(x));
