@@ -28,47 +28,14 @@ impl TupperIntervalSet {
 
     impl_arb_op!(
         elliptic_e_inc(phi, m),
-        {
-            // E(φ, m) is increasing in φ, since ∂E/∂φ = √(1 - m sin²φ) ≥ 0, and decreasing
-            // (resp. increasing) in m for φ ≥ 0 (resp. φ ≤ 0),
-            // since ∂E/∂m = -∫₀^φ sin²θ/(2√(1 - m sin²θ)) dθ.
-            let m = m.intersection(N_INF_TO_ONE);
-            let a = phi.inf();
-            let b = phi.sup();
-            let c = m.inf();
-            let d = m.sup();
-            if a == b && c == d {
-                elliptic_e_inc_point(a, c)
-            } else {
-                let inf = elliptic_e_inc_point(a, if a >= 0.0 { d } else { c }).inf();
-                let sup = elliptic_e_inc_point(b, if b >= 0.0 { c } else { d }).sup();
-                interval!(inf, sup).unwrap()
-            }
-        },
-        le!(m, 1.0)
+        elliptic_inc(phi, m, elliptic_e_inc_nonneg),
+        elliptic_inc_domain(phi, m, true)
     );
 
     impl_arb_op!(
         elliptic_f(phi, m),
-        {
-            // F(φ, m) is increasing in φ, since ∂F/∂φ = 1/√(1 - m sin²φ) > 0, and increasing
-            // (resp. decreasing) in m for φ ≥ 0 (resp. φ ≤ 0),
-            // since ∂F/∂m = ∫₀^φ sin²θ/(2(1 - m sin²θ)^(3/2)) dθ.
-            let m = m.intersection(N_INF_TO_ONE);
-            let a = phi.inf();
-            let b = phi.sup();
-            let c = m.inf();
-            let d = m.sup();
-            if a == b && c == d {
-                elliptic_f_point(a, c)
-            } else {
-                let inf = elliptic_f_point(a, if a >= 0.0 { c } else { d }).inf();
-                let sup = elliptic_f_point(b, if b >= 0.0 { d } else { c }).sup();
-                interval!(inf, sup).unwrap()
-            }
-        },
-        // F(φ, 1) = tanh⁻¹(sin φ) for |φ| < π/2, and F(φ, m) → ±∞ as m → 1⁻ for |φ| ≥ π/2.
-        lt!(m, 1.0) | le!(m, 1.0) & le!(phi.abs(), FRAC_PI_2_RD)
+        elliptic_inc(phi, m, elliptic_f_nonneg),
+        elliptic_inc_domain(phi, m, false)
     );
 
     impl_arb_op!(
@@ -116,29 +83,102 @@ fn elliptic_e_point(m: f64) -> Interval {
     })
 }
 
-/// Returns an enclosure of E(`phi`, `m`), where `m` ≤ 1.
+/// Returns an enclosure of E(`phi`, `m`), where `phi` ≥ 0.
 fn elliptic_e_inc_point(phi: f64, m: f64) -> Interval {
     if phi == 0.0 {
         ZERO
-    } else if phi.is_infinite() || m == f64::NEG_INFINITY {
-        // E(φ, m) → ±∞ as φ → ±∞, and as m → -∞ for φ ≠ 0.
-        infinity_with_sign_of(phi)
+    } else if phi == f64::INFINITY || m == f64::NEG_INFINITY {
+        // E(φ, m) → +∞ as φ → +∞, and as m → -∞ for φ > 0.
+        const_interval!(f64::MAX, f64::INFINITY)
     } else {
         acb_elliptic_inc(graphest_flint_sys::acb_elliptic_e_inc, phi, m)
     }
 }
 
-/// Returns an enclosure of F(`phi`, `m`), where `m` ≤ 1.
+/// Returns an enclosure of E(φ, m) over the part of `phi` × `m` where it is defined,
+/// where `phi` ⊆ [0, +∞].
+fn elliptic_e_inc_nonneg(phi: Interval, m: Interval) -> Interval {
+    use Ternary::*;
+    let dom = |phi, m| elliptic_inc_point_domain(phi, m, true);
+    let a = phi.inf();
+    let b = phi.sup();
+    let c = m.inf();
+    let d = m.sup();
+    if dom(a, c) == False {
+        return Interval::EMPTY;
+    }
+    if a == b && c == d {
+        return elliptic_e_inc_point(a, c);
+    }
+    // E(φ, m) is increasing in φ, since ∂E/∂φ = √(1 - m sin²φ) ≥ 0, and decreasing in m,
+    // since ∂E/∂m = -∫₀^φ sin²θ/(2√(1 - m sin²θ)) dθ. It is defined for m ≤ μ(φ), where μ is
+    // nonincreasing, and E(φ, μ(φ)) is increasing in φ. So E attains the infimum at (a, min(d, μ(a)))
+    // and the supremum at (φ', c), where φ' is the largest φ ≤ b with μ(φ) ≥ c.
+    // Where the domain test is uncertain, both candidates are taken.
+    let inf_d = (dom(a, d) != False).then(|| elliptic_e_inc_point(a, d).inf());
+    let inf_mu = (dom(a, d) != True).then(|| elliptic_inc_at_max_m(a, true).inf());
+    let sup_b = (dom(b, c) != False).then(|| elliptic_e_inc_point(b, c).sup());
+    let sup_mu = (dom(b, c) != True).then(|| elliptic_inc_at_max_phi(c, true).sup());
+    let inf = inf_d
+        .into_iter()
+        .chain(inf_mu)
+        .fold(f64::INFINITY, f64::min);
+    let sup = sup_b
+        .into_iter()
+        .chain(sup_mu)
+        .fold(f64::NEG_INFINITY, f64::max);
+    // The bounds are valid if E is defined somewhere on the box, so inf > sup implies that it is not.
+    interval!(inf, sup).unwrap_or(Interval::EMPTY)
+}
+
+/// Returns an enclosure of F(`phi`, `m`), where `phi` ≥ 0.
 fn elliptic_f_point(phi: f64, m: f64) -> Interval {
-    if phi.is_infinite() || m == 1.0 && phi.abs() > FRAC_PI_2_RD {
-        // F(φ, m) → ±∞ as φ → ±∞, and as m → 1⁻ for |φ| > π/2.
-        infinity_with_sign_of(phi)
+    if phi == 0.0 {
+        ZERO
+    } else if phi == f64::INFINITY {
+        // F(φ, m) → +∞ as φ → +∞.
+        const_interval!(f64::MAX, f64::INFINITY)
     } else if m == f64::NEG_INFINITY {
         // F(φ, m) → 0 as m → -∞.
         ZERO
     } else {
         acb_elliptic_inc(graphest_flint_sys::acb_elliptic_f, phi, m)
     }
+}
+
+/// Returns an enclosure of F(φ, m) over the part of `phi` × `m` where it is defined,
+/// where `phi` ⊆ [0, +∞].
+fn elliptic_f_nonneg(phi: Interval, m: Interval) -> Interval {
+    use Ternary::*;
+    let dom = |phi, m| elliptic_inc_point_domain(phi, m, false);
+    let a = phi.inf();
+    let b = phi.sup();
+    let c = m.inf();
+    let d = m.sup();
+    if dom(a, c) == False {
+        return Interval::EMPTY;
+    }
+    if a == b && c == d {
+        return elliptic_f_point(a, c);
+    }
+    // F(φ, m) is increasing in φ, since ∂F/∂φ = 1/√(1 - m sin²φ) > 0, and in m,
+    // since ∂F/∂m = ∫₀^φ sin²θ/(2(1 - m sin²θ)^(3/2)) dθ. It is defined for m ≤ μ(φ), or m < μ(φ) = 1
+    // for φ ≥ π/2, where μ is nonincreasing, and F(φ, μ(φ)), or its limit, is increasing in φ.
+    // So F attains the infimum at (a, c) and the supremum at (φ', min(d, μ(φ'))),
+    // where φ' is the largest φ ≤ b with μ(φ) ≥ c.
+    // Where the domain test is uncertain, all candidates are taken.
+    let inf = elliptic_f_point(a, c).inf();
+    let sup_d = (dom(b, d) != False).then(|| elliptic_f_point(b, d).sup());
+    let sup_mu_b =
+        (dom(b, d) != True && dom(b, c) != False).then(|| elliptic_inc_at_max_m(b, false).sup());
+    let sup_mu_c = (dom(b, c) != True).then(|| elliptic_inc_at_max_phi(c, false).sup());
+    let sup = sup_d
+        .into_iter()
+        .chain(sup_mu_b)
+        .chain(sup_mu_c)
+        .fold(f64::NEG_INFINITY, f64::max);
+    // The bounds are valid if F is defined somewhere on the box, so inf > sup implies that it is not.
+    interval!(inf, sup).unwrap_or(Interval::EMPTY)
 }
 
 acb_fn_reals!(
@@ -148,15 +188,6 @@ acb_fn_reals!(
     arb_elliptic_k_rd,
     arb_elliptic_k_ru
 );
-
-/// Returns an interval whose infimum or supremum is ±∞ with the sign of `x`, which must not be zero.
-fn infinity_with_sign_of(x: f64) -> Interval {
-    if x > 0.0 {
-        const_interval!(f64::MAX, f64::INFINITY)
-    } else {
-        const_interval!(f64::NEG_INFINITY, f64::MIN)
-    }
-}
 
 /// Returns an enclosure of `f`(`phi`, `m`), where `f` is either `acb_elliptic_e_inc`
 /// or `acb_elliptic_f`, and `phi` and `m` must be finite.
@@ -190,6 +221,143 @@ fn acb_elliptic_inc(
         }
         y.real().to_interval()
     })
+}
+
+/// Returns an enclosure of E(φ, m) if `e` is `true` and F(φ, m) otherwise, where m sin²φ = 1
+/// and 0 < φ < π/2, given a function that sets enclosures of sin φ and cos²φ at a precision.
+fn elliptic_inc_boundary(
+    e: bool,
+    sin_cos2: impl Fn(&mut crate::arb::Arb, &mut crate::arb::Arb, graphest_flint_sys::slong),
+) -> Interval {
+    use crate::arb::{Acb, Arb};
+    use graphest_flint_sys::*;
+    let mut s = Arb::new();
+    let mut c2 = Arb::new();
+    let mut x = Acb::new();
+    let zero = Acb::new();
+    let mut one = Acb::new();
+    let mut y = Acb::new();
+    let mut rd = Acb::new();
+    unsafe {
+        acb_one(one.as_mut_ptr());
+    }
+    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
+        sin_cos2(&mut s, &mut c2, prec);
+        // Since 1 - m sin²φ = 0, F(φ, m) = s R_F(c², 0, 1) and E(φ, m) = F(φ, m) - (s/3) R_D(c², 0, 1),
+        // where s = sin φ and c² = cos²φ (DLMF §19.25(i)), and R_D(x, y, z) = R_J(x, y, z, z).
+        unsafe {
+            acb_set_arb(x.as_mut_ptr(), c2.as_ptr());
+            acb_elliptic_rf(
+                y.as_mut_ptr(),
+                x.as_ptr(),
+                zero.as_ptr(),
+                one.as_ptr(),
+                0,
+                prec,
+            );
+            if e {
+                acb_elliptic_rj(
+                    rd.as_mut_ptr(),
+                    x.as_ptr(),
+                    zero.as_ptr(),
+                    one.as_ptr(),
+                    one.as_ptr(),
+                    0,
+                    prec,
+                );
+                acb_div_ui(rd.as_mut_ptr(), rd.as_ptr(), 3, prec);
+                acb_sub(y.as_mut_ptr(), y.as_ptr(), rd.as_ptr(), prec);
+            }
+            acb_mul_arb(y.as_mut_ptr(), y.as_ptr(), s.as_ptr(), prec);
+        }
+        y.real().to_interval()
+    })
+}
+
+/// Evaluates E(φ, m) or F(φ, m), which is odd in φ, using `nonneg`, which evaluates it for φ ≥ 0.
+fn elliptic_inc(
+    phi: Interval,
+    m: Interval,
+    nonneg: fn(Interval, Interval) -> Interval,
+) -> Interval {
+    let y_neg = if phi.inf() < 0.0 {
+        -nonneg((-phi).intersection(ZERO_TO_INF), m)
+    } else {
+        Interval::EMPTY
+    };
+    let y_pos = if phi.sup() >= 0.0 {
+        nonneg(phi.intersection(ZERO_TO_INF), m)
+    } else {
+        Interval::EMPTY
+    };
+    y_neg.convex_hull(y_pos)
+}
+
+/// Returns an enclosure of E(φ, m) if `e` is `true` and F(φ, m) otherwise at the largest m
+/// at which it is defined at φ = `phi` > 0, or of its limit as m tends to it from below.
+fn elliptic_inc_at_max_m(phi: f64, e: bool) -> Interval {
+    use graphest_flint_sys::{arb_sin_cos, arb_sqr};
+    if phi > FRAC_PI_2_RD {
+        // The largest m is 1, and F(φ, m) → +∞ as m → 1⁻.
+        if e {
+            elliptic_e_inc_point(phi, 1.0)
+        } else {
+            const_interval!(f64::MAX, f64::INFINITY)
+        }
+    } else {
+        // The largest m is 1/sin²φ.
+        let phi = crate::arb::Arb::from_interval(i(phi));
+        elliptic_inc_boundary(e, |s, c2, prec| unsafe {
+            arb_sin_cos(s.as_mut_ptr(), c2.as_mut_ptr(), phi.as_ptr(), prec);
+            arb_sqr(c2.as_mut_ptr(), c2.as_ptr(), prec);
+        })
+    }
+}
+
+/// Returns an enclosure of E(φ, m) if `e` is `true` and F(φ, m) otherwise at the largest φ ≥ 0
+/// at which it is defined at m = `m`, or of its limit as φ tends to it from below,
+/// where `m` must be finite, and `m` > 1 for E and `m` ≥ 1 for F.
+fn elliptic_inc_at_max_phi(m: f64, e: bool) -> Interval {
+    use graphest_flint_sys::{arb_div, arb_rsqrt, arb_sub_ui};
+    if m == 1.0 {
+        // The largest φ is π/2, and F(φ, 1) → +∞ as φ → π/2⁻.
+        const_interval!(f64::MAX, f64::INFINITY)
+    } else {
+        // The largest φ satisfies sin φ = 1/√m, and thus cos²φ = (m - 1)/m.
+        let m = crate::arb::Arb::from_interval(i(m));
+        elliptic_inc_boundary(e, |s, c2, prec| unsafe {
+            arb_rsqrt(s.as_mut_ptr(), m.as_ptr(), prec);
+            arb_sub_ui(c2.as_mut_ptr(), m.as_ptr(), 1, prec);
+            arb_div(c2.as_mut_ptr(), c2.as_ptr(), m.as_ptr(), prec);
+        })
+    }
+}
+
+/// Returns whether E(φ, m) (if `e` is `true`) or F(φ, m) (otherwise) is defined on `phi` × `m`.
+fn elliptic_inc_domain(phi: Interval, m: Interval, e: bool) -> Ternary {
+    // The domain shrinks as |φ| or m grows.
+    let p = phi.abs();
+    Ternary::from((
+        elliptic_inc_point_domain(p.sup(), m.sup(), e).certainly_true(),
+        elliptic_inc_point_domain(p.inf(), m.inf(), e).possibly_true(),
+    ))
+}
+
+/// Returns whether E(`phi`, `m`) (if `e` is `true`) or F(`phi`, `m`) (otherwise) is defined,
+/// where `phi` ≥ 0.
+fn elliptic_inc_point_domain(phi: f64, m: f64, e: bool) -> Ternary {
+    if m < 1.0 || phi == 0.0 {
+        Ternary::True
+    } else if m == 1.0 {
+        // F(φ, 1) = tanh⁻¹(sin φ) for |φ| < π/2, and F(φ, m) → ±∞ as m → 1⁻ for |φ| ≥ π/2.
+        Ternary::from(e || phi <= FRAC_PI_2_RD)
+    } else if phi > FRAC_PI_2_RD || m == f64::INFINITY {
+        Ternary::False
+    } else {
+        // For m > 1, defined for |φ| ≤ π/2 with m sin²φ ≤ 1.
+        let t = i(m) * i(phi).sin().sqr();
+        le!(t, 1.0)
+    }
 }
 
 #[cfg(test)]
@@ -382,6 +550,99 @@ mod tests {
             Dac,
         );
 
+        // m > 1, where they are defined for |φ| ≤ π/2 with m sin²φ ≤ 1.
+        check(
+            f,
+            (0.5, 0.5),
+            (2.0, 2.0),
+            const_interval!(0.5513588790796797, 0.5513588790796798),
+            const_interval!(0.55135887907, 0.55135887908),
+            Dac,
+        );
+        check(
+            e,
+            (0.5, 0.5),
+            (2.0, 2.0),
+            const_interval!(0.456992352075574, 0.45699235207557404),
+            const_interval!(0.45699235207, 0.45699235208),
+            Dac,
+        );
+        check(
+            f,
+            (0.1, 0.2),
+            (2.0, 3.0),
+            const_interval!(0.10033568897437684, 0.2041963234538597),
+            const_interval!(0.10033568897, 0.20419632346),
+            Dac,
+        );
+        check(
+            e,
+            (0.1, 0.2),
+            (2.0, 3.0),
+            const_interval!(0.0994987354632944, 0.19732226751588175),
+            const_interval!(0.09949873546, 0.19732226752),
+            Dac,
+        );
+        // The supremum is attained on the boundary at m = 3/2.
+        check(
+            f,
+            (0.5, 1.0),
+            (1.5, 2.0),
+            const_interval!(0.5356824613735428, 1.6566381702365942),
+            const_interval!(0.53568246137, 1.65663817024),
+            Trv,
+        );
+        check(
+            f,
+            (-1.0, -0.5),
+            (1.5, 2.0),
+            const_interval!(-1.6566381702365942, -0.5356824613735428),
+            const_interval!(-1.65663817024, -0.53568246137),
+            Trv,
+        );
+        check(
+            e,
+            (0.5, 1.0),
+            (1.5, 2.0),
+            const_interval!(0.456992352075574, 0.7163119387000894),
+            const_interval!(0.45699235207, 0.71631193871),
+            Trv,
+        );
+        // The supremum of F and the infimum of E are attained on the boundary at φ = 0.7.
+        check(
+            f,
+            (0.5, 0.7),
+            (1.0, 3.0),
+            const_interval!(0.5222381032784402, 1.1519123765822457),
+            const_interval!(0.52223810327, 1.15191237659),
+            Trv,
+        );
+        check(
+            e,
+            (0.7, 0.75),
+            (1.0, 3.0),
+            const_interval!(0.5374983925772983, 0.6816387600233342),
+            const_interval!(0.53749839257, 0.68163876003),
+            Trv,
+        );
+        // At m = +∞, they are only defined at φ = 0.
+        check(
+            f,
+            (0.0, 1.0),
+            (2.0, INF),
+            const_interval!(0.0, 1.31102877714606),
+            const_interval!(0.0, 1.31102877715),
+            Trv,
+        );
+        check(
+            e,
+            (0.0, 1.0),
+            (2.0, INF),
+            const_interval!(0.0, 0.5990701173677961),
+            const_interval!(0.0, 0.59907011737),
+            Trv,
+        );
+
         // Partially defined.
         check(
             f,
@@ -402,8 +663,20 @@ mod tests {
 
         // Undefined.
         assert!(eval(f, (2.0, 3.0), (1.0, 1.0)).is_empty());
-        assert!(eval(f, (0.0, 1.0), (1.5, 2.0)).is_empty());
-        assert!(eval(e, (0.0, 1.0), (1.5, 2.0)).is_empty());
+        assert!(eval(f, (1.0, 2.0), (1.5, 2.0)).is_empty());
+        assert!(eval(e, (1.0, 2.0), (1.5, 2.0)).is_empty());
+        // Just outside the boundary, where the domain test at (inf φ, inf m) is uncertain.
+        for (phi, m) in [
+            (1.5, 1.0050289151424696),
+            (1.55, 1.0004326119355176),
+            (1.57, 1.0000006341366325),
+            (1.5707, 1.0000000092788517),
+        ] {
+            for phi_sup in [phi, phi + 1e-9] {
+                assert!(eval(e, (phi, phi_sup), (m, m + 1e-9)).is_empty());
+                assert_eq!(eval(f, (phi, phi_sup), (m, m + 1e-9)).decoration(), Trv);
+            }
+        }
 
         // Infinite endpoints.
         for op in [e, f] {

@@ -1034,15 +1034,13 @@ https://functions.wolfram.com/EllipticIntegrals/EllipticE/[WFS]
 
 |`F(φ, m)`
 |stem:[F(φ, m) = \displaystyle\int_0^φ \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ]
-|The https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind[incomplete elliptic integral of the first kind]. +
-Undefined for stem:[m > 1].
+|The https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind[incomplete elliptic integral of the first kind].
 |https://mathworld.wolfram.com/EllipticIntegraloftheFirstKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticF/[WFS]
 
 |`E(φ, m)`
 |stem:[E(φ, m) = \displaystyle\int_0^φ \sqrt{1 − m \sin^2 θ} \, dθ]
-|The https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind[incomplete elliptic integral of the second kind]. +
-Undefined for stem:[m > 1].
+|The https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind[incomplete elliptic integral of the second kind].
 |https://mathworld.wolfram.com/EllipticIntegraloftheSecondKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticE2/[WFS]
 
