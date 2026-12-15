@@ -1,6 +1,6 @@
 #!/usr/bin/env wolframscript
 
-(* Generates the f64 constants in rust/src/arb_interval_set_ops.rs and rust/src/interval_set_ops.rs. *)
+(* Generates the f64 constants in rust/src/arb_interval_set_ops/*.rs and rust/src/interval_set_ops.rs. *)
 
 prec = 100;
 maxF64 = SetPrecision[$MaxMachineNumber, Infinity];
@@ -47,7 +47,7 @@ section[name_] := Print["\n// " <> name];
 def[name_, x_] := Print["const " <> name <> ": f64 = " <> f64Expression[x] <> ";"];
 range[a_, b_] := Print["const_interval!(" <> f64Expression[a] <> ", " <> f64Expression[b] <> ")"];
 
-(* arb_interval_set_ops.rs *)
+(* arb_interval_set_ops/*.rs *)
 
 aiPrimeZero1 = root[AiryAiPrime[x] == 0, {x, -1.02}];
 aiPrimeZero2 = root[AiryAiPrime[x] == 0, {x, -3.25}];
