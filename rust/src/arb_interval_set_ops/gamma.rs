@@ -90,9 +90,9 @@ fn gamma_off_poles(x: Interval) -> Interval {
     let a = x.inf();
     let b = x.sup();
     if a > 0.0 {
-        // Arb's enclosure over a ball around the minimum point of Γ can be too narrow, since it
-        // bounds the propagated error to first order in the radius, which vanishes where ψ = 0.
-        if b < 128.0 && a == b {
+        // Over a ball, Arb bounds the variation of Γ by the radius times max |ψ|, which is loose
+        // around the minimum point of Γ, whereas the endpoints give the exact range.
+        if a == b {
             arb_gamma(x)
         } else {
             interval_set_ops::gamma_nonneg(a, b, |x| arb_gamma_rd(i(x)), |x| arb_gamma_ru(i(x)))
@@ -187,6 +187,10 @@ mod tests {
             x(-0.4616322449683622, -0.4616320449683622).gamma(None),
             const_interval!(-3.5733315150423666, -3.5733312430974165),
         );
+        // Arb's enclosure over a ball, which graphest-flint-sys patches to bound the propagated
+        // error over the whole ball. Γ(1.4616331449683623) = 0.88560319441131718….
+        let y = arb_gamma(const_interval!(1.4616311449683623, 1.4616331449683623));
+        assert!(y.sup() >= 0.8856031944113173, "{y:?}");
     }
 
     #[test]

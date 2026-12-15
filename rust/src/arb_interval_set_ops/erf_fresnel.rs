@@ -7,14 +7,13 @@ const FRESNEL_C_RANGE: Interval = const_interval!(-0.7798934003768229, 0.7798934
 const FRESNEL_S_RANGE: Interval = const_interval!(-0.7139722140219397, 0.7139722140219397);
 
 impl TupperIntervalSet {
-    impl_arb_op!(
-        erf(x),
-        if erf_ball_is_tight(x) {
+    impl_arb_op!(erf(x), {
+        let a = x.inf();
+        let b = x.sup();
+        // erf is increasing, and erf(0) = 0.
+        let y = if erf_ball_is_tight(x) {
             arb_erf(x)
         } else {
-            // erf is increasing.
-            let a = x.inf();
-            let b = x.sup();
             let inf = if a == f64::NEG_INFINITY {
                 -1.0
             } else {
@@ -26,17 +25,17 @@ impl TupperIntervalSet {
                 arb_erf_ru(i(b))
             };
             interval!(inf, sup).unwrap()
-        }
-    );
+        };
+        clamp_increasing(a, b, y, 0.0, 0.0)
+    });
 
-    impl_arb_op!(
-        erfc(x),
-        if erf_ball_is_tight(x) {
+    impl_arb_op!(erfc(x), {
+        let a = x.inf();
+        let b = x.sup();
+        // erfc is decreasing, and erfc(0) = 1.
+        let y = if erf_ball_is_tight(x) {
             arb_erfc(x)
         } else {
-            // erfc is decreasing.
-            let a = x.inf();
-            let b = x.sup();
             let inf = if b == f64::INFINITY {
                 0.0
             } else {
@@ -48,18 +47,19 @@ impl TupperIntervalSet {
                 arb_erfc_ru(i(a))
             };
             interval!(inf, sup).unwrap()
-        }
-    );
+        };
+        clamp_decreasing(a, b, y, 0.0, 1.0)
+    });
 
     impl_arb_op!(erfi(x), {
         // erfi(x) > f64::MAX ⟺ x > 26.714033109640936…
         const X_LIMIT: f64 = 27.0;
         let a = x.inf();
         let b = x.sup();
-        if a > -X_LIMIT && b < X_LIMIT && erf_ball_is_tight(x) {
+        // erfi is increasing, and erfi(0) = 0.
+        let y = if a > -X_LIMIT && b < X_LIMIT && erf_ball_is_tight(x) {
             arb_erfi(x)
         } else {
-            // erfi is increasing.
             let inf = if a <= -X_LIMIT {
                 f64::NEG_INFINITY
             } else if a >= X_LIMIT {
@@ -75,7 +75,8 @@ impl TupperIntervalSet {
                 arb_erfi_ru(i(b))
             };
             interval!(inf, sup).unwrap()
-        }
+        };
+        clamp_increasing(a, b, y, 0.0, 0.0)
     });
 
     impl_arb_op!(fresnel_c(x), fresnel(x, arb_fresnel_c_accurate, 1));
@@ -329,6 +330,10 @@ mod tests {
     fn erf() {
         let f = TupperIntervalSet::erf;
         let inf = f64::INFINITY;
+        for h in [1e-3, 2.0] {
+            assert_eq!(eval(f, interval!(0.0, h).unwrap()).inf(), 0.0);
+            assert_eq!(eval(f, interval!(-h, 0.0).unwrap()).sup(), 0.0);
+        }
         assert_tight(
             eval(f, const_interval!(0.5, 0.5)),
             0.5204998778130465,
@@ -357,6 +362,10 @@ mod tests {
     fn erfc() {
         let f = TupperIntervalSet::erfc;
         let inf = f64::INFINITY;
+        for h in [1e-3, 2.0] {
+            assert_eq!(eval(f, interval!(0.0, h).unwrap()).sup(), 1.0);
+            assert_eq!(eval(f, interval!(-h, 0.0).unwrap()).inf(), 1.0);
+        }
         assert_tight(
             eval(f, const_interval!(0.0, 5.0)),
             1.5374597944280347e-12,
@@ -382,6 +391,10 @@ mod tests {
         let f = TupperIntervalSet::erfi;
         let inf = f64::INFINITY;
         let max = f64::MAX;
+        for h in [1e-3, 2.0] {
+            assert_eq!(eval(f, interval!(0.0, h).unwrap()).inf(), 0.0);
+            assert_eq!(eval(f, interval!(-h, 0.0).unwrap()).sup(), 0.0);
+        }
 
         // erfi(26.7) < MAX < erfi(27).
         assert!(arb_erfi_ru(const_interval!(26.7, 26.7)) < max);

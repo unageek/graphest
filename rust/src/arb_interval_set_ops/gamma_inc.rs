@@ -474,6 +474,12 @@ fn gamma_inc_lower_regularized_value(
     let p = |t: f64| {
         if t == f64::INFINITY {
             const_interval!(1.0, 1.0)
+        } else if s.inf() >= 0.0 {
+            // For s > 0 and x > 0, 1 - P(s, x) is the probability that a gamma variate with shape s
+            // exceeds x, which increases with s, since the sum of independent gamma variates
+            // with shapes s and δ is a gamma variate with shape s + δ. So P(s, x) is decreasing
+            // in s, and is evaluated at the endpoints of `s`, which is faster than over the ball.
+            monotone_over(s, false, |s| gamma_inc_lower_regularized_point(i(s), t))
         } else {
             gamma_inc_lower_regularized_point(s, t)
         }
@@ -555,6 +561,10 @@ fn gamma_inc_regularized_value(kind: GammaIncParamKind, s: Interval, x: Interval
     let q = |t: f64| {
         if t == f64::INFINITY {
             ZERO
+        } else if s.inf() >= 0.0 {
+            // Q(s, x) = 1 - P(s, x) is increasing in s for s > 0 and x > 0
+            // (see `gamma_inc_lower_regularized_value`).
+            monotone_over(s, true, |s| gamma_inc_regularized_point(i(s), t))
         } else {
             gamma_inc_regularized_point(s, t)
         }
@@ -949,6 +959,16 @@ mod tests {
                 "{y:?}"
             );
         };
+
+        // Arb's Γ(s) over a ball around the minimum point of Γ, which is patched to bound the
+        // propagated error over the whole ball. Γ(1.4616371449683623) = 0.88560319442160085….
+        let (y, _) = f(
+            upper,
+            const_interval!(1.4616271449683623, 1.4616371449683623),
+            (0.0, 0.0),
+        )
+        .unwrap();
+        assert!(y.sup() >= 0.885603194421601, "{y:?}");
 
         // Enclosures of 21/10, 1/3 and -1/3.
         let s = const_interval!(2.0999999999999996, 2.1);

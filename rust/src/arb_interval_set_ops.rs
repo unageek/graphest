@@ -303,6 +303,12 @@ fn clamp_increasing(a: f64, b: f64, y: Interval, c: f64, v: f64) -> Interval {
     }
 }
 
+/// Returns `y`, an enclosure of f([`a`, `b`]), tightened by the bound f(`c`) = `v`,
+/// where f is decreasing.
+fn clamp_decreasing(a: f64, b: f64, y: Interval, c: f64, v: f64) -> Interval {
+    -clamp_increasing(a, b, -y, c, -v)
+}
+
 /// Returns `true` if evaluating exp, sinh or cosh over the ball enclosing [`a`, `b`]
 /// is about as tight as at the endpoints and cheaper.
 /// Over wider inputs, the ball can lose the lower bound entirely: e.g., it gives [0, 1.8e308]

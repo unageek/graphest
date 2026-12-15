@@ -135,6 +135,11 @@ impl TupperIntervalSet {
         let b = x.sup();
         let c = y.inf();
         let d = y.sup();
+        // x^y overflows or underflows as exp(y ln(x)) does. Arb gives up for |y ln(x)| > 2^128.
+        let t = y * x.ln();
+        if t.inf() >= EXP_OVERFLOW_X || t.sup() <= EXP_UNDERFLOW_X {
+            return interval!(exp_rd(t.inf()), exp_ru(t.sup())).unwrap();
+        }
         if b - a <= a / 64.0 && d - c <= 1.0 / 64.0 {
             // For such narrow boxes, Arb is nearly as tight as evaluating at the corners.
             return arb_pow(x, y);
@@ -472,5 +477,14 @@ mod tests {
         assert_eq!(pow(iv(0.25, 0.3125), iv(0.4375, 0.5)).inf(), 0.5);
         let z = pow(iv(1e-12, 1.0), iv(2.0, 3.0));
         assert!(z.inf() >= 0.0 && z.inf() <= 1e-36 && z.sup() == 1.0);
+        // Overflow and underflow, where Arb gives up.
+        assert_eq!(
+            TupperIntervalSet::pow_positive(iv(2.0, 3.0), iv(1e40, 2e40)),
+            iv(f64::MAX, f64::INFINITY)
+        );
+        assert_eq!(
+            TupperIntervalSet::pow_positive(iv(2.0, 3.0), iv(-2e40, -1e40)),
+            iv(0.0, f64::from_bits(1))
+        );
     }
 }

@@ -9,6 +9,11 @@ use std::{
 // The main branch as of 2026-12-13.
 const FLINT_GIT_COMMIT: &str = "4e4d9e909742f577d0f9ebff5b9e0ff36459cf76";
 const FLINT_GIT_URL: &str = "https://github.com/flintlib/flint.git";
+// Patches in the `patches` directory, applied to FLINT in this order.
+const FLINT_PATCHES: &[&str] = &[
+    // `arb_hypgeom_gamma_taylor` bounds |ψ| only at the midpoint of a narrow ball.
+    "gamma_taylor_propagated_error.patch",
+];
 // Setting CFLAGS replaces FLINT's default flags, including -O3 and -std=c11.
 // GCC 15 and later default to C23, in which GCC 15.2.0 miscompiles FLINT (flintlib/flint#2340).
 const FLINT_CFLAGS: &str = "-O3 -std=c11 -Wno-error";
@@ -77,6 +82,15 @@ fn build_flint(env: &Environment) {
             &["checkout", "--quiet", "FETCH_HEAD"],
         ] {
             execute_or_panic(Command::new("git").current_dir(&fetch_dir).args(args));
+        }
+        let patch_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("patches");
+        for patch in FLINT_PATCHES {
+            execute_or_panic(
+                Command::new("git")
+                    .current_dir(&fetch_dir)
+                    .arg("apply")
+                    .arg(to_unix_path(&patch_dir.join(patch))),
+            );
         }
         fs::rename(&fetch_dir, &build_dir).unwrap();
     }

@@ -77,14 +77,14 @@ impl TupperIntervalSet {
 fn arb_polylog(n: f64, x: f64) -> Interval {
     use crate::arb::Arb;
     use graphest_flint_sys::{arb_polylog, arb_zeta};
-    let y = if x < 1.0 {
+    let bounds = if x < 1.0 {
         polylog_bounds(n, x)
     } else {
         Interval::ENTIRE
     };
-    if is_accurate(y) {
+    if is_accurate(bounds) {
         // Arb takes long for large n, e.g., about 0.1 s for Li₁₀₀₀(1/2), and still loses all precision.
-        return y;
+        return bounds;
     }
     // Arb loses precision as n grows, e.g., it gives only 10 bits of Li₁₀(1/2)
     // at 64-bit precision. So we retry with higher precision.
@@ -103,6 +103,8 @@ fn arb_polylog(n: f64, x: f64) -> Interval {
         }
         y.to_interval()
     })
+    // The bounds can be much tighter, e.g., for Li₅₀(0.9).
+    .intersection(bounds)
 }
 
 /// Returns an enclosure of Liₙ(`x`), where n > 0 and `x` < 1, which is tight for large n.
@@ -261,6 +263,11 @@ fn acb_zeta_is_too_slow(x: Interval, y: Interval) -> bool {
     // Otherwise, it uses the Euler–Maclaurin formula, which takes time roughly proportional
     // to |Im(s)|, and does not finish in reasonable time if |Im(s)| > 1000
     // and Re(s) spans more than about 0.5. The limits keep each evaluation within about 0.3 s.
+    // It also does not finish if |Re(s)| ≳ 10^13 and |Im(s)| ≳ 1000, e.g., for s = 10^15 + 1500i.
+    // For |Re(s)| > 2^40, ζ(s) is 1 to within an ulp by `zeta_minus_one_bound`, or overflows.
+    if x.mag() > (1u64 << 40) as f64 {
+        return true;
+    }
     let p = ARB_PREC as f64;
     let riemann_siegel = y.mid().abs() >= 24.0 * p * p.sqrt() && x.mid().abs() <= 10.0 + p / 10.0;
     if riemann_siegel {
@@ -342,6 +349,16 @@ mod tests {
             assert!(inner.subset(y.x) && y.x.subset(outer), "{y:?}");
             assert_eq!(y.d, d);
         };
+
+        // Arb loses all precision, whereas the bounds do not.
+        check(
+            50.0,
+            0.9,
+            0.9,
+            const_interval!(0.9000000000000007, 0.9000000000000008),
+            const_interval!(0.89999999999999, 0.90000000000002),
+            Dac,
+        );
 
         // Monotonicity.
         check(
@@ -603,6 +620,14 @@ mod tests {
             let im = re_x.im_zeta(&im_x).iter().map(|y| y.x).collect();
             (re, im)
         }
+
+        // Arb does not finish for such s, where ζ(s) = 1 to within an ulp.
+        let (re, im) = re_im(1e15, 1e15, 1500.0, 1500.0);
+        assert_eq!(
+            re,
+            [const_interval!(0.9999999999999999, 1.0000000000000002)]
+        );
+        assert!(im[0].mag() <= f64::MIN_POSITIVE);
 
         let inf = f64::INFINITY;
 

@@ -75,8 +75,14 @@ impl TupperIntervalSet {
 
     impl_arb_op!(sin(x), {
         let y = arb_sin(x);
-        if y.abs().inf() > USE_ENDPOINTS_FOR_SIN_COS_ABOVE && !x.is_singleton() {
+        let y = if y.abs().inf() > USE_ENDPOINTS_FOR_SIN_COS_ABOVE && !x.is_singleton() {
             sin_from_endpoints(x)
+        } else {
+            y
+        };
+        if x.mag() <= Interval::PI.inf() {
+            // sin(x) has the same sign as x on [-π, π].
+            y.intersection(sign_range(x))
         } else {
             y
         }
@@ -117,6 +123,12 @@ impl TupperIntervalSet {
                 let y = arb_tan(x.x);
                 // Arb's enclosure can be unbounded if an endpoint of `x.x` is close to a pole.
                 let y = if y.is_common_interval() { y } else { x.x.tan() };
+                let y = if x.x.mag() <= Interval::FRAC_PI_2.inf() {
+                    // tan(x) has the same sign as x on (-π/2, π/2).
+                    y.intersection(sign_range(x.x))
+                } else {
+                    y
+                };
                 rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), x.g));
             }
             rs.normalize(false);
@@ -658,6 +670,18 @@ mod tests {
                 sup <= y.sup() && y.sup() <= sup.next_up().next_up(),
                 "{a}, {b}: {y:?}"
             );
+        }
+    }
+
+    #[test]
+    fn sin_tan_sign() {
+        type F = fn(&TupperIntervalSet) -> TupperIntervalSet;
+        let tan: F = |x| x.tan(None);
+        for f in [TupperIntervalSet::sin as F, tan] {
+            for h in [1e-8, 2e-7, 1e-3, 1.0] {
+                assert_eq!(eval(f, interval!(0.0, h).unwrap()).inf(), 0.0);
+                assert_eq!(eval(f, interval!(-h, 0.0).unwrap()).sup(), 0.0);
+            }
         }
     }
 

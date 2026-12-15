@@ -85,6 +85,8 @@ impl TupperIntervalSet {
             const ZERO_RU: f64 = 0.3725074107813667;
             let a = x.inf();
             let b = x.sup();
+            // Ei(x) < 0 for x < 0, whereas Arb's upper bound can be positive for x ≲ -10^40.
+            let ei_neg_ru = |x: f64| arb_ei_ru(i(x)).min(0.0);
             if b <= 0.0 {
                 // [Ei(b), Ei(a)]
                 // When b = 0, inf(arb_ei([b, b])) = inf([-∞, +∞]) = -∞.
@@ -92,7 +94,7 @@ impl TupperIntervalSet {
                 let sup = if a == f64::NEG_INFINITY {
                     0.0
                 } else {
-                    arb_ei_ru(i(a))
+                    ei_neg_ru(a)
                 };
                 interval!(inf, sup).unwrap()
             } else if a >= 0.0 {
@@ -116,7 +118,7 @@ impl TupperIntervalSet {
                 } else if a == f64::NEG_INFINITY {
                     0.0
                 } else {
-                    arb_ei_ru(i(a))
+                    ei_neg_ru(a)
                 };
                 let sup1 = if b >= OVERFLOW_X_RU {
                     f64::INFINITY
@@ -173,7 +175,7 @@ impl TupperIntervalSet {
         const X_LIMIT: f64 = 718.0;
         let a = x.inf();
         let b = x.sup();
-        if x.is_entire() {
+        let y = if x.is_entire() {
             x
         } else if a >= X_LIMIT {
             const_interval!(f64::MAX, f64::INFINITY)
@@ -191,7 +193,9 @@ impl TupperIntervalSet {
         } else {
             // [Shi(a), Shi(b)]
             interval!(arb_shi_rd(i(a)), arb_shi_ru(i(b))).unwrap()
-        }
+        };
+        // Shi is increasing, and Shi(0) = 0.
+        clamp_increasing(a, b, y, 0.0, 0.0)
     });
 
     impl_arb_op!(si(x), {
@@ -483,6 +487,8 @@ mod tests {
             y.inf() <= rd && y.sup() >= ru
         }
 
+        assert!(eval(TupperIntervalSet::ei, -1e300, -1e299).sup() <= 0.0);
+
         let ei = TupperIntervalSet::ei;
         let li = TupperIntervalSet::li;
         let max_to_inf = const_interval!(f64::MAX, f64::INFINITY);
@@ -540,6 +546,9 @@ mod tests {
         let check = |y: Interval, inner: Interval, outer: Interval| {
             assert!(inner.subset(y) && y.subset(outer), "{y:?}");
         };
+
+        assert_eq!(f(0.0, 0.1).inf(), 0.0);
+        assert_eq!(f(-0.1, 0.0).sup(), 0.0);
 
         check(
             f(-10.0, 10.0),
