@@ -141,12 +141,13 @@ impl Context {
 
     /// Appends a definition to the context and returns `self`.
     ///
+    /// A name can have at most one constant and at most one function of each arity.
     /// Panics if there is already a definition that conflicts with the new one.
     pub fn def(mut self, name: &str, def: Def) -> Self {
         if let Some(defs) = self.defs.get_mut(name) {
             for d in defs.iter() {
                 match (&def, d) {
-                    (Def::Constant { .. }, _) | (_, Def::Constant { .. }) => panic!(),
+                    (Def::Constant { .. }, Def::Constant { .. }) => panic!(),
                     (Def::Function { arity: a1, .. }, Def::Function { arity: a2, .. })
                         if a1 == a2 =>
                     {
@@ -359,6 +360,8 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
         .def("=", Def::binary(Eq))
         .def("Gamma", Def::binary(GammaInc))
         .def("Γ", Def::binary(GammaInc))
+        .def("gamma", Def::binary(GammaIncLower))
+        .def("γ", Def::binary(GammaIncLower))
         .def("gcd", Def::binary(Gcd).left_associative())
         .def(">=", Def::binary(Ge))
         .def(">", Def::binary(Gt))
@@ -444,11 +447,16 @@ impl Context {
     }
 
     pub fn is_function(&self, name: &str) -> bool {
-        if let Some(defs) = self.defs.get(name) {
-            matches!(defs.first().unwrap(), Def::Function { .. })
-        } else {
-            false
-        }
+        self.defs
+            .get(name)
+            .is_some_and(|defs| defs.iter().any(|d| matches!(d, Def::Function { .. })))
+    }
+
+    pub fn is_function_of_arity(&self, name: &str, arity: usize) -> bool {
+        self.defs.get(name).is_some_and(|defs| {
+            defs.iter()
+                .any(|d| matches!(d, Def::Function { arity: a, .. } if *a == arity))
+        })
     }
 }
 

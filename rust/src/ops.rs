@@ -106,6 +106,7 @@ pub enum ScalarBinaryOp {
     EllipticEInc,
     EllipticF,
     GammaInc,
+    GammaIncLower,
     Gcd,
     Hypot,
     ImSinc,
@@ -325,6 +326,9 @@ impl StaticTerm {
             }
             Binary(GammaInc, a, x) => {
                 self.put(ts, ts.get(*a).unwrap().gamma_inc(ts.get(*x).unwrap()))
+            }
+            Binary(GammaIncLower, a, x) => {
+                self.put(ts, ts.get(*a).unwrap().gamma_inc_lower(ts.get(*x).unwrap()))
             }
             Binary(Gcd, x, y) => {
                 self.put(ts, ts.get(*x).unwrap().gcd(ts.get(*y).unwrap(), self.site))

@@ -192,18 +192,26 @@ fn expr_list(i: InputWithContext) -> ParseResult<Vec<Expr>> {
 }
 
 fn function_application(i: InputWithContext) -> ParseResult<Expr> {
-    map(
-        pair(
-            function_name,
-            delimited(
-                delimited(space0, cut(char('(')), space0),
-                cut(expr_list),
-                preceded(space0, cut(char(')'))),
-            ),
-        ),
-        |((ctx, name), args)| ctx.apply(name, args),
+    let (i, (ctx, name)) = function_name(i)?;
+
+    let (rest, args) = match delimited(
+        delimited(space0, char('('), space0),
+        cut(expr_list),
+        preceded(space0, cut(char(')'))),
     )
-    .parse(i)
+    .parse(i.clone())
+    {
+        // Without '(', the name can only be a constant.
+        Err(Err::Error(e)) if ctx.get_constant(name).is_none() => return Err(Err::Failure(e)),
+        r => r?,
+    };
+
+    match args[..] {
+        [_] if ctx.get_constant(name).is_some() && !ctx.is_function_of_arity(name, 1) => {
+            Err(Err::Error(Error::expected_expr(i)))
+        }
+        _ => Ok((rest, ctx.apply(name, args))),
+    }
 }
 
 /// If an identifier is found, [`cut`]s with [`ErrorKind::UnknownIdentifier`]
@@ -295,8 +303,8 @@ fn primary_expr(i: InputWithContext) -> ParseResult<Expr> {
     map(
         consumed(alt((
             decimal_constant,
-            named_constant,
             function_application,
+            named_constant,
             fail_unknown_identifier,
             delimited(
                 terminated(char('('), space0),
@@ -735,6 +743,8 @@ mod tests {
         test("F(x, m)", "(EllipticF x m)");
         test("Gamma(a, x)", "(GammaInc a x)");
         test("Γ(a, x)", "(GammaInc a x)");
+        test("gamma(a, x)", "(GammaIncLower a x)");
+        test("γ(a, x)", "(GammaIncLower a x)");
         test("W(x)", "(LambertW 0 x)");
         test("W(k, x)", "(LambertW k x)");
         test("log(b, x)", "(Log b x)");
@@ -753,6 +763,7 @@ mod tests {
         test("-x ^^ -y", "(Neg (PowRational x (Neg y)))");
         test("+x", "x");
         test("2x", "(Mul 2 x)");
+        test("γ(x)", "(Mul EulerGamma x)");
         test("x y z", "(Mul (Mul x y) z)");
         test("x * y * z", "(Mul (Mul x y) z)");
         test("x / y / z", "(Div (Div x y) z)");

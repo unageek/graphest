@@ -873,9 +873,16 @@ https://functions.wolfram.com/GammaBetaErf/Gamma/[WFS]
 |`Gamma(a, x)` or `Γ(a, x)`
 |stem:[Γ(a, x)]
 |The https://en.wikipedia.org/wiki/Incomplete_gamma_function[upper incomplete gamma function]. +
-stem:[a] must be an exact numberfootnote:[A number that can be represented as a double-precision floating-point number, such as 1.5 or −3.0625.].
+stem:[a] must be a real constant.
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma2/[WFS]
+
+|`gamma(a, x)` or ``γ(a, x)``^<<gamma-note,1>>^
+|stem:[γ(a, x)]
+|The https://en.wikipedia.org/wiki/Incomplete_gamma_function[lower incomplete gamma function]. +
+stem:[a] must be a real constant.
+|https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Gamma3/[WFS]
 
 |`logGamma(x)` or `logΓ(x)`
 |stem:[\log Γ(x)]
@@ -1055,3 +1062,5 @@ https://functions.wolfram.com/ElementaryFunctions/Sinc/[WFS]
 |https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[WFS]
 |===
+
+[[gamma-note]]^1^ `gamma` or `γ` also denotes the Euler–Mascheroni constant, so `γ(x)` is interpreted as stem:[γ] times stem:[x].

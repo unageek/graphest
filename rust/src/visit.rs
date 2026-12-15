@@ -3606,6 +3606,7 @@ impl<'a> CollectStatic<'a> {
                         EllipticEInc => ScalarBinaryOp::EllipticEInc,
                         EllipticF => ScalarBinaryOp::EllipticF,
                         GammaInc => ScalarBinaryOp::GammaInc,
+                        GammaIncLower => ScalarBinaryOp::GammaIncLower,
                         Gcd => ScalarBinaryOp::Gcd,
                         Hypot => ScalarBinaryOp::Hypot,
                         ImSinc => ScalarBinaryOp::ImSinc,
@@ -3780,6 +3781,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | EllipticEInc
                     | EllipticF
                     | GammaInc
+                    | GammaIncLower
                     | ImSinc
                     | ImZeta
                     | LambertW
@@ -3799,21 +3801,33 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
 /// Precondition: [`find_unknown_type_expr`] has found no expression in the expression.
 pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
     use BinaryOp::*;
-    let value = |x: &Expr| {
+    let eval = |x: &Expr| {
         let mut x = x.clone();
         PreTransform.visit_expr_mut(&mut x);
         simplify(&mut x);
-        x.eval().and_then(|x| x.to_f64())
+        x.eval()
+    };
+    let value = |x: &Expr| eval(x).and_then(|x| x.to_f64());
+    let is_real_constant = |x: &Expr| {
+        eval(x).is_some_and(|x| {
+            let x = x.interval();
+            x.len() == 1
+                && x.decoration() >= Decoration::Def
+                && x.iter().all(|x| x.x.is_common_interval())
+        })
     };
     e.subexprs().find_map(|e| match e {
         binary!(BesselI | BesselJ | BesselK | BesselY, n, _) => match value(n) {
             Some(n) if n % 0.5 == 0.0 => None,
             _ => Some((n, "the order must be an integer or a half-integer")),
         },
-        binary!(GammaInc, a, _) => match value(a) {
-            Some(_) => None,
-            _ => Some((a, "the argument must be an exact number")),
-        },
+        binary!(GammaInc | GammaIncLower, a, _) => {
+            if is_real_constant(a) {
+                None
+            } else {
+                Some((a, "the argument must be a real constant"))
+            }
+        }
         binary!(LambertW, k, _) => match value(k) {
             Some(k) if k == 0.0 || k == -1.0 => None,
             _ => Some((k, "the branch index must be either 0 or -1")),

@@ -145,6 +145,7 @@ pub enum BinaryOp {
     Eq,
     ExplicitRel(ExplicitRelOp),
     GammaInc,
+    GammaIncLower,
     Gcd,
     Ge,
     Gt,
@@ -584,6 +585,7 @@ impl Expr {
             binary!(EllipticEInc, phi, m) => Some(phi.eval()?.elliptic_e_inc(m.eval()?)),
             binary!(EllipticF, phi, m) => Some(phi.eval()?.elliptic_f(m.eval()?)),
             binary!(GammaInc, a, x) => Some(a.eval()?.gamma_inc(x.eval()?)),
+            binary!(GammaIncLower, a, x) => Some(a.eval()?.gamma_inc_lower(x.eval()?)),
             binary!(Gcd, x, y) => Some(x.eval()?.gcd(y.eval()?)),
             binary!(Hypot, x, y) => Some(x.eval()?.hypot(y.eval()?)),
             binary!(ImSinc, re_x, im_x) => Some(re_x.eval()?.im_sinc(im_x.eval()?)),
@@ -990,6 +992,7 @@ impl Expr {
                     | EllipticEInc
                     | EllipticF
                     | GammaInc
+                    | GammaIncLower
                     | Gcd
                     | Hypot
                     | ImSinc

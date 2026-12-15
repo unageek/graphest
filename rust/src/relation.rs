@@ -1302,9 +1302,13 @@ mod tests {
             assert!(!f(&format!("y = {}(x, 1)", name)));
             assert!(!f(&format!("y = {}(n, x)", name)));
         }
-        assert!(f("y = Γ(1.5, x)"));
-        assert!(!f("y = Γ(1/3, x)"));
-        assert!(!f("y = Γ(x, 1)"));
+        for name in ["Γ", "γ"] {
+            assert!(f(&format!("y = {}(1.5, x)", name)));
+            assert!(f(&format!("y = {}(1/3, x)", name)));
+            assert!(f(&format!("y = {}(log(e^2), x)", name)));
+            assert!(!f(&format!("y = {}(1/0, x)", name)));
+            assert!(!f(&format!("y = {}(x, 1)", name)));
+        }
         assert!(f("y = W(x)"));
         assert!(f("y = W(0, x)"));
         assert!(f("y = W(-1, x)"));
