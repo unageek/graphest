@@ -1630,6 +1630,8 @@ impl TupperIntervalSet {
     requires_arb!(fresnel_s(x));
     requires_arb!(gamma_inc(a, x));
     requires_arb!(gamma_inc_lower(a, x));
+    requires_arb!(gamma_inc_lower_regularized(a, x));
+    requires_arb!(gamma_inc_regularized(a, x));
     requires_arb!(im_sinc(re_x, im_x));
     requires_arb!(im_zeta(re_x, im_x));
     requires_arb!(inverse_erf(x));

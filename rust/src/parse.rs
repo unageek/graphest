@@ -746,6 +746,8 @@ mod tests {
         test("Γ(a, x)", "(GammaInc a x)");
         test("gamma(a, x)", "(GammaIncLower a x)");
         test("γ(a, x)", "(GammaIncLower a x)");
+        test("P(a, x)", "(GammaIncLowerRegularized a x)");
+        test("Q(a, x)", "(GammaIncRegularized a x)");
         test("W(x)", "(LambertW 0 x)");
         test("W(k, x)", "(LambertW k x)");
         test("log(b, x)", "(Log b x)");

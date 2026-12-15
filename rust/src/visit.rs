@@ -3608,6 +3608,8 @@ impl<'a> CollectStatic<'a> {
                         ExpIntegralE => ScalarBinaryOp::ExpIntegralE,
                         GammaInc => ScalarBinaryOp::GammaInc,
                         GammaIncLower => ScalarBinaryOp::GammaIncLower,
+                        GammaIncLowerRegularized => ScalarBinaryOp::GammaIncLowerRegularized,
+                        GammaIncRegularized => ScalarBinaryOp::GammaIncRegularized,
                         Gcd => ScalarBinaryOp::Gcd,
                         Hypot => ScalarBinaryOp::Hypot,
                         ImSinc => ScalarBinaryOp::ImSinc,
@@ -3784,6 +3786,8 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | ExpIntegralE
                     | GammaInc
                     | GammaIncLower
+                    | GammaIncLowerRegularized
+                    | GammaIncRegularized
                     | ImSinc
                     | ImZeta
                     | LambertW
@@ -3830,7 +3834,11 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
                 Some((n, "the order must be a real constant"))
             }
         }
-        binary!(GammaInc | GammaIncLower, a, _) => {
+        binary!(
+            GammaInc | GammaIncLower | GammaIncLowerRegularized | GammaIncRegularized,
+            a,
+            _
+        ) => {
             if is_real_constant(a) {
                 None
             } else {

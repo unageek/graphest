@@ -884,6 +884,20 @@ stem:[a] must be a real constant.
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma3/[WFS]
 
+|`Q(a, x)`
+|stem:[Q(a, x)]
+|The https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[regularized upper incomplete gamma function]. +
+stem:[a] must be a real constant.
+|https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/GammaRegularized/[WFS]
+
+|`P(a, x)`
+|stem:[P(a, x)]
+|The https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[regularized lower incomplete gamma function]. +
+stem:[a] must be a real constant.
+|https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/[WFS]
+
 |`logGamma(x)` or `logΓ(x)`
 |stem:[\log Γ(x)]
 |The https://en.wikipedia.org/wiki/Gamma_function[log-gamma function]. +

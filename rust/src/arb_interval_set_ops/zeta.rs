@@ -82,7 +82,7 @@ fn arb_polylog(n: f64, x: f64) -> Interval {
     } else {
         Interval::ENTIRE
     };
-    if y.wid() <= 4.0 * f64::EPSILON * y.mig() {
+    if is_accurate(y) {
         // Arb takes long for large n, e.g., about 0.1 s for Li₁₀₀₀(1/2), and still loses all precision.
         return y;
     }

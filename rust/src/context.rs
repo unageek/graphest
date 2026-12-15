@@ -363,6 +363,8 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
         .def("Γ", Def::binary(GammaInc))
         .def("gamma", Def::binary(GammaIncLower))
         .def("γ", Def::binary(GammaIncLower))
+        .def("P", Def::binary(GammaIncLowerRegularized))
+        .def("Q", Def::binary(GammaIncRegularized))
         .def("gcd", Def::binary(Gcd).left_associative())
         .def(">=", Def::binary(Ge))
         .def(">", Def::binary(Gt))

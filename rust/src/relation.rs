@@ -1304,7 +1304,7 @@ mod tests {
         }
         assert!(f("y = En(2.1, x)"));
         assert!(!f("y = En(x, 1)"));
-        for name in ["Γ", "γ"] {
+        for name in ["Γ", "γ", "P", "Q"] {
             assert!(f(&format!("y = {}(1.5, x)", name)));
             assert!(f(&format!("y = {}(1/3, x)", name)));
             assert!(f(&format!("y = {}(log(e^2), x)", name)));

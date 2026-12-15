@@ -366,6 +366,8 @@ impl Real {
     impl_op!(gamma(x), x.gamma(None));
     impl_op!(gamma_inc(a, x));
     impl_op!(gamma_inc_lower(a, x));
+    impl_op!(gamma_inc_lower_regularized(a, x));
+    impl_op!(gamma_inc_regularized(a, x));
     impl_op!(gcd(x, y), x.gcd(&y, None), rational_ops::gcd(x, y), None);
     impl_op!(
         hypot(x, y),

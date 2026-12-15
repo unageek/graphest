@@ -147,6 +147,8 @@ pub enum BinaryOp {
     ExplicitRel(ExplicitRelOp),
     GammaInc,
     GammaIncLower,
+    GammaIncLowerRegularized,
+    GammaIncRegularized,
     Gcd,
     Ge,
     Gt,
@@ -588,6 +590,10 @@ impl Expr {
             binary!(ExpIntegralE, n, x) => Some(n.eval()?.exp_integral_e(x.eval()?)),
             binary!(GammaInc, a, x) => Some(a.eval()?.gamma_inc(x.eval()?)),
             binary!(GammaIncLower, a, x) => Some(a.eval()?.gamma_inc_lower(x.eval()?)),
+            binary!(GammaIncLowerRegularized, a, x) => {
+                Some(a.eval()?.gamma_inc_lower_regularized(x.eval()?))
+            }
+            binary!(GammaIncRegularized, a, x) => Some(a.eval()?.gamma_inc_regularized(x.eval()?)),
             binary!(Gcd, x, y) => Some(x.eval()?.gcd(y.eval()?)),
             binary!(Hypot, x, y) => Some(x.eval()?.hypot(y.eval()?)),
             binary!(ImSinc, re_x, im_x) => Some(re_x.eval()?.im_sinc(im_x.eval()?)),
@@ -996,6 +1002,8 @@ impl Expr {
                     | ExpIntegralE
                     | GammaInc
                     | GammaIncLower
+                    | GammaIncLowerRegularized
+                    | GammaIncRegularized
                     | Gcd
                     | Hypot
                     | ImSinc

@@ -274,16 +274,21 @@ fn eval_until_accurate(
     max_prec: graphest_flint_sys::slong,
     mut f: impl FnMut(graphest_flint_sys::slong) -> Interval,
 ) -> Interval {
-    const REL_TOL: f64 = 4.0 * f64::EPSILON;
     loop {
         let y = f(prec);
-        let overflows = y.inf() >= f64::MAX || y.sup() <= -f64::MAX;
-        let underflows = y.mag() <= f64::MIN_POSITIVE;
-        if overflows || underflows || y.wid() <= REL_TOL * y.mig() || prec >= max_prec {
+        if is_accurate(y) || prec >= max_prec {
             return y;
         }
         prec *= 2;
     }
+}
+
+/// Returns `true` if `y` is accurate to a few ulps, overflows or underflows.
+fn is_accurate(y: Interval) -> bool {
+    const REL_TOL: f64 = 4.0 * f64::EPSILON;
+    let overflows = y.inf() >= f64::MAX || y.sup() <= -f64::MAX;
+    let underflows = y.mag() <= f64::MIN_POSITIVE;
+    overflows || underflows || y.wid() <= REL_TOL * y.mig()
 }
 
 /// Returns `y`, an enclosure of f([`a`, `b`]), tightened by the bound f(`c`) = `v`,
@@ -403,6 +408,9 @@ mod tests {
             TupperIntervalSet::bessel_k,
             TupperIntervalSet::bessel_y,
             TupperIntervalSet::gamma_inc,
+            TupperIntervalSet::gamma_inc_lower,
+            TupperIntervalSet::gamma_inc_lower_regularized,
+            TupperIntervalSet::gamma_inc_regularized,
         ];
         let ns = vec![-2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0]
             .into_iter()
