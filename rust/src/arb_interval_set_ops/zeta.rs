@@ -43,15 +43,13 @@ impl TupperIntervalSet {
     impl_arb_op!(zeta(x), zeta_pieces(x), ne!(x, 1.0));
 
     pub fn re_zeta(&self, im_xs: &Self) -> Self {
-        self.complex_part(im_xs, |x, y| complex_zeta(x, y).0, zeta_is_continuous)
+        self.complex_part(im_xs, zeta_is_continuous, |x, y| complex_zeta(x, y).0)
     }
 
     pub fn im_zeta(&self, im_xs: &Self) -> Self {
-        self.complex_part(
-            im_xs,
-            |x, y| [complex_zeta(x, y).1, Interval::EMPTY],
-            zeta_is_continuous,
-        )
+        self.complex_part(im_xs, zeta_is_continuous, |x, y| {
+            [complex_zeta(x, y).1, Interval::EMPTY]
+        })
     }
 }
 

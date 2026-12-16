@@ -68,29 +68,13 @@ impl TupperIntervalSet {
     }
 
     pub fn pow(&self, rhs: &Self, site: Option<Site>) -> Self {
-        if self.iter().all(|x| {
-            let a = x.x.inf();
-            let b = x.x.sup();
-            a > 0.0 && b < f64::INFINITY
-        }) && rhs.iter().all(|y| y.x.is_common_interval())
-        {
-            pow_common(self, rhs)
-        } else {
-            self.pow_impl(rhs, site)
-        }
+        self.map2_if_continuous(rhs, pow_is_continuous, pow_positive)
+            .unwrap_or_else(|| self.pow_impl(rhs, site))
     }
 
     pub fn pow_rational(&self, rhs: &Self, site: Option<Site>) -> Self {
-        if self.iter().all(|x| {
-            let a = x.x.inf();
-            let b = x.x.sup();
-            a > 0.0 && b < f64::INFINITY
-        }) && rhs.iter().all(|y| y.x.is_common_interval())
-        {
-            pow_common(self, rhs)
-        } else {
-            self.pow_rational_impl(rhs, site)
-        }
+        self.map2_if_continuous(rhs, pow_is_continuous, pow_positive)
+            .unwrap_or_else(|| self.pow_rational_impl(rhs, site))
     }
 }
 
@@ -142,24 +126,14 @@ fn ln(x: Interval) -> Interval {
 
 arb_fn!(arb_pow(x, y), arb_pow(x, x, y, ARB_PREC), ZERO_TO_INF);
 
-fn pow_common(xs: &TupperIntervalSet, ys: &TupperIntervalSet) -> TupperIntervalSet {
-    let mut rs = TupperIntervalSet::new();
-    for x in xs {
-        for y in ys {
-            if let Some(g) = x.g.union(y.g) {
-                let dec = Decoration::Com.min(x.d).min(y.d);
-                let z = pow_positive(x.x, y.x);
-                rs.insert(TupperInterval::new(DecInterval::set_dec(z, dec), g));
-            }
-        }
-    }
-    rs.normalize(false);
-    rs
+/// Returns `true` if `x` and `y` are bounded and `x` ⊆ (0, +∞), where x^y = x^^y is continuous.
+fn pow_is_continuous(x: Interval, y: Interval) -> bool {
+    x.inf() > 0.0 && x.sup() < f64::INFINITY && y.is_common_interval()
 }
 
 /// Returns an enclosure of x^y.
 ///
-/// Precondition: x ⊆ (0, +∞) and y is bounded.
+/// Precondition: x and y are bounded and x ⊆ (0, +∞).
 fn pow_positive(x: Interval, y: Interval) -> Interval {
     let a = x.inf();
     let b = x.sup();

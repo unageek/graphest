@@ -9,22 +9,16 @@ impl TupperIntervalSet {
     }
 
     pub fn gamma(&self, site: Option<Site>) -> Self {
-        if self.iter().all(|x| {
-            let a = x.x.inf();
-            let b = x.x.sup();
-            b < 0.0 && a.ceil() > b.floor() || a > 0.0
-        }) {
-            let mut rs = Self::new();
-            for x in self {
-                let dec = Decoration::Com.min(x.d);
-                let y = gamma_off_poles(x.x);
-                rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), x.g));
-            }
-            rs.normalize(false);
-            rs
-        } else {
-            self.gamma_impl(site)
-        }
+        self.map_if_continuous(
+            |x| {
+                // x ⊆ (k, k + 1) for some integer k < 0, or x ⊆ (0, +∞).
+                let a = x.inf();
+                let b = x.sup();
+                b < 0.0 && a.ceil() > b.floor() || a > 0.0
+            },
+            gamma_off_poles,
+        )
+        .unwrap_or_else(|| self.gamma_impl(site))
     }
 
     impl_arb_op!(

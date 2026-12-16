@@ -42,30 +42,17 @@ impl TupperIntervalSet {
     );
 
     pub fn atan2(&self, rhs: &Self, site: Option<Site>) -> Self {
-        if self.iter().all(|x| x.x.is_common_interval())
-            && rhs.iter().all(|x| x.x.is_common_interval())
-            && self
-                .iter()
-                .cartesian_product(rhs.iter())
-                .filter(|(x, y)| x.g.union(y.g).is_some())
-                .all(|(y, x)| x.x.inf() > 0.0 || !y.x.contains(0.0))
-        {
-            let mut rs = Self::new();
-            for x in self {
-                for y in rhs {
-                    if let Some(g) = x.g.union(y.g) {
-                        let (y, x) = (x, y);
-                        let dec = Decoration::Com.min(x.d).min(y.d);
-                        let z = atan2_corners(y.x, x.x);
-                        rs.insert(TupperInterval::new(DecInterval::set_dec(z, dec), g));
-                    }
-                }
-            }
-            rs.normalize(false);
-            rs
-        } else {
-            self.atan2_impl(rhs, site)
-        }
+        self.map2_if_continuous(
+            rhs,
+            // `y` × `x` is bounded and away from the branch cut (-∞, 0] × {0}.
+            |y, x| {
+                y.is_common_interval()
+                    && x.is_common_interval()
+                    && (x.inf() > 0.0 || !y.contains(0.0))
+            },
+            atan2_corners,
+        )
+        .unwrap_or_else(|| self.atan2_impl(rhs, site))
     }
 
     impl_arb_op!(cos(x), {
@@ -97,49 +84,45 @@ impl TupperIntervalSet {
     pub fn re_sinc(&self, im_xs: &Self) -> Self {
         self.complex_part(
             im_xs,
-            |x, y| [complex_sinc(x, y).0, Interval::EMPTY],
             |_, _| true,
+            |x, y| [complex_sinc(x, y).0, Interval::EMPTY],
         )
     }
 
     pub fn im_sinc(&self, im_xs: &Self) -> Self {
         self.complex_part(
             im_xs,
-            |x, y| [complex_sinc(x, y).1, Interval::EMPTY],
             |_, _| true,
+            |x, y| [complex_sinc(x, y).1, Interval::EMPTY],
         )
     }
 
     pub fn tan(&self, site: Option<Site>) -> Self {
-        if self.iter().all(|x| {
-            let a = x.x.inf();
-            let b = x.x.sup();
-            let q_nowrap = (x.x / Interval::FRAC_PI_2).floor();
-            let qa = q_nowrap.inf();
-            let qb = q_nowrap.sup();
-            let n = if a == b { 0.0 } else { qb - qa };
-            let q = qa.rem_euclid(2.0);
-            q == 0.0 && n < 1.0 || q == 1.0 && n < 2.0
-        }) {
-            let mut rs = Self::new();
-            for x in self {
-                let dec = Decoration::Dac.min(x.d);
-                let y = arb_tan(x.x);
-                // Arb's enclosure can be unbounded if an endpoint of `x.x` is close to a pole.
-                let y = if y.is_common_interval() { y } else { x.x.tan() };
-                let y = if x.x.mag() <= Interval::FRAC_PI_2.inf() {
+        self.map_if_continuous(
+            |x| {
+                // x ⊆ ((k - 1/2)π, (k + 1/2)π) for some integer k.
+                let a = x.inf();
+                let b = x.sup();
+                let q_nowrap = (x / Interval::FRAC_PI_2).floor();
+                let qa = q_nowrap.inf();
+                let qb = q_nowrap.sup();
+                let n = if a == b { 0.0 } else { qb - qa };
+                let q = qa.rem_euclid(2.0);
+                q == 0.0 && n < 1.0 || q == 1.0 && n < 2.0
+            },
+            |x| {
+                let y = arb_tan(x);
+                // Arb's enclosure can be unbounded if an endpoint of `x` is close to a pole.
+                let y = if y.is_common_interval() { y } else { x.tan() };
+                if x.mag() <= Interval::FRAC_PI_2.inf() {
                     // tan(x) has the same sign as x on (-π/2, π/2).
-                    y.intersection(sign_range(x.x))
+                    y.intersection(sign_range(x))
                 } else {
                     y
-                };
-                rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), x.g));
-            }
-            rs.normalize(false);
-            rs
-        } else {
-            self.tan_impl(site)
-        }
+                }
+            },
+        )
+        .unwrap_or_else(|| self.tan_impl(site))
     }
 }
 
@@ -904,8 +887,8 @@ mod tests {
             let ys = TupperIntervalSet::from(DecInterval::new(y));
             let re = xs.re_sinc(&ys);
             let im = xs.im_sinc(&ys);
-            assert_eq!(re.decoration(), Decoration::Com);
-            assert_eq!(im.decoration(), Decoration::Com);
+            assert_eq!(re.decoration(), Decoration::Dac);
+            assert_eq!(im.decoration(), Decoration::Dac);
             let re = re
                 .iter()
                 .map(|y| y.x)

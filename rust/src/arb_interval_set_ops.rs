@@ -209,20 +209,20 @@ impl TupperIntervalSet {
     /// Evaluates a part of a complex function f(z) on each z = x + i y,
     /// where x and y are from `self` and `im_xs`, respectively.
     ///
-    /// - `f(x, y)` must return enclosures of the part of f(x + i y), which may be empty.
     /// - `continuous(x, y)` must return `false` unless f is defined and continuous on x + i y.
+    /// - `f(x, y)` must return enclosures of the part of f(x + i y), which may be empty.
     fn complex_part(
         &self,
         im_xs: &Self,
-        f: impl Fn(Interval, Interval) -> [Interval; 2],
         continuous: impl Fn(Interval, Interval) -> bool,
+        f: impl Fn(Interval, Interval) -> [Interval; 2],
     ) -> Self {
         let mut rs = Self::new();
         for re_x in self {
             for im_x in im_xs {
                 if let Some(g) = re_x.g.union(im_x.g) {
                     let dec = if continuous(re_x.x, im_x.x) {
-                        Decoration::Com.min(re_x.d).min(im_x.d)
+                        Decoration::Dac.min(re_x.d).min(im_x.d)
                     } else {
                         Decoration::Trv
                     };
@@ -232,6 +232,54 @@ impl TupperIntervalSet {
         }
         rs.normalize(false);
         rs
+    }
+
+    /// Applies `f` to each interval in `self` if `continuous` returns `true` for all of them,
+    /// and returns [`None`] otherwise.
+    ///
+    /// `f` must return an enclosure of a function over an interval, and `continuous` must return
+    /// `false` unless the function is defined and continuous at each point of the interval.
+    fn map_if_continuous(
+        &self,
+        continuous: impl Fn(Interval) -> bool,
+        f: impl Fn(Interval) -> Interval,
+    ) -> Option<Self> {
+        if !self.iter().all(|x| continuous(x.x)) {
+            return None;
+        }
+        let mut rs = Self::new();
+        for x in self {
+            rs.insert(TupperInterval::new(DecInterval::set_dec(f(x.x), x.d), x.g));
+        }
+        rs.normalize(false);
+        Some(rs)
+    }
+
+    /// The binary counterpart of [`Self::map_if_continuous`], which applies `f` to each pair
+    /// of intervals from `self` and `rhs` on compatible branches.
+    fn map2_if_continuous(
+        &self,
+        rhs: &Self,
+        continuous: impl Fn(Interval, Interval) -> bool,
+        f: impl Fn(Interval, Interval) -> Interval,
+    ) -> Option<Self> {
+        let pairs = || {
+            self.iter()
+                .cartesian_product(rhs.iter())
+                .filter_map(|(x, y)| x.g.union(y.g).map(|g| (x, y, g)))
+        };
+        if !pairs().all(|(x, y, _)| continuous(x.x, y.x)) {
+            return None;
+        }
+        let mut rs = Self::new();
+        for (x, y, g) in pairs() {
+            rs.insert(TupperInterval::new(
+                DecInterval::set_dec(f(x.x, y.x), x.d.min(y.d)),
+                g,
+            ));
+        }
+        rs.normalize(false);
+        Some(rs)
     }
 
     /// Inserts the nonempty intervals in `ys` with the decoration `d`, or an empty interval
@@ -653,13 +701,13 @@ mod tests {
 
         let re = branched_set([2.0, 3.0], Decoration::Com);
         assert_eq!(re.zeta().decoration(), Decoration::Dac);
-        assert_eq!(re.re_zeta(&im).decoration(), Decoration::Com);
-        assert_eq!(re.im_zeta(&im).decoration(), Decoration::Com);
+        assert_eq!(re.re_zeta(&im).decoration(), Decoration::Dac);
+        assert_eq!(re.im_zeta(&im).decoration(), Decoration::Dac);
 
         // The unused second piece of sinc must not lower the decoration.
         let im = TupperIntervalSet::from(const_dec_interval!(1.0, 1.0));
-        assert_eq!(re.re_sinc(&im).decoration(), Decoration::Com);
-        assert_eq!(re.im_sinc(&im).decoration(), Decoration::Com);
+        assert_eq!(re.re_sinc(&im).decoration(), Decoration::Dac);
+        assert_eq!(re.im_sinc(&im).decoration(), Decoration::Dac);
     }
 
     pub(super) fn iv(a: f64, b: f64) -> Interval {

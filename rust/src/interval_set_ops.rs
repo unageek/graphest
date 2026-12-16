@@ -396,7 +396,7 @@ impl TupperIntervalSet {
                 // x ∩ S ≠ ∅.
                 Decoration::Trv
             } else {
-                Decoration::Com.min(x.decoration())
+                x.decoration()
             };
             let x = x.interval().unwrap();
             (DecInterval::set_dec(digamma(x, f), dec), None)
@@ -694,7 +694,7 @@ impl TupperIntervalSet {
     }
 
     impl_op!(hypot(x, y), {
-        let dec = Decoration::Com.min(x.decoration()).min(y.decoration());
+        let dec = x.decoration().min(y.decoration());
         let z = hypot(x.interval().unwrap(), y.interval().unwrap());
         DecInterval::set_dec(z, dec)
     });
