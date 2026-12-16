@@ -140,7 +140,7 @@ fn zeta_pieces(x: Interval) -> [Interval; 2] {
     } else if a == b {
         arb_zeta_point(a)
     } else if b <= ARGMAX_RU {
-        arb_zeta(x)
+        zeta_oscillating(x)
     } else {
         let decreasing_part = interval!(a.max(ARGMAX_RU), b.min(1.0)).unwrap();
         let y = monotone_over(decreasing_part, false, |s| {
@@ -152,7 +152,7 @@ fn zeta_pieces(x: Interval) -> [Interval; 2] {
             }
         });
         if a < ARGMAX_RU {
-            y.convex_hull(arb_zeta(interval!(a, ARGMAX_RU).unwrap()))
+            y.convex_hull(zeta_oscillating(interval!(a, ARGMAX_RU).unwrap()))
         } else {
             y
         }
@@ -178,6 +178,42 @@ fn zeta_pieces(x: Interval) -> [Interval; 2] {
     } else {
         [y0.convex_hull(y1), Interval::EMPTY]
     }
+}
+
+/// Returns an enclosure of ζ over `x` ⊆ [-∞, -2], where ζ oscillates with a growing amplitude,
+/// having a critical point between each pair of consecutive trivial zeros.
+fn zeta_oscillating(x: Interval) -> Interval {
+    // Arb's enclosure over the ball is much looser around the critical points.
+    range_by_derivatives(x, zeta_jet).unwrap_or_else(|| arb_zeta(x))
+}
+
+/// Returns enclosures of ζ(`s`), ζ'(`s`) and ζ''(`s`), of which only the first `n` are computed,
+/// where `s` must be finite.
+fn zeta_jet(s: Interval, n: usize) -> [Interval; 3] {
+    use crate::arb::{Acb, Arb};
+    use graphest_flint_sys::{acb_dirichlet_zeta_jet, acb_struct};
+    assert!(n <= 3);
+    let s = Acb::from_parts(Arb::from_interval(s), Arb::new());
+    // [ζ(s), ζ'(s), ζ''(s)/2].
+    let mut z = [Acb::new(), Acb::new(), Acb::new()];
+    unsafe {
+        // `Acb` is a transparent wrapper of `acb_struct`.
+        acb_dirichlet_zeta_jet(
+            z.as_mut_ptr().cast::<acb_struct>(),
+            s.as_ptr(),
+            0,
+            n as graphest_flint_sys::slong,
+            ARB_PREC,
+        );
+    }
+    let y = |k: usize| {
+        if k < n {
+            z[k].real().to_interval()
+        } else {
+            Interval::ENTIRE
+        }
+    };
+    [y(0), y(1), const_interval!(2.0, 2.0) * y(2)]
 }
 
 acb_fn_parts!(acb_zeta_parts, acb_zeta);
@@ -610,6 +646,16 @@ mod tests {
         let ys = zeta(-inf, 0.5);
         assert_eq!(ys.len(), 1);
         check(ys[0], [-inf, inf], [-inf, inf], Dac);
+    }
+
+    #[test]
+    fn zeta_around_critical_point() {
+        // ζ has a local minimum ζ(-4.9367621085949…) = -0.0039864416636707…, around which
+        // Arb's enclosure over a ball is much wider than the range.
+        let y = TupperIntervalSet::from(dec_interval!(-4.9378, -4.9358).unwrap()).zeta();
+        let y = y.into_iter().exactly_one().unwrap().x;
+        let inner = const_interval!(-0.003986441663670751, -0.003986436729297425);
+        assert!(inner.subset(y) && y.wid() <= 2.0 * inner.wid(), "{y:?}");
     }
 
     #[test]

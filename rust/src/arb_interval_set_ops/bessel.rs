@@ -54,6 +54,11 @@ impl TupperIntervalSet {
                     let x = x.intersection(const_interval!(0.5, f64::INFINITY));
                     if x.is_empty() {
                         Interval::EMPTY
+                    } else if let Some(y) = (x.sup() < BESSEL_I_MAX_ARB_X)
+                        .then(|| range_by_derivatives(x, |t, k| bessel_i_jet(n, t, k)))
+                        .flatten()
+                    {
+                        y.intersection(ZERO_TO_INF)
                     } else {
                         let y = arb_bessel_i(n, x);
                         // Arb's enclosure gets loose on wide intervals.
@@ -253,6 +258,20 @@ arb_fn!(
     arb_hypgeom_bessel_i(n, n, x, ARB_PREC),
     Interval::ENTIRE
 );
+
+/// Returns enclosures of Iₙ(x), Iₙ'(x) and Iₙ''(x) over `x` ⊆ (0, +∞),
+/// of which only the first one is computed if `k` = 1.
+fn bessel_i_jet(n: Interval, x: Interval, k: usize) -> [Interval; 3] {
+    let y = arb_bessel_i(n, x);
+    if k == 1 {
+        return [y, Interval::ENTIRE, Interval::ENTIRE];
+    }
+    // Iₙ' = Iₙ₊₁ + (n/x) Iₙ (DLMF 10.29.2), and Iₙ'' = (1 + n²/x²) Iₙ - Iₙ'/x
+    // by the modified Bessel equation (DLMF 10.25.1).
+    let d1 = arb_bessel_i(n + ONE, x) + n / x * y;
+    let d2 = (ONE + (n / x).sqr()) * y - d1 / x;
+    [y, d1, d2]
+}
 
 arb_fn!(
     arb_bessel_j(n, x),
@@ -482,6 +501,7 @@ fn arb_bessel_y_point(n: f64, x: f64, tol: f64) -> Interval {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arb_interval_set_ops::tests::assert_tight;
     use inari::*;
 
     fn bessel_k_single(n: f64, x: Interval) -> DecInterval {
@@ -565,6 +585,21 @@ mod tests {
         ] {
             assert!(f(op, n, 0.0, 0.0).is_empty());
         }
+    }
+
+    #[test]
+    fn bessel_i_around_minimum() {
+        // I_{-1/2} has the minimum I_{-1/2}(0.7717023192091…) = 1.1924098634457724…, around which
+        // Arb's enclosure over a ball is much wider than the range.
+        let n = TupperIntervalSet::from(dec_interval!(-0.5, -0.5).unwrap());
+        let x = TupperIntervalSet::from(dec_interval!(0.7707, 0.7727).unwrap());
+        let y = n.bessel_i(&x).into_iter().exactly_one().unwrap().x;
+        let inner = const_interval!(1.1924098634457723, 1.1924107144539497);
+        assert!(inner.subset(y) && y.wid() <= 2.0 * inner.wid(), "{y:?}");
+        // Iₙ is increasing on [2, 3], where the values at the endpoints are exact.
+        let x = TupperIntervalSet::from(dec_interval!(2.0, 3.0).unwrap());
+        let y = n.bessel_i(&x).into_iter().exactly_one().unwrap().x;
+        assert_tight(y, 2.122591620177637, 4.637757757861503);
     }
 
     #[test]

@@ -341,6 +341,52 @@ fn odd_from_nonneg(x: Interval, f: impl Fn(Interval) -> Interval) -> Interval {
     }
 }
 
+/// Returns an enclosure of f over `x`, or [`None`] if `x` is unbounded or both f' and f''
+/// can vanish on `x`, given a function `jet` such that `jet(J, n)` returns enclosures of
+/// f, f', …, f^(n-1) over the interval J as its first n elements, where n ≤ 3.
+///
+/// Arb's enclosure of f over `x` can be much wider than the range around the critical points of f,
+/// at which this gives tight enclosures:
+///
+/// - If f' does not vanish on `x`, f is monotone, and its values at the endpoints are returned.
+/// - Otherwise, if f'' does not vanish on `x`, f has a single critical point r on `x`,
+///   enclosed by a Newton step, and the convex hull of f at the endpoints of `x` and at r is returned.
+fn range_by_derivatives(
+    x: Interval,
+    jet: impl Fn(Interval, usize) -> [Interval; 3],
+) -> Option<Interval> {
+    let a = x.inf();
+    let b = x.sup();
+    if !(a.is_finite() && b.is_finite()) {
+        return None;
+    }
+    if a == b {
+        return Some(jet(x, 1)[0]);
+    }
+    let [y, dy, ddy] = jet(x, 3);
+    if dy.contains(0.0) && ddy.contains(0.0) {
+        return None;
+    }
+    let f = |t: f64| jet(i(t), 1)[0];
+    let y_ends = f(a).convex_hull(f(b));
+    if !dy.contains(0.0) {
+        return Some(y_ends);
+    }
+    // f' is monotone on `x`, and thus has at most one zero r. A Newton step from c gives
+    // an interval N ∋ r, and f(r) ∈ f(c) + f'(c) (N - c) + f''(x) (N - c)^2/2.
+    let c = x.mid();
+    let [yc, dyc, _] = jet(i(c), 2);
+    let n = (i(c) - dyc / ddy).intersection(x);
+    Some(if n.is_empty() {
+        y_ends
+    } else {
+        let d = n - i(c);
+        y_ends
+            .convex_hull(yc + dyc * d + ddy * d.sqr() * ONE_HALF)
+            .intersection(y)
+    })
+}
+
 /// Returns `y`, an enclosure of f([`a`, `b`]), tightened by the bound f(`c`) = `v`,
 /// where f is increasing.
 fn clamp_increasing(a: f64, b: f64, y: Interval, c: f64, v: f64) -> Interval {
