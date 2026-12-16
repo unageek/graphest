@@ -150,7 +150,11 @@ impl Parametric {
             None,
         )
         .unwrap();
-        for b in bs {
+
+        for mut b in bs {
+            b.next_dir_index = (0..g.subdivision_dirs.len())
+                .find(|&i| Self::is_subdivisible(&b, g.subdivision_dirs[i]))
+                .unwrap_or(g.subdivision_dirs.len()) as u8;
             g.bs_to_subdivide.push_back(b);
         }
 
@@ -211,12 +215,8 @@ impl Parametric {
 
             for (mut sub_b, incomplete_pixels) in incomplete_sub_bs.drain(..) {
                 let next_dir_index = next_dir.and_then(|_| {
-                    it.clone().find(|&i| {
-                        let d = self.subdivision_dirs[i];
-                        d == VarSet::M && sub_b.m.is_subdivisible()
-                            || d == VarSet::N && sub_b.n.is_subdivisible()
-                            || d == VarSet::T && sub_b.t.is_subdivisible()
-                    })
+                    it.clone()
+                        .find(|&i| Self::is_subdivisible(&sub_b, self.subdivision_dirs[i]))
                 });
 
                 if let Some(i) = next_dir_index {
@@ -426,6 +426,13 @@ impl Parametric {
     /// returns `true` if both the width and the height of the region are `1.0`.
     fn is_pixel(r: &Region) -> bool {
         r.x().wid() == 1.0 && r.y().wid() == 1.0
+    }
+
+    /// Returns `true` if the block can be subdivided in the direction `d`.
+    fn is_subdivisible(b: &Block, d: VarSet) -> bool {
+        d == VarSet::M && b.m.is_subdivisible()
+            || d == VarSet::N && b.n.is_subdivisible()
+            || d == VarSet::T && b.t.is_subdivisible()
     }
 
     /// Returns the smallest pixel-aligned region that contains `r` in its interior.

@@ -148,7 +148,11 @@ impl Implicit {
         let last_block = bs.len() - 1;
         g.set_last_queued_block(&bs[last_block], last_block, None)
             .unwrap();
-        for b in bs {
+
+        for mut b in bs {
+            b.next_dir_index = (0..g.subdivision_dirs.len())
+                .find(|&i| Self::is_subdivisible(&b, g.subdivision_dirs[i]))
+                .unwrap_or(g.subdivision_dirs.len()) as u8;
             g.bs_to_subdivide.push_back(b);
         }
 
@@ -211,14 +215,8 @@ impl Implicit {
 
             for mut sub_b in incomplete_sub_bs.drain(..) {
                 let next_dir_index = next_dir.and_then(|_| {
-                    it.clone().find(|&i| {
-                        let d = self.subdivision_dirs[i];
-                        d == XY && sub_b.x.is_subdivisible()
-                            || d == VarSet::M && sub_b.m.is_subdivisible()
-                            || d == VarSet::N && sub_b.n.is_subdivisible()
-                            || d == VarSet::N_THETA && sub_b.n_theta.is_subdivisible()
-                            || d == VarSet::T && sub_b.t.is_subdivisible()
-                    })
+                    it.clone()
+                        .find(|&i| Self::is_subdivisible(&sub_b, self.subdivision_dirs[i]))
                 });
 
                 if let Some(i) = next_dir_index {
@@ -408,6 +406,15 @@ impl Implicit {
         }
 
         false
+    }
+
+    /// Returns `true` if the block can be subdivided in the direction `d`.
+    fn is_subdivisible(b: &Block, d: VarSet) -> bool {
+        d == XY && b.x.is_subdivisible()
+            || d == VarSet::M && b.m.is_subdivisible()
+            || d == VarSet::N && b.n.is_subdivisible()
+            || d == VarSet::N_THETA && b.n_theta.is_subdivisible()
+            || d == VarSet::T && b.t.is_subdivisible()
     }
 
     /// Returns the pixels that are contained in both the block and the image.

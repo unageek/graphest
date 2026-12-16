@@ -250,3 +250,10 @@ t!(
     "x = t ∧ y = sin(t)",
     @bounds(1000000000000000, 1000000000000004, -2, 2)
 );
+
+// The parameter range is a singleton.
+t!(
+    t_691bf895ae1d43dea59870f72fd12e72,
+    "x = t ∧ y = t ∧ t = 1",
+    @bounds(-2, 3, -2, 3),
+);
