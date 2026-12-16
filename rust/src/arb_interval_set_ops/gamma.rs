@@ -38,7 +38,7 @@ impl TupperIntervalSet {
                 if t <= 0.0 || t == f64::INFINITY {
                     MAX_TO_INF
                 } else {
-                    arb_ln_gamma(i(t))
+                    arb_ln_gamma_point(t)
                 }
             };
             if b <= interval_set_ops::GAMMA_ARGMIN_RD {
@@ -91,27 +91,71 @@ fn gamma_off_poles(x: Interval) -> Interval {
         } else {
             interval_set_ops::gamma_nonneg(a, b, |x| arb_gamma_rd(i(x)), |x| arb_gamma_ru(i(x)))
         }
-    } else if a == b || b < -170.0 {
-        // For x < -170, |Γ(x)| is tiny, whereas Γ(1 - x) in the reflection formula overflows.
-        // Γ has the sign of (-1)^k on (k, k + 1).
-        let sign = if a.floor() % 2.0 == 0.0 {
-            ZERO_TO_INF
-        } else {
-            N_INF_TO_ZERO
-        };
-        arb_gamma(x).intersection(sign)
     } else {
-        // Γ(x) = π / (sin(π x) Γ(1 - x)).
-        let sin = interval_set_ops::sin_pi_unit(a, b, a.floor());
-        Interval::PI / (sin * gamma_off_poles(ONE - x))
+        // Γ has the sign of (-1)^k on (k, k + 1).
+        let positive = a.floor() % 2.0 == 0.0;
+        if a == b {
+            arb_gamma(x).intersection(if positive { ZERO_TO_INF } else { N_INF_TO_ZERO })
+        } else {
+            let y = abs_gamma_neg_unit(a, b);
+            if positive {
+                y
+            } else {
+                -y
+            }
+        }
     }
 }
 
-arb_fn!(
-    arb_ln_gamma(x),
-    arb_lgamma(x, x, ARB_PREC),
-    const_interval!(LN_GAMMA_MIN_RD, f64::INFINITY)
-);
+/// Returns an enclosure of |Γ| over [`a`, `b`], which must be a subset of (k, k + 1)
+/// for some integer k < 0.
+///
+/// On (k, k + 1), ln|Γ| is convex, and its derivative ψ is increasing from -∞ to +∞
+/// (DLMF 5.15.1). So |Γ| attains the maximum over [a, b] at a or b, and the minimum
+/// at the zero of ψ if [a, b] contains it, or at a or b otherwise.
+fn abs_gamma_neg_unit(a: f64, b: f64) -> Interval {
+    let ga = arb_gamma(i(a)).abs();
+    let gb = arb_gamma(i(b)).abs();
+    let pa = arb_digamma_point(a);
+    if pa.inf() >= 0.0 {
+        return interval!(ga.inf(), gb.sup()).unwrap();
+    }
+    let pb = arb_digamma_point(b);
+    if pb.sup() <= 0.0 {
+        return interval!(gb.inf(), ga.sup()).unwrap();
+    }
+    // The minimum of ln|Γ| is at least the value at which its tangent lines at a and b intersect,
+    // which is a tight bound if [a, b] is narrow. Otherwise, the reflection formula gives a tighter
+    // one: |Γ(x)| = π / |sin(π x) Γ(1 - x)| ≥ π / max(1, Γ(1 - a)), since 1 - x ∈ [1 - b, 1 - a],
+    // Γ ≤ 1 on [1, 2] and Γ is increasing on [2, +∞).
+    let (la, lb) = (ga.ln(), gb.ln());
+    let t = (lb - la + pa * i(a) - pb * i(b)) / (pa - pb);
+    let min_tangent = (la + pa * (t - i(a))).exp();
+    let min_reflection = Interval::PI / arb_gamma(ONE - i(a)).max(ONE);
+    let inf = [min_tangent, min_reflection]
+        .into_iter()
+        .filter(|y| !y.is_empty())
+        .fold(0.0, |inf: f64, y| inf.max(y.inf()));
+    interval!(inf, ga.sup().max(gb.sup())).unwrap()
+}
+
+/// Returns an enclosure of ln Γ(`x`).
+///
+/// `x` must be positive and finite.
+fn arb_ln_gamma_point(x: f64) -> Interval {
+    use crate::arb::Arb;
+    // Arb loses precision near the zeros 1 and 2, e.g., it gives only 10 bits
+    // of ln Γ(1 + 2^-52) at 64-bit precision. So we retry with higher precision.
+    let x = Arb::from_interval(i(x));
+    let mut y = Arb::new();
+    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
+        unsafe {
+            graphest_flint_sys::arb_lgamma(y.as_mut_ptr(), x.as_ptr(), prec);
+        }
+        y.to_interval()
+            .intersection(const_interval!(LN_GAMMA_MIN_RD, f64::INFINITY))
+    })
+}
 
 #[cfg(test)]
 mod tests {
@@ -173,10 +217,62 @@ mod tests {
             x(-0.4616322449683622, -0.4616320449683622).gamma(None),
             const_interval!(-3.5733315150423666, -3.5733312430974165),
         );
+        // Around the maximum point -2.6107208684441446… of Γ on (-3, -2), where the reflection formula
+        // overestimates the range by a factor of about 5700.
+        let y = x(-2.6108, -2.6106)
+            .gamma(None)
+            .into_iter()
+            .exactly_one()
+            .unwrap()
+            .x;
+        let inner = const_interval!(-0.888136428772804, -0.8881363584012418);
+        assert!(inner.subset(y) && y.wid() <= 2.0 * inner.wid(), "{y:?}");
+        // Wide intervals that contain the extremum and have an endpoint near a pole,
+        // where Γ < 0 with the maxima Γ(-2.6107…) = -0.8881… and Γ(-0.5040…) = -3.5446….
+        let y = x(-2.9999999999, -2.0000000001)
+            .gamma(None)
+            .into_iter()
+            .exactly_one()
+            .unwrap()
+            .x;
+        assert!(y.sup() <= -0.5, "{y:?}");
+        let y = x(-0.99, -0.01)
+            .gamma(None)
+            .into_iter()
+            .exactly_one()
+            .unwrap()
+            .x;
+        assert!(y.sup() <= -3.14, "{y:?}");
         // Arb's enclosure over a ball, which graphest-flint-sys patches to bound the propagated
         // error over the whole ball. Γ(1.4616331449683623) = 0.88560319441131718….
         let y = arb_gamma(const_interval!(1.4616311449683623, 1.4616331449683623));
         assert!(y.sup() >= 0.8856031944113173, "{y:?}");
+    }
+
+    #[test]
+    fn ln_gamma_point() {
+        // Around the zeros 1 and 2, where Arb loses precision.
+        // (x, the tightest enclosure of ln Γ(x))
+        let cases = [
+            (
+                1.0 + 2f64.powi(-52),
+                -1.281676242696001e-16,
+                -1.2816762426960008e-16,
+            ),
+            (
+                1.0 - 2f64.powi(-53),
+                6.408381213480006e-17,
+                6.408381213480008e-17,
+            ),
+            (
+                2.0 + 2f64.powi(-51),
+                1.8775396131086241e-16,
+                1.8775396131086244e-16,
+            ),
+        ];
+        for (x, inf, sup) in cases {
+            assert_tight(arb_ln_gamma_point(x), inf, sup);
+        }
     }
 
     #[test]

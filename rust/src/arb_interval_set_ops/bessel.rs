@@ -10,76 +10,46 @@ impl TupperIntervalSet {
     impl_arb_op!(
         bessel_i(n, x),
         {
-            if n.inf() % 2.0 == 0.0 {
-                // n ∈ 2ℤ
-                let x = x.abs();
-                let a = x.inf();
-                let b = x.sup();
-                // Iₙ(x) ≥ 0 for n ∈ 2ℤ.
-                let inf = arb_bessel_i_rd(n, i(a.min(BESSEL_I_MAX_ARB_X))).max(0.0);
-                let sup = if b == f64::INFINITY {
-                    b
-                } else {
-                    arb_bessel_i_ru(n, i(b))
-                };
-                interval!(inf, sup).unwrap()
-            } else if n.inf() % 1.0 == 0.0 {
-                // n ∈ 2ℤ + 1
-                let a = x.inf();
-                let b = x.sup();
-                let inf = if a == f64::NEG_INFINITY {
-                    a
-                } else {
-                    arb_bessel_i_rd(n, i(a.min(BESSEL_I_MAX_ARB_X)))
-                };
-                let sup = if b == f64::INFINITY {
-                    b
-                } else {
-                    arb_bessel_i_ru(n, i(b.max(-BESSEL_I_MAX_ARB_X)))
-                };
-                interval!(inf, sup).unwrap()
-            } else if n.inf() > 0.0 {
-                // n ∈ (0, +∞) ∖ ℤ
-                let x = x.intersection(ZERO_TO_INF);
-                if x.is_empty() {
-                    Interval::EMPTY
-                } else if x == ZERO {
-                    // Iₙ(0) = 0 for n > 0.
-                    ZERO
-                } else {
-                    let a = x.inf();
-                    let b = x.sup();
-                    let inf = if a == 0.0 {
-                        0.0
+            let nu = n.inf();
+            // Iₙ is increasing on [BESSEL_I_MAX_ARB_X, +∞), and on (-∞, -BESSEL_I_MAX_ARB_X]
+            // if n is odd, and tends to ±∞ as x → ±∞.
+            let at = |t: f64| {
+                if t >= BESSEL_I_MAX_ARB_X {
+                    let inf = arb_bessel_i(n, i(BESSEL_I_MAX_ARB_X)).inf();
+                    let sup = if t == f64::INFINITY {
+                        t
                     } else {
-                        // Iₙ(x) ≥ 0 for n > 0 and x > 0.
-                        arb_bessel_i_rd(n, i(a.min(BESSEL_I_MAX_ARB_X))).max(0.0)
-                    };
-                    let sup = if b == f64::INFINITY {
-                        b
-                    } else {
-                        arb_bessel_i_ru(n, i(b))
+                        arb_bessel_i(n, i(t)).sup()
                     };
                     interval!(inf, sup).unwrap()
-                }
-            } else if n.inf() % 2.0 > -1.0 {
-                // n ∈ (-1, 0) ∪ (-3, -2) ∪ …
-                let y0 = {
-                    let x = x.intersection(const_interval!(0.0, 0.5));
-                    if x.is_empty() || x == ZERO {
-                        Interval::EMPTY
+                } else if t <= -BESSEL_I_MAX_ARB_X {
+                    let inf = if t == f64::NEG_INFINITY {
+                        t
                     } else {
-                        let a = x.inf();
-                        let b = x.sup();
-                        let inf = arb_bessel_i_rd(n, i(b));
-                        let sup = if a == 0.0 {
-                            f64::INFINITY
-                        } else {
-                            arb_bessel_i_ru(n, i(a))
-                        };
-                        interval!(inf, sup).unwrap()
-                    }
-                };
+                        arb_bessel_i(n, i(t)).inf()
+                    };
+                    let sup = arb_bessel_i(n, i(-BESSEL_I_MAX_ARB_X)).sup();
+                    interval!(inf, sup).unwrap()
+                } else {
+                    arb_bessel_i(n, i(t))
+                }
+            };
+            if nu % 2.0 == 0.0 {
+                // n ∈ 2ℤ: Iₙ is even and increasing on [0, +∞), where Iₙ ≥ 0.
+                monotone_over(x.abs(), true, at).intersection(ZERO_TO_INF)
+            } else if nu % 1.0 == 0.0 {
+                // n ∈ 2ℤ + 1: Iₙ is increasing.
+                monotone_over(x, true, at)
+            } else if nu > 0.0 {
+                // n = 1/2, 3/2, …: Iₙ is increasing on [0, +∞), where Iₙ(0) = 0 and Iₙ ≥ 0.
+                let at = |t: f64| if t == 0.0 { ZERO } else { at(t) };
+                monotone_over(x.intersection(ZERO_TO_INF), true, at).intersection(ZERO_TO_INF)
+            } else if nu % 2.0 == -0.5 {
+                // n = -1/2, -5/2, …: Iₙ is convex on (0, +∞), since Iₙ' = (Iₙ₋₁ + Iₙ₊₁)/2
+                // is increasing, and tends to +∞ as x → 0⁺. Its minimum point is greater than 1/2,
+                // e.g., 0.7717… for n = -1/2, and it grows with |n|.
+                let at = |t: f64| if t == 0.0 { MAX_TO_INF } else { at(t) };
+                let y0 = monotone_over(x.intersection(const_interval!(0.0, 0.5)), false, at);
                 let y1 = {
                     let x = x.intersection(const_interval!(0.5, f64::INFINITY));
                     if x.is_empty() {
@@ -94,7 +64,7 @@ impl TupperIntervalSet {
                             let b = x.sup();
                             let nu = -n;
                             // Iₙ = I₋ₙ + (2/π) K₋ₙ, where I₋ₙ is increasing and K₋ₙ is decreasing.
-                            let i_a = arb_bessel_i_rd(nu, i(a.min(BESSEL_I_MAX_ARB_X)));
+                            let i_a = arb_bessel_i(nu, i(a.min(BESSEL_I_MAX_ARB_X))).inf();
                             let k_b = if b == f64::INFINITY {
                                 0.0
                             } else {
@@ -104,37 +74,17 @@ impl TupperIntervalSet {
                                 + Interval::FRAC_2_PI * interval!(k_b, f64::INFINITY).unwrap())
                             .inf()
                             .max(0.0);
-                            // Iₙ is convex on (0, +∞), since Iₙ' = (Iₙ₋₁ + Iₙ₊₁)/2 is increasing.
-                            let sup = if b == f64::INFINITY {
-                                b
-                            } else {
-                                arb_bessel_i_ru(n, i(a)).max(arb_bessel_i_ru(n, i(b)))
-                            };
+                            // Iₙ is convex.
+                            let sup = at(a).sup().max(at(b).sup());
                             interval!(inf, sup).unwrap().intersection(y)
                         }
                     }
                 };
                 y0.convex_hull(y1)
             } else {
-                // n ∈ (-2, -1) ∪ (-4, -3) ∪ …
-                let x = x.intersection(ZERO_TO_INF);
-                if x.is_empty() || x == ZERO {
-                    Interval::EMPTY
-                } else {
-                    let a = x.inf();
-                    let b = x.sup();
-                    let inf = if a == 0.0 {
-                        f64::NEG_INFINITY
-                    } else {
-                        arb_bessel_i_rd(n, i(a.min(BESSEL_I_MAX_ARB_X)))
-                    };
-                    let sup = if b == f64::INFINITY {
-                        b
-                    } else {
-                        arb_bessel_i_ru(n, i(b))
-                    };
-                    interval!(inf, sup).unwrap()
-                }
+                // n = -3/2, -7/2, …: Iₙ is increasing on (0, +∞), and tends to -∞ as x → 0⁺.
+                let at = |t: f64| if t == 0.0 { N_INF_TO_MIN } else { at(t) };
+                monotone_over(x.intersection(ZERO_TO_INF), true, at)
             }
         },
         {
@@ -272,41 +222,13 @@ impl TupperIntervalSet {
                         } else {
                             (b - a) / (64.0 * a.sqrt())
                         };
-                        let ya = arb_bessel_y_point(n, a, tol);
-                        let m_sup = bessel_m_sup_at(n, a, ya);
-                        // |Yₙ(x)| ≤ Mₙ(x) ≤ Mₙ(a) for x ≥ a, as M_ν is decreasing
-                        // by Nicholson's formula.
-                        let env = interval!(-m_sup, m_sup).unwrap();
-                        if b == f64::INFINITY {
-                            env
-                        } else {
-                            let yb = arb_bessel_y_point(n, b, tol);
-                            let a_iv = i(a);
-                            let m = interval!(0.0, m_sup).unwrap();
-                            // An upper bound of |Yₙ'| on [a, +∞).
-                            let d = if n == 0.0 {
-                                // |Y₀'| = |Y₁| ≤ M₁(1) on [1, +∞).
-                                i(M_1_1_RU)
-                            } else {
-                                // Yₙ' = Yₙ₋₁ - (n/x) Yₙ = -Yₙ₊₁ + (n/x) Yₙ (DLMF 10.6.2).
-                                // Taking the form whose order n ∓ 1 is closer to 0, its M is
-                                // at most Mₙ, as M_ν is increasing in |ν| by Nicholson's formula.
-                                (ONE + i(n.abs()) / a_iv) * m
-                            };
-                            // |Yₙ''| ≤ |Yₙ'|/x + |1 - n²/x²| |Yₙ| ≤ k on [a, +∞)
-                            // by Bessel's equation, since a ≥ |n|.
-                            let k = d / a_iv + m;
-                            // If |f''| ≤ k on [a, b], f is within k (b - a)²/8 of its chord.
-                            let e = (k * (i(b) - a_iv).sqr() / const_interval!(8.0, 8.0)).sup();
-                            let z =
-                                (ya.convex_hull(yb) + interval!(-e, e).unwrap()).intersection(env);
-                            if e > m_sup / 64.0 {
-                                // On wide intervals, Arb can do better for large x.
-                                z.intersection(arb_bessel_y(i(n), x))
-                            } else {
-                                z
-                            }
-                        }
+                        bessel_jy_ge_one(
+                            n,
+                            x,
+                            |x| arb_bessel_y_point(n, x, tol),
+                            |x| arb_bessel_j_point(i(n), x),
+                            || arb_bessel_y(i(n), x),
+                        )
                     }
                 };
                 y0.convex_hull(y1)
@@ -329,9 +251,7 @@ impl TupperIntervalSet {
 arb_fn!(
     arb_bessel_i(n, x),
     arb_hypgeom_bessel_i(n, n, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_bessel_i_rd,
-    arb_bessel_i_ru
+    Interval::ENTIRE
 );
 
 arb_fn!(
@@ -365,7 +285,14 @@ fn bessel_j_nonneg(n: Interval, x: Interval) -> Interval {
         Interval::EMPTY
     };
     let y1 = if b > s {
-        bessel_j_ge_one(n, x.intersection(interval!(s, f64::INFINITY).unwrap()))
+        let x = x.intersection(interval!(s, f64::INFINITY).unwrap());
+        bessel_jy_ge_one(
+            nu,
+            x,
+            |x| arb_bessel_j_point(n, x),
+            |x| arb_bessel_y_point(nu, x, f64::INFINITY),
+            || arb_bessel_j(n, x),
+        )
     } else {
         Interval::EMPTY
     };
@@ -400,65 +327,65 @@ fn bessel_j_monotonic(n: Interval, a: f64, b: f64) -> Interval {
     }
 }
 
-/// Returns an enclosure of Jₙ(x) for x ⊆ [max(|n|, 1), +∞),
-/// where `n` is an integer or a half-integer.
-fn bessel_j_ge_one(n: Interval, x: Interval) -> Interval {
-    let nu = n.inf();
+/// Returns an enclosure of f over `x` ⊆ [max(|n|, 1), +∞], where f is Jₙ or Yₙ,
+/// and n = `nu` is an integer or a half-integer.
+///
+/// `f_point` and `g_point` must return enclosures of f and the other one of Jₙ and Yₙ at a point,
+/// respectively, and `f_ball` must return an enclosure of f over `x`.
+fn bessel_jy_ge_one(
+    nu: f64,
+    x: Interval,
+    f_point: impl Fn(f64) -> Interval,
+    g_point: impl Fn(f64) -> Interval,
+    f_ball: impl FnOnce() -> Interval,
+) -> Interval {
     let a = x.inf();
     let b = x.sup();
     if a == b {
-        return arb_bessel_j_point(n, a);
+        return f_point(a);
     }
-    // |Jₙ(x)| ≤ Mₙ(x) ≤ Mₙ(a) for x ≥ a.
-    let m_sup = bessel_m_sup(nu, a);
+    // |f(x)| ≤ Mₙ(x) ≤ Mₙ(a) for x ≥ a, where Mₙ = √(Jₙ^2 + Yₙ^2) is decreasing on (0, +∞)
+    // (Nicholson's formula, DLMF 10.9.30).
+    let mut m_sup = bessel_envelope_elementary(nu, a);
+    let mut f_a = None;
+    if a < 2.0 * nu.abs() {
+        // The elementary bound is loose near x = |n|.
+        let y = f_point(a);
+        m_sup = m_sup.min(interval_set_ops::hypot(y, g_point(a)).sup());
+        f_a = Some(y);
+    }
     let env = interval!(-m_sup, m_sup).unwrap();
     if b == f64::INFINITY {
         return env;
     }
     let a_iv = i(a);
+    let b_iv = i(b);
     let m = interval!(0.0, m_sup).unwrap();
-    // An upper bound of |Jₙ'| on [a, +∞).
+    // An upper bound of |f'| on [a, +∞).
     let d = if nu == 0.0 {
-        // |J₀'| = |J₁| ≤ M₁(1) on [1, +∞).
+        // |f'| = |J₁| or |Y₁| ≤ M₁(1) on [1, +∞).
         i(M_1_1_RU)
     } else {
-        // Jₙ' = Jₙ₋₁ - (n/x) Jₙ = -Jₙ₊₁ + (n/x) Jₙ (DLMF 10.6.2). Taking the form whose order
-        // n ∓ 1 is closer to 0, its M is at most Mₙ, as M_ν is increasing in |ν|
-        // by Nicholson's formula.
+        // f' = f_{n-1} - (n/x) f_n = -f_{n+1} + (n/x) f_n (DLMF 10.6.2), where f_ν is J_ν or Y_ν.
+        // Taking the form whose order n ∓ 1 is closer to 0, its M is at most Mₙ,
+        // as M_ν is increasing in |ν| by Nicholson's formula.
         (ONE + i(nu.abs()) / a_iv) * m
     };
-    // |Jₙ''| ≤ |Jₙ'|/x + |1 - n²/x²| |Jₙ| ≤ k on [a, +∞) by Bessel's equation, since a ≥ |n|.
-    let k = d / a_iv + m;
+    // |f''| ≤ |f'|/x + (1 - n²/x²) |f| ≤ k on [a, b] by Bessel's equation, since |n| ≤ a.
+    let k = d / a_iv + (ONE - (i(nu) / b_iv).sqr()) * m;
     // If |f''| ≤ k on [a, b], f is within k (b - a)²/8 of its chord.
-    let e = (k * (i(b) - a_iv).sqr() / const_interval!(8.0, 8.0)).sup();
+    let e = (k * (b_iv - a_iv).sqr() / const_interval!(8.0, 8.0)).sup();
     if e >= m_sup {
         // The chord is no tighter than the envelope.
-        return env.intersection(arb_bessel_j(n, x));
+        return env.intersection(f_ball());
     }
-    let z = (arb_bessel_j_point(n, a).convex_hull(arb_bessel_j_point(n, b))
-        + interval!(-e, e).unwrap())
-    .intersection(env);
+    let f_a = f_a.unwrap_or_else(|| f_point(a));
+    let y = (f_a.convex_hull(f_point(b)) + interval!(-e, e).unwrap()).intersection(env);
     if e <= m_sup / 64.0 {
-        z
+        y
     } else {
         // On wide intervals, Arb can do better for large x.
-        z.intersection(arb_bessel_j(n, x))
-    }
-}
-
-/// Returns an upper bound of Mₙ(x) = √[Jₙ(x)^2 + Yₙ(x)^2] for all x ≥ a > 0.
-fn bessel_m_sup(nu: f64, a: f64) -> f64 {
-    // M_ν is decreasing on (0, +∞) (Nicholson's formula, DLMF 10.9.30).
-    let m = bessel_envelope_elementary(nu, a);
-    if a < 2.0 * nu.abs() {
-        // The elementary bound is loose near x = |n|.
-        m.min(bessel_m_sup_at(
-            nu,
-            a,
-            arb_bessel_y_point(nu, a, f64::INFINITY),
-        ))
-    } else {
-        m
+        y.intersection(f_ball())
     }
 }
 
@@ -529,6 +456,12 @@ fn arb_bessel_k(n: Interval, x: Interval) -> Interval {
 fn arb_bessel_y_point(n: f64, x: f64, tol: f64) -> Interval {
     use crate::arb::Arb;
     use graphest_flint_sys::{arb_hypgeom_bessel_y, arb_rel_accuracy_bits};
+    // For larger |n|, Arb gives full accuracy at 64-bit precision or none at any precision.
+    let max_prec = if n.abs() > 1e100 {
+        ARB_PREC
+    } else {
+        64 * ARB_PREC
+    };
     let n = Arb::from_interval(i(n));
     let x = Arb::from_interval(i(x));
     let mut y = Arb::new();
@@ -539,16 +472,11 @@ fn arb_bessel_y_point(n: f64, x: f64, tol: f64) -> Interval {
             arb_rel_accuracy_bits(y.as_ptr())
         };
         let y_iv = y.to_interval();
-        if acc >= 40 || y_iv.wid() <= tol || prec >= 64 * ARB_PREC {
+        if acc >= 40 || y_iv.wid() <= tol || prec >= max_prec {
             return y_iv;
         }
         prec *= 2;
     }
-}
-
-/// Returns an upper bound of Mₙ(x) = √[Jₙ(x)^2 + Yₙ(x)^2], where `y` is an enclosure of Yₙ(x).
-fn bessel_m_sup_at(n: f64, x: f64, y: Interval) -> f64 {
-    interval_set_ops::hypot(arb_bessel_j_point(i(n), x), y).sup()
 }
 
 #[cfg(test)]
@@ -649,7 +577,12 @@ mod tests {
             y.iter().next().unwrap().x
         }
 
-        // Centered form.
+        // Near the turning point x = n, where |Jₙ''| is much smaller than |Jₙ|.
+        let y = j(1000.0, 1001.0, 1003.0);
+        assert!(y.inf() <= 0.04881260375026318 && y.sup() >= 0.0565552356619322);
+        assert!(y.wid() <= 0.01);
+
+        // Chord bound.
         let y = j(0.5, 25.0, 25.03125);
         assert!(y.inf() <= -0.021120283599650447 && y.sup() >= -0.016157771941084587);
         assert!(y.subset(const_interval!(-0.0212, -0.0161)));
@@ -757,21 +690,17 @@ mod tests {
     }
 
     #[test]
-    fn bessel_m_sup() {
-        // √[J₁₀₀(2)^2 + Y₁₀₀(2)^2] = 3.0008…e155
-        let m = super::bessel_m_sup(100.0, 2.0);
-        assert!((3.000826048857451e155..3.01e155).contains(&m));
+    fn bessel_envelope() {
+        // Jₙ([a, +∞]) ⊆ [-m, m], where m bounds Mₙ = √(Jₙ^2 + Yₙ^2) on [a, +∞).
+        let m = |n: f64, a: f64| bessel_j_nonneg(i(n), interval!(a, f64::INFINITY).unwrap()).sup();
 
         // √[J₁₀(15)^2 + Y₁₀(15)^2] = 0.2376…
-        let m = super::bessel_m_sup(10.0, 15.0);
-        assert!((0.23769803101298068..0.24).contains(&m));
+        assert!((0.23769803101298068..0.24).contains(&m(10.0, 15.0)));
 
         // √[J₀(5)^2 + Y₀(5)^2] = 0.3559…
-        let m = super::bessel_m_sup(0.0, 5.0);
-        assert!((0.35598277805335..0.357).contains(&m));
+        assert!((0.35598277805335..0.357).contains(&m(0.0, 5.0)));
 
         // √[J_{7/2}(20)^2 + Y_{7/2}(20)^2] = 0.1797…
-        let m = super::bessel_m_sup(-3.5, 20.0);
-        assert!((0.17977073682616712..0.181).contains(&m));
+        assert!((0.17977073682616712..0.181).contains(&m(-3.5, 20.0)));
     }
 }

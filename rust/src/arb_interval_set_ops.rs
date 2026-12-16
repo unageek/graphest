@@ -360,9 +360,12 @@ fn clamp_decreasing(a: f64, b: f64, y: Interval, c: f64, v: f64) -> Interval {
 }
 
 /// Returns `true` if evaluating exp, sinh or cosh over the ball enclosing [`a`, `b`]
-/// is about as tight as at the endpoints and cheaper.
+/// is about as tight as at the endpoints.
 /// Over wider inputs, the ball can lose the lower bound entirely: e.g., it gives [0, 1.8e308]
 /// for exp([0, 709.78]).
+///
+/// Measured: the ball is about 35% cheaper than the endpoints, except for sinh and cosh
+/// over intervals wider than about 10^-6 with |x| ≳ 16, where it is about 10% more expensive.
 fn exp_ball_is_tight(a: f64, b: f64) -> bool {
     b - a <= 1.0
 }

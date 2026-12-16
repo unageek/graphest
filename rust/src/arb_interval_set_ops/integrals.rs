@@ -79,10 +79,6 @@ impl TupperIntervalSet {
         {
             // The solution of Ei(x) = f64::MAX, rounded up.
             const OVERFLOW_X_RU: f64 = 716.3554905424518;
-            // The zero of Ei, rounded up.
-            const ZERO_RU: f64 = 0.3725074107813667;
-            let a = x.inf();
-            let b = x.sup();
             // Ei is decreasing on (-∞, 0) and increasing on (0, +∞), and tends to 0 as x → -∞,
             // to -∞ as x → 0, and to +∞ as x → +∞.
             let at = |t: f64| {
@@ -99,20 +95,7 @@ impl TupperIntervalSet {
                     arb_ei(i(t))
                 }
             };
-            if b <= 0.0 {
-                monotone_over(x, false, at)
-            } else if a >= 0.0 {
-                monotone_over(x, true, at)
-            } else {
-                // [-∞, max(Ei(a), Ei(b))]
-                let sup_a = if b >= ZERO_RU {
-                    // Ei(a) < 0 < Ei(b).
-                    f64::NEG_INFINITY
-                } else {
-                    at(a).sup()
-                };
-                interval!(f64::NEG_INFINITY, sup_a.max(at(b).sup())).unwrap()
-            }
+            unimodal_over(x, 0.0, false, at)
         },
         ne!(x, 0.0)
     );
@@ -120,11 +103,7 @@ impl TupperIntervalSet {
     impl_arb_op!(
         li(x),
         {
-            // The zero of li, rounded up.
-            const ZERO_RU: f64 = 1.451369234883381;
             let x = x.intersection(ZERO_TO_INF);
-            let a = x.inf();
-            let b = x.sup();
             // li is decreasing on [0, 1) and increasing on (1, +∞),
             // and tends to -∞ as x → 1 and to +∞ as x → +∞.
             let at = |t: f64| {
@@ -136,20 +115,7 @@ impl TupperIntervalSet {
                     arb_li(i(t))
                 }
             };
-            if b <= 1.0 {
-                monotone_over(x, false, at)
-            } else if a >= 1.0 {
-                monotone_over(x, true, at)
-            } else {
-                // [-∞, max(li(a), li(b))]
-                let sup_a = if b >= ZERO_RU {
-                    // li(a) ≤ 0 < li(b).
-                    f64::NEG_INFINITY
-                } else {
-                    at(a).sup()
-                };
-                interval!(f64::NEG_INFINITY, sup_a.max(at(b).sup())).unwrap()
-            }
+            unimodal_over(x, 1.0, false, at)
         },
         ge!(x, 0.0) & ne!(x, 1.0)
     );

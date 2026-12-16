@@ -1,5 +1,11 @@
 use super::*;
 
+// [Ai(a'_2), Ai(a'_1)], rounded outward.
+const AI_RANGE: Interval = const_interval!(-0.419015478032564, 0.5356566560156999);
+
+// [Bi(b'_1), +∞], rounded outward.
+const BI_RANGE: Interval = const_interval!(-0.4549443836396574, f64::INFINITY);
+
 impl TupperIntervalSet {
     impl_arb_op!(airy_ai(x), {
         // The first zero of Ai', rounded toward +∞.
@@ -7,14 +13,14 @@ impl TupperIntervalSet {
         airy_split(
             x,
             ARGMAX_RU,
-            |x| arb_airy_ai(x).intersection(airy_envelope(x)),
+            |x| airy_osc(AiryFn::Ai, x),
             |x| {
                 // Ai is positive and decreasing on [a'_1, +∞), and tends to 0 as x → +∞.
                 monotone_over(x, false, |t| {
                     if t == f64::INFINITY {
                         ZERO
                     } else {
-                        arb_airy_ai(i(t))
+                        arb_airy_point(AiryFn::Ai, t)
                     }
                 })
                 .intersection(ZERO_TO_INF)
@@ -28,7 +34,7 @@ impl TupperIntervalSet {
         airy_split(
             x,
             ZERO_RU,
-            |x| airy_prime_osc(arb_airy_ai_prime(x), x),
+            |x| airy_osc(AiryFn::AiPrime, x),
             |x| {
                 // Since Ai'' = x Ai and Ai > 0 on (a_1, +∞), Ai' is decreasing on [a_1, 0]
                 // and increasing on [0, +∞), where it is negative and tends to 0.
@@ -36,7 +42,7 @@ impl TupperIntervalSet {
                     if t == f64::INFINITY {
                         ZERO
                     } else {
-                        arb_airy_ai_prime(i(t))
+                        arb_airy_point(AiryFn::AiPrime, t)
                     }
                 })
             },
@@ -51,14 +57,14 @@ impl TupperIntervalSet {
         airy_split(
             x,
             ARGMIN_RU,
-            |x| arb_airy_bi(x).intersection(airy_envelope(x)),
+            |x| airy_osc(AiryFn::Bi, x),
             |x| {
                 // Bi is increasing on [b'_1, +∞).
                 monotone_over(x, true, |t| {
                     if t >= OVERFLOW_X {
                         MAX_TO_INF
                     } else {
-                        arb_airy_bi(i(t))
+                        arb_airy_point(AiryFn::Bi, t)
                     }
                 })
             },
@@ -73,7 +79,7 @@ impl TupperIntervalSet {
         airy_split(
             x,
             ZERO_RU,
-            |x| airy_prime_osc(arb_airy_bi_prime(x), x),
+            |x| airy_osc(AiryFn::BiPrime, x),
             |x| {
                 // Since Bi'' = x Bi and Bi > 0 on (b_1, +∞), Bi' is decreasing on [b_1, 0]
                 // and increasing on [0, +∞).
@@ -81,7 +87,7 @@ impl TupperIntervalSet {
                     if t >= OVERFLOW_X {
                         MAX_TO_INF
                     } else {
-                        arb_airy_bi_prime(i(t))
+                        arb_airy_point(AiryFn::BiPrime, t)
                     }
                 })
             },
@@ -89,29 +95,90 @@ impl TupperIntervalSet {
     });
 }
 
-arb_fn!(
-    arb_airy_ai(x),
-    arb_hypgeom_airy(x, null(), null(), null(), x, ARB_PREC),
-    const_interval!(-0.419015478032564, 0.5356566560156999)
-);
+/// One of the Airy functions and their derivatives.
+#[derive(Clone, Copy)]
+enum AiryFn {
+    Ai,
+    AiPrime,
+    Bi,
+    BiPrime,
+}
 
-arb_fn!(
-    arb_airy_ai_prime(x),
-    arb_hypgeom_airy(null(), x, null(), null(), x, ARB_PREC),
-    Interval::ENTIRE
-);
+impl AiryFn {
+    /// Returns an enclosure of the range of the function.
+    fn range(self) -> Interval {
+        match self {
+            AiryFn::Ai => AI_RANGE,
+            AiryFn::Bi => BI_RANGE,
+            AiryFn::AiPrime | AiryFn::BiPrime => Interval::ENTIRE,
+        }
+    }
+}
 
-arb_fn!(
-    arb_airy_bi(x),
-    arb_hypgeom_airy(null(), null(), x, null(), x, ARB_PREC),
-    const_interval!(-0.4549443836396574, f64::INFINITY)
-);
+/// Returns an enclosure of f(`x`), where f is `f`, at precision `prec`.
+fn arb_airy(f: AiryFn, x: Interval, prec: graphest_flint_sys::slong) -> Interval {
+    use crate::arb::Arb;
+    use std::ptr::null_mut as null;
+    let x = Arb::from_interval(x);
+    let mut y = Arb::new();
+    let p = y.as_mut_ptr();
+    let (ai, ai_prime, bi, bi_prime) = match f {
+        AiryFn::Ai => (p, null(), null(), null()),
+        AiryFn::AiPrime => (null(), p, null(), null()),
+        AiryFn::Bi => (null(), null(), p, null()),
+        AiryFn::BiPrime => (null(), null(), null(), p),
+    };
+    unsafe {
+        graphest_flint_sys::arb_hypgeom_airy(ai, ai_prime, bi, bi_prime, x.as_ptr(), prec);
+    }
+    y.to_interval().intersection(f.range())
+}
 
-arb_fn!(
-    arb_airy_bi_prime(x),
-    arb_hypgeom_airy(null(), null(), null(), x, x, ARB_PREC),
-    Interval::ENTIRE
-);
+/// Returns enclosures of f(`x`) and f'(`x`), where f is `f`, at precision `prec`.
+fn arb_airy_with_derivative(
+    f: AiryFn,
+    x: f64,
+    prec: graphest_flint_sys::slong,
+) -> (Interval, Interval) {
+    use crate::arb::Arb;
+    use std::ptr::null_mut as null;
+    let x_arb = Arb::from_interval(i(x));
+    // g = Ai or Bi, where f = g or g'.
+    let mut g = Arb::new();
+    let mut dg = Arb::new();
+    let (gp, dgp) = (g.as_mut_ptr(), dg.as_mut_ptr());
+    let (ai, ai_prime, bi, bi_prime) = match f {
+        AiryFn::Ai | AiryFn::AiPrime => (gp, dgp, null(), null()),
+        AiryFn::Bi | AiryFn::BiPrime => (null(), null(), gp, dgp),
+    };
+    unsafe {
+        graphest_flint_sys::arb_hypgeom_airy(ai, ai_prime, bi, bi_prime, x_arb.as_ptr(), prec);
+    }
+    let (g, dg) = (g.to_interval(), dg.to_interval());
+    match f {
+        AiryFn::Ai | AiryFn::Bi => (g.intersection(f.range()), dg),
+        // g'' = x g (DLMF 9.2.1).
+        AiryFn::AiPrime | AiryFn::BiPrime => (dg, i(x) * g),
+    }
+}
+
+/// Returns an enclosure of f(`x`), where f is `f`.
+fn arb_airy_point(f: AiryFn, x: f64) -> Interval {
+    // Arb loses precision near the zeros and for large |x|, e.g., it gives 22 bits of Ai(x)
+    // at x ≈ a_1 and 18 bits of Ai(-10^12) at 64-bit precision. So we retry with higher precision.
+    eval_until_accurate(ARB_PREC, 64 * ARB_PREC, |prec| arb_airy(f, i(x), prec))
+}
+
+/// Returns enclosures of f(`x`) and f'(`x`), where f is `f`.
+fn arb_airy_point_with_derivative(f: AiryFn, x: f64) -> (Interval, Interval) {
+    let mut dy = Interval::ENTIRE;
+    let y = eval_until_accurate(ARB_PREC, 64 * ARB_PREC, |prec| {
+        let (y, dy_prec) = arb_airy_with_derivative(f, x, prec);
+        dy = dy_prec;
+        y
+    });
+    (y, dy)
+}
 
 /// Returns enclosures of Ai'(x) and Bi'(x).
 fn arb_airy_ai_prime_bi_prime(x: Interval) -> (Interval, Interval) {
@@ -151,7 +218,49 @@ fn airy_split(
     }
 }
 
-/// Returns an upper bound of √[Ai(x)^2 + Bi(x)^2].
+/// Returns an enclosure of f over `x` ⊆ [-∞, 0), where f is `f`.
+fn airy_osc(f: AiryFn, x: Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    if a == b {
+        return arb_airy_point(f, a);
+    }
+    let m = airy_envelope(x);
+    let env = match f {
+        AiryFn::Ai | AiryFn::Bi => m,
+        AiryFn::AiPrime | AiryFn::BiPrime => airy_prime_envelope(x),
+    };
+    if a == f64::NEG_INFINITY {
+        return env.intersection(f.range());
+    }
+    // |f''| ≤ k on x by the Airy equation g'' = x g (DLMF 9.2.1), where g = Ai or Bi,
+    // since |g| ≤ sup(m) and |f| ≤ sup(env) on x.
+    let k = match f {
+        AiryFn::Ai | AiryFn::Bi => i(-a) * i(m.sup()),
+        // f = g', and f'' = g + x f.
+        AiryFn::AiPrime | AiryFn::BiPrime => i(m.sup()) + i(-a) * i(env.sup()),
+    };
+    // f(t) ∈ f(c) + f'(c) (t - c) + [-k/2, k/2] (t - c)^2 for t ∈ x by Taylor's theorem.
+    let c = x.mid();
+    let d = x - i(c);
+    let e = (k * i(d.mag()).sqr() / const_interval!(2.0, 2.0)).sup();
+    let r = env.wid() / 2.0;
+    if e >= r {
+        // The Taylor form is no tighter than the envelope.
+        return env.intersection(arb_airy(f, x, ARB_PREC));
+    }
+    let (y_c, dy_c) = arb_airy_point_with_derivative(f, c);
+    let y = (y_c + dy_c * d + interval!(-e, e).unwrap()).intersection(env);
+    if e <= r / 64.0 {
+        y
+    } else {
+        // Over wide intervals, Arb's ball can be tighter.
+        y.intersection(arb_airy(f, x, ARB_PREC))
+    }
+}
+
+/// Returns [-m, m], where m is an upper bound of √[Ai(x)^2 + Bi(x)^2] on `x`,
+/// which bounds |Ai| and |Bi| on `x`.
 ///
 /// Panics if `x.sup() >= 0.0`.
 fn airy_envelope(x: Interval) -> Interval {
@@ -163,18 +272,8 @@ fn airy_envelope(x: Interval) -> Interval {
     interval!(-env, env).unwrap()
 }
 
-/// Given an enclosure `y` of Ai'(x) or Bi'(x), where `x.sup() ≤ 0`, returns a possibly tighter one.
-fn airy_prime_osc(y: Interval, x: Interval) -> Interval {
-    // The envelope costs an extra Arb call, so use it only if `y` exceeds
-    // twice its asymptotic form π^(-1/2) (-x)^(1/4).
-    if y.mag() > std::f64::consts::FRAC_2_SQRT_PI * (-x.inf()).sqrt().sqrt() {
-        y.intersection(airy_prime_envelope(x))
-    } else {
-        y
-    }
-}
-
-/// Returns √[Ai'(a)^2 + Bi'(a)^2], where a = inf(x), which bounds |Ai'| and |Bi'| on x.
+/// Returns [-n, n], where n = √[Ai'(a)^2 + Bi'(a)^2] and a = inf(`x`),
+/// which bounds |Ai'| and |Bi'| on `x`, or [-∞, +∞] if a = -∞.
 ///
 /// Panics if `x.sup() > 0.0`.
 fn airy_prime_envelope(x: Interval) -> Interval {
@@ -232,5 +331,14 @@ mod tests {
         check!(airy_bi_prime, [0.0, 1.0] => [0.44828835735382633, 0.9324359333927756], 1e-15);
         check!(airy_bi_prime, [-10.0, 10.0] => [-0.9632344301904239, 1429236134.4828658], 0.041);
         check!(airy_bi_prime, [1e300, INF] => [MAX, INF], 0.0);
+
+        // Next to a zero, where Arb loses precision.
+        check!(airy_ai, [-2.338107410459767, -2.338107410459767] => [2.7433193406662827e-17, 2.743319340666283e-17], 1e-32);
+
+        // Around a maximum point, where Arb's ball is about 36 times as wide as the range.
+        let y = TupperIntervalSet::from(dec_interval!(-2.4, -2.3).unwrap()).airy_ai_prime();
+        let y = y.iter().next().unwrap().x;
+        let inner = const_interval!(0.6980176015444418, 0.7012108227206915);
+        assert!(inner.subset(y) && y.wid() <= 2.0 * inner.wid(), "{y:?}");
     }
 }

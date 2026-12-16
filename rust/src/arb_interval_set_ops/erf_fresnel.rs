@@ -6,6 +6,9 @@ const FRESNEL_C_RANGE: Interval = const_interval!(-0.7798934003768229, 0.7798934
 // [S(-√2), S(√2)], rounded outward.
 const FRESNEL_S_RANGE: Interval = const_interval!(-0.7139722140219397, 0.7139722140219397);
 
+// Above this, C and S are evaluated with their asymptotic expansions.
+const FRESNEL_ASYMPTOTIC_ABOVE: f64 = 4096.0;
+
 impl TupperIntervalSet {
     impl_arb_op!(erf(x), {
         let a = x.inf();
@@ -179,9 +182,11 @@ fn arb_fresnel_accurate(x: Interval, c: bool) -> Interval {
             arb_fresnel_s(x)
         };
     }
+    if x.inf() >= FRESNEL_ASYMPTOTIC_ABOVE {
+        return fresnel_asymptotic(x.inf(), c);
+    }
     // Arb loses precision near x = 0 for S and as x grows for both, e.g., it gives only 2 bits
-    // of S(10^-10) and 30 bits of C(10^7) at 64-bit precision. So we retry with higher precision,
-    // unless the envelope is tight enough, which is the case for x ≳ 10^16.
+    // of S(10^-10) and 30 bits of C(10^7) at 64-bit precision. So we retry with higher precision.
     let range = if c { FRESNEL_C_RANGE } else { FRESNEL_S_RANGE };
     let range = if x.inf() > 0.0 {
         range.intersection(fresnel_envelope_centered(x) + ONE_HALF)
@@ -202,6 +207,46 @@ fn arb_fresnel_accurate(x: Interval, c: bool) -> Interval {
         }
         y.to_interval().intersection(range)
     })
+}
+
+/// Returns an enclosure of C(`x`) if `c` is `true` and S(`x`) otherwise,
+/// where `x` ≥ [`FRESNEL_ASYMPTOTIC_ABOVE`].
+///
+/// For x > 0, C(x) = 1/2 + f(x) sin(π x^2/2) - g(x) cos(π x^2/2) and
+/// S(x) = 1/2 - f(x) cos(π x^2/2) - g(x) sin(π x^2/2), where the auxiliary functions satisfy
+/// f(x) ∈ [t - 3π^2 t^5, t] and g(x) ∈ [π t^3 - 15π^3 t^7, π t^3] with t = 1/(π x)
+/// (DLMF 7.5.3–4, 7.12.2–3, §7.12(ii)). For such x, the bounds are accurate to a fraction of an ulp,
+/// whereas Arb's enclosure can get stuck at the envelope, e.g., at x = 10^10.
+fn fresnel_asymptotic(x: f64, c: bool) -> Interval {
+    use crate::arb::Arb;
+    use graphest_flint_sys::{arb_mul_2exp_si, arb_sin_cos_pi, arb_sqr};
+    // sin(π x^2/2) and cos(π x^2/2) are computed from x^2/2, which is exact at 128-bit precision.
+    let mut t = Arb::from_interval(i(x));
+    let mut sin = Arb::new();
+    let mut cos = Arb::new();
+    unsafe {
+        arb_sqr(t.as_mut_ptr(), t.as_ptr(), 2 * ARB_PREC);
+        arb_mul_2exp_si(t.as_mut_ptr(), t.as_ptr(), -1);
+        arb_sin_cos_pi(sin.as_mut_ptr(), cos.as_mut_ptr(), t.as_ptr(), ARB_PREC);
+    }
+    let (sin, cos) = (sin.to_interval(), cos.to_interval());
+    let pi = Interval::PI;
+    let t = (pi * i(x)).recip();
+    let f = interval!(
+        (t - const_interval!(3.0, 3.0) * pi.sqr() * t.powi(5)).inf(),
+        t.sup()
+    )
+    .unwrap();
+    let g = interval!(
+        (pi * t.powi(3) - const_interval!(15.0, 15.0) * pi.powi(3) * t.powi(7)).inf(),
+        (pi * t.powi(3)).sup()
+    )
+    .unwrap();
+    if c {
+        ONE_HALF + f * sin - g * cos
+    } else {
+        ONE_HALF - f * cos - g * sin
+    }
 }
 
 /// Returns an enclosure of C or S over `x` ⊆ [0, +∞], given by `arb_f`.
@@ -429,6 +474,27 @@ mod tests {
             (c, (1e20, 1e20), (0.49999999999999994, 0.5), ulp),
             (s, (1e20, 1e20), (0.49999999999999994, 0.5), ulp),
             (c, (-1e20, -1e20), (-0.5, -0.49999999999999994), ulp),
+            // Arb's enclosures get stuck at the envelope.
+            (c, (1e10, 1e10), (0.49999999999999994, 0.5), ulp),
+            (
+                s,
+                (1e10, 1e10),
+                (0.49999999996816896, 0.499999999968169),
+                ulp,
+            ),
+            // Just above `FRESNEL_ASYMPTOTIC_ABOVE`.
+            (
+                c,
+                (5000.5, 5000.5),
+                (0.5000243599472166, 0.5000243599472167),
+                ulp,
+            ),
+            (
+                s,
+                (5000.5, 5000.5),
+                (0.4999411898829333, 0.49994118988293335),
+                ulp,
+            ),
             (
                 c,
                 (1e10, inf),

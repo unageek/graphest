@@ -1,8 +1,9 @@
 use super::*;
 
-// Arb's sin/cos return relatively wide intervals around extrema.
-// In that case, we evaluate them at the endpoints instead.
-const USE_ENDPOINTS_FOR_SIN_COS_ABOVE: f64 = 0.999999;
+// Over a ball wider than about 2^-24, Arb's sin and cos have an absolute error of about 2^-30,
+// which dominates if the range is narrow, e.g., near an extremum. If the result is narrower
+// than this, we evaluate them at the endpoints instead.
+const USE_ENDPOINTS_FOR_SIN_COS_BELOW: f64 = 9.5367431640625e-7; // 2^-20
 
 impl TupperIntervalSet {
     impl_arb_op!(
@@ -29,9 +30,12 @@ impl TupperIntervalSet {
 
     impl_arb_op!(
         atan(x),
-        if x.is_common_interval() {
+        if x.is_common_interval() && x.wid() <= MAX_REL_WID_FOR_BALL * x.mag().max(1.0) {
             // atan(x) has the same sign as x.
             arb_atan(x).intersection(sign_range(x))
+        } else if x.is_common_interval() {
+            // atan is increasing.
+            monotone_over(x, true, |t| arb_atan(i(t)))
         } else {
             x.atan()
         }
@@ -66,7 +70,7 @@ impl TupperIntervalSet {
 
     impl_arb_op!(cos(x), {
         let y = arb_cos(x);
-        if y.abs().inf() > USE_ENDPOINTS_FOR_SIN_COS_ABOVE && !x.is_singleton() {
+        if y.wid() < USE_ENDPOINTS_FOR_SIN_COS_BELOW && !x.is_singleton() {
             cos_from_endpoints(x)
         } else {
             y
@@ -75,7 +79,7 @@ impl TupperIntervalSet {
 
     impl_arb_op!(sin(x), {
         let y = arb_sin(x);
-        let y = if y.abs().inf() > USE_ENDPOINTS_FOR_SIN_COS_ABOVE && !x.is_singleton() {
+        let y = if y.wid() < USE_ENDPOINTS_FOR_SIN_COS_BELOW && !x.is_singleton() {
             sin_from_endpoints(x)
         } else {
             y
@@ -167,14 +171,35 @@ arb_fn!(
 /// and must not contain a point on (-∞, 0] × {0}.
 fn atan2_corners(y: Interval, x: Interval) -> Interval {
     // atan2 has no critical points and is monotone along each edge of `y` × `x`,
-    // so it attains the extrema at the corners. Evaluating it there avoids Arb's ball,
-    // which can extend across the branch cut when `y` or `x` is close to 0.
-    [y.inf(), y.sup()]
-        .into_iter()
-        .cartesian_product([x.inf(), x.sup()])
-        .fold(Interval::EMPTY, |acc, (y, x)| {
-            acc.convex_hull(arb_atan2(i(y), i(x)))
-        })
+    // so it attains the extrema at the corners.
+    // Evaluating it there avoids Arb's ball, which can extend across the branch cut
+    // when `y` or `x` is close to 0. The corners are determined by the signs of
+    // ∂θ/∂y = x/r^2 and ∂θ/∂x = -y/r^2, where θ = atan2(y, x) and r^2 = x^2 + y^2.
+    let (y0, y1, x0, x1) = (y.inf(), y.sup(), x.inf(), x.sup());
+    let (min, max) = if x0 > 0.0 {
+        // θ is increasing in y.
+        (
+            (y0, if y0 >= 0.0 { x1 } else { x0 }),
+            (y1, if y1 >= 0.0 { x0 } else { x1 }),
+        )
+    } else if y0 > 0.0 {
+        // θ is decreasing in x.
+        (
+            (if x1 >= 0.0 { y0 } else { y1 }, x1),
+            (if x0 >= 0.0 { y1 } else { y0 }, x0),
+        )
+    } else {
+        // y < 0, where θ is increasing in x.
+        (
+            (if x0 >= 0.0 { y0 } else { y1 }, x0),
+            (if x1 >= 0.0 { y1 } else { y0 }, x1),
+        )
+    };
+    let at = |(y, x): (f64, f64)| arb_atan2(i(y), i(x));
+    let y_min = at(min);
+    let y_max = if max == min { y_min } else { at(max) };
+    interval!(y_min.inf(), y_max.sup())
+        .unwrap()
         .intersection(atan2_quadrant_range(y, x))
 }
 
@@ -264,11 +289,12 @@ fn complex_sinc(x: Interval, y: Interval) -> (Interval, Interval) {
     thread_local! {
         static CACHE: ComplexFnCache<(Interval, Interval)> = const { std::cell::RefCell::new(Vec::new()) };
     }
-    if y == ZERO {
-        return (sinc(x), ZERO);
-    }
     cached(&CACHE, x, y, || {
-        sinc_series(x, y).unwrap_or_else(|| acb_sinc_parts(x, y))
+        if y == ZERO {
+            (sinc(x), ZERO)
+        } else {
+            sinc_series(x, y).unwrap_or_else(|| acb_sinc_parts(x, y))
+        }
     })
 }
 
@@ -514,19 +540,18 @@ mod tests {
             -1.2490457723982544,
             -1.2490457723982542,
         );
-        // The balls of the following intervals contain numbers of the opposite sign.
-        assert_between(
-            f(1.0, 1e15),
-            iv(0.7853981633974484, 1.5707963267948954),
-            ZERO.convex_hull(pi_2),
-            Decoration::Dac,
+        // Wide intervals, whose balls contain numbers of the opposite sign.
+        assert_tight(
+            eval(TupperIntervalSet::atan, iv(1.0, 1e15)),
+            0.7853981633974483,
+            1.5707963267948957,
         );
-        assert_between(
-            f(-1e15, -1.0),
-            iv(-1.5707963267948954, -0.7853981633974484),
-            (-pi_2).convex_hull(ZERO),
-            Decoration::Dac,
+        assert_tight(
+            eval(TupperIntervalSet::atan, iv(-1e15, -1.0)),
+            -1.5707963267948957,
+            -0.7853981633974483,
         );
+        // The ball of this interval contains numbers of the opposite sign.
         assert_between(
             f(1e-12, 1e-2),
             iv(1e-12, 0.009999666686665238),

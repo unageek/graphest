@@ -48,20 +48,14 @@ impl TupperIntervalSet {
         if x.interior(M_ONE_TO_ONE) {
             let a = x.inf();
             let b = x.sup();
-            let y = if x.wid() <= MAX_REL_WID_FOR_BALL * (1.0 - x.mag()) {
+            // The ball can be more than twice as wide as the range if it contains 0, e.g., for [-0.2, 0.2].
+            let y = if (a >= 0.0 || b <= 0.0) && x.wid() <= MAX_REL_WID_FOR_BALL * (1.0 - x.mag()) {
                 arb_atanh_accurate(x)
             } else {
-                // atanh is increasing.
                 monotone_over(x, true, |t| arb_atanh_accurate(i(t)))
             };
-            // atanh(x) has the same sign as x.
-            if a >= 0.0 {
-                y.intersection(ZERO_TO_INF)
-            } else if b <= 0.0 {
-                y.intersection(N_INF_TO_ZERO)
-            } else {
-                y
-            }
+            // atanh is increasing, and atanh(0) = 0.
+            clamp_increasing(a, b, y, 0.0, 0.0)
         } else {
             x.atanh()
         },
@@ -74,28 +68,30 @@ impl TupperIntervalSet {
         // cosh is decreasing on (-∞, 0] and increasing on [0, ∞), and cosh(0) = 1.
         if a <= 0.0 && b >= 0.0 {
             interval!(1.0, cosh_at(b.max(-a)).sup()).unwrap()
-        } else if a > -SINH_OVERFLOW_X
-            && b < SINH_OVERFLOW_X
-            && exp_ball_is_tight(a, b)
-            // Arb bounds the variation over the ball by the radius times cosh(x) instead of |sinh(x)|,
-            // which overestimates it by the factor coth|x|, at most coth(1) < 1.5 for |x| ≥ 1.
-            && (a == b || x.mig() >= 1.0)
-        {
-            arb_cosh(x)
         } else {
-            monotone_over(x, a > 0.0, cosh_at)
+            (a > -SINH_OVERFLOW_X
+                && b < SINH_OVERFLOW_X
+                && exp_ball_is_tight(a, b)
+                // For narrow balls, Arb bounds the variation by the radius times cosh(x)
+                // instead of |sinh(x)|, which overestimates it by the factor coth|x|,
+                // at most coth(1) < 1.5 for |x| ≥ 1.
+                && (a == b || x.mig() >= 1.0))
+                .then(|| arb_cosh(x))
+                // The ball can overflow where the range does not.
+                .filter(|y| y.is_common_interval())
+                .unwrap_or_else(|| monotone_over(x, a > 0.0, cosh_at))
         }
     });
 
     impl_arb_op!(sinh(x), {
         let a = x.inf();
         let b = x.sup();
+        let y = (a > -SINH_OVERFLOW_X && b < SINH_OVERFLOW_X && exp_ball_is_tight(a, b))
+            .then(|| arb_sinh(x))
+            // The ball can overflow where the range does not, e.g., for [709.78, 710.4758600739439].
+            .filter(|y| y.is_common_interval())
+            .unwrap_or_else(|| monotone_over(x, true, sinh_at));
         // sinh is increasing, and sinh(0) = 0.
-        let y = if a > -SINH_OVERFLOW_X && b < SINH_OVERFLOW_X && exp_ball_is_tight(a, b) {
-            arb_sinh(x)
-        } else {
-            monotone_over(x, true, sinh_at)
-        };
         clamp_increasing(a, b, y, 0.0, 0.0)
     });
 
@@ -104,8 +100,9 @@ impl TupperIntervalSet {
         if x.is_common_interval() {
             let a = x.inf();
             let b = x.sup();
-            // Measured: the ball is at most 1.34 times as wide as the range.
-            let y = if b - a <= 1.0 / 16.0 {
+            // Measured: the ball is cheaper than the endpoints only over intervals narrower than
+            // about 2^-10, where it is at most 1.34 times as wide as the range.
+            let y = if b - a <= 1.0 / 1024.0 {
                 arb_tanh(x)
             } else {
                 monotone_over(x, true, |t| arb_tanh(i(t)))
@@ -244,6 +241,12 @@ mod tests {
             eval(f, iv(-0.9, 0.9)),
             -1.4722194895832204,
             1.4722194895832204,
+        );
+        // Narrow inputs that contain 0, where Arb's ball can be twice as wide as the range.
+        assert_tight(
+            eval(f, iv(-0.19, 0.19)),
+            -0.19233716921954533,
+            0.19233716921954533,
         );
         // The sign of the input is preserved.
         let y = eval(f, iv(0.0, 1e-3));

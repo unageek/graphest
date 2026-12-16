@@ -73,7 +73,7 @@ def["OVERFLOW_X", Ceiling[overflowPoint[AiryBiPrime, 104]]];
 section["bessel_j_nonneg"];
 def["J_1_1_RD", rd[BesselJZero[1, 1]]];
 
-section["bessel_j_ge_one, bessel_y"];
+section["bessel_jy_ge_one"];
 def["M_1_1_RU", ru[Sqrt[BesselJ[1, 1]^2 + BesselY[1, 1]^2]]];
 
 section["chi, shi"];
@@ -81,7 +81,6 @@ def["OVERFLOW_X", Ceiling[Max[overflowPoint[CoshIntegral, 717], overflowPoint[Si
 
 section["ei"];
 def["OVERFLOW_X_RU", ru[overflowPoint[ExpIntegralEi, 716]]];
-def["ZERO_RU", ru[root[ExpIntegralEi[x] == 0, {x, 0.37}]]];
 
 section["elliptic_e_inc, elliptic_f"];
 def["FRAC_PI_2_RD", rd[Pi/2]];
@@ -98,9 +97,6 @@ section["lambert_w"];
 def["FRAC_M_ONE_E_RD", rd[-1/E]];
 def["FRAC_M_ONE_E_RU", ru[-1/E]];
 
-section["li"];
-def["ZERO_RU", ru[root[LogIntegral[x] == 0, {x, 1.45}]]];
-
 section["ln_gamma, arb_ln_gamma"];
 def["LN_GAMMA_MIN_RD", rd[LogGamma[gammaArgmin]]];
 
@@ -110,10 +106,10 @@ def["ARGMAX_RU", ru[root[Zeta'[x] == 0, {x, -2.72}]]];
 section["arb_acos: [0, pi]"];
 range[0, ru[Pi]];
 
-section["arb_airy_ai: [Ai(a'_2), Ai(a'_1)]"];
+section["AI_RANGE: [Ai(a'_2), Ai(a'_1)]"];
 range[rd[AiryAi[aiPrimeZero2]], ru[AiryAi[aiPrimeZero1]]];
 
-section["arb_airy_bi: [Bi(b'_1), +inf]"];
+section["BI_RANGE: [Bi(b'_1), +inf]"];
 range[rd[AiryBi[biPrimeZero1]], Infinity];
 
 section["arb_asin, arb_atan: [-pi/2, pi/2]"];

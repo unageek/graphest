@@ -204,7 +204,15 @@ fn exp_integral_e_decreasing(n: Interval, x: Interval) -> Interval {
             // Eₙ(x) → +∞ as x → 0⁺ for n ≤ 1, whereas Eₙ(0) = 1/(n - 1) > 0 for n > 1.
             ZERO_TO_INF
         } else {
-            arb_exp_integral_e(n, i(t))
+            // For x ≥ 0, Eₙ(x) = ∫_1^∞ e^(-x t) t^(-n) dt is decreasing in n, and tends to 0
+            // as n → +∞. It is evaluated at the endpoints of `n`, which is tighter than over the ball.
+            monotone_over(n, false, |n| {
+                if n == f64::INFINITY {
+                    ZERO
+                } else {
+                    arb_exp_integral_e(i(n), i(t))
+                }
+            })
         }
     })
     .intersection(ZERO_TO_INF)
@@ -800,6 +808,15 @@ mod tests {
         assert_eq!(f(p(1e-17), (-2.0, -1.0)), None);
         assert_eq!(f(p(0.0), (0.0, 0.0)), None);
         assert_eq!(f(p(0.0), (-1.0, 1.0)).unwrap().1, Trv);
+
+        // An inexact parameter, which is evaluated at its endpoints.
+        let (y, _) = f(interval!("[0.33333333333333333333]").unwrap(), (3.0, 3.0)).unwrap();
+        assert_tight(y, 0.015246016484964984, 0.015246016484964986);
+        // An unbounded parameter, where Eₙ(x) → 0 as n → +∞. E₂(1) = 0.14849550677592204….
+        let (y, _) = f(interval!(2.0, f64::INFINITY).unwrap(), (1.0, 2.0)).unwrap();
+        assert!(y.inf() == 0.0 && y.sup() >= 0.14849550677592205, "{y:?}");
+        let (y, _) = f(interval!(2.0, f64::INFINITY).unwrap(), (0.0, 1.0)).unwrap();
+        assert!(y.inf() == 0.0 && y.sup() >= 1.0, "{y:?}");
     }
 
     #[test]

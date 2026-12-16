@@ -202,13 +202,13 @@ fn acb_elliptic_inc(
     m: f64,
 ) -> Interval {
     use crate::arb::{Acb, Arb};
-    // Arb reduces φ modulo π, which takes more precision as |φ| grows: at 64-bit precision,
-    // it gives NaN for |φ| ≳ 10^18, and |φ| close to f64::MAX takes 2048 bits.
+    // Arb reduces φ modulo π, which fails unless the precision exceeds log2|φ| by a few bits:
+    // at 64-bit precision, it gives NaN for |φ| ≳ 10^18, and |φ| close to f64::MAX takes more than 1024 bits.
     // It also loses precision near φ = ±π/2 when m is close to 1. So we retry with higher precision.
-    // Starting at a precision of at least log2|φ| + ARB_PREC skips the attempts that fail
+    // Starting at a precision of at least log2|φ| + 16 skips the attempts that fail
     // to reduce φ, which can take long, e.g., about 5 ms for E(10^308, 1/2).
     let mut prec = ARB_PREC;
-    while (prec as f64) < phi.abs().log2() + ARB_PREC as f64 {
+    while (prec as f64) < phi.abs().log2() + 16.0 {
         prec *= 2;
     }
     let phi = Acb::from(Arb::from_interval(i(phi)));

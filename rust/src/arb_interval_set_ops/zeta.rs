@@ -196,14 +196,20 @@ fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
         let bound = zeta_minus_one_bound(x);
         let (re, im) = if acb_zeta_is_too_slow(x, y) {
             (Interval::ENTIRE, Interval::ENTIRE)
+        } else if x.is_singleton() && y.is_singleton() {
+            acb_zeta_point_parts(x.inf(), y.inf())
         } else {
             let (re, im) = acb_zeta_parts(x, y);
-            // Evaluating the derivatives of ζ takes time roughly proportional to |Im(s)|,
-            // e.g., about 1.5 ms for |Im(s)| = 10^4.
-            if x.is_singleton() && y.is_singleton() || y.mag() > 8192.0 {
+            if y.mag() > 1000.0 && x.wid() > 0.5 {
+                // Arb evaluates the derivatives of ζ with the Euler–Maclaurin formula
+                // unless |Im(s)| ≥ 96 p^(3/2), which does not finish in reasonable time for such boxes
+                // (see `acb_zeta_is_too_slow`), and the Taylor form would not be tight anyway.
                 (re, im)
             } else {
-                let (re_t, im_t) = zeta_taylor_parts(x, y);
+                // Evaluating the derivatives of ζ takes time roughly proportional to |Im(s)|,
+                // e.g., about 1.5 ms for the third derivative at |Im(s)| = 10^4.
+                let order = if y.mag() > 8192.0 { 1 } else { 3 };
+                let (re_t, im_t) = zeta_taylor_parts(x, y, order);
                 (re.intersection(re_t), im.intersection(im_t))
             }
         };
@@ -249,23 +255,47 @@ fn acb_zeta_is_too_slow(x: Interval, y: Interval) -> bool {
     }
 }
 
+/// Returns enclosures of the real and imaginary parts of ζ(`x` + i `y`).
+fn acb_zeta_point_parts(x: f64, y: f64) -> (Interval, Interval) {
+    use crate::arb::{Acb, Arb};
+    // Arb loses precision near 0, e.g., it gives no bits of Im(ζ(s)) for s = -2^-67 + 2^-67 i
+    // at 64-bit precision. So we retry with higher precision.
+    let s = Acb::from_parts(Arb::from_interval(i(x)), Arb::from_interval(i(y)));
+    let mut z = Acb::new();
+    let mut prec = ARB_PREC;
+    loop {
+        unsafe {
+            graphest_flint_sys::acb_zeta(z.as_mut_ptr(), s.as_ptr(), prec);
+        }
+        let (re, im) = (z.real().to_interval(), z.imag().to_interval());
+        if is_accurate(re) && is_accurate(im) || prec >= 4 * ARB_PREC {
+            return (re, im);
+        }
+        prec *= 2;
+    }
+}
+
 /// Returns enclosures of the real and imaginary parts of ζ over `x` + i `y` by
-/// ζ(s) ∈ ζ(m) + ζ'(m) (s - m) + ζ''(m)/2 (s - m)^2 + ζ'''(B)/6 (s - m)^3,
-/// where m is the midpoint of the box B.
+/// ζ(s) ∈ ∑_{k < n} ζ^(k)(m)/k! (s - m)^k + ζ^(n)(B)/n! (s - m)^n, where n = `order`,
+/// m is the midpoint of the box B, and ζ^(n)(B) denotes the enclosure of ζ^(n) over B.
+/// The remainder in the integral form lies in the convex hull of the last term,
+/// which the result contains, as Acb boxes are convex.
 ///
 /// For narrow boxes, this is much tighter than Arb's enclosure over the box,
 /// which overestimates the variation of ζ by a factor of 10 to 1000.
-fn zeta_taylor_parts(x: Interval, y: Interval) -> (Interval, Interval) {
+fn zeta_taylor_parts(x: Interval, y: Interval, order: usize) -> (Interval, Interval) {
     use crate::arb::{Acb, Arb};
-    use graphest_flint_sys::{acb_add, acb_dirichlet_zeta_jet, acb_mul, acb_struct, acb_sub};
+    use graphest_flint_sys::{
+        acb_add, acb_dirichlet_zeta_jet, acb_mul, acb_set, acb_struct, acb_sub, slong,
+    };
     let s = Acb::from_parts(Arb::from_interval(x), Arb::from_interval(y));
     let m = Acb::from_parts(
         Arb::from_interval(i(x.mid())),
         Arb::from_interval(i(y.mid())),
     );
-    // [ζ(m), ζ'(m), ζ''(m)/2] and [ζ(B), ζ'(B), ζ''(B)/2, ζ'''(B)/6].
-    let mut zm = [Acb::new(), Acb::new(), Acb::new()];
-    let mut zb = [Acb::new(), Acb::new(), Acb::new(), Acb::new()];
+    // [ζ(m), ζ'(m), …, ζ^(n-1)(m)/(n-1)!] and [ζ(B), ζ'(B), …, ζ^(n)(B)/n!].
+    let mut zm = (0..order).map(|_| Acb::new()).collect::<Vec<_>>();
+    let mut zb = (0..=order).map(|_| Acb::new()).collect::<Vec<_>>();
     let mut ds = Acb::new();
     let mut t = Acb::new();
     unsafe {
@@ -274,23 +304,23 @@ fn zeta_taylor_parts(x: Interval, y: Interval) -> (Interval, Interval) {
             zm.as_mut_ptr().cast::<acb_struct>(),
             m.as_ptr(),
             0,
-            3,
+            order as slong,
             ARB_PREC,
         );
         acb_dirichlet_zeta_jet(
             zb.as_mut_ptr().cast::<acb_struct>(),
             s.as_ptr(),
             0,
-            4,
+            (order + 1) as slong,
             ARB_PREC,
         );
         acb_sub(ds.as_mut_ptr(), s.as_ptr(), m.as_ptr(), ARB_PREC);
-        acb_mul(t.as_mut_ptr(), zb[3].as_ptr(), ds.as_ptr(), ARB_PREC);
-        acb_add(t.as_mut_ptr(), t.as_ptr(), zm[2].as_ptr(), ARB_PREC);
-        acb_mul(t.as_mut_ptr(), t.as_ptr(), ds.as_ptr(), ARB_PREC);
-        acb_add(t.as_mut_ptr(), t.as_ptr(), zm[1].as_ptr(), ARB_PREC);
-        acb_mul(t.as_mut_ptr(), t.as_ptr(), ds.as_ptr(), ARB_PREC);
-        acb_add(t.as_mut_ptr(), t.as_ptr(), zm[0].as_ptr(), ARB_PREC);
+        // Horner's method.
+        acb_set(t.as_mut_ptr(), zb[order].as_ptr());
+        for c in zm.iter().rev() {
+            acb_mul(t.as_mut_ptr(), t.as_ptr(), ds.as_ptr(), ARB_PREC);
+            acb_add(t.as_mut_ptr(), t.as_ptr(), c.as_ptr(), ARB_PREC);
+        }
     }
     (t.real().to_interval(), t.imag().to_interval())
 }
@@ -303,6 +333,7 @@ fn zeta_is_continuous(x: Interval, y: Interval) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arb_interval_set_ops::tests::assert_tight;
     use inari::*;
 
     #[test]
@@ -601,6 +632,12 @@ mod tests {
         );
         assert!(im[0].mag() <= f64::MIN_POSITIVE);
 
+        // Near 0, where Arb loses precision. For s = -t + i t, ζ(s) = -1/2 - (s/2) ln(2π) + O(t^2).
+        let t = (2f64.powi(53) - 1.0) * 2f64.powi(-120);
+        let (re, im) = re_im(-t, -t, t, t);
+        assert_tight(re[0], -0.5, -0.49999999999999994);
+        assert_tight(im[0], -6.226969713007181e-21, -6.22696971300718e-21);
+
         let inf = f64::INFINITY;
 
         let (re, im) = re_im(1.0, 1.0, 0.0, 0.0);
@@ -645,6 +682,11 @@ mod tests {
         let (re, im) = re_im(0.0, 1.0, 5000.0, 5000.0);
         assert_eq!(re, [Interval::ENTIRE]);
         assert_eq!(im, [Interval::ENTIRE]);
+        // Where Arb uses the Riemann–Siegel formula for ζ but the Euler–Maclaurin formula
+        // for its derivatives.
+        let (re, im) = re_im(-0.25, 0.75, 13000.0, 13000.5);
+        assert_eq!(re.len(), 1);
+        assert_eq!(im.len(), 1);
         assert!(start.elapsed() < Duration::from_secs(1));
 
         // Narrow boxes, where Arb overestimates the variation of ζ by a factor of 14 and 1000.

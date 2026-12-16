@@ -14,12 +14,12 @@ impl TupperIntervalSet {
     impl_arb_op!(exp(x), {
         let a = x.inf();
         let b = x.sup();
+        let y = (a > EXP_UNDERFLOW_X && b < EXP_OVERFLOW_X && exp_ball_is_tight(a, b))
+            .then(|| arb_exp(x))
+            // The ball can overflow where the range does not, e.g., for [709, 709.782712893384].
+            .filter(|y| y.is_common_interval())
+            .unwrap_or_else(|| monotone_over(x, true, exp_at));
         // exp is increasing, and exp(0) = 1.
-        let y = if a > EXP_UNDERFLOW_X && b < EXP_OVERFLOW_X && exp_ball_is_tight(a, b) {
-            arb_exp(x)
-        } else {
-            monotone_over(x, true, exp_at)
-        };
         clamp_increasing(a, b, y, 0.0, 1.0)
     });
 
@@ -316,6 +316,35 @@ mod tests {
                 let y = g(x);
                 assert_tight(eval(f, x), y.inf(), y.sup());
             }
+        }
+
+        // Arb's ball overflows, where x includes the largest f64 with exp(x) < f64::MAX
+        // or with sinh(x) < f64::MAX.
+        let cases: [(SetFn, IntervalFn, Interval); 4] = [
+            (
+                TupperIntervalSet::exp,
+                Interval::exp,
+                const_interval!(709.0, 709.782712893384),
+            ),
+            (
+                TupperIntervalSet::sinh,
+                Interval::sinh,
+                const_interval!(709.78, 710.4758600739439),
+            ),
+            (
+                TupperIntervalSet::sinh,
+                Interval::sinh,
+                const_interval!(-710.4758600739439, -709.78),
+            ),
+            (
+                TupperIntervalSet::cosh,
+                Interval::cosh,
+                const_interval!(709.78, 710.4758600739439),
+            ),
+        ];
+        for (f, g, x) in cases {
+            let y = g(x);
+            assert_tight(eval(f, x), y.inf(), y.sup());
         }
     }
 

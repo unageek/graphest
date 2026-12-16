@@ -2033,7 +2033,7 @@ fn is_exact_cube(c: f64, x: f64) -> bool {
 
 /// Returns an enclosure of sin(π [a, b]), where `k` must be an integer that satisfies
 /// k ≤ a ≤ b ≤ k + 1.
-pub(crate) fn sin_pi_unit(a: f64, b: f64, k: f64) -> Interval {
+fn sin_pi_unit(a: f64, b: f64, k: f64) -> Interval {
     // |sin(π x)| = sin(π r), where r = min(x - k, k + 1 - x) ∈ [0, 1/2] is computed exactly.
     let r = |x: f64| (x - k).min(k + 1.0 - x);
     let ra = r(a);
