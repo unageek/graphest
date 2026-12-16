@@ -171,13 +171,12 @@ fn arb_airy_point(f: AiryFn, x: f64) -> Interval {
 
 /// Returns enclosures of f(`x`) and f'(`x`), where f is `f`.
 fn arb_airy_point_with_derivative(f: AiryFn, x: f64) -> (Interval, Interval) {
-    let mut dy = Interval::ENTIRE;
-    let y = eval_until_accurate(ARB_PREC, 64 * ARB_PREC, |prec| {
-        let (y, dy_prec) = arb_airy_with_derivative(f, x, prec);
-        dy = dy_prec;
-        y
-    });
-    (y, dy)
+    eval_until(
+        ARB_PREC,
+        64 * ARB_PREC,
+        |prec| arb_airy_with_derivative(f, x, prec),
+        |&(y, _)| is_accurate(y),
+    )
 }
 
 /// Returns enclosures of Ai'(x) and Bi'(x).

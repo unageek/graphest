@@ -297,19 +297,30 @@ impl TupperIntervalSet {
 }
 
 /// Evaluates `f` at precision `prec`, doubling the precision up to `max_prec`
-/// until the result is accurate to a few ulps, overflows or underflows.
-fn eval_until_accurate(
+/// until `done` returns `true` for the result.
+fn eval_until<T>(
     mut prec: graphest_flint_sys::slong,
     max_prec: graphest_flint_sys::slong,
-    mut f: impl FnMut(graphest_flint_sys::slong) -> Interval,
-) -> Interval {
+    mut f: impl FnMut(graphest_flint_sys::slong) -> T,
+    done: impl Fn(&T) -> bool,
+) -> T {
     loop {
         let y = f(prec);
-        if is_accurate(y) || prec >= max_prec {
+        if done(&y) || prec >= max_prec {
             return y;
         }
         prec *= 2;
     }
+}
+
+/// Evaluates `f` at precision `prec`, doubling the precision up to `max_prec`
+/// until the result is accurate to a few ulps, overflows or underflows.
+fn eval_until_accurate(
+    prec: graphest_flint_sys::slong,
+    max_prec: graphest_flint_sys::slong,
+    f: impl FnMut(graphest_flint_sys::slong) -> Interval,
+) -> Interval {
+    eval_until(prec, max_prec, f, |&y| is_accurate(y))
 }
 
 /// Returns `true` if `y` is accurate to a few ulps, overflows or underflows.

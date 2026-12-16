@@ -472,18 +472,19 @@ fn arb_bessel_y_point(n: f64, x: f64, tol: f64) -> Interval {
     let n = Arb::from_interval(i(n));
     let x = Arb::from_interval(i(x));
     let mut y = Arb::new();
-    let mut prec = ARB_PREC;
-    loop {
-        let acc = unsafe {
-            arb_hypgeom_bessel_y(y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
-            arb_rel_accuracy_bits(y.as_ptr())
-        };
-        let y_iv = y.to_interval();
-        if acc >= 40 || y_iv.wid() <= tol || prec >= max_prec {
-            return y_iv;
-        }
-        prec *= 2;
-    }
+    eval_until(
+        ARB_PREC,
+        max_prec,
+        |prec| {
+            let acc = unsafe {
+                arb_hypgeom_bessel_y(y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
+                arb_rel_accuracy_bits(y.as_ptr())
+            };
+            (y.to_interval(), acc)
+        },
+        |&(y, acc)| acc >= 40 || y.wid() <= tol,
+    )
+    .0
 }
 
 #[cfg(test)]

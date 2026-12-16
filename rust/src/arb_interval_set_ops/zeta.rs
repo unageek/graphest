@@ -296,17 +296,17 @@ fn acb_zeta_point_parts(x: f64, y: f64) -> (Interval, Interval) {
     // at 64-bit precision. So we retry with higher precision.
     let s = Acb::from_parts(Arb::from_interval(i(x)), Arb::from_interval(i(y)));
     let mut z = Acb::new();
-    let mut prec = ARB_PREC;
-    loop {
-        unsafe {
-            graphest_flint_sys::acb_zeta(z.as_mut_ptr(), s.as_ptr(), prec);
-        }
-        let (re, im) = (z.real().to_interval(), z.imag().to_interval());
-        if is_accurate(re) && is_accurate(im) || prec >= 4 * ARB_PREC {
-            return (re, im);
-        }
-        prec *= 2;
-    }
+    eval_until(
+        ARB_PREC,
+        4 * ARB_PREC,
+        |prec| {
+            unsafe {
+                graphest_flint_sys::acb_zeta(z.as_mut_ptr(), s.as_ptr(), prec);
+            }
+            (z.real().to_interval(), z.imag().to_interval())
+        },
+        |&(re, im)| is_accurate(re) && is_accurate(im),
+    )
 }
 
 /// Returns enclosures of the real and imaginary parts of ζ over `x` + i `y` by
