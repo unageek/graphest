@@ -2,7 +2,7 @@ use crate::{
     ast::ExplicitRelOp,
     block::{Block, BlockQueue, Coordinate},
     eval_cache::{EvalCacheLevel, EvalExplicitCache},
-    eval_result::EvalArgs,
+    eval_result::{EvalArgs, EvalExplicitResult},
     geom::{Box1D, Box2D, Transform, Transformation1D, TransformationMode},
     graph::{
         common::*, Graph, GraphingError, GraphingErrorKind, GraphingStatistics, Padding, Ternary,
@@ -30,6 +30,9 @@ pub struct Explicit {
     transpose: bool,
     x_index: Option<VarIndex>,
     im: Image<PixelState>,
+    /// For each column of the image (each row if [`Self::transpose`] is `true`),
+    /// an extent along it in which every pixel is known to be true.
+    known_true_py: Vec<Interval>,
     block_queue: BlockQueue,
     im_region: Region,
     im_to_real_x: Transformation1D,
@@ -86,6 +89,7 @@ impl Explicit {
             transpose,
             x_index,
             im,
+            known_true_py: vec![Interval::EMPTY; im_width as usize],
             block_queue: BlockQueue::new(VarSet::X),
             im_region: Region::new(
                 interval!(0.0, im_width as f64).unwrap(),
@@ -221,16 +225,14 @@ impl Explicit {
                 .fold(Interval::EMPTY, |acc, &y| acc.convex_hull(y.x));
 
             let pixels = self.possibly_true_pixels(px, y);
-            let t_pixels = self.true_pixels(px, y);
-            for p in &t_pixels {
-                self.im[p] = PixelState::True;
-            }
-            if pixels == t_pixels {
+            let t_py = self.true_py(y);
+            self.set_true(px, t_py);
+            if pixels == self.pixels_in_image(&Region::new(px, t_py)) {
                 return;
             }
         }
 
-        incomplete_pixels.extend(ys.into_iter().map(|y| self.possibly_true_pixels(px, y.x)))
+        self.push_incomplete_pixels(incomplete_pixels, px, &ys);
     }
 
     /// Tries to prove or disprove the existence of a solution in the block,
@@ -272,11 +274,9 @@ impl Explicit {
                     .fold(Interval::EMPTY, |acc, &y| acc.convex_hull(y.x));
 
                 let pixels = self.possibly_true_pixels(px, y);
-                let t_pixels = self.true_pixels(px, y);
-                for p in &t_pixels {
-                    self.im[p] = PixelState::True;
-                }
-                if pixels == t_pixels {
+                let t_py = self.true_py(y);
+                self.set_true(px, t_py);
+                if pixels == self.pixels_in_image(&Region::new(px, t_py)) {
                     return;
                 }
             }
@@ -313,17 +313,14 @@ impl Explicit {
 
                 if y0 <= y1 {
                     // All "possibly-true" pixels are actually true.
-                    let t_pixels = self.possibly_true_pixels(
-                        px,
+                    let t_py = self.possibly_true_py(
                         Box1D::new(
                             point_interval_possibly_infinite(y0),
                             point_interval_possibly_infinite(y1),
                         )
                         .inner(),
                     );
-                    for p in &t_pixels {
-                        self.im[p] = PixelState::True;
-                    }
+                    self.set_true(px, t_py);
                 }
             } else {
                 for ys in rs {
@@ -333,16 +330,26 @@ impl Explicit {
                             .iter()
                             .fold(Interval::EMPTY, |acc, y| acc.convex_hull(y.x));
 
-                        let t_pixels = self.true_pixels(px, y);
-                        for p in &t_pixels {
-                            self.im[p] = PixelState::True;
-                        }
+                        self.set_true(px, self.true_py(y));
                     }
                 }
             }
         }
 
-        incomplete_pixels.extend(ys.into_iter().map(|y| self.possibly_true_pixels(px, y.x)))
+        self.push_incomplete_pixels(incomplete_pixels, px, &ys);
+    }
+
+    /// Returns the smallest interval that contains `x ∖ y`.
+    fn hull_of_difference(x: Interval, y: Interval) -> Interval {
+        if y.inf() <= x.inf() && y.sup() >= x.sup() {
+            Interval::EMPTY
+        } else if y.inf() <= x.inf() {
+            interval!(y.sup().max(x.inf()), x.sup()).unwrap()
+        } else if y.sup() >= x.sup() {
+            interval!(x.inf(), y.inf().min(x.sup())).unwrap()
+        } else {
+            x
+        }
     }
 
     fn im_width(&self) -> u32 {
@@ -406,10 +413,18 @@ impl Explicit {
     ///
     /// If every member of `y` is a solution, all the pixels contain solutions.
     fn possibly_true_pixels(&self, px: Interval, y: Interval) -> PixelRange {
+        self.pixels_in_image(&Region::new(px, self.possibly_true_py(y)))
+    }
+
+    /// Given an interval in image coordinates that possibly contains a solution,
+    /// returns the vertical extent of the pixels that possibly contain solutions.
+    ///
+    /// If every member of `y` is a solution, all the pixels contain solutions.
+    fn possibly_true_py(&self, y: Interval) -> Interval {
         use ExplicitRelOp::*;
 
         if y.is_empty() {
-            return PixelRange::EMPTY;
+            return Interval::EMPTY;
         }
 
         let y = match self.op {
@@ -418,12 +433,27 @@ impl Explicit {
             Le | Lt => interval!(f64::NEG_INFINITY, y.sup()).unwrap(),
         };
 
-        let py = match self.op {
+        match self.op {
             Eq | Ge | Le => Self::outer_pixels(y),
             Gt | Lt => Self::pixels(y),
-        };
+        }
+    }
 
-        self.pixels_in_image(&Region::new(px, py))
+    /// Appends the pixels that possibly contain solutions but are not known to be true
+    /// to `incomplete_pixels`, where `ys` is the result of evaluation over the block.
+    fn push_incomplete_pixels(
+        &self,
+        incomplete_pixels: &mut Vec<PixelRange>,
+        px: Interval,
+        ys: &EvalExplicitResult,
+    ) {
+        let known_true_py = self.known_true_py[px.inf() as usize..px.sup() as usize]
+            .iter()
+            .fold(Interval::ENTIRE, |acc, &t| acc.intersection(t));
+        incomplete_pixels.extend(ys.iter().map(|y| {
+            let py = Self::hull_of_difference(self.possibly_true_py(y.x), known_true_py);
+            self.pixels_in_image(&Region::new(px, py))
+        }));
     }
 
     /// Returns the region that corresponds to the given subpixel.
@@ -464,6 +494,21 @@ impl Explicit {
         }
     }
 
+    /// Sets the pixels in the pixel-aligned region `px × py` to true.
+    fn set_true(&mut self, px: Interval, py: Interval) {
+        for x in px.inf() as usize..px.sup() as usize {
+            let t = &mut self.known_true_py[x];
+            let new_py = Self::hull_of_difference(py, *t);
+            if t.is_empty() || !t.disjoint(py) {
+                *t = t.convex_hull(py);
+            }
+            let column = interval!(x as f64, (x + 1) as f64).unwrap();
+            for p in &self.pixels_in_image(&Region::new(column, new_py)) {
+                self.im[p] = PixelState::True;
+            }
+        }
+    }
+
     fn set_undisprovable(&mut self, pixels: &[PixelRange], parent_block_index: usize) {
         for p in pixels.iter().flatten() {
             if self.im[p].is_uncertain_and_disprovable(parent_block_index) {
@@ -489,10 +534,10 @@ impl Explicit {
     }
 
     /// Given an interval in pixel coordinates that contains a solution,
-    /// returns the set of all pixels that contain solutions.
+    /// returns the vertical extent of all pixels that contain solutions.
     ///
     /// Panics if `y` is empty.
-    fn true_pixels(&self, px: Interval, y: Interval) -> PixelRange {
+    fn true_py(&self, y: Interval) -> Interval {
         use ExplicitRelOp::*;
 
         assert!(!y.is_empty());
@@ -503,7 +548,7 @@ impl Explicit {
             Le | Lt => interval!(f64::NEG_INFINITY, y.inf()).unwrap_or(Interval::EMPTY),
         };
 
-        let py = match self.op {
+        match self.op {
             Eq => {
                 let py = Self::outer_pixels(y);
                 if y.is_singleton() || py.wid() == 1.0 {
@@ -514,9 +559,7 @@ impl Explicit {
             }
             Ge | Le => Self::outer_pixels(y),
             Gt | Lt => Self::pixels(y),
-        };
-
-        self.pixels_in_image(&Region::new(px, py))
+        }
     }
 }
 
@@ -555,7 +598,35 @@ impl Graph for Explicit {
 impl BytesAllocated for Explicit {
     fn bytes_allocated(&self) -> usize {
         self.im.bytes_allocated()
+            + self.known_true_py.bytes_allocated()
             + self.block_queue.bytes_allocated()
             + self.cache.bytes_allocated()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hull_of_difference() {
+        let f = Explicit::hull_of_difference;
+        let i = |a: f64, b: f64| interval!(a, b).unwrap();
+        const E: Interval = Interval::EMPTY;
+        const INF: f64 = f64::INFINITY;
+
+        assert_eq!(f(i(-INF, 7.0), i(-INF, 3.0)), i(3.0, 7.0));
+        assert_eq!(f(i(2.0, INF), i(5.0, INF)), i(2.0, 5.0));
+        assert_eq!(f(i(-INF, 7.0), i(-INF, 7.0)), E);
+        assert_eq!(f(i(2.0, INF), i(2.0, INF)), E);
+        assert_eq!(f(i(2.0, 5.0), i(1.0, 6.0)), E);
+        assert_eq!(f(i(0.0, 10.0), i(3.0, 4.0)), i(0.0, 10.0));
+        assert_eq!(f(i(0.0, 1.0), i(2.0, 3.0)), i(0.0, 1.0));
+        assert_eq!(f(i(2.0, 3.0), i(0.0, 1.0)), i(2.0, 3.0));
+        assert_eq!(f(i(0.0, 1.0), i(1.0, 2.0)), i(0.0, 1.0));
+        assert_eq!(f(i(1.0, 2.0), i(0.0, 1.0)), i(1.0, 2.0));
+        assert_eq!(f(E, i(0.0, 1.0)), E);
+        assert_eq!(f(i(0.0, 1.0), E), i(0.0, 1.0));
+        assert_eq!(f(E, E), E);
     }
 }
