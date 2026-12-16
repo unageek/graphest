@@ -349,6 +349,7 @@ impl FromStr for Relation {
         }
         PreTransform.visit_expr_mut(&mut e);
         NormalizeNotExprs.visit_expr_mut(&mut e);
+        convert_polar_parametric_relation(&mut e);
         add_magnitude_relation(&mut e);
         expand_complex_functions(&mut e);
         #[cfg(not(feature = "arb"))]
@@ -1036,20 +1037,76 @@ struct ParametricRelationParts {
     pt: Vec<Expr>,    // P(m, n, t)
 }
 
+fn collect_conjuncts(e: &Expr) -> Vec<&Expr> {
+    use NaryOp::*;
+
+    match e {
+        nary!(AndN, xs) => xs.iter().flat_map(collect_conjuncts).collect(),
+        _ => vec![e],
+    }
+}
+
+/// If `e` is of the form `r = f(m, n, t) ∧ θ = g(m, n, t) ∧ P(m, n, t)`,
+/// where `f` and `g` are real-valued, replaces it with the equivalent relation
+/// `x = f(m, n, t) cos(g(m, n, t)) ∧ y = f(m, n, t) sin(g(m, n, t)) ∧ P(m, n, t)`
+/// and adds the redundant relation `(ExplicitRel(Eq) <|x + i y|> |f(m, n, t)|)`.
+///
+/// The equivalence follows from the definition that a point (x, y) satisfies a relation
+/// in r and θ if and only if the relation holds for some real numbers r and θ such that
+/// x = r cos θ and y = r sin θ. In particular, r can be negative,
+/// and r = 0 identifies the origin regardless of θ.
+///
+/// Precondition: `e` has been pre-transformed.
+fn convert_polar_parametric_relation(e: &mut Expr) {
+    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+
+    let (polar, rest): (Vec<_>, Vec<_>) = collect_conjuncts(e)
+        .into_iter()
+        .partition(|c| c.vars.intersects(VarSet::X | VarSet::Y));
+    let rhs = |name: &str| {
+        polar.iter().find_map(|c| match c {
+            binary!(Eq, var!(v), f) | binary!(Eq, f, var!(v))
+                if v == name && f.ty == ValueType::Real && PARAMS.contains(f.vars) =>
+            {
+                Some(f)
+            }
+            _ => None,
+        })
+    };
+    let (f, g) = match (polar.len(), rhs("r"), rhs("theta")) {
+        (2, Some(f), Some(g)) => (f, g),
+        _ => return,
+    };
+
+    let ctx = Context::builtin();
+    let mut es = vec![
+        Expr::binary(
+            Eq,
+            ctx.get_constant("x").unwrap(),
+            Expr::nary(Times, vec![f.clone(), Expr::unary(Cos, g.clone())]),
+        ),
+        Expr::binary(
+            Eq,
+            ctx.get_constant("y").unwrap(),
+            Expr::nary(Times, vec![f.clone(), Expr::unary(Sin, g.clone())]),
+        ),
+        Expr::binary(
+            ExplicitRel(ExplicitRelOp::Eq),
+            ctx.get_constant("<|x + i y|>").unwrap(),
+            Expr::unary(Abs, f.clone()),
+        ),
+    ];
+    es.extend(rest.into_iter().cloned());
+    *e = Expr::nary(AndN, es);
+}
+
 /// If `e` is of the form `x + i y = f(m, n, t) ∧ P(m, n, t)`, adds the redundant relation
-/// `(ExplicitRel <|x + i y|> |f(m, n, t)|)`, so that parametric graphing can discard
+/// `(ExplicitRel(Eq) <|x + i y|> |f(m, n, t)|)`, so that parametric graphing can discard
 /// parameter blocks that are mapped outside the image, as well as pixels that they cannot reach.
 ///
 /// Precondition: `e` has been pre-transformed.
 fn add_magnitude_relation(e: &mut Expr) {
     use {BinaryOp::*, NaryOp::*};
-
-    fn collect_conjuncts(e: &Expr) -> Vec<&Expr> {
-        match e {
-            nary!(AndN, xs) => xs.iter().flat_map(collect_conjuncts).collect(),
-            _ => vec![e],
-        }
-    }
 
     let ctx = Context::builtin();
     let mut x_plus_i_y = parse_expr("x + i y", &[ctx]).unwrap();
@@ -1156,7 +1213,7 @@ fn normalize_parametric_relation_impl(e: &mut Expr, parts: &mut ParametricRelati
             }
         }
         binary!(ExplicitRel(_), _, _) => {
-            // Added by `add_magnitude_relation`.
+            // Added by `convert_polar_parametric_relation` or `add_magnitude_relation`.
             parts.rt.is_none() && {
                 parts.rt = Some(take(e));
                 true
@@ -1376,6 +1433,7 @@ mod tests {
         assert!(f("t > 0 && t > 1 && x + i y = (t + i)^3"));
         assert!(f("x + i y = t + i/t"));
         assert!(!f("x = t^3 && y = t^2"));
+        assert!(f("r = cos(t) && θ = sin(t)"));
     }
 
     #[test]
@@ -1439,6 +1497,17 @@ mod tests {
         assert_eq!(f("0 < t < 1 < 2 && sin(t) = y && cos(t) = x"), Parametric);
         assert_eq!(f("x = t && y = t && x = 2t"), Implicit);
         assert_eq!(f("x + i y = exp(i t)"), Parametric);
+        assert_eq!(f("r = 1 && θ = 1"), Parametric);
+        assert_eq!(f("r = cos(t) && θ = sin(t)"), Parametric);
+        assert_eq!(f("sin(t) = θ && cos(t) = r"), Parametric);
+        assert_eq!(f("r = cos(t) && θ = sin(t) && 0 < t < 1 < 2"), Parametric);
+        assert_eq!(f("0 < t < 1 < 2 && sin(t) = θ && cos(t) = r"), Parametric);
+        assert_eq!(f("r = m + n && θ = t"), Parametric);
+        assert_eq!(f("r = t && θ = t && r < 1"), Implicit);
+        assert_eq!(f("r = t && θ = t && x = 1"), Implicit);
+        assert_eq!(f("r = t && y = t"), Implicit);
+        assert_eq!(f("r = t && θ = 1 + i"), Implicit);
+        assert_eq!(f("r = 1 + i t && θ = t"), Implicit);
     }
 
     #[test]
