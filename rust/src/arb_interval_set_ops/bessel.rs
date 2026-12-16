@@ -180,61 +180,48 @@ impl TupperIntervalSet {
                 // and J_ν (ν ≥ 1/2) up to j'_{ν,1} > max(1, ν) (DLMF §10.21(i)),
                 // and Y_{-ν} is ±Y_ν for ν ∈ ℤ and ±J_ν for ν ∈ ℤ + 1/2.
                 let s = n.abs().max(1.0);
-                // [s, s] is covered by the other part.
-                let y0 = {
-                    let x = x.intersection(interval!(0.0, s).unwrap());
-                    if x.is_empty() || x.is_singleton() {
-                        Interval::EMPTY
+                let a = x.inf();
+                let b = x.sup();
+                let y0 = if a < s {
+                    let n_rem_2 = n % 2.0;
+                    // Yₙ(+0), and whether Yₙ is increasing on (0, s].
+                    let (y_0, increasing) = if n_rem_2 == -0.5 {
+                        // n = -1/2, -5/2, …
+                        (ZERO, true)
+                    } else if n_rem_2 == -1.5 {
+                        // n = -3/2, -7/2, …
+                        (ZERO, false)
+                    } else if n_rem_2 > -1.5 && n_rem_2 < -0.5 {
+                        // n ∈ (-3/2, -1/2) ∪ (-7/2, -5/2) ∪ …
+                        (MAX_TO_INF, false)
                     } else {
-                        let a = x.inf();
-                        let b = x.sup();
-                        let n_rem_2 = n % 2.0;
-                        let (inf, sup) = if n_rem_2 == -0.5 {
-                            // n = -1/2, -5/2, …
-                            let inf = if a == 0.0 { 0.0 } else { y(a).inf() };
-                            (inf, y(b).sup())
-                        } else if n_rem_2 == -1.5 {
-                            // n = -3/2, -7/2, …
-                            let sup = if a == 0.0 { 0.0 } else { y(a).sup() };
-                            (y(b).inf(), sup)
-                        } else if n_rem_2 > -1.5 && n_rem_2 < -0.5 {
-                            // n ∈ (-3/2, -1/2) ∪ (-7/2, -5/2) ∪ …
-                            let sup = if a == 0.0 { f64::INFINITY } else { y(a).sup() };
-                            (y(b).inf(), sup)
-                        } else {
-                            // n ∈ (-1/2, +∞) ∪ (-5/2, -3/2) ∪ (-9/2, -7/2) ∪ …
-                            let inf = if a == 0.0 {
-                                f64::NEG_INFINITY
-                            } else {
-                                y(a).inf()
-                            };
-                            (inf, y(b).sup())
-                        };
-                        interval!(inf, sup).unwrap()
-                    }
+                        // n ∈ (-1/2, +∞) ∪ (-5/2, -3/2) ∪ (-9/2, -7/2) ∪ …
+                        (N_INF_TO_MIN, true)
+                    };
+                    let at = |t: f64| if t == 0.0 { y_0 } else { y(t) };
+                    monotone_over(interval!(a, b.min(s)).unwrap(), increasing, at)
+                } else {
+                    Interval::EMPTY
                 };
-                let y1 = {
-                    let x = x.intersection(interval!(s, f64::INFINITY).unwrap());
-                    if x.is_empty() || x.is_singleton() {
-                        Interval::EMPTY
+                let y1 = if b > s {
+                    let a = a.max(s);
+                    let x = interval!(a, b).unwrap();
+                    // Errors in Yₙ(a) and Yₙ(b) far below the typical variation
+                    // of Yₙ on [a, b], which is about (b - a)/√a, do not matter.
+                    let tol = if b == f64::INFINITY {
+                        0.0
                     } else {
-                        let a = x.inf();
-                        let b = x.sup();
-                        // Errors in Yₙ(a) and Yₙ(b) far below the typical variation
-                        // of Yₙ on [a, b], which is about (b - a)/√a, do not matter.
-                        let tol = if b == f64::INFINITY {
-                            0.0
-                        } else {
-                            (b - a) / (64.0 * a.sqrt())
-                        };
-                        bessel_jy_ge_one(
-                            n,
-                            x,
-                            |x| arb_bessel_y_point(n, x, tol),
-                            |x| arb_bessel_j_point(i(n), x),
-                            || arb_bessel_y(i(n), x),
-                        )
-                    }
+                        (b - a) / (64.0 * a.sqrt())
+                    };
+                    bessel_jy_ge_one(
+                        n,
+                        x,
+                        |x| arb_bessel_y_point(n, x, tol),
+                        |x| arb_bessel_j_point(i(n), x),
+                        || arb_bessel_y(i(n), x),
+                    )
+                } else {
+                    Interval::EMPTY
                 };
                 y0.convex_hull(y1)
             }
@@ -299,7 +286,30 @@ fn bessel_j_nonneg(n: Interval, x: Interval) -> Interval {
     let a = x.inf();
     let b = x.sup();
     let y0 = if a < s || b <= s {
-        bessel_j_monotonic(n, a, b.min(s))
+        let at = |t: f64| {
+            if t == 0.0 && nu % 1.0 != 0.0 {
+                // Jₙ(+0) for n ∈ ℤ + 1/2.
+                if nu > 0.0 {
+                    ZERO
+                } else if nu % 2.0 > -1.0 {
+                    // n ∈ (-1, 0) ∪ (-3, -2) ∪ …
+                    MAX_TO_INF
+                } else {
+                    // n ∈ (-2, -1) ∪ (-4, -3) ∪ …
+                    N_INF_TO_MIN
+                }
+            } else {
+                arb_bessel_j_point(n, t)
+            }
+        };
+        // Jₙ is monotonic on (0, s], in either direction.
+        let b = b.min(s);
+        let yb = at(b);
+        if a == b {
+            yb
+        } else {
+            at(a).convex_hull(yb)
+        }
     } else {
         Interval::EMPTY
     };
@@ -321,28 +331,6 @@ fn bessel_j_nonneg(n: Interval, x: Interval) -> Interval {
         y.intersection(M_ONE_TO_ONE)
     } else {
         y
-    }
-}
-
-/// Returns an enclosure of Jₙ(x) for x ∈ [a, b] ⊆ [0, +∞), where Jₙ is monotonic on (a, b).
-fn bessel_j_monotonic(n: Interval, a: f64, b: f64) -> Interval {
-    let nu = n.inf();
-    let yb = arb_bessel_j_point(n, b);
-    if a == b {
-        yb
-    } else if a == 0.0 && nu % 1.0 != 0.0 {
-        if nu > 0.0 {
-            // Jₙ(+0) = 0
-            ZERO.convex_hull(yb)
-        } else if nu % 2.0 > -1.0 {
-            // n ∈ (-1, 0) ∪ (-3, -2) ∪ …: Jₙ(+0) = +∞
-            interval!(yb.inf(), f64::INFINITY).unwrap()
-        } else {
-            // n ∈ (-2, -1) ∪ (-4, -3) ∪ …: Jₙ(+0) = -∞
-            interval!(f64::NEG_INFINITY, yb.sup()).unwrap()
-        }
-    } else {
-        arb_bessel_j_point(n, a).convex_hull(yb)
     }
 }
 
