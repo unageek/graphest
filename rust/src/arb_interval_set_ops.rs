@@ -99,40 +99,21 @@ macro_rules! impl_arb_op {
 }
 
 macro_rules! arb_fn {
-    (@body($x:ident $(,$y:ident)*), $arb_f:ident($($args:expr),*), $range:expr) => {{
-        use crate::arb::Arb;
-        let mut $x = Arb::from_interval($x);
-        $(let mut $y = Arb::from_interval($y);)*
-        unsafe {
-            #[allow(unused_imports)]
-            use std::ptr::null_mut as null;
-            let $x = $x.as_mut_ptr();
-            $(let $y = $y.as_mut_ptr();)*
-            graphest_flint_sys::$arb_f($($args),*);
-        }
-        $x
-    }};
-
     ($vis:vis $f:ident($x:ident $(,$y:ident)*), $arb_f:ident($($args:expr),*), $range:expr) => {
         $vis fn $f($x: Interval, $($y: Interval,)*) -> Interval {
-            arb_fn!(@body($x $(,$y)*), $arb_f($($args),*), $range)
-                .to_interval().intersection($range)
+            use crate::arb::Arb;
+            let mut $x = Arb::from_interval($x);
+            $(let mut $y = Arb::from_interval($y);)*
+            unsafe {
+                #[allow(unused_imports)]
+                use std::ptr::null_mut as null;
+                let $x = $x.as_mut_ptr();
+                $(let $y = $y.as_mut_ptr();)*
+                graphest_flint_sys::$arb_f($($args),*);
+            }
+            $x.to_interval().intersection($range)
         }
     };
-
-    ($vis:vis $f:ident($x:ident $(,$y:ident)*), $arb_f:ident($($args:expr),*), $range:expr, $f_rd:ident, $f_ru:ident) => {
-        arb_fn!($vis $f($x $(,$y)*), $arb_f($($args),*), $range);
-
-        $vis fn $f_rd($x: Interval, $($y: Interval,)*) -> f64 {
-            arb_fn!(@body($x $(,$y)*), $arb_f($($args),*), $range)
-                .inf().max($range.inf())
-        }
-
-        $vis fn $f_ru($x: Interval, $($y: Interval,)*) -> f64 {
-            arb_fn!(@body($x $(,$y)*), $arb_f($($args),*), $range)
-                .sup().min($range.sup())
-        }
-    }
 }
 
 macro_rules! acb_fn_reals {

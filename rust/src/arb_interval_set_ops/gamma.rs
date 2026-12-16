@@ -73,9 +73,7 @@ fn arb_digamma_point(x: f64) -> Interval {
 arb_fn!(
     pub(super) arb_gamma(x),
     arb_gamma(x, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_gamma_rd,
-    arb_gamma_ru
+    Interval::ENTIRE
 );
 
 /// Returns an enclosure of Γ(x), where `x` must be a subset of either (0, ∞)
@@ -86,11 +84,7 @@ fn gamma_off_poles(x: Interval) -> Interval {
     if a > 0.0 {
         // Over a ball, Arb bounds the variation of Γ by the radius times max |ψ|, which is loose
         // around the minimum point of Γ, whereas the endpoints give the exact range.
-        if a == b {
-            arb_gamma(x)
-        } else {
-            interval_set_ops::gamma_nonneg(a, b, |x| arb_gamma_rd(i(x)), |x| arb_gamma_ru(i(x)))
-        }
+        interval_set_ops::gamma_nonneg(x, |t| arb_gamma(i(t)))
     } else {
         // Γ has the sign of (-1)^k on (k, k + 1).
         let positive = a.floor() % 2.0 == 0.0;

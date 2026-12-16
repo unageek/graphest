@@ -487,9 +487,7 @@ impl TupperIntervalSet {
             } else {
                 // 0 ≤ a.
                 let dec = if a == 0.0 { Decoration::Trv } else { x.d };
-                // gamma_rd/ru(±0.0) returns ±∞.
-                let a = if a == 0.0 { 0.0 } else { a };
-                let y = gamma_nonneg(a, b, gamma_rd, gamma_ru);
+                let y = gamma_nonneg(x.x, |t| interval!(gamma_rd(t), gamma_ru(t)).unwrap());
                 rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), x.g));
             }
         }
@@ -1823,36 +1821,34 @@ pub(crate) fn erfc(x: Interval) -> Interval {
 pub(crate) const GAMMA_ARGMIN_RD: f64 = 1.4616321449683622;
 pub(crate) const GAMMA_ARGMIN_RU: f64 = 1.4616321449683625;
 
-/// Returns an enclosure of Γ([a, b]), where `a` must be +0.0 or positive.
-///
-/// `rd` and `ru` must return Γ(x) rounded down and up, respectively.
-pub(crate) fn gamma_nonneg(
-    a: f64,
-    b: f64,
-    rd: impl Fn(f64) -> f64,
-    ru: impl Fn(f64) -> f64,
-) -> Interval {
+/// Returns an enclosure of Γ over `x` ⊆ [0, +∞], given a function that returns an enclosure
+/// of Γ(t) for 0 < t < 171.6….
+pub(crate) fn gamma_nonneg(x: Interval, gamma: impl Fn(f64) -> Interval) -> Interval {
     // min_{x > 0} Γ(x), rounded down.
     const MIN_RD: f64 = 0.8856031944108886;
     // The solution of Γ(x) = f64::MAX with x > 2, rounded up.
     const OVERFLOW_X_RU: f64 = 171.62437695630274;
-    let rd = |x: f64| if x >= OVERFLOW_X_RU { f64::MAX } else { rd(x) };
-    let ru = |x: f64| {
-        if x >= OVERFLOW_X_RU {
-            f64::INFINITY
+    // Γ(x) → +∞ as x → 0⁺, and Γ(x) > f64::MAX for x ≥ OVERFLOW_X_RU.
+    let at = |t: f64| {
+        if t == 0.0 || t >= OVERFLOW_X_RU {
+            const_interval!(f64::MAX, f64::INFINITY)
         } else {
-            ru(x)
+            gamma(t)
         }
     };
-    if b <= GAMMA_ARGMIN_RD {
+    let a = x.inf();
+    let b = x.sup();
+    if a == b {
+        at(a)
+    } else if b <= GAMMA_ARGMIN_RD {
         // b < x0, where x0 = argmin_{x > 0} Γ(x).
-        interval!(rd(b), ru(a)).unwrap()
+        interval!(at(b).inf(), at(a).sup()).unwrap()
     } else if a >= GAMMA_ARGMIN_RU {
         // x0 < a.
-        interval!(rd(a), ru(b)).unwrap()
+        interval!(at(a).inf(), at(b).sup()).unwrap()
     } else {
         // a < x0 < b.
-        interval!(MIN_RD, ru(a).max(ru(b))).unwrap()
+        interval!(MIN_RD, at(a).sup().max(at(b).sup())).unwrap()
     }
 }
 

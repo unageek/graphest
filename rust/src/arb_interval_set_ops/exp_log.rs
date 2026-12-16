@@ -140,13 +140,7 @@ fn ln(x: Interval) -> Interval {
     }
 }
 
-arb_fn!(
-    arb_pow(x, y),
-    arb_pow(x, x, y, ARB_PREC),
-    ZERO_TO_INF,
-    arb_pow_rd,
-    arb_pow_ru
-);
+arb_fn!(arb_pow(x, y), arb_pow(x, x, y, ARB_PREC), ZERO_TO_INF);
 
 fn pow_common(xs: &TupperIntervalSet, ys: &TupperIntervalSet) -> TupperIntervalSet {
     let mut rs = TupperIntervalSet::new();
@@ -183,8 +177,8 @@ fn pow_positive(x: Interval, y: Interval) -> Interval {
     // For wider boxes, Arb can be much wider, e.g., [0, +∞] for [1e-12, 1]^[2, 3],
     // whose range is [1e-36, 1]. Instead, evaluate x^y = exp(y ln(x)) at the corners
     // where y ln(x), a bilinear function of (ln(x), y), takes its extrema.
-    let rd = |x: f64, y: f64| arb_pow_rd(i(x), i(y));
-    let ru = |x: f64, y: f64| arb_pow_ru(i(x), i(y));
+    let rd = |x: f64, y: f64| arb_pow(i(x), i(y)).inf();
+    let ru = |x: f64, y: f64| arb_pow(i(x), i(y)).sup();
     if d <= 0.0 {
         if b <= 1.0 {
             interval!(rd(b, d), ru(a, c))
