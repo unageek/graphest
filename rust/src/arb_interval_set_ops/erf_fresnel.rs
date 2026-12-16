@@ -14,17 +14,15 @@ impl TupperIntervalSet {
         let y = if erf_ball_is_tight(x) {
             arb_erf(x)
         } else {
-            let inf = if a == f64::NEG_INFINITY {
-                -1.0
-            } else {
-                arb_erf_rd(i(a))
-            };
-            let sup = if b == f64::INFINITY {
-                1.0
-            } else {
-                arb_erf_ru(i(b))
-            };
-            interval!(inf, sup).unwrap()
+            monotone_over(x, true, |t| {
+                if t == f64::NEG_INFINITY {
+                    const_interval!(-1.0, -1.0)
+                } else if t == f64::INFINITY {
+                    ONE
+                } else {
+                    arb_erf(i(t))
+                }
+            })
         };
         clamp_increasing(a, b, y, 0.0, 0.0)
     });
@@ -36,17 +34,15 @@ impl TupperIntervalSet {
         let y = if erf_ball_is_tight(x) {
             arb_erfc(x)
         } else {
-            let inf = if b == f64::INFINITY {
-                0.0
-            } else {
-                arb_erfc_rd(i(b))
-            };
-            let sup = if a == f64::NEG_INFINITY {
-                2.0
-            } else {
-                arb_erfc_ru(i(a))
-            };
-            interval!(inf, sup).unwrap()
+            monotone_over(x, false, |t| {
+                if t == f64::NEG_INFINITY {
+                    const_interval!(2.0, 2.0)
+                } else if t == f64::INFINITY {
+                    ZERO
+                } else {
+                    arb_erfc(i(t))
+                }
+            })
         };
         clamp_decreasing(a, b, y, 0.0, 1.0)
     });
@@ -60,49 +56,42 @@ impl TupperIntervalSet {
         let y = if a > -X_LIMIT && b < X_LIMIT && erf_ball_is_tight(x) {
             arb_erfi(x)
         } else {
-            let inf = if a <= -X_LIMIT {
-                f64::NEG_INFINITY
-            } else if a >= X_LIMIT {
-                f64::MAX
-            } else {
-                arb_erfi_rd(i(a))
-            };
-            let sup = if b <= -X_LIMIT {
-                f64::MIN
-            } else if b >= X_LIMIT {
-                f64::INFINITY
-            } else {
-                arb_erfi_ru(i(b))
-            };
-            interval!(inf, sup).unwrap()
+            monotone_over(x, true, |t| {
+                if t <= -X_LIMIT {
+                    N_INF_TO_MIN
+                } else if t >= X_LIMIT {
+                    MAX_TO_INF
+                } else {
+                    arb_erfi(i(t))
+                }
+            })
         };
         clamp_increasing(a, b, y, 0.0, 0.0)
     });
 
-    impl_arb_op!(fresnel_c(x), fresnel(x, arb_fresnel_c_accurate, 1));
+    impl_arb_op!(
+        fresnel_c(x),
+        odd_from_nonneg(x, |x| fresnel_nonneg(x, arb_fresnel_c_accurate, 1))
+    );
 
-    impl_arb_op!(fresnel_s(x), fresnel(x, arb_fresnel_s_accurate, 2));
+    impl_arb_op!(
+        fresnel_s(x),
+        odd_from_nonneg(x, |x| fresnel_nonneg(x, arb_fresnel_s_accurate, 2))
+    );
 
     impl_arb_op!(
         inverse_erf(x),
         {
-            let a = x.inf().max(-1.0);
-            let b = x.sup().min(1.0);
-            if a == b {
-                arb_erfinv(x)
-            } else {
-                let inf = if a == -1.0 {
-                    f64::NEG_INFINITY
+            // erf⁻¹ is increasing on (-1, 1), and tends to ∓∞ as x → ∓1.
+            monotone_over(x.intersection(M_ONE_TO_ONE), true, |t| {
+                if t == -1.0 {
+                    N_INF_TO_MIN
+                } else if t == 1.0 {
+                    MAX_TO_INF
                 } else {
-                    arb_erfinv_rd(i(a))
-                };
-                let sup = if b == 1.0 {
-                    f64::INFINITY
-                } else {
-                    arb_erfinv_ru(i(b))
-                };
-                interval!(inf, sup).unwrap()
-            }
+                    arb_erfinv(i(t))
+                }
+            })
         },
         gt!(x, -1.0) & lt!(x, 1.0)
     );
@@ -110,50 +99,33 @@ impl TupperIntervalSet {
     impl_arb_op!(
         inverse_erfc(x),
         {
-            let a = x.inf().max(0.0);
-            let b = x.sup().min(2.0);
-            if a == b {
-                arb_erfcinv(x)
-            } else {
-                let inf = if b == 2.0 {
-                    f64::NEG_INFINITY
+            // erfc⁻¹ is decreasing on (0, 2), and tends to ±∞ as x → 0, 2.
+            monotone_over(x.intersection(const_interval!(0.0, 2.0)), false, |t| {
+                if t == 0.0 {
+                    MAX_TO_INF
+                } else if t == 2.0 {
+                    N_INF_TO_MIN
                 } else {
-                    arb_erfcinv_rd(i(b))
-                };
-                let sup = if a == 0.0 {
-                    f64::INFINITY
-                } else {
-                    arb_erfcinv_ru(i(a))
-                };
-                interval!(inf, sup).unwrap()
-            }
+                    arb_erfcinv(i(t))
+                }
+            })
         },
         gt!(x, 0.0) & lt!(x, 2.0)
     );
 }
 
-arb_fn!(
-    arb_erf(x),
-    arb_hypgeom_erf(x, x, ARB_PREC),
-    M_ONE_TO_ONE,
-    arb_erf_rd,
-    arb_erf_ru
-);
+arb_fn!(arb_erf(x), arb_hypgeom_erf(x, x, ARB_PREC), M_ONE_TO_ONE);
 
 arb_fn!(
     arb_erfc(x),
     arb_hypgeom_erfc(x, x, ARB_PREC),
-    const_interval!(0.0, 2.0),
-    arb_erfc_rd,
-    arb_erfc_ru
+    const_interval!(0.0, 2.0)
 );
 
 arb_fn!(
     arb_erfi(x),
     arb_hypgeom_erfi(x, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_erfi_rd,
-    arb_erfi_ru
+    Interval::ENTIRE
 );
 
 arb_fn!(
@@ -179,17 +151,13 @@ fn arb_fresnel_s_accurate(x: Interval) -> Interval {
 arb_fn!(
     arb_erfinv(x),
     arb_hypgeom_erfinv(x, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_erfinv_rd,
-    arb_erfinv_ru
+    Interval::ENTIRE
 );
 
 arb_fn!(
     arb_erfcinv(x),
     arb_hypgeom_erfcinv(x, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_erfcinv_rd,
-    arb_erfcinv_ru
+    Interval::ENTIRE
 );
 
 /// Returns `true` if the derivatives of erf, erfc and erfi, which are ±(2/√π) exp(±t^2),
@@ -236,26 +204,11 @@ fn arb_fresnel_accurate(x: Interval, c: bool) -> Interval {
     })
 }
 
-/// Evaluates `arb_f`, which is either C or S.
+/// Returns an enclosure of C or S over `x` ⊆ [0, +∞], given by `arb_f`.
 ///
 /// Both are odd. On [0, ∞), their critical points are √m, where m ≥ `m0` and m ≡ `m0` (mod 2).
 /// They are local maxima 1/2 + f(√m) if m ≡ `m0` (mod 4) and local minima 1/2 - f(√m) otherwise,
 /// where f is the auxiliary function, which is decreasing (DLMF 7.5.3–4, 7.7.10).
-fn fresnel(x: Interval, arb_f: fn(Interval) -> Interval, m0: u64) -> Interval {
-    let a = x.inf();
-    let b = x.sup();
-    if b <= 0.0 {
-        -fresnel_nonneg(-x, arb_f, m0)
-    } else if a >= 0.0 {
-        fresnel_nonneg(x, arb_f, m0)
-    } else {
-        let y_neg = -fresnel_nonneg(interval!(0.0, -a).unwrap(), arb_f, m0);
-        let y_pos = fresnel_nonneg(interval!(0.0, b).unwrap(), arb_f, m0);
-        y_neg.convex_hull(y_pos)
-    }
-}
-
-/// The same as [`fresnel`], but `x` must be a subset of [0, ∞].
 fn fresnel_nonneg(x: Interval, arb_f: fn(Interval) -> Interval, m0: u64) -> Interval {
     // Above this, the envelope is nearly as tight as the extrema.
     const ENVELOPE_FOR_EXTREMA_ABOVE: f64 = 32.0;
@@ -397,8 +350,8 @@ mod tests {
         }
 
         // erfi(26.7) < MAX < erfi(27).
-        assert!(arb_erfi_ru(const_interval!(26.7, 26.7)) < max);
-        assert_eq!(arb_erfi_rd(const_interval!(27.0, 27.0)), max);
+        assert!(arb_erfi(const_interval!(26.7, 26.7)).sup() < max);
+        assert_eq!(arb_erfi(const_interval!(27.0, 27.0)).inf(), max);
 
         assert_tight(
             eval(f, const_interval!(0.5, 0.5)),

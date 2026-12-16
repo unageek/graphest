@@ -10,23 +10,17 @@ impl TupperIntervalSet {
             let x = x.intersection(N_INF_TO_ONE);
             let a = x.inf();
             let b = x.sup();
-            let y = if a == b {
-                arb_polylog(n, a)
-            } else {
-                // The ball is much looser than the endpoints, even when it is narrow.
-                let inf = if a == f64::NEG_INFINITY {
-                    a
-                } else {
-                    arb_polylog(n, a).inf()
-                };
-                let sup = if b == 1.0 && n <= 1.0 {
+            // The ball is much looser than the endpoints, even when it is narrow.
+            let y = monotone_over(x, true, |t| {
+                if t == f64::NEG_INFINITY {
+                    N_INF_TO_MIN
+                } else if t == 1.0 && n <= 1.0 {
                     // Liₙ(x) → +∞ as x → 1⁻.
-                    f64::INFINITY
+                    MAX_TO_INF
                 } else {
-                    arb_polylog(n, b).sup()
-                };
-                interval!(inf, sup).unwrap()
-            };
+                    arb_polylog(n, t)
+                }
+            });
             // Liₙ(0) = 0.
             clamp_increasing(a, b, y, 0.0, 0.0)
         },
@@ -46,19 +40,7 @@ impl TupperIntervalSet {
         }
     );
 
-    pub fn zeta(&self) -> Self {
-        let mut rs = Self::new();
-        for x in self {
-            let dec = if x.x.sup() < 1.0 || x.x.inf() > 1.0 {
-                Decoration::Dac.min(x.d)
-            } else {
-                Decoration::Trv
-            };
-            rs.insert_pieces(zeta_pieces(x.x), dec, x.g);
-        }
-        rs.normalize(false);
-        rs
-    }
+    impl_arb_op!(zeta(x), zeta_pieces(x), ne!(x, 1.0));
 
     pub fn re_zeta(&self, im_xs: &Self) -> Self {
         self.complex_part(im_xs, |x, y| complex_zeta(x, y).0, zeta_is_continuous)
@@ -113,14 +95,13 @@ fn polylog_bounds(n: f64, x: f64) -> Interval {
     // For x < 0, 1 - |x| e^(-T) ≤ 1/(1 + |x| e^(-T)) ≤ 1, so x ≤ Liₙ(x) ≤ x (1 - |x| 2^(-n)).
     // For 0 ≤ x < 1, 1 + x e^(-T) ≤ 1/(1 - x e^(-T)) ≤ 1 + x e^(-T)/(1 - x),
     // so x (1 + x 2^(-n)) ≤ Liₙ(x) ≤ x (1 + x 2^(-n)/(1 - x)).
-    let one = const_interval!(1.0, 1.0);
     let x = i(x);
     let e = (-i(n)).exp2();
     if x.sup() < 0.0 {
-        interval!(x.inf(), (x * (one + x * e)).sup().min(0.0)).unwrap()
+        interval!(x.inf(), (x * (ONE + x * e)).sup().min(0.0)).unwrap()
     } else {
         let t = x * e;
-        interval!((x * (one + t)).inf(), (x * (one + t / (one - x))).sup()).unwrap()
+        interval!((x * (ONE + t)).inf(), (x * (ONE + t / (ONE - x))).sup()).unwrap()
     }
 }
 
@@ -162,13 +143,15 @@ fn zeta_pieces(x: Interval) -> [Interval; 2] {
     } else if b <= ARGMAX_RU {
         arb_zeta(x)
     } else {
-        let inf = if b >= 1.0 {
-            f64::NEG_INFINITY
-        } else {
-            arb_zeta_point(b).inf()
-        };
-        let sup = arb_zeta_point(a.max(ARGMAX_RU)).sup();
-        let y = interval!(inf, sup).unwrap();
+        let decreasing_part = interval!(a.max(ARGMAX_RU), b.min(1.0)).unwrap();
+        let y = monotone_over(decreasing_part, false, |s| {
+            if s == 1.0 {
+                // ζ(s) → -∞ as s → 1⁻.
+                N_INF_TO_MIN
+            } else {
+                arb_zeta_point(s)
+            }
+        });
         if a < ARGMAX_RU {
             y.convex_hull(arb_zeta(interval!(a, ARGMAX_RU).unwrap()))
         } else {
@@ -178,20 +161,18 @@ fn zeta_pieces(x: Interval) -> [Interval; 2] {
     // ζ(s) > 1 and ζ'(s) = -∑_{n≥2} n^{-s} ln n < 0 for s > 1.
     let y1 = if b <= 1.0 {
         Interval::EMPTY
-    } else if a == b {
-        arb_zeta_point(a).intersection(ONE_TO_INF)
     } else {
-        let inf = if b == f64::INFINITY {
-            1.0
-        } else {
-            arb_zeta_point(b).inf().max(1.0)
-        };
-        let sup = if a <= 1.0 {
-            f64::INFINITY
-        } else {
-            arb_zeta_point(a).sup()
-        };
-        interval!(inf, sup).unwrap()
+        monotone_over(x.intersection(ONE_TO_INF), false, |s| {
+            if s == 1.0 {
+                // ζ(s) → +∞ as s → 1⁺.
+                MAX_TO_INF
+            } else if s == f64::INFINITY {
+                ONE
+            } else {
+                arb_zeta_point(s)
+            }
+        })
+        .intersection(ONE_TO_INF)
     };
     if y0.disjoint(y1) {
         [y0, y1]
@@ -209,11 +190,7 @@ fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
         static CACHE: ComplexFnCache<([Interval; 2], Interval)> = const { std::cell::RefCell::new(Vec::new()) };
     }
     if y == ZERO {
-        let im = if x == const_interval!(1.0, 1.0) {
-            Interval::EMPTY
-        } else {
-            ZERO
-        };
+        let im = if x == ONE { Interval::EMPTY } else { ZERO };
         return (zeta_pieces(x), im);
     }
     cached(&CACHE, x, y, || {
@@ -232,10 +209,7 @@ fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
             }
         };
         (
-            [
-                re.intersection(const_interval!(1.0, 1.0) + bound),
-                Interval::EMPTY,
-            ],
+            [re.intersection(ONE + bound), Interval::EMPTY],
             im.intersection(bound),
         )
     })
@@ -248,8 +222,7 @@ fn zeta_minus_one_bound(re_x: Interval) -> Interval {
         // For Re(s) ≥ a > 1, |ζ(s) - 1| ≤ ∑_{n≥2} n^{-a} ≤ 2^{-a} + ∫_2^∞ t^{-a} dt
         //                                                  = 2^{-a} (1 + 2/(a - 1)).
         let a = i(a);
-        let one = const_interval!(1.0, 1.0);
-        let r = ((-a).exp2() * (one + const_interval!(2.0, 2.0) / (a - one))).sup();
+        let r = ((-a).exp2() * (ONE + const_interval!(2.0, 2.0) / (a - ONE))).sup();
         interval!(-r, r).unwrap()
     } else {
         Interval::ENTIRE

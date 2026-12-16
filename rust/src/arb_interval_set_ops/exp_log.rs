@@ -6,6 +6,10 @@ use super::*;
 const EXP_OVERFLOW_X: f64 = 710.0;
 const EXP_UNDERFLOW_X: f64 = -745.0;
 
+// -1/e, rounded down and up.
+const FRAC_M_ONE_E_RD: f64 = -0.36787944117144233;
+const FRAC_M_ONE_E_RU: f64 = -0.3678794411714423;
+
 impl TupperIntervalSet {
     impl_arb_op!(exp(x), {
         let a = x.inf();
@@ -14,75 +18,48 @@ impl TupperIntervalSet {
         let y = if a > EXP_UNDERFLOW_X && b < EXP_OVERFLOW_X && exp_ball_is_tight(a, b) {
             arb_exp(x)
         } else {
-            interval!(exp_rd(a), exp_ru(b)).unwrap()
+            monotone_over(x, true, exp_at)
         };
         clamp_increasing(a, b, y, 0.0, 1.0)
     });
 
-    pub fn lambert_w(&self, rhs: &Self) -> Self {
-        const FRAC_M_ONE_E_RD: f64 = -0.36787944117144233;
-        const FRAC_M_ONE_E_RU: f64 = -0.3678794411714423;
-        let k = self.to_f64();
-        let principal = if k == Some(0.0) {
-            true
-        } else if k == Some(-1.0) {
-            false
-        } else {
-            panic!("`k` must be either 0 or -1 in `W(k, x)`");
-        };
-        let mut rs = Self::new();
-        for k in self {
-            for x in rhs {
-                if let Some(g) = k.g.union(x.g) {
-                    let a = x.x.inf();
-                    let b = x.x.sup();
-                    let dec = if a >= FRAC_M_ONE_E_RU && (principal || b < 0.0) {
-                        Decoration::Com.min(k.d).min(x.d)
-                    } else {
-                        Decoration::Trv
-                    };
-                    // W_0 is increasing on [-1/e, ∞) and W_{-1} is decreasing on [-1/e, 0),
-                    // with W_0(-1/e) = W_{-1}(-1/e) = -1.
-                    let y = if b <= FRAC_M_ONE_E_RD || (!principal && a >= 0.0) {
-                        Interval::EMPTY
-                    } else if a == b {
-                        if principal {
-                            arb_lambert_w_0(i(a))
-                        } else {
-                            arb_lambert_w_m1(i(a))
-                        }
-                    } else if principal {
-                        let inf = if a <= FRAC_M_ONE_E_RD {
-                            -1.0
-                        } else {
-                            arb_lambert_w_0_rd(i(a))
-                        };
-                        let sup = if b == f64::INFINITY {
-                            f64::INFINITY
-                        } else {
-                            arb_lambert_w_0_ru(i(b))
-                        };
-                        interval!(inf, sup).unwrap()
-                    } else {
-                        let inf = if b >= 0.0 {
-                            f64::NEG_INFINITY
-                        } else {
-                            arb_lambert_w_m1_rd(i(b))
-                        };
-                        let sup = if a <= FRAC_M_ONE_E_RD {
-                            -1.0
-                        } else {
-                            arb_lambert_w_m1_ru(i(a))
-                        };
-                        interval!(inf, sup).unwrap()
-                    };
-                    rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), g));
+    impl_arb_op!(
+        lambert_w(k, x),
+        if k.inf() == 0.0 {
+            // W₀ is increasing on [-1/e, +∞), where W₀(-1/e) = -1.
+            monotone_over(x, true, |t| {
+                if t <= FRAC_M_ONE_E_RD {
+                    const_interval!(-1.0, -1.0)
+                } else if t == f64::INFINITY {
+                    MAX_TO_INF
+                } else {
+                    arb_lambert_w_0(i(t))
                 }
+            })
+        } else {
+            // W₋₁ is decreasing on [-1/e, 0), where W₋₁(-1/e) = -1, and W₋₁(x) → -∞ as x → 0⁻.
+            monotone_over(x, false, |t| {
+                if t <= FRAC_M_ONE_E_RD {
+                    const_interval!(-1.0, -1.0)
+                } else if t >= 0.0 {
+                    N_INF_TO_MIN
+                } else {
+                    arb_lambert_w_m1(i(t))
+                }
+            })
+        },
+        {
+            assert!(
+                k == ZERO || k == const_interval!(-1.0, -1.0),
+                "`k` must be either 0 or -1 in `W(k, x)`"
+            );
+            if k.inf() == 0.0 {
+                ge!(x, FRAC_M_ONE_E_RU)
+            } else {
+                ge!(x, FRAC_M_ONE_E_RU) & lt!(x, 0.0)
             }
         }
-        rs.normalize(false);
-        rs
-    }
+    );
 
     impl_arb_op!(ln(x), ln(x), gt!(x, 0.0));
 
@@ -138,7 +115,7 @@ impl TupperIntervalSet {
         // x^y overflows or underflows as exp(y ln(x)) does. Arb gives up for |y ln(x)| > 2^128.
         let t = y * x.ln();
         if t.inf() >= EXP_OVERFLOW_X || t.sup() <= EXP_UNDERFLOW_X {
-            return interval!(exp_rd(t.inf()), exp_ru(t.sup())).unwrap();
+            return monotone_over(t, true, exp_at);
         }
         if b - a <= a / 64.0 && d - c <= 1.0 / 64.0 {
             // For such narrow boxes, Arb is nearly as tight as evaluating at the corners.
@@ -176,59 +153,32 @@ impl TupperIntervalSet {
     }
 }
 
-arb_fn!(
-    arb_exp(x),
-    arb_exp(x, x, ARB_PREC),
-    ZERO_TO_INF,
-    arb_exp_rd,
-    arb_exp_ru
-);
+arb_fn!(arb_exp(x), arb_exp(x, x, ARB_PREC), ZERO_TO_INF);
 
-/// Returns a lower bound of exp(`x`), where `x` is not NaN.
-fn exp_rd(x: f64) -> f64 {
+/// Returns an enclosure of exp(`x`), where `x` is not NaN.
+fn exp_at(x: f64) -> Interval {
     if x <= EXP_UNDERFLOW_X {
-        0.0
+        interval!(0.0, f64::from_bits(1)).unwrap()
     } else if x >= EXP_OVERFLOW_X {
-        f64::MAX
+        MAX_TO_INF
     } else {
-        arb_exp_rd(i(x))
-    }
-}
-
-/// Returns an upper bound of exp(`x`), where `x` is not NaN.
-fn exp_ru(x: f64) -> f64 {
-    if x <= EXP_UNDERFLOW_X {
-        f64::from_bits(1)
-    } else if x >= EXP_OVERFLOW_X {
-        f64::INFINITY
-    } else {
-        arb_exp_ru(i(x))
+        arb_exp(i(x))
     }
 }
 
 arb_fn!(
     arb_lambert_w_0(x),
     arb_lambertw(x, x, 0, ARB_PREC),
-    const_interval!(-1.0, f64::INFINITY),
-    arb_lambert_w_0_rd,
-    arb_lambert_w_0_ru
+    const_interval!(-1.0, f64::INFINITY)
 );
 
 arb_fn!(
     arb_lambert_w_m1(x),
     arb_lambertw(x, x, 1, ARB_PREC),
-    const_interval!(f64::NEG_INFINITY, -1.0),
-    arb_lambert_w_m1_rd,
-    arb_lambert_w_m1_ru
+    const_interval!(f64::NEG_INFINITY, -1.0)
 );
 
-arb_fn!(
-    arb_ln(x),
-    arb_log(x, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_ln_rd,
-    arb_ln_ru
-);
+arb_fn!(arb_ln(x), arb_log(x, x, ARB_PREC), Interval::ENTIRE);
 
 /// Returns an enclosure of ln(`x`), which is cheaper than [`Interval::ln`].
 fn ln(x: Interval) -> Interval {
@@ -240,7 +190,7 @@ fn ln(x: Interval) -> Interval {
         let y = if b - a <= a / 16.0 {
             arb_ln(x)
         } else {
-            interval!(arb_ln_rd(i(a)), arb_ln_ru(i(b))).unwrap()
+            monotone_over(x, true, |t| arb_ln(i(t)))
         };
         // ln is increasing, and ln(1) = 0.
         clamp_increasing(a, b, y, 1.0, 0.0)
@@ -384,7 +334,7 @@ mod tests {
                 0.0,
                 (RU, RU),
                 Some((-0.9999999846957459, -0.9999999846957458)),
-                Com,
+                Dac,
             ),
             (0.0, (RD, RU), Some((-1.0, -0.9999999846957458)), Trv),
             (0.0, (RD, RD), None, Trv),
@@ -394,13 +344,13 @@ mod tests {
                 0.0,
                 (-0.1, 1.0),
                 Some((-0.11183255915896298, 0.567143290409784)),
-                Com,
+                Dac,
             ),
             (
                 0.0,
                 (f64::MAX, f64::MAX),
                 Some((703.2270331047702, 703.2270331047703)),
-                Com,
+                Dac,
             ),
             (0.0, (0.0, INF), Some((0.0, INF)), Dac),
             (0.0, (NEG_INF, INF), Some((-1.0, INF)), Trv),
@@ -408,7 +358,7 @@ mod tests {
                 -1.0,
                 (RU, RU),
                 Some((-1.0000000153042543, -1.000000015304254)),
-                Com,
+                Dac,
             ),
             (-1.0, (RD, RU), Some((-1.0000000153042543, -1.0)), Trv),
             (-1.0, (RD, RD), None, Trv),
@@ -420,14 +370,14 @@ mod tests {
                 -1.0,
                 (-0.2, -0.1),
                 Some((-3.5771520639572976, -2.542641357773526)),
-                Com,
+                Dac,
             ),
             (-1.0, (-0.1, 0.0), Some((NEG_INF, -3.577152063957297)), Trv),
             (
                 -1.0,
                 (-5e-324, -5e-324),
                 Some((-751.0615595398791, -751.061559539879)),
-                Com,
+                Dac,
             ),
             (-1.0, (NEG_INF, INF), Some((NEG_INF, -1.0)), Trv),
         ];

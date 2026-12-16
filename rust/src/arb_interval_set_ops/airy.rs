@@ -8,10 +8,16 @@ impl TupperIntervalSet {
             x,
             ARGMAX_RU,
             |x| arb_airy_ai(x).intersection(airy_envelope(x)),
-            |a, b| {
-                // Ai is positive and decreasing on [a'_1, +∞).
-                let (ya, yb) = airy_endpoints(arb_airy_ai, a, b);
-                interval!(yb.inf().max(0.0), ya.sup()).unwrap()
+            |x| {
+                // Ai is positive and decreasing on [a'_1, +∞), and tends to 0 as x → +∞.
+                monotone_over(x, false, |t| {
+                    if t == f64::INFINITY {
+                        ZERO
+                    } else {
+                        arb_airy_ai(i(t))
+                    }
+                })
+                .intersection(ZERO_TO_INF)
             },
         )
     });
@@ -19,24 +25,20 @@ impl TupperIntervalSet {
     impl_arb_op!(airy_ai_prime(x), {
         // The first zero of Ai, rounded toward +∞.
         const ZERO_RU: f64 = -2.338107410459767;
-        // Ai'(0), rounded toward -∞.
-        const MIN_RD: f64 = -0.2588194037928068;
         airy_split(
             x,
             ZERO_RU,
             |x| airy_prime_osc(arb_airy_ai_prime(x), x),
-            |a, b| {
+            |x| {
                 // Since Ai'' = x Ai and Ai > 0 on (a_1, +∞), Ai' is decreasing on [a_1, 0]
                 // and increasing on [0, +∞), where it is negative and tends to 0.
-                let (ya, yb) = airy_endpoints(arb_airy_ai_prime, a, b);
-                let (inf, sup) = if a >= 0.0 {
-                    (ya.inf(), yb.sup().min(0.0))
-                } else if b <= 0.0 {
-                    (yb.inf(), ya.sup())
-                } else {
-                    (MIN_RD, ya.sup().max(yb.sup().min(0.0)))
-                };
-                interval!(inf, sup).unwrap()
+                unimodal_over(x, 0.0, false, |t| {
+                    if t == f64::INFINITY {
+                        ZERO
+                    } else {
+                        arb_airy_ai_prime(i(t))
+                    }
+                })
             },
         )
     });
@@ -50,11 +52,15 @@ impl TupperIntervalSet {
             x,
             ARGMIN_RU,
             |x| arb_airy_bi(x).intersection(airy_envelope(x)),
-            |a, b| {
+            |x| {
                 // Bi is increasing on [b'_1, +∞).
-                let (ya, yb) = airy_endpoints(arb_airy_bi, a, b);
-                let inf = if a >= X_OVERFLOW { f64::MAX } else { ya.inf() };
-                interval!(inf, yb.sup()).unwrap()
+                monotone_over(x, true, |t| {
+                    if t >= X_OVERFLOW {
+                        MAX_TO_INF
+                    } else {
+                        arb_airy_bi(i(t))
+                    }
+                })
             },
         )
     });
@@ -62,27 +68,22 @@ impl TupperIntervalSet {
     impl_arb_op!(airy_bi_prime(x), {
         // The first zero of Bi, rounded toward +∞.
         const ZERO_RU: f64 = -1.1737132227091278;
-        // Bi'(0), rounded toward -∞.
-        const MIN_RD: f64 = 0.44828835735382633;
         // Bi'(x) > f64::MAX for x ≥ 105.
         const X_OVERFLOW: f64 = 105.0;
         airy_split(
             x,
             ZERO_RU,
             |x| airy_prime_osc(arb_airy_bi_prime(x), x),
-            |a, b| {
+            |x| {
                 // Since Bi'' = x Bi and Bi > 0 on (b_1, +∞), Bi' is decreasing on [b_1, 0]
                 // and increasing on [0, +∞).
-                let (ya, yb) = airy_endpoints(arb_airy_bi_prime, a, b);
-                let (inf, sup) = if a >= 0.0 {
-                    let inf = if a >= X_OVERFLOW { f64::MAX } else { ya.inf() };
-                    (inf, yb.sup())
-                } else if b <= 0.0 {
-                    (yb.inf(), ya.sup())
-                } else {
-                    (MIN_RD, ya.sup().max(yb.sup()))
-                };
-                interval!(inf, sup).unwrap()
+                unimodal_over(x, 0.0, false, |t| {
+                    if t >= X_OVERFLOW {
+                        MAX_TO_INF
+                    } else {
+                        arb_airy_bi_prime(i(t))
+                    }
+                })
             },
         )
     });
@@ -132,38 +133,22 @@ fn arb_airy_ai_prime_bi_prime(x: Interval) -> (Interval, Interval) {
     (ai_prime.to_interval(), bi_prime.to_interval())
 }
 
-/// Evaluates a function on `x` using `osc` on the part in (-∞, t] and `mono` on the part in [t, +∞).
-///
-/// `mono` is called with the finite lower bound and the upper bound of the part.
+/// Evaluates a function on `x` using `osc` on the part in [-∞, t] and `mono` on the part in [t, +∞].
 fn airy_split(
     x: Interval,
     t: f64,
     osc: impl Fn(Interval) -> Interval,
-    mono: impl Fn(f64, f64) -> Interval,
+    mono: impl Fn(Interval) -> Interval,
 ) -> Interval {
     let a = x.inf();
     let b = x.sup();
     if b <= t {
         osc(x)
     } else if a >= t {
-        mono(a, b)
+        mono(x)
     } else {
-        osc(interval!(a, t).unwrap()).convex_hull(mono(t, b))
+        osc(interval!(a, t).unwrap()).convex_hull(mono(interval!(t, b).unwrap()))
     }
-}
-
-/// Returns enclosures of f(a) and f(b), evaluating f only once if a = b.
-/// If b = +∞, [-∞, +∞] is returned in place of f(b).
-fn airy_endpoints(f: fn(Interval) -> Interval, a: f64, b: f64) -> (Interval, Interval) {
-    let ya = f(i(a));
-    let yb = if b == a {
-        ya
-    } else if b == f64::INFINITY {
-        Interval::ENTIRE
-    } else {
-        f(i(b))
-    };
-    (ya, yb)
 }
 
 /// Returns an upper bound of √[Ai(x)^2 + Bi(x)^2].

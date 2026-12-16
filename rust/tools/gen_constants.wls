@@ -61,7 +61,6 @@ def["ARGMAX_RU", ru[aiPrimeZero1]];
 
 section["airy_ai_prime"];
 def["ZERO_RU", ru[AiryAiZero[1]]];
-def["MIN_RD", rd[AiryAiPrime[0]]];
 
 section["airy_bi"];
 def["ARGMIN_RU", ru[biPrimeZero1]];
@@ -69,7 +68,6 @@ def["X_OVERFLOW", Ceiling[overflowPoint[AiryBi, 104]]];
 
 section["airy_bi_prime"];
 def["ZERO_RU", ru[AiryBiZero[1]]];
-def["MIN_RD", rd[AiryBiPrime[0]]];
 def["X_OVERFLOW", Ceiling[overflowPoint[AiryBiPrime, 104]]];
 
 section["bessel_j_nonneg"];

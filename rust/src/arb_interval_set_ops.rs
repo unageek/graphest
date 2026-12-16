@@ -51,19 +51,18 @@ macro_rules! impl_arb_op {
             for x in self {
                 let $x = x.x;
                 let def = $def;
-                let y = if def.possibly_true() {
+                if def.possibly_true() {
                     let dec = if def.certainly_true() {
                         // Assuming the restriction of f to x is continuous.
                         Decoration::Dac.min(x.d)
                     } else {
                         Decoration::Trv
                     };
-                    DecInterval::set_dec($result, dec)
+                    rs.insert_pieces(IntoPieces::into_pieces($result), dec, x.g);
                 } else {
                     // Lowers the decoration to Trv, since f is undefined on x.
-                    DecInterval::EMPTY
-                };
-                rs.insert(TupperInterval::new(y, x.g));
+                    rs.insert(TupperInterval::new(DecInterval::EMPTY, x.g));
+                }
             }
             rs.normalize(false);
             rs
@@ -79,18 +78,17 @@ macro_rules! impl_arb_op {
                         let $x = x.x;
                         let $y = y.x;
                         let def = $def;
-                        let z = if def.possibly_true() {
+                        if def.possibly_true() {
                             let dec = if def.certainly_true() {
                                 // Assuming the restriction of f to x × y is continuous.
                                 Decoration::Dac.min(x.d).min(y.d)
                             } else {
                                 Decoration::Trv
                             };
-                            DecInterval::set_dec($result, dec)
+                            rs.insert_pieces(IntoPieces::into_pieces($result), dec, g);
                         } else {
-                            DecInterval::EMPTY
-                        };
-                        rs.insert(TupperInterval::new(z, g));
+                            rs.insert(TupperInterval::new(DecInterval::EMPTY, g));
+                        }
                     }
                 }
             }
@@ -138,40 +136,21 @@ macro_rules! arb_fn {
 }
 
 macro_rules! acb_fn_reals {
-    (@body($x:ident $(,$y:ident)*), $acb_f:ident($($args:expr),*), $range:expr) => {{
-        use crate::arb::{Acb, Arb};
-        let mut $x = Acb::from(Arb::from_interval($x));
-        $(let mut $y = Acb::from(Arb::from_interval($y));)*
-        unsafe {
-            #[allow(unused_imports)]
-            use std::ptr::null_mut as null;
-            let $x = $x.as_mut_ptr();
-            $(let $y = $y.as_mut_ptr();)*
-            graphest_flint_sys::$acb_f($($args),*);
-        }
-        $x
-    }};
-
     ($f:ident($x:ident $(,$y:ident)*), $acb_f:ident($($args:expr),*), $range:expr) => {
         fn $f($x: Interval, $($y: Interval,)*) -> Interval {
-            acb_fn_reals!(@body($x $(,$y)*), $acb_f($($args),*), $range)
-                .real().to_interval().intersection($range)
+            use crate::arb::{Acb, Arb};
+            let mut $x = Acb::from(Arb::from_interval($x));
+            $(let mut $y = Acb::from(Arb::from_interval($y));)*
+            unsafe {
+                #[allow(unused_imports)]
+                use std::ptr::null_mut as null;
+                let $x = $x.as_mut_ptr();
+                $(let $y = $y.as_mut_ptr();)*
+                graphest_flint_sys::$acb_f($($args),*);
+            }
+            $x.real().to_interval().intersection($range)
         }
     };
-
-    ($f:ident($x:ident $(,$y:ident)*), $acb_f:ident($($args:expr),*), $range:expr, $f_rd:ident, $f_ru:ident) => {
-        acb_fn_reals!($f($x $(,$y)*), $acb_f($($args),*), $range);
-
-        fn $f_rd($x: Interval, $($y: Interval,)*) -> f64 {
-            acb_fn_reals!(@body($x $(,$y)*), $acb_f($($args),*), $range)
-                .real().inf().max($range.inf())
-        }
-
-        fn $f_ru($x: Interval, $($y: Interval,)*) -> f64 {
-            acb_fn_reals!(@body($x $(,$y)*), $acb_f($($args),*), $range)
-                .real().sup().min($range.sup())
-        }
-    }
 }
 
 macro_rules! acb_fn_parts {
@@ -204,13 +183,17 @@ const ARB_PREC: graphest_flint_sys::slong = 64;
 // twice as much, otherwise. The range is then overestimated by a factor of at most 1.5.
 const MAX_REL_WID_FOR_BALL: f64 = 0.5;
 
+const MAX_TO_INF: Interval = const_interval!(f64::MAX, f64::INFINITY);
 const M_ONE_TO_ONE: Interval = const_interval!(-1.0, 1.0);
+const N_INF_TO_MIN: Interval = const_interval!(f64::NEG_INFINITY, f64::MIN);
 const N_INF_TO_ONE: Interval = const_interval!(f64::NEG_INFINITY, 1.0);
 const N_INF_TO_ZERO: Interval = const_interval!(f64::NEG_INFINITY, 0.0);
+const ONE: Interval = const_interval!(1.0, 1.0);
 const ONE_HALF: Interval = const_interval!(0.5, 0.5);
 const ONE_TO_INF: Interval = const_interval!(1.0, f64::INFINITY);
 const ZERO: Interval = const_interval!(0.0, 0.0);
 const ZERO_TO_INF: Interval = const_interval!(0.0, f64::INFINITY);
+const ZERO_TO_ONE: Interval = const_interval!(0.0, 1.0);
 
 mod airy;
 mod bessel;
@@ -223,6 +206,23 @@ mod hyperbolic;
 mod integrals;
 mod trig;
 mod zeta;
+
+/// An enclosure of the range of a function, which consists of one or two intervals.
+trait IntoPieces {
+    fn into_pieces(self) -> [Interval; 2];
+}
+
+impl IntoPieces for Interval {
+    fn into_pieces(self) -> [Interval; 2] {
+        [self, Interval::EMPTY]
+    }
+}
+
+impl IntoPieces for [Interval; 2] {
+    fn into_pieces(self) -> [Interval; 2] {
+        self
+    }
+}
 
 impl TupperIntervalSet {
     /// Evaluates a part of a complex function f(z) on each z = x + i y,
@@ -289,6 +289,56 @@ fn is_accurate(y: Interval) -> bool {
     let overflows = y.inf() >= f64::MAX || y.sup() <= -f64::MAX;
     let underflows = y.mag() <= f64::MIN_POSITIVE;
     overflows || underflows || y.wid() <= REL_TOL * y.mig()
+}
+
+/// Returns an enclosure of f over `x`, where f is increasing on `x` if `increasing` is `true`
+/// and decreasing otherwise, given a function that returns, for each endpoint t of `x`,
+/// an enclosure of f(t), or of the limit of f at t if f is undefined at t.
+fn monotone_over(x: Interval, increasing: bool, f: impl Fn(f64) -> Interval) -> Interval {
+    if x.is_empty() {
+        return Interval::EMPTY;
+    }
+    let ya = f(x.inf());
+    let yb = if x.is_singleton() { ya } else { f(x.sup()) };
+    let (lo, hi) = if increasing { (ya, yb) } else { (yb, ya) };
+    interval!(lo.inf(), hi.sup()).unwrap()
+}
+
+/// Returns an enclosure of f over `x`, where f is increasing on (-∞, `c`] and decreasing
+/// on [`c`, +∞) if `max_at_c` is `true`, and the other way round otherwise,
+/// given a function as in [`monotone_over`] for the endpoints of `x` and for `c`.
+fn unimodal_over(x: Interval, c: f64, max_at_c: bool, f: impl Fn(f64) -> Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    if a >= c {
+        monotone_over(x, !max_at_c, f)
+    } else if b <= c {
+        monotone_over(x, max_at_c, f)
+    } else {
+        let ya = f(a);
+        let yb = f(b);
+        let yc = f(c);
+        if max_at_c {
+            interval!(ya.inf().min(yb.inf()), yc.sup())
+        } else {
+            interval!(yc.inf(), ya.sup().max(yb.sup()))
+        }
+        .unwrap()
+    }
+}
+
+/// Returns an enclosure of an odd function f over `x`, given a function that returns
+/// an enclosure of f over a subset of [0, +∞].
+fn odd_from_nonneg(x: Interval, f: impl Fn(Interval) -> Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    if a >= 0.0 {
+        f(x)
+    } else if b <= 0.0 {
+        -f(-x)
+    } else {
+        (-f(interval!(0.0, -a).unwrap())).convex_hull(f(interval!(0.0, b).unwrap()))
+    }
 }
 
 /// Returns `y`, an enclosure of f([`a`, `b`]), tightened by the bound f(`c`) = `v`,

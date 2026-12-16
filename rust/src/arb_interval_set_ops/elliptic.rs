@@ -5,43 +5,35 @@ const FRAC_PI_2_RD: f64 = 1.5707963267948966; // π/2, rounded down.
 impl TupperIntervalSet {
     impl_arb_op!(
         elliptic_e(x),
-        if x.is_singleton() {
-            elliptic_e_point(x.inf())
-        } else {
-            // E is decreasing on (-∞, 1]: E'(m) = (E(m) - K(m))/(2m) < 0 (DLMF 19.4.1 with m = k²).
-            let a = x.inf();
-            let b = x.sup();
-            let inf = if b >= 1.0 {
-                1.0
+        // E is decreasing on (-∞, 1]: E'(m) = (E(m) - K(m))/(2m) < 0 (DLMF 19.4.1 with m = k²),
+        // where E(1) = 1.
+        monotone_over(x.intersection(N_INF_TO_ONE), false, |m| {
+            if m == f64::NEG_INFINITY {
+                MAX_TO_INF
+            } else if m == 1.0 {
+                ONE
             } else {
-                elliptic_e_point(b).inf()
-            };
-            let sup = if a == f64::NEG_INFINITY {
-                f64::INFINITY
-            } else {
-                elliptic_e_point(a).sup()
-            };
-            interval!(inf, sup).unwrap()
-        },
+                elliptic_e_point(m)
+            }
+        }),
         le!(x, 1.0)
     );
 
     impl_arb_op!(
         elliptic_e_inc(phi, m),
-        elliptic_inc(phi, m, elliptic_e_inc_nonneg),
+        odd_from_nonneg(phi, |phi| elliptic_e_inc_nonneg(phi, m)),
         elliptic_inc_domain(phi, m, true)
     );
 
     impl_arb_op!(
         elliptic_f(phi, m),
-        elliptic_inc(phi, m, elliptic_f_nonneg),
+        odd_from_nonneg(phi, |phi| elliptic_f_nonneg(phi, m)),
         elliptic_inc_domain(phi, m, false)
     );
 
     impl_arb_op!(
         elliptic_k(x),
         {
-            let a = x.inf();
             let b = x.sup();
             // Evaluating over the ball takes one Arb call instead of two and is about as tight
             // as evaluating at the endpoints, unless the ball, whose radius is rounded up,
@@ -50,18 +42,16 @@ impl TupperIntervalSet {
                 arb_elliptic_k(x)
             } else {
                 // K is increasing on (-∞, 1): K'(m) = (E(m) - (1 - m) K(m))/(2m(1 - m)) > 0
-                // (DLMF 19.4.1 with m = k²).
-                let inf = if a == f64::NEG_INFINITY {
-                    0.0
-                } else {
-                    arb_elliptic_k_rd(i(a))
-                };
-                let sup = if b >= 1.0 {
-                    f64::INFINITY
-                } else {
-                    arb_elliptic_k_ru(i(b))
-                };
-                interval!(inf, sup).unwrap()
+                // (DLMF 19.4.1 with m = k²), and K(m) → 0 as m → -∞ and +∞ as m → 1⁻.
+                monotone_over(x, true, |m| {
+                    if m == f64::NEG_INFINITY {
+                        ZERO
+                    } else if m >= 1.0 {
+                        MAX_TO_INF
+                    } else {
+                        arb_elliptic_k(i(m))
+                    }
+                })
             }
         },
         lt!(x, 1.0)
@@ -89,7 +79,7 @@ fn elliptic_e_inc_point(phi: f64, m: f64) -> Interval {
         ZERO
     } else if phi == f64::INFINITY || m == f64::NEG_INFINITY {
         // E(φ, m) → +∞ as φ → +∞, and as m → -∞ for φ > 0.
-        const_interval!(f64::MAX, f64::INFINITY)
+        MAX_TO_INF
     } else {
         acb_elliptic_inc(graphest_flint_sys::acb_elliptic_e_inc, phi, m)
     }
@@ -137,7 +127,7 @@ fn elliptic_f_point(phi: f64, m: f64) -> Interval {
         ZERO
     } else if phi == f64::INFINITY {
         // F(φ, m) → +∞ as φ → +∞.
-        const_interval!(f64::MAX, f64::INFINITY)
+        MAX_TO_INF
     } else if m == f64::NEG_INFINITY {
         // F(φ, m) → 0 as m → -∞.
         ZERO
@@ -184,9 +174,7 @@ fn elliptic_f_nonneg(phi: Interval, m: Interval) -> Interval {
 acb_fn_reals!(
     arb_elliptic_k(x),
     acb_elliptic_k(x, x, ARB_PREC),
-    ZERO_TO_INF,
-    arb_elliptic_k_rd,
-    arb_elliptic_k_ru
+    ZERO_TO_INF
 );
 
 /// Returns an enclosure of `f`(`phi`, `m`), where `f` is either `acb_elliptic_e_inc`
@@ -274,25 +262,6 @@ fn elliptic_inc_boundary(
     })
 }
 
-/// Evaluates E(φ, m) or F(φ, m), which is odd in φ, using `nonneg`, which evaluates it for φ ≥ 0.
-fn elliptic_inc(
-    phi: Interval,
-    m: Interval,
-    nonneg: fn(Interval, Interval) -> Interval,
-) -> Interval {
-    let y_neg = if phi.inf() < 0.0 {
-        -nonneg((-phi).intersection(ZERO_TO_INF), m)
-    } else {
-        Interval::EMPTY
-    };
-    let y_pos = if phi.sup() >= 0.0 {
-        nonneg(phi.intersection(ZERO_TO_INF), m)
-    } else {
-        Interval::EMPTY
-    };
-    y_neg.convex_hull(y_pos)
-}
-
 /// Returns an enclosure of E(φ, m) if `e` is `true` and F(φ, m) otherwise at the largest m
 /// at which it is defined at φ = `phi` > 0, or of its limit as m tends to it from below.
 fn elliptic_inc_at_max_m(phi: f64, e: bool) -> Interval {
@@ -302,7 +271,7 @@ fn elliptic_inc_at_max_m(phi: f64, e: bool) -> Interval {
         if e {
             elliptic_e_inc_point(phi, 1.0)
         } else {
-            const_interval!(f64::MAX, f64::INFINITY)
+            MAX_TO_INF
         }
     } else {
         // The largest m is 1/sin²φ.
@@ -321,7 +290,7 @@ fn elliptic_inc_at_max_phi(m: f64, e: bool) -> Interval {
     use graphest_flint_sys::{arb_div, arb_rsqrt, arb_sub_ui};
     if m == 1.0 {
         // The largest φ is π/2, and F(φ, 1) → +∞ as φ → π/2⁻.
-        const_interval!(f64::MAX, f64::INFINITY)
+        MAX_TO_INF
     } else {
         // The largest φ satisfies sin φ = 1/√m, and thus cos²φ = (m - 1)/m.
         let m = crate::arb::Arb::from_interval(i(m));

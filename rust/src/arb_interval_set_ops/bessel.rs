@@ -168,19 +168,7 @@ impl TupperIntervalSet {
             bessel_j_nonneg(n, x.abs())
         } else {
             // n ∈ 2ℤ + 1: Jₙ(-x) = -Jₙ(x).
-            let x_neg = (-x).intersection(ZERO_TO_INF);
-            let x_pos = x.intersection(ZERO_TO_INF);
-            let y_neg = if x_neg.is_empty() || x_neg == ZERO {
-                Interval::EMPTY
-            } else {
-                -bessel_j_nonneg(n, x_neg)
-            };
-            let y_pos = if x_pos.is_empty() || (x_pos == ZERO && !y_neg.is_empty()) {
-                Interval::EMPTY
-            } else {
-                bessel_j_nonneg(n, x_pos)
-            };
-            y_neg.convex_hull(y_pos)
+            odd_from_nonneg(x, |x| bessel_j_nonneg(n, x))
         },
         {
             assert!(
@@ -200,25 +188,16 @@ impl TupperIntervalSet {
     impl_arb_op!(
         bessel_k(n, x),
         {
-            let x = x.intersection(ZERO_TO_INF);
-            let a = x.inf();
-            let b = x.sup();
-            if a == b {
-                arb_bessel_k(n, x)
-            } else {
-                // Kₙ is decreasing on (0, ∞).
-                let inf = if b == f64::INFINITY {
-                    0.0
+            // Kₙ is decreasing on (0, ∞), and tends to +∞ as x → 0⁺ and to 0 as x → +∞.
+            monotone_over(x.intersection(ZERO_TO_INF), false, |t| {
+                if t == 0.0 {
+                    MAX_TO_INF
+                } else if t == f64::INFINITY {
+                    ZERO
                 } else {
-                    arb_bessel_k_rd(n, i(b))
-                };
-                let sup = if a == 0.0 {
-                    f64::INFINITY
-                } else {
-                    arb_bessel_k_ru(n, i(a))
-                };
-                interval!(inf, sup).unwrap()
-            }
+                    arb_bessel_k(n, i(t))
+                }
+            })
         },
         {
             assert!(
@@ -312,7 +291,7 @@ impl TupperIntervalSet {
                                 // Yₙ' = Yₙ₋₁ - (n/x) Yₙ = -Yₙ₊₁ + (n/x) Yₙ (DLMF 10.6.2).
                                 // Taking the form whose order n ∓ 1 is closer to 0, its M is
                                 // at most Mₙ, as M_ν is increasing in |ν| by Nicholson's formula.
-                                (const_interval!(1.0, 1.0) + i(n.abs()) / a_iv) * m
+                                (ONE + i(n.abs()) / a_iv) * m
                             };
                             // |Yₙ''| ≤ |Yₙ'|/x + |1 - n²/x²| |Yₙ| ≤ k on [a, +∞)
                             // by Bessel's equation, since a ≥ |n|.
@@ -462,7 +441,7 @@ fn bessel_j_ge_one(n: Interval, x: Interval) -> Interval {
         // Jₙ' = Jₙ₋₁ - (n/x) Jₙ = -Jₙ₊₁ + (n/x) Jₙ (DLMF 10.6.2). Taking the form whose order
         // n ∓ 1 is closer to 0, its M is at most Mₙ, as M_ν is increasing in |ν|
         // by Nicholson's formula.
-        (const_interval!(1.0, 1.0) + i(nu.abs()) / a_iv) * m
+        (ONE + i(nu.abs()) / a_iv) * m
     };
     // |Jₙ''| ≤ |Jₙ'|/x + |1 - n²/x²| |Jₙ| ≤ k on [a, +∞) by Bessel's equation, since a ≥ |n|.
     let k = d / a_iv + m;
@@ -505,10 +484,6 @@ fn arb_bessel_k(n: Interval, x: Interval) -> Interval {
 
 fn arb_bessel_k_rd(n: Interval, x: Interval) -> f64 {
     arb_bessel_k(n, x).inf()
-}
-
-fn arb_bessel_k_ru(n: Interval, x: Interval) -> f64 {
-    arb_bessel_k(n, x).sup()
 }
 
 arb_fn!(

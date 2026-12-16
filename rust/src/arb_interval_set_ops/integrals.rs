@@ -15,22 +15,20 @@ impl TupperIntervalSet {
             let x = x.intersection(ZERO_TO_INF);
             let a = x.inf();
             let b = x.sup();
-            if x == ZERO_TO_INF {
-                Interval::ENTIRE
-            } else if a == 0.0 {
-                // [-∞, Chi(b)]
-                interval!(f64::NEG_INFINITY, arb_chi_ru(i(b))).unwrap()
-            } else if a >= X_LIMIT {
-                const_interval!(f64::MAX, f64::INFINITY)
-            } else if b == f64::INFINITY {
-                // [Chi(a), +∞]
-                interval!(arb_chi_rd(i(a)), f64::INFINITY).unwrap()
-            } else if b - a <= 0.125 * a.min(1.0) {
+            if a < X_LIMIT && b - a <= 0.125 * a.min(1.0) {
                 // Faster than two point evaluations and nearly as tight.
                 arb_chi(x)
             } else {
-                // [Chi(a), Chi(b)]
-                interval!(arb_chi_rd(i(a)), arb_chi_ru(i(b))).unwrap()
+                // Chi is increasing, and tends to -∞ as x → 0⁺.
+                monotone_over(x, true, |t| {
+                    if t == 0.0 {
+                        N_INF_TO_MIN
+                    } else if t >= X_LIMIT {
+                        MAX_TO_INF
+                    } else {
+                        arb_chi(i(t))
+                    }
+                })
             }
         },
         gt!(x, 0.0)
@@ -175,48 +173,31 @@ impl TupperIntervalSet {
         const X_LIMIT: f64 = 718.0;
         let a = x.inf();
         let b = x.sup();
-        let y = if x.is_entire() {
-            x
-        } else if a >= X_LIMIT {
-            const_interval!(f64::MAX, f64::INFINITY)
-        } else if b <= -X_LIMIT {
-            const_interval!(f64::NEG_INFINITY, f64::MIN)
-        } else if a == f64::NEG_INFINITY {
-            // [-∞, Shi(b)]
-            interval!(f64::NEG_INFINITY, arb_shi_ru(i(b))).unwrap()
-        } else if b == f64::INFINITY {
-            // [Shi(a), +∞]
-            interval!(arb_shi_rd(i(a)), f64::INFINITY).unwrap()
-        } else if b - a <= 0.125 {
+        let y = if a < X_LIMIT && b > -X_LIMIT && b - a <= 0.125 {
             // Faster than two point evaluations and nearly as tight.
             arb_shi(x)
         } else {
-            // [Shi(a), Shi(b)]
-            interval!(arb_shi_rd(i(a)), arb_shi_ru(i(b))).unwrap()
+            monotone_over(x, true, |t| {
+                if t <= -X_LIMIT {
+                    N_INF_TO_MIN
+                } else if t >= X_LIMIT {
+                    MAX_TO_INF
+                } else {
+                    arb_shi(i(t))
+                }
+            })
         };
         // Shi is increasing, and Shi(0) = 0.
         clamp_increasing(a, b, y, 0.0, 0.0)
     });
 
-    impl_arb_op!(si(x), {
-        let a = x.inf();
-        let b = x.sup();
-        if a >= 0.0 {
-            si_nonneg(a, b)
-        } else if b <= 0.0 {
-            -si_nonneg(-b, -a)
-        } else {
-            si_nonneg(0.0, b).convex_hull(-si_nonneg(0.0, -a))
-        }
-    });
+    impl_arb_op!(si(x), odd_from_nonneg(x, si_nonneg));
 }
 
 arb_fn!(
     arb_chi(x),
     arb_hypgeom_chi(x, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_chi_rd,
-    arb_chi_ru
+    Interval::ENTIRE
 );
 
 arb_fn!(arb_ci(x), arb_hypgeom_ci(x, x, ARB_PREC), CI_RANGE);
@@ -240,19 +221,18 @@ arb_fn!(
 arb_fn!(
     arb_shi(x),
     arb_hypgeom_shi(x, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_shi_rd,
-    arb_shi_ru
+    Interval::ENTIRE
 );
 
 arb_fn!(arb_si(x), arb_hypgeom_si(x, x, ARB_PREC), SI_RANGE);
 
-/// Returns an enclosure of Si on [a, b].
+/// Returns an enclosure of Si over `x`.
 ///
-/// Panics if `a < 0.0`.
-fn si_nonneg(a: f64, b: f64) -> Interval {
+/// Panics if `x.inf() < 0.0`.
+fn si_nonneg(x: Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
     assert!(a >= 0.0);
-    let x = interval!(a, b).unwrap();
     let env = ci_envelope(x) + Interval::FRAC_PI_2;
     let Some(xs) = first_pi_multiples(x, 0.0) else {
         return arb_si(x).intersection(env);
@@ -297,7 +277,7 @@ fn ci_envelope(x: Interval) -> Interval {
     // Ci(x)^2 + si(x)^2 = f(x)^2 + g(x)^2 [DLMF 6.2.19, 6.2.20],
     // where 0 < f(x) < 1/x and 0 < g(x) < 1/x^2 [DLMF 6.7.13, 6.7.14].
     let r = i(a).recip();
-    let env = (r * (const_interval!(1.0, 1.0) + r.sqr()).sqrt()).sup();
+    let env = (r * (ONE + r.sqr()).sqrt()).sup();
     interval!(-env, env).unwrap()
 }
 

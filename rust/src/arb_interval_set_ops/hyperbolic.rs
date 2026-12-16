@@ -8,41 +8,36 @@ impl TupperIntervalSet {
         acosh(x),
         {
             let x = x.intersection(ONE_TO_INF);
-            let a = x.inf();
-            let b = x.sup();
-            if x.wid() <= MAX_REL_WID_FOR_BALL * (a - 1.0) {
+            if x.wid() <= MAX_REL_WID_FOR_BALL * (x.inf() - 1.0) {
                 arb_acosh(x)
             } else {
                 // acosh is increasing.
-                let sup = if b == f64::INFINITY {
-                    b
-                } else {
-                    arb_acosh(i(b)).sup()
-                };
-                interval!(arb_acosh(i(a)).inf(), sup).unwrap()
+                monotone_over(x, true, |t| {
+                    if t == f64::INFINITY {
+                        MAX_TO_INF
+                    } else {
+                        arb_acosh(i(t))
+                    }
+                })
             }
         },
         ge!(x, 1.0)
     );
 
     impl_arb_op!(asinh(x), {
-        let a = x.inf();
-        let b = x.sup();
         let y = if x.is_common_interval() && x.wid() <= MAX_REL_WID_FOR_BALL * x.mag().max(1.0) {
             arb_asinh(x)
         } else {
             // asinh is increasing.
-            let inf = if a == f64::NEG_INFINITY {
-                a
-            } else {
-                arb_asinh(i(a)).inf()
-            };
-            let sup = if b == f64::INFINITY {
-                b
-            } else {
-                arb_asinh(i(b)).sup()
-            };
-            interval!(inf, sup).unwrap()
+            monotone_over(x, true, |t| {
+                if t == f64::NEG_INFINITY {
+                    N_INF_TO_MIN
+                } else if t == f64::INFINITY {
+                    MAX_TO_INF
+                } else {
+                    arb_asinh(i(t))
+                }
+            })
         };
         // asinh(x) lies between 0 and x, since asinh(0) = 0 and 0 < asinh'(x) ≤ 1.
         y.intersection(x.convex_hull(ZERO))
@@ -57,11 +52,7 @@ impl TupperIntervalSet {
                 arb_atanh_accurate(x)
             } else {
                 // atanh is increasing.
-                interval!(
-                    arb_atanh_accurate(i(a)).inf(),
-                    arb_atanh_accurate(i(b)).sup()
-                )
-                .unwrap()
+                monotone_over(x, true, |t| arb_atanh_accurate(i(t)))
             };
             // atanh(x) has the same sign as x.
             if a >= 0.0 {
@@ -82,7 +73,7 @@ impl TupperIntervalSet {
         let b = x.sup();
         // cosh is decreasing on (-∞, 0] and increasing on [0, ∞), and cosh(0) = 1.
         if a <= 0.0 && b >= 0.0 {
-            interval!(1.0, cosh_ru(b.max(-a))).unwrap()
+            interval!(1.0, cosh_at(b.max(-a)).sup()).unwrap()
         } else if a > -SINH_OVERFLOW_X
             && b < SINH_OVERFLOW_X
             && exp_ball_is_tight(a, b)
@@ -91,10 +82,8 @@ impl TupperIntervalSet {
             && (a == b || x.mig() >= 1.0)
         {
             arb_cosh(x)
-        } else if a > 0.0 {
-            interval!(cosh_rd(a), cosh_ru(b)).unwrap()
         } else {
-            interval!(cosh_rd(b), cosh_ru(a)).unwrap()
+            monotone_over(x, a > 0.0, cosh_at)
         }
     });
 
@@ -105,7 +94,7 @@ impl TupperIntervalSet {
         let y = if a > -SINH_OVERFLOW_X && b < SINH_OVERFLOW_X && exp_ball_is_tight(a, b) {
             arb_sinh(x)
         } else {
-            interval!(sinh_rd(a), sinh_ru(b)).unwrap()
+            monotone_over(x, true, sinh_at)
         };
         clamp_increasing(a, b, y, 0.0, 0.0)
     });
@@ -119,7 +108,7 @@ impl TupperIntervalSet {
             let y = if b - a <= 1.0 / 16.0 {
                 arb_tanh(x)
             } else {
-                interval!(arb_tanh_rd(i(a)), arb_tanh_ru(i(b))).unwrap()
+                monotone_over(x, true, |t| arb_tanh(i(t)))
             };
             // tanh is increasing, and tanh(0) = 0.
             clamp_increasing(a, b, y, 0.0, 0.0)
@@ -147,69 +136,31 @@ fn arb_atanh_accurate(x: Interval) -> Interval {
     }
 }
 
-arb_fn!(
-    arb_cosh(x),
-    arb_cosh(x, x, ARB_PREC),
-    ONE_TO_INF,
-    arb_cosh_rd,
-    arb_cosh_ru
-);
+arb_fn!(arb_cosh(x), arb_cosh(x, x, ARB_PREC), ONE_TO_INF);
 
-/// Returns a lower bound of cosh(`x`), where `x` is not NaN.
-fn cosh_rd(x: f64) -> f64 {
+/// Returns an enclosure of cosh(`x`), where `x` is not NaN.
+fn cosh_at(x: f64) -> Interval {
     if x.abs() >= SINH_OVERFLOW_X {
-        f64::MAX
+        MAX_TO_INF
     } else {
-        arb_cosh_rd(i(x))
+        arb_cosh(i(x))
     }
 }
 
-/// Returns an upper bound of cosh(`x`), where `x` is not NaN.
-fn cosh_ru(x: f64) -> f64 {
-    if x.abs() >= SINH_OVERFLOW_X {
-        f64::INFINITY
-    } else {
-        arb_cosh_ru(i(x))
-    }
-}
+arb_fn!(arb_sinh(x), arb_sinh(x, x, ARB_PREC), Interval::ENTIRE);
 
-arb_fn!(
-    arb_sinh(x),
-    arb_sinh(x, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_sinh_rd,
-    arb_sinh_ru
-);
-
-/// Returns a lower bound of sinh(`x`), where `x` is not NaN.
-fn sinh_rd(x: f64) -> f64 {
+/// Returns an enclosure of sinh(`x`), where `x` is not NaN.
+fn sinh_at(x: f64) -> Interval {
     if x <= -SINH_OVERFLOW_X {
-        f64::NEG_INFINITY
+        N_INF_TO_MIN
     } else if x >= SINH_OVERFLOW_X {
-        f64::MAX
+        MAX_TO_INF
     } else {
-        arb_sinh_rd(i(x))
+        arb_sinh(i(x))
     }
 }
 
-/// Returns an upper bound of sinh(`x`), where `x` is not NaN.
-fn sinh_ru(x: f64) -> f64 {
-    if x <= -SINH_OVERFLOW_X {
-        f64::MIN
-    } else if x >= SINH_OVERFLOW_X {
-        f64::INFINITY
-    } else {
-        arb_sinh_ru(i(x))
-    }
-}
-
-arb_fn!(
-    arb_tanh(x),
-    arb_tanh(x, x, ARB_PREC),
-    M_ONE_TO_ONE,
-    arb_tanh_rd,
-    arb_tanh_ru
-);
+arb_fn!(arb_tanh(x), arb_tanh(x, x, ARB_PREC), M_ONE_TO_ONE);
 
 #[cfg(test)]
 mod tests {

@@ -33,26 +33,21 @@ impl TupperIntervalSet {
             const MIN_RD: f64 = -0.12148629053584961;
             let a = x.inf();
             let b = x.sup();
-            let ru = |x: f64| {
-                if x <= 0.0 || x == f64::INFINITY {
-                    f64::INFINITY
+            // ln Γ is decreasing on (0, argmin] and increasing on [argmin, +∞),
+            // and tends to +∞ as x → 0⁺ and as x → +∞.
+            let at = |t: f64| {
+                if t <= 0.0 || t == f64::INFINITY {
+                    MAX_TO_INF
                 } else {
-                    arb_ln_gamma_ru(i(x))
+                    arb_ln_gamma(i(t))
                 }
             };
-            if a == b {
-                arb_ln_gamma(x)
-            } else if b <= ARGMIN_RD {
-                interval!(arb_ln_gamma_rd(i(b)), ru(a)).unwrap()
+            if b <= ARGMIN_RD {
+                monotone_over(x, false, at)
             } else if a >= ARGMIN_RU {
-                interval!(arb_ln_gamma_rd(i(a)), ru(b)).unwrap()
+                monotone_over(x, true, at)
             } else {
-                let sup = if a <= 0.0 {
-                    f64::INFINITY
-                } else {
-                    ru(a).max(ru(b))
-                };
-                interval!(MIN_RD, sup).unwrap()
+                interval!(MIN_RD, at(a).sup().max(at(b).sup())).unwrap()
             }
         },
         gt!(x, 0.0)
@@ -109,16 +104,14 @@ fn gamma_off_poles(x: Interval) -> Interval {
     } else {
         // Γ(x) = π / (sin(π x) Γ(1 - x)).
         let sin = interval_set_ops::sin_pi_unit(a, b, a.floor());
-        Interval::PI / (sin * gamma_off_poles(const_interval!(1.0, 1.0) - x))
+        Interval::PI / (sin * gamma_off_poles(ONE - x))
     }
 }
 
 arb_fn!(
     arb_ln_gamma(x),
     arb_lgamma(x, x, ARB_PREC),
-    const_interval!(-0.12148629053584961, f64::INFINITY),
-    arb_ln_gamma_rd,
-    arb_ln_gamma_ru
+    const_interval!(-0.12148629053584961, f64::INFINITY)
 );
 
 #[cfg(test)]

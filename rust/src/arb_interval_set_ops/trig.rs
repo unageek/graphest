@@ -276,7 +276,6 @@ fn complex_sinc(x: Interval, y: Interval) -> (Interval, Interval) {
 /// computed with the series sinc(z) = ∑_{k ≥ 0} (-w)^k/(2k + 1)!, where w = z^2,
 /// or [`None`] if |z|^2 is not small enough.
 fn sinc_series(x: Interval, y: Interval) -> Option<(Interval, Interval)> {
-    const ONE: Interval = const_interval!(1.0, 1.0);
     const TWO: Interval = const_interval!(2.0, 2.0);
     // For larger |w|, `acb_sinc` mostly gives tighter enclosures.
     const MAX_ABS_W: f64 = 4.0;
