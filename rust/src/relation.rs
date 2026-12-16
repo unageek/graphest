@@ -349,7 +349,8 @@ impl FromStr for Relation {
         }
         PreTransform.visit_expr_mut(&mut e);
         NormalizeNotExprs.visit_expr_mut(&mut e);
-        convert_polar_parametric_relation(&mut e);
+        // Before the expansion, which makes the right-hand sides tight for large parameter values.
+        isolate_coordinate_variables(&mut e);
         add_magnitude_relation(&mut e);
         expand_complex_functions(&mut e);
         #[cfg(not(feature = "arb"))]
@@ -357,6 +358,9 @@ impl FromStr for Relation {
             return Err(arb_only_error(s, e));
         }
         simplify(&mut e);
+        // For the equations obtained by the expansion of complex equations.
+        isolate_coordinate_variables(&mut e);
+        convert_polar_parametric_relation(&mut e);
         let mut param_ranges = ParamRanges::new();
         param_ranges.refine_with(&e);
         let relation_type = relation_type(&mut e);
@@ -1046,8 +1050,104 @@ fn collect_conjuncts(e: &Expr) -> Vec<&Expr> {
     }
 }
 
+/// Returns `(a, b)` such that `e` = a v + b, where `v` is the variable named `name`,
+/// `a` has no variables, and `b` depends only on the parameters, if `e` is of this form.
+///
+/// Precondition: `e` has been pre-transformed.
+fn affine_parts(e: &Expr, name: &str) -> Option<(Expr, Expr)> {
+    use NaryOp::*;
+
+    match e {
+        _ if PARAMS.contains(e.vars) => Some((Expr::zero(), e.clone())),
+        var!(v) if v == name => Some((Expr::one(), Expr::zero())),
+        nary!(Plus, xs) => {
+            let (a, b): (Vec<_>, Vec<_>) = xs
+                .iter()
+                .map(|x| affine_parts(x, name))
+                .collect::<Option<Vec<_>>>()?
+                .into_iter()
+                .unzip();
+            Some((Expr::nary(Plus, a), Expr::nary(Plus, b)))
+        }
+        nary!(Times, xs) => {
+            let (cs, vs): (Vec<_>, Vec<_>) = xs.iter().partition(|x| x.constant);
+            let [v] = vs[..] else {
+                return None;
+            };
+            let (a, b) = affine_parts(v, name)?;
+            Some((
+                Expr::nary(Times, cs.iter().copied().cloned().chain([a]).collect()),
+                Expr::nary(Times, cs.iter().copied().cloned().chain([b]).collect()),
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// Rewrites each equation `L = R` in the conjunction `e` to the equivalent equation `v = −b / a`
+/// if L − R = a v + b, where `v` is a coordinate variable (x, y, r, or θ),
+/// `a` is a nonzero real constant, and `b` depends only on the parameters.
+///
+/// If a = 0, `L = R` does not depend on v, and thus it cannot be solved for v.
+///
+/// Precondition: `e` has been pre-transformed.
+fn isolate_coordinate_variables(e: &mut Expr) {
+    use {BinaryOp::*, NaryOp::*};
+
+    match e {
+        binary!(Eq, l, r) => {
+            let ctx = Context::builtin();
+            for name in ["x", "y", "r", "theta"] {
+                let var = ctx.get_constant(name).unwrap();
+                if !(l.vars | r.vars).contains(var.vars)
+                    || matches!(
+                        (&*l, &*r),
+                        (var!(v), f) | (f, var!(v)) if v == name && PARAMS.contains(f.vars)
+                    )
+                {
+                    // `L = R` does not contain v or is already solved for v.
+                    continue;
+                }
+                let Some((al, bl)) = affine_parts(l, name) else {
+                    continue;
+                };
+                let Some((ar, br)) = affine_parts(r, name) else {
+                    continue;
+                };
+                let a = Expr::nary(
+                    Plus,
+                    vec![al, Expr::nary(Times, vec![Expr::minus_one(), ar])],
+                );
+                if !is_certainly_nonzero(&a) {
+                    continue;
+                }
+                let minus_b = Expr::nary(
+                    Plus,
+                    vec![br, Expr::nary(Times, vec![Expr::minus_one(), bl])],
+                );
+                *e = Expr::binary(
+                    Eq,
+                    var,
+                    Expr::nary(
+                        Times,
+                        vec![minus_b, Expr::binary(Pow, a, Expr::minus_one())],
+                    ),
+                );
+                return;
+            }
+        }
+        nary!(AndN, xs) => {
+            for x in xs {
+                isolate_coordinate_variables(x);
+            }
+            e.update_metadata();
+        }
+        _ => (),
+    }
+}
+
 /// If `e` is of the form `r = f(m, n, t) ∧ θ = g(m, n, t) ∧ P(m, n, t)`,
-/// where `f` and `g` are real-valued, replaces it with the equivalent relation
+/// replaces it with the equivalent relation
 /// `x = f(m, n, t) cos(g(m, n, t)) ∧ y = f(m, n, t) sin(g(m, n, t)) ∧ P(m, n, t)`
 /// and adds the redundant relation `(ExplicitRel(Eq) <|x + i y|> |f(m, n, t)|)`.
 ///
@@ -1056,7 +1156,7 @@ fn collect_conjuncts(e: &Expr) -> Vec<&Expr> {
 /// x = r cos θ and y = r sin θ. In particular, r can be negative,
 /// and r = 0 identifies the origin regardless of θ.
 ///
-/// Precondition: `e` has been pre-transformed.
+/// Precondition: [`expand_complex_functions`] has been applied to `e`.
 fn convert_polar_parametric_relation(e: &mut Expr) {
     use {BinaryOp::*, NaryOp::*, UnaryOp::*};
 
@@ -1066,7 +1166,7 @@ fn convert_polar_parametric_relation(e: &mut Expr) {
     let rhs = |name: &str| {
         polar.iter().find_map(|c| match c {
             binary!(Eq, var!(v), f) | binary!(Eq, f, var!(v))
-                if v == name && f.ty == ValueType::Real && PARAMS.contains(f.vars) =>
+                if v == name && PARAMS.contains(f.vars) =>
             {
                 Some(f)
             }
@@ -1506,8 +1606,67 @@ mod tests {
         assert_eq!(f("r = t && θ = t && r < 1"), Implicit);
         assert_eq!(f("r = t && θ = t && x = 1"), Implicit);
         assert_eq!(f("r = t && y = t"), Implicit);
-        assert_eq!(f("r = t && θ = 1 + i"), Implicit);
-        assert_eq!(f("r = 1 + i t && θ = t"), Implicit);
+        assert_eq!(f("r = t && θ = 1 + i"), Parametric);
+        assert_eq!(f("r = 1 + i t && θ = t"), Parametric);
+        assert_eq!(f("2x - 1 = cos(t) && y/3 = sin(t)"), Parametric);
+        assert_eq!(f("t = 2x + 1 && y = t"), Parametric);
+        assert_eq!(f("-x = t && y = t"), Parametric);
+        assert_eq!(f("2x = x + t && y = t"), Parametric);
+        assert_eq!(f("x = 2x + t && y = t"), Parametric);
+        assert_eq!(f("x + 2 i y = (t + i n/10)^3"), Parametric);
+        assert_eq!(f("2(x + i y) = exp(i t)"), Parametric);
+        assert_eq!(f("sqrt(2) x = t && y = t"), Parametric);
+        assert_eq!(f("r = t && 2θ = t"), Parametric);
+        assert_eq!(f("t x = 0 && y = t"), Implicit);
+        assert_eq!(f("x - x + 1 = t && y = t"), Implicit);
+        assert_eq!(f("(exp(log(2)) - 2) x + 1 = t && y = t"), Implicit);
+        assert_eq!(
+            f("(sqrt(2) - 1.4142135623730950488) x = t && y = t"),
+            Implicit
+        );
+        assert_eq!(f("x + sin(x) = t && y = t"), Implicit);
+        assert_eq!(f("x/0 = t && y = t"), Implicit);
+        assert_eq!(f("(1/(exp(log(2)) - 2)) x = t && y = t"), Implicit);
+    }
+
+    #[test]
+    fn isolate_coordinate_variables() {
+        // Returns the variable that the equation is solved for and the solution at t = 6.
+        fn f(rel: &str) -> Option<(String, f64)> {
+            let mut e = parse_expr(rel, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            let before = e.clone();
+            super::isolate_coordinate_variables(&mut e);
+            if e == before {
+                return None;
+            }
+            let binary!(BinaryOp::Eq, var!(v), x) = &e else {
+                panic!();
+            };
+            let mut x = x.clone();
+            ReplaceAll::new(|e| match e {
+                var!(t) if t == "t" => Some(Expr::constant(Rational::from(6).into())),
+                _ => None,
+            })
+            .visit_expr_mut(&mut x);
+            Some((v.clone(), x.eval()?.to_f64()?))
+        }
+
+        assert_eq!(f("t = 2x + 1"), Some(("x".into(), 2.5)));
+        assert_eq!(f("-x = t"), Some(("x".into(), -6.0)));
+        assert_eq!(f("3 - x = 2x + t"), Some(("x".into(), -1.0)));
+        assert_eq!(f("x = 2x + t"), Some(("x".into(), -6.0)));
+        assert_eq!(f("y/3 - 1 = t"), Some(("y".into(), 21.0)));
+        assert_eq!(f("2r + 1 = t"), Some(("r".into(), 2.5)));
+        assert_eq!(f("2θ = t"), Some(("theta".into(), 3.0)));
+        assert_eq!(f("x = t"), None);
+        assert_eq!(f("x + y = t"), None);
+        assert_eq!(f("x + sin(x) = t"), None);
+        assert_eq!(f("t x = 0"), None);
+        assert_eq!(f("x - x + 1 = t"), None);
+        assert_eq!(f("x/0 = t"), None);
+        assert_eq!(f("(exp(log(2)) - 2) x + 1 = t"), None);
     }
 
     #[test]

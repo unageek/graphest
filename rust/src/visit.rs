@@ -188,7 +188,7 @@ fn is_certainly_zero(x: &Expr) -> bool {
 }
 
 /// Returns `true` if `x` is constant and its value is certainly defined and nonzero.
-fn is_certainly_nonzero(x: &Expr) -> bool {
+pub fn is_certainly_nonzero(x: &Expr) -> bool {
     x.constant
         && x.eval().is_some_and(|a| {
             let a = a.interval();
