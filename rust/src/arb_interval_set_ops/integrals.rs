@@ -11,11 +11,11 @@ impl TupperIntervalSet {
         chi(x),
         {
             // Chi(x) > f64::MAX for x ≥ 718 (Chi(x) = f64::MAX at x ≈ 717.0496).
-            const X_LIMIT: f64 = 718.0;
+            const OVERFLOW_X: f64 = 718.0;
             let x = x.intersection(ZERO_TO_INF);
             let a = x.inf();
             let b = x.sup();
-            if a < X_LIMIT && b - a <= 0.125 * a.min(1.0) {
+            if a < OVERFLOW_X && b - a <= 0.125 * a.min(1.0) {
                 // Faster than two point evaluations and nearly as tight.
                 arb_chi(x)
             } else {
@@ -23,7 +23,7 @@ impl TupperIntervalSet {
                 monotone_over(x, true, |t| {
                     if t == 0.0 {
                         N_INF_TO_MIN
-                    } else if t >= X_LIMIT {
+                    } else if t >= OVERFLOW_X {
                         MAX_TO_INF
                     } else {
                         arb_chi(i(t))
@@ -83,47 +83,35 @@ impl TupperIntervalSet {
             const ZERO_RU: f64 = 0.3725074107813667;
             let a = x.inf();
             let b = x.sup();
-            // Ei(x) < 0 for x < 0, whereas Arb's upper bound can be positive for x ≲ -10^40.
-            let ei_neg_ru = |x: f64| arb_ei_ru(i(x)).min(0.0);
+            // Ei is decreasing on (-∞, 0) and increasing on (0, +∞), and tends to 0 as x → -∞,
+            // to -∞ as x → 0, and to +∞ as x → +∞.
+            let at = |t: f64| {
+                if t == f64::NEG_INFINITY {
+                    ZERO
+                } else if t == 0.0 {
+                    N_INF_TO_MIN
+                } else if t >= OVERFLOW_X_RU {
+                    MAX_TO_INF
+                } else if t < 0.0 {
+                    // Ei(x) < 0 for x < 0, whereas Arb's upper bound can be positive for x ≲ -10^40.
+                    arb_ei(i(t)).intersection(N_INF_TO_ZERO)
+                } else {
+                    arb_ei(i(t))
+                }
+            };
             if b <= 0.0 {
-                // [Ei(b), Ei(a)]
-                // When b = 0, inf(arb_ei([b, b])) = inf([-∞, +∞]) = -∞.
-                let inf = arb_ei_rd(i(b));
-                let sup = if a == f64::NEG_INFINITY {
-                    0.0
-                } else {
-                    ei_neg_ru(a)
-                };
-                interval!(inf, sup).unwrap()
+                monotone_over(x, false, at)
             } else if a >= 0.0 {
-                // [Ei(a), Ei(b)]
-                let inf = if a >= OVERFLOW_X_RU {
-                    f64::MAX
-                } else {
-                    arb_ei_rd(i(a))
-                };
-                let sup = if b >= OVERFLOW_X_RU {
-                    f64::INFINITY
-                } else {
-                    arb_ei_ru(i(b))
-                };
-                interval!(inf, sup).unwrap()
+                monotone_over(x, true, at)
             } else {
                 // [-∞, max(Ei(a), Ei(b))]
-                let sup0 = if b >= ZERO_RU {
+                let sup_a = if b >= ZERO_RU {
                     // Ei(a) < 0 < Ei(b).
                     f64::NEG_INFINITY
-                } else if a == f64::NEG_INFINITY {
-                    0.0
                 } else {
-                    ei_neg_ru(a)
+                    at(a).sup()
                 };
-                let sup1 = if b >= OVERFLOW_X_RU {
-                    f64::INFINITY
-                } else {
-                    arb_ei_ru(i(b))
-                };
-                interval!(f64::NEG_INFINITY, sup0.max(sup1)).unwrap()
+                interval!(f64::NEG_INFINITY, sup_a.max(at(b).sup())).unwrap()
             }
         },
         ne!(x, 0.0)
@@ -137,32 +125,30 @@ impl TupperIntervalSet {
             let x = x.intersection(ZERO_TO_INF);
             let a = x.inf();
             let b = x.sup();
-            if b <= 1.0 {
-                // [li(b), li(a)]
-                interval!(arb_li_rd(i(b)), arb_li_ru(i(a))).unwrap()
-            } else if a >= 1.0 {
-                // [li(a), li(b)]
-                let inf = arb_li_rd(i(a));
-                let sup = if b == f64::INFINITY {
-                    f64::INFINITY
+            // li is decreasing on [0, 1) and increasing on (1, +∞),
+            // and tends to -∞ as x → 1 and to +∞ as x → +∞.
+            let at = |t: f64| {
+                if t == 1.0 {
+                    N_INF_TO_MIN
+                } else if t == f64::INFINITY {
+                    MAX_TO_INF
                 } else {
-                    arb_li_ru(i(b))
-                };
-                interval!(inf, sup).unwrap()
+                    arb_li(i(t))
+                }
+            };
+            if b <= 1.0 {
+                monotone_over(x, false, at)
+            } else if a >= 1.0 {
+                monotone_over(x, true, at)
             } else {
                 // [-∞, max(li(a), li(b))]
-                let sup0 = if b >= ZERO_RU {
+                let sup_a = if b >= ZERO_RU {
                     // li(a) ≤ 0 < li(b).
                     f64::NEG_INFINITY
                 } else {
-                    arb_li_ru(i(a))
+                    at(a).sup()
                 };
-                let sup1 = if b == f64::INFINITY {
-                    f64::INFINITY
-                } else {
-                    arb_li_ru(i(b))
-                };
-                interval!(f64::NEG_INFINITY, sup0.max(sup1)).unwrap()
+                interval!(f64::NEG_INFINITY, sup_a.max(at(b).sup())).unwrap()
             }
         },
         ge!(x, 0.0) & ne!(x, 1.0)
@@ -170,17 +156,17 @@ impl TupperIntervalSet {
 
     impl_arb_op!(shi(x), {
         // Shi(x) > f64::MAX for x ≥ 718 (Shi(x) = f64::MAX at x ≈ 717.0496).
-        const X_LIMIT: f64 = 718.0;
+        const OVERFLOW_X: f64 = 718.0;
         let a = x.inf();
         let b = x.sup();
-        let y = if a < X_LIMIT && b > -X_LIMIT && b - a <= 0.125 {
+        let y = if a < OVERFLOW_X && b > -OVERFLOW_X && b - a <= 0.125 {
             // Faster than two point evaluations and nearly as tight.
             arb_shi(x)
         } else {
             monotone_over(x, true, |t| {
-                if t <= -X_LIMIT {
+                if t <= -OVERFLOW_X {
                     N_INF_TO_MIN
-                } else if t >= X_LIMIT {
+                } else if t >= OVERFLOW_X {
                     MAX_TO_INF
                 } else {
                     arb_shi(i(t))
@@ -202,20 +188,12 @@ arb_fn!(
 
 arb_fn!(arb_ci(x), arb_hypgeom_ci(x, x, ARB_PREC), CI_RANGE);
 
-arb_fn!(
-    _arb_ei(x),
-    arb_hypgeom_ei(x, x, ARB_PREC),
-    Interval::ENTIRE,
-    arb_ei_rd,
-    arb_ei_ru
-);
+arb_fn!(arb_ei(x), arb_hypgeom_ei(x, x, ARB_PREC), Interval::ENTIRE);
 
 arb_fn!(
-    _arb_li(x),
+    arb_li(x),
     arb_hypgeom_li(x, x, 0, ARB_PREC),
-    Interval::ENTIRE,
-    arb_li_rd,
-    arb_li_ru
+    Interval::ENTIRE
 );
 
 arb_fn!(
@@ -316,6 +294,7 @@ fn eval_at_critical_point(f: fn(Interval) -> Interval, x: Interval) -> Interval 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arb_interval_set_ops::tests::{assert_tight, eval, iv};
 
     /// Checks that `f(x)` is a single interval with decoration `d` that contains `y`
     /// and is contained in `y` widened by 4 ulps on each side.
@@ -327,17 +306,7 @@ mod tests {
     ) {
         let ys = f(&TupperIntervalSet::from(DecInterval::new(x)));
         let z = ys.iter().exactly_one().unwrap();
-        let (mut a, mut b) = (y.inf(), y.sup());
-        for _ in 0..4 {
-            a = a.next_down();
-            b = b.next_up();
-        }
-        assert!(
-            a <= z.x.inf() && z.x.inf() <= y.inf() && y.sup() <= z.x.sup() && z.x.sup() <= b,
-            "{:?}: {:?}",
-            x,
-            z.x
-        );
+        assert_tight(z.x, y.inf(), y.sup());
         assert_eq!(z.d, d);
     }
 
@@ -455,60 +424,56 @@ mod tests {
 
     #[test]
     fn ei_li() {
-        fn eval(f: fn(&TupperIntervalSet) -> TupperIntervalSet, a: f64, b: f64) -> Interval {
-            let x = TupperIntervalSet::from(DecInterval::new(interval!(a, b).unwrap()));
-            let ys = f(&x);
-            assert_eq!(ys.len(), 1);
-            ys.iter().next().unwrap().x
-        }
-
         // Whether `y` contains `[rd, ru]`.
         fn encloses(y: Interval, rd: f64, ru: f64) -> bool {
             y.inf() <= rd && y.sup() >= ru
         }
 
-        assert!(eval(TupperIntervalSet::ei, -1e300, -1e299).sup() <= 0.0);
+        assert!(eval(TupperIntervalSet::ei, iv(-1e300, -1e299)).sup() <= 0.0);
 
         let ei = TupperIntervalSet::ei;
         let li = TupperIntervalSet::li;
         let max_to_inf = const_interval!(f64::MAX, f64::INFINITY);
 
         // Ei(716.3554905424517) < f64::MAX
-        let y = eval(ei, 716.3554905424517, 716.3554905424517);
+        let y = eval(ei, iv(716.3554905424517, 716.3554905424517));
         assert!(encloses(y, 1.79769313486215e308, 1.7976931348621503e308));
         // Ei(716.3554905424518) > f64::MAX
-        assert_eq!(eval(ei, 716.3554905424518, 716.3554905424518), max_to_inf);
-        assert_eq!(eval(ei, 1e40, 1e41), max_to_inf);
-        assert_eq!(eval(ei, 1e40, f64::INFINITY), max_to_inf);
-        let y = eval(ei, 700.0, 1e40);
+        assert_eq!(
+            eval(ei, iv(716.3554905424518, 716.3554905424518)),
+            max_to_inf
+        );
+        assert_eq!(eval(ei, iv(1e40, 1e41)), max_to_inf);
+        assert_eq!(eval(ei, iv(1e40, f64::INFINITY)), max_to_inf);
+        let y = eval(ei, iv(700.0, 1e40));
         assert!(encloses(y, 1.4509787360525608e301, f64::INFINITY));
         assert!(y.inf() > 1.4509787360525e301);
 
         // Ei(0.3725074107813666) < 0 < Ei(0.3725074107813667)
-        let y = eval(ei, 0.3725074107813666, 0.3725074107813666);
+        let y = eval(ei, iv(0.3725074107813666, 0.3725074107813666));
         assert!(encloses(y, -5.119698936555685e-17, -5.1196989365556847e-17));
         assert!(y.sup() < 0.0);
-        let y = eval(ei, 0.3725074107813667, 0.3725074107813667);
+        let y = eval(ei, iv(0.3725074107813667, 0.3725074107813667));
         assert!(encloses(y, 1.650864314689701e-16, 1.6508643146897012e-16));
         assert!(y.inf() > 0.0);
-        let y = eval(ei, -1.0, 0.3725074107813666);
+        let y = eval(ei, iv(-1.0, 0.3725074107813666));
         assert!(encloses(y, f64::NEG_INFINITY, -5.1196989365556847e-17));
         assert!(y.sup() < 0.0);
-        let y = eval(ei, -1.0, 0.3725074107813667);
+        let y = eval(ei, iv(-1.0, 0.3725074107813667));
         assert!(encloses(y, f64::NEG_INFINITY, 1.6508643146897012e-16));
         assert!(y.sup() < 1e-15);
 
         // li(1.4513692348833809) < 0 < li(1.451369234883381)
-        let y = eval(li, 1.4513692348833809, 1.4513692348833809);
+        let y = eval(li, iv(1.4513692348833809, 1.4513692348833809));
         assert!(encloses(y, -4.664960632351544e-16, -4.664960632351543e-16));
         assert!(y.sup() < 0.0);
-        let y = eval(li, 1.451369234883381, 1.451369234883381);
+        let y = eval(li, iv(1.451369234883381, 1.451369234883381));
         assert!(encloses(y, 1.295849770299869e-16, 1.2958497702998693e-16));
         assert!(y.inf() > 0.0);
-        let y = eval(li, 0.5, 1.4513692348833809);
+        let y = eval(li, iv(0.5, 1.4513692348833809));
         assert!(encloses(y, f64::NEG_INFINITY, -4.664960632351543e-16));
         assert!(y.sup() < 0.0);
-        let y = eval(li, 0.5, 1.451369234883381);
+        let y = eval(li, iv(0.5, 1.451369234883381));
         assert!(encloses(y, f64::NEG_INFINITY, 1.2958497702998693e-16));
         assert!(y.sup() < 1e-15);
     }

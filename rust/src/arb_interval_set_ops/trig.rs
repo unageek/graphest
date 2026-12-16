@@ -235,7 +235,7 @@ fn sin_from_endpoints(x: Interval) -> Interval {
 arb_fn!(
     arb_sinc(x),
     arb_sinc(x, x, ARB_PREC),
-    const_interval!(-0.21723362821122166, 1.0)
+    const_interval!(interval_set_ops::SINC_MIN_RD, 1.0)
 );
 
 fn arb_sin_cos(x: Interval) -> (Interval, Interval) {

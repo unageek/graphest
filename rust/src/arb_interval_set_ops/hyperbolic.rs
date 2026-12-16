@@ -165,13 +165,12 @@ arb_fn!(arb_tanh(x), arb_tanh(x, x, ARB_PREC), M_ONE_TO_ONE);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arb_interval_set_ops::tests::{assert_tight, eval};
+    use crate::arb_interval_set_ops::tests::{assert_tight, eval, iv};
     use inari::*;
 
     #[test]
     fn acosh() {
         let f = TupperIntervalSet::acosh;
-        let iv = |a: f64, b: f64| interval!(a, b).unwrap();
         // Wide inputs.
         assert_tight(
             eval(f, iv(1.0000000000000002, 2.0)),
@@ -196,7 +195,6 @@ mod tests {
     #[test]
     fn asinh() {
         let f = TupperIntervalSet::asinh;
-        let iv = |a: f64, b: f64| interval!(a, b).unwrap();
         // Wide inputs.
         assert_tight(
             eval(f, iv(-1.0, 1.0)),
@@ -224,7 +222,6 @@ mod tests {
     #[test]
     fn atanh() {
         let f = TupperIntervalSet::atanh;
-        let iv = |a: f64, b: f64| interval!(a, b).unwrap();
         // For x < 0, where Arb's ball can be much wider than the range.
         let y = eval(f, iv(-0.995, -0.9925));
         assert!(

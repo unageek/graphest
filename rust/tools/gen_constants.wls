@@ -64,11 +64,11 @@ def["ZERO_RU", ru[AiryAiZero[1]]];
 
 section["airy_bi"];
 def["ARGMIN_RU", ru[biPrimeZero1]];
-def["X_OVERFLOW", Ceiling[overflowPoint[AiryBi, 104]]];
+def["OVERFLOW_X", Ceiling[overflowPoint[AiryBi, 104]]];
 
 section["airy_bi_prime"];
 def["ZERO_RU", ru[AiryBiZero[1]]];
-def["X_OVERFLOW", Ceiling[overflowPoint[AiryBiPrime, 104]]];
+def["OVERFLOW_X", Ceiling[overflowPoint[AiryBiPrime, 104]]];
 
 section["bessel_j_nonneg"];
 def["J_1_1_RD", rd[BesselJZero[1, 1]]];
@@ -77,17 +77,17 @@ section["bessel_j_ge_one, bessel_y"];
 def["M_1_1_RU", ru[Sqrt[BesselJ[1, 1]^2 + BesselY[1, 1]^2]]];
 
 section["chi, shi"];
-def["X_LIMIT", Ceiling[Max[overflowPoint[CoshIntegral, 717], overflowPoint[SinhIntegral, 717]]]];
+def["OVERFLOW_X", Ceiling[Max[overflowPoint[CoshIntegral, 717], overflowPoint[SinhIntegral, 717]]]];
 
 section["ei"];
 def["OVERFLOW_X_RU", ru[overflowPoint[ExpIntegralEi, 716]]];
 def["ZERO_RU", ru[root[ExpIntegralEi[x] == 0, {x, 0.37}]]];
 
-section["elliptic_f"];
+section["elliptic_e_inc, elliptic_f"];
 def["FRAC_PI_2_RD", rd[Pi/2]];
 
 section["erfi"];
-def["X_LIMIT", Ceiling[overflowPoint[Erfi, 26.7]]];
+def["OVERFLOW_X", Ceiling[overflowPoint[Erfi, 26.7]]];
 
 section["exp, cosh, sinh"];
 def["EXP_OVERFLOW_X", Ceiling[Log[maxF64]]];
@@ -101,10 +101,8 @@ def["FRAC_M_ONE_E_RU", ru[-1/E]];
 section["li"];
 def["ZERO_RU", ru[root[LogIntegral[x] == 0, {x, 1.45}]]];
 
-section["ln_gamma"];
-def["ARGMIN_RD", rd[gammaArgmin]];
-def["ARGMIN_RU", ru[gammaArgmin]];
-def["MIN_RD", rd[LogGamma[gammaArgmin]]];
+section["ln_gamma, arb_ln_gamma"];
+def["LN_GAMMA_MIN_RD", rd[LogGamma[gammaArgmin]]];
 
 section["zeta_pieces"];
 def["ARGMAX_RU", ru[root[Zeta'[x] == 0, {x, -2.72}]]];
@@ -127,28 +125,24 @@ range[rd[-Pi], ru[Pi]];
 section["CI_RANGE: [-inf, Ci(pi/2)]"];
 range[-Infinity, ru[CosIntegral[Pi/2]]];
 
-section["arb_fresnel_c: [C(-1), C(1)]"];
+section["FRESNEL_C_RANGE: [C(-1), C(1)]"];
 range[rd[FresnelC[-1]], ru[FresnelC[1]]];
 
-section["arb_fresnel_s: [S(-sqrt(2)), S(sqrt(2))]"];
+section["FRESNEL_S_RANGE: [S(-sqrt(2)), S(sqrt(2))]"];
 range[rd[FresnelS[-Sqrt[2]]], ru[FresnelS[Sqrt[2]]]];
-
-section["arb_ln_gamma: [log Gamma(x_0), +inf], where x_0 = argmin_{x > 0} Gamma(x)"];
-range[rd[LogGamma[gammaArgmin]], Infinity];
 
 section["SI_RANGE: [Si(-pi), Si(pi)]"];
 range[rd[SinIntegral[-Pi]], ru[SinIntegral[Pi]]];
 
-section["arb_sinc: [sinc(x_0), 1], where x_0 = argmin_{x > 0} sinc(x)"];
-range[rd[Sin[sincArgmin]/sincArgmin], 1];
-
 (* interval_set_ops.rs *)
 
+section["gamma_nonneg, ln_gamma"];
+def["GAMMA_ARGMIN_RD", rd[gammaArgmin]];
+def["GAMMA_ARGMIN_RU", ru[gammaArgmin]];
+
 section["gamma_nonneg"];
-def["ARGMIN_RD", rd[gammaArgmin]];
-def["ARGMIN_RU", ru[gammaArgmin]];
 def["MIN_RD", rd[Gamma[gammaArgmin]]];
-def["OVERFLOW_RU", ru[overflowPoint[Gamma, 171.6]]];
+def["OVERFLOW_X_RU", ru[overflowPoint[Gamma, 171.6]]];
 
 section["sinc"];
 def["SINC_ARGMIN_RD", rd[sincArgmin]];

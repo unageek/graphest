@@ -1819,6 +1819,10 @@ pub(crate) fn erfc(x: Interval) -> Interval {
     interval!(erfc_rd(x.sup()), erfc_ru(x.inf())).unwrap()
 }
 
+// argmin_{x > 0} Γ(x), rounded down/up.
+pub(crate) const GAMMA_ARGMIN_RD: f64 = 1.4616321449683622;
+pub(crate) const GAMMA_ARGMIN_RU: f64 = 1.4616321449683625;
+
 /// Returns an enclosure of Γ([a, b]), where `a` must be +0.0 or positive.
 ///
 /// `rd` and `ru` must return Γ(x) rounded down and up, respectively.
@@ -1828,25 +1832,22 @@ pub(crate) fn gamma_nonneg(
     rd: impl Fn(f64) -> f64,
     ru: impl Fn(f64) -> f64,
 ) -> Interval {
-    // argmin_{x > 0} Γ(x), rounded down/up.
-    const ARGMIN_RD: f64 = 1.4616321449683622;
-    const ARGMIN_RU: f64 = 1.4616321449683625;
     // min_{x > 0} Γ(x), rounded down.
     const MIN_RD: f64 = 0.8856031944108886;
     // The solution of Γ(x) = f64::MAX with x > 2, rounded up.
-    const OVERFLOW_RU: f64 = 171.62437695630274;
-    let rd = |x: f64| if x >= OVERFLOW_RU { f64::MAX } else { rd(x) };
+    const OVERFLOW_X_RU: f64 = 171.62437695630274;
+    let rd = |x: f64| if x >= OVERFLOW_X_RU { f64::MAX } else { rd(x) };
     let ru = |x: f64| {
-        if x >= OVERFLOW_RU {
+        if x >= OVERFLOW_X_RU {
             f64::INFINITY
         } else {
             ru(x)
         }
     };
-    if b <= ARGMIN_RD {
+    if b <= GAMMA_ARGMIN_RD {
         // b < x0, where x0 = argmin_{x > 0} Γ(x).
         interval!(rd(b), ru(a)).unwrap()
-    } else if a >= ARGMIN_RU {
+    } else if a >= GAMMA_ARGMIN_RU {
         // x0 < a.
         interval!(rd(a), ru(b)).unwrap()
     } else {
@@ -2069,7 +2070,7 @@ pub(crate) fn sin_pi_unit(a: f64, b: f64, k: f64) -> Interval {
 // argmin_{x > 0} sinc(x), rounded down.
 const SINC_ARGMIN_RD: f64 = 4.493409457909063;
 // min_{x > 0} sinc(x), rounded down.
-const SINC_MIN_RD: f64 = -0.21723362821122166;
+pub(crate) const SINC_MIN_RD: f64 = -0.21723362821122166;
 // The second smallest positive critical point of sinc, denoted by argmax2, rounded down.
 const SINC_ARGMAX2_RD: f64 = 7.725251836937707;
 // max_{x ≥ argmin} sinc(x) = sinc(argmax2), rounded up.

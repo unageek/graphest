@@ -887,14 +887,16 @@ https://functions.wolfram.com/GammaBetaErf/Gamma3/[WFS]
 |`Q(a, x)`
 |stem:[Q(a, x)]
 |The https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[regularized upper incomplete gamma function]. +
-stem:[a] must be a real constant.
+stem:[a] must be a real constant. +
+For stem:[a = 0, −1, −2, …], stem:[Q(a, 0)] is left undefined, as is stem:[0^0].
 |https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/GammaRegularized/[WFS]
 
 |`P(a, x)`
 |stem:[P(a, x)]
 |The https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[regularized lower incomplete gamma function]. +
-stem:[a] must be a real constant.
+stem:[a] must be a real constant. +
+For stem:[a = 0, −1, −2, …], stem:[P(a, 0)] is left undefined, as is stem:[0^0].
 |https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/[WFS]
 
@@ -999,7 +1001,8 @@ https://functions.wolfram.com/GammaBetaErf/FresnelC/[WFS]
 |stem:[J_n(x)] +
 stem:[Y_n(x)]
 |The https://en.wikipedia.org/wiki/Bessel_function[Bessel functions]. +
-stem:[n] must be an integer or a half-integer.
+stem:[n] must be an integer or a half-integer. +
+For stem:[n = −1/2, −3/2, …], stem:[Y_n(0)] is defined as its limit 0.
 |https://mathworld.wolfram.com/BesselFunctionoftheFirstKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/[WFS] +
 https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html[MW]
@@ -1061,7 +1064,7 @@ https://functions.wolfram.com/EllipticIntegrals/EllipticE2/[WFS]
 |`Li(n, x)`
 |stem:[\operatorname{Li}_n(x)]
 |The https://en.wikipedia.org/wiki/Polylogarithm[polylogarithm]. +
-stem:[n] must be a positive integer or a half-integer.
+stem:[n] must be a positive integer or a positive half-integer.
 |https://mathworld.wolfram.com/Polylogarithm.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[WFS]
 

@@ -63,6 +63,10 @@ impl TupperIntervalSet {
 
     impl_arb_op!(ln(x), ln(x), gt!(x, 0.0));
 
+    pub fn re_ln(&self, rhs: &Self) -> Self {
+        self.re_ln_impl(rhs, ln)
+    }
+
     pub fn pow(&self, rhs: &Self, site: Option<Site>) -> Self {
         if self.iter().all(|x| {
             let a = x.x.inf();
@@ -70,7 +74,7 @@ impl TupperIntervalSet {
             a > 0.0 && b < f64::INFINITY
         }) && rhs.iter().all(|y| y.x.is_common_interval())
         {
-            self.pow_common(rhs)
+            pow_common(self, rhs)
         } else {
             self.pow_impl(rhs, site)
         }
@@ -83,73 +87,10 @@ impl TupperIntervalSet {
             a > 0.0 && b < f64::INFINITY
         }) && rhs.iter().all(|y| y.x.is_common_interval())
         {
-            self.pow_common(rhs)
+            pow_common(self, rhs)
         } else {
             self.pow_rational_impl(rhs, site)
         }
-    }
-
-    fn pow_common(&self, rhs: &Self) -> Self {
-        let mut rs = Self::new();
-        for x in self {
-            for y in rhs {
-                if let Some(g) = x.g.union(y.g) {
-                    let dec = Decoration::Com.min(x.d).min(y.d);
-                    let z = Self::pow_positive(x.x, y.x);
-                    rs.insert(TupperInterval::new(DecInterval::set_dec(z, dec), g));
-                }
-            }
-        }
-        rs.normalize(false);
-        rs
-    }
-
-    /// Returns an enclosure of x^y.
-    ///
-    /// Precondition: x ⊆ (0, +∞) and y is bounded.
-    fn pow_positive(x: Interval, y: Interval) -> Interval {
-        let a = x.inf();
-        let b = x.sup();
-        let c = y.inf();
-        let d = y.sup();
-        // x^y overflows or underflows as exp(y ln(x)) does. Arb gives up for |y ln(x)| > 2^128.
-        let t = y * x.ln();
-        if t.inf() >= EXP_OVERFLOW_X || t.sup() <= EXP_UNDERFLOW_X {
-            return monotone_over(t, true, exp_at);
-        }
-        if b - a <= a / 64.0 && d - c <= 1.0 / 64.0 {
-            // For such narrow boxes, Arb is nearly as tight as evaluating at the corners.
-            return arb_pow(x, y);
-        }
-        // For wider boxes, Arb can be much wider, e.g., [0, +∞] for [1e-12, 1]^[2, 3],
-        // whose range is [1e-36, 1]. Instead, evaluate x^y = exp(y ln(x)) at the corners
-        // where y ln(x), a bilinear function of (ln(x), y), takes its extrema.
-        let rd = |x: f64, y: f64| arb_pow_rd(i(x), i(y));
-        let ru = |x: f64, y: f64| arb_pow_ru(i(x), i(y));
-        if d <= 0.0 {
-            if b <= 1.0 {
-                interval!(rd(b, d), ru(a, c))
-            } else if a >= 1.0 {
-                interval!(rd(b, c), ru(a, d))
-            } else {
-                interval!(rd(b, c), ru(a, c))
-            }
-        } else if c >= 0.0 {
-            if b <= 1.0 {
-                interval!(rd(a, d), ru(b, c))
-            } else if a >= 1.0 {
-                interval!(rd(a, c), ru(b, d))
-            } else {
-                interval!(rd(a, d), ru(b, d))
-            }
-        } else {
-            interval!(rd(a, d).min(rd(b, c)), ru(a, c).max(ru(b, d)))
-        }
-        .unwrap()
-    }
-
-    pub fn re_ln(&self, rhs: &Self) -> Self {
-        self.re_ln_impl(rhs, ln)
     }
 }
 
@@ -207,10 +148,69 @@ arb_fn!(
     arb_pow_ru
 );
 
+fn pow_common(xs: &TupperIntervalSet, ys: &TupperIntervalSet) -> TupperIntervalSet {
+    let mut rs = TupperIntervalSet::new();
+    for x in xs {
+        for y in ys {
+            if let Some(g) = x.g.union(y.g) {
+                let dec = Decoration::Com.min(x.d).min(y.d);
+                let z = pow_positive(x.x, y.x);
+                rs.insert(TupperInterval::new(DecInterval::set_dec(z, dec), g));
+            }
+        }
+    }
+    rs.normalize(false);
+    rs
+}
+
+/// Returns an enclosure of x^y.
+///
+/// Precondition: x ⊆ (0, +∞) and y is bounded.
+fn pow_positive(x: Interval, y: Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    let c = y.inf();
+    let d = y.sup();
+    // x^y overflows or underflows as exp(y ln(x)) does. Arb gives up for |y ln(x)| > 2^128.
+    let t = y * x.ln();
+    if t.inf() >= EXP_OVERFLOW_X || t.sup() <= EXP_UNDERFLOW_X {
+        return monotone_over(t, true, exp_at);
+    }
+    if b - a <= a / 64.0 && d - c <= 1.0 / 64.0 {
+        // For such narrow boxes, Arb is nearly as tight as evaluating at the corners.
+        return arb_pow(x, y);
+    }
+    // For wider boxes, Arb can be much wider, e.g., [0, +∞] for [1e-12, 1]^[2, 3],
+    // whose range is [1e-36, 1]. Instead, evaluate x^y = exp(y ln(x)) at the corners
+    // where y ln(x), a bilinear function of (ln(x), y), takes its extrema.
+    let rd = |x: f64, y: f64| arb_pow_rd(i(x), i(y));
+    let ru = |x: f64, y: f64| arb_pow_ru(i(x), i(y));
+    if d <= 0.0 {
+        if b <= 1.0 {
+            interval!(rd(b, d), ru(a, c))
+        } else if a >= 1.0 {
+            interval!(rd(b, c), ru(a, d))
+        } else {
+            interval!(rd(b, c), ru(a, c))
+        }
+    } else if c >= 0.0 {
+        if b <= 1.0 {
+            interval!(rd(a, d), ru(b, c))
+        } else if a >= 1.0 {
+            interval!(rd(a, c), ru(b, d))
+        } else {
+            interval!(rd(a, d), ru(b, d))
+        }
+    } else {
+        interval!(rd(a, d).min(rd(b, c)), ru(a, c).max(ru(b, d)))
+    }
+    .unwrap()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arb_interval_set_ops::tests::{assert_tight, eval};
+    use crate::arb_interval_set_ops::tests::{assert_tight, eval, iv};
     use inari::*;
 
     type SetFn = fn(&TupperIntervalSet) -> TupperIntervalSet;
@@ -411,7 +411,6 @@ mod tests {
 
     #[test]
     fn pow_positive() {
-        let iv = |a: f64, b: f64| interval!(a, b).unwrap();
         let pow = |x: Interval, y: Interval| {
             let x = TupperIntervalSet::from(DecInterval::new(x));
             let y = TupperIntervalSet::from(DecInterval::new(y));
@@ -429,11 +428,11 @@ mod tests {
         assert!(z.inf() >= 0.0 && z.inf() <= 1e-36 && z.sup() == 1.0);
         // Overflow and underflow, where Arb gives up.
         assert_eq!(
-            TupperIntervalSet::pow_positive(iv(2.0, 3.0), iv(1e40, 2e40)),
+            super::pow_positive(iv(2.0, 3.0), iv(1e40, 2e40)),
             iv(f64::MAX, f64::INFINITY)
         );
         assert_eq!(
-            TupperIntervalSet::pow_positive(iv(2.0, 3.0), iv(-2e40, -1e40)),
+            super::pow_positive(iv(2.0, 3.0), iv(-2e40, -1e40)),
             iv(0.0, f64::from_bits(1))
         );
     }

@@ -47,7 +47,7 @@ impl TupperIntervalSet {
         // The first zero of Bi', rounded toward +∞.
         const ARGMIN_RU: f64 = -2.294439682614123;
         // Bi(x) > f64::MAX for x ≥ 105.
-        const X_OVERFLOW: f64 = 105.0;
+        const OVERFLOW_X: f64 = 105.0;
         airy_split(
             x,
             ARGMIN_RU,
@@ -55,7 +55,7 @@ impl TupperIntervalSet {
             |x| {
                 // Bi is increasing on [b'_1, +∞).
                 monotone_over(x, true, |t| {
-                    if t >= X_OVERFLOW {
+                    if t >= OVERFLOW_X {
                         MAX_TO_INF
                     } else {
                         arb_airy_bi(i(t))
@@ -69,7 +69,7 @@ impl TupperIntervalSet {
         // The first zero of Bi, rounded toward +∞.
         const ZERO_RU: f64 = -1.1737132227091278;
         // Bi'(x) > f64::MAX for x ≥ 105.
-        const X_OVERFLOW: f64 = 105.0;
+        const OVERFLOW_X: f64 = 105.0;
         airy_split(
             x,
             ZERO_RU,
@@ -78,7 +78,7 @@ impl TupperIntervalSet {
                 // Since Bi'' = x Bi and Bi > 0 on (b_1, +∞), Bi' is decreasing on [b_1, 0]
                 // and increasing on [0, +∞).
                 unimodal_over(x, 0.0, false, |t| {
-                    if t >= X_OVERFLOW {
+                    if t >= OVERFLOW_X {
                         MAX_TO_INF
                     } else {
                         arb_airy_bi_prime(i(t))

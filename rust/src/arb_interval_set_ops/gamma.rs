@@ -1,5 +1,8 @@
 use super::*;
 
+// min_{x > 0} ln Γ(x), rounded down.
+const LN_GAMMA_MIN_RD: f64 = -0.12148629053584961;
+
 impl TupperIntervalSet {
     pub fn digamma(&self, site: Option<Site>) -> Self {
         self.digamma_impl(arb_digamma_point, site)
@@ -27,10 +30,6 @@ impl TupperIntervalSet {
     impl_arb_op!(
         ln_gamma(x),
         {
-            const ARGMIN_RD: f64 = 1.4616321449683622;
-            const ARGMIN_RU: f64 = 1.4616321449683625;
-            // min_{x > 0} ln Γ(x), rounded down.
-            const MIN_RD: f64 = -0.12148629053584961;
             let a = x.inf();
             let b = x.sup();
             // ln Γ is decreasing on (0, argmin] and increasing on [argmin, +∞),
@@ -42,12 +41,12 @@ impl TupperIntervalSet {
                     arb_ln_gamma(i(t))
                 }
             };
-            if b <= ARGMIN_RD {
+            if b <= interval_set_ops::GAMMA_ARGMIN_RD {
                 monotone_over(x, false, at)
-            } else if a >= ARGMIN_RU {
+            } else if a >= interval_set_ops::GAMMA_ARGMIN_RU {
                 monotone_over(x, true, at)
             } else {
-                interval!(MIN_RD, at(a).sup().max(at(b).sup())).unwrap()
+                interval!(LN_GAMMA_MIN_RD, at(a).sup().max(at(b).sup())).unwrap()
             }
         },
         gt!(x, 0.0)
@@ -111,12 +110,13 @@ fn gamma_off_poles(x: Interval) -> Interval {
 arb_fn!(
     arb_ln_gamma(x),
     arb_lgamma(x, x, ARB_PREC),
-    const_interval!(-0.12148629053584961, f64::INFINITY)
+    const_interval!(LN_GAMMA_MIN_RD, f64::INFINITY)
 );
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arb_interval_set_ops::tests::{assert_tight, iv};
     use inari::*;
 
     #[test]
@@ -147,14 +147,7 @@ mod tests {
             (0.25, -4.2274535333762655, -4.227453533376265),
         ];
         for (x, inf, sup) in cases {
-            let y = arb_digamma_point(x);
-            let (mut a, mut b) = (inf, sup);
-            for _ in 0..4 {
-                a = a.next_down();
-                b = b.next_up();
-            }
-            assert!(a <= y.inf() && y.inf() <= inf, "{x}");
-            assert!(sup <= y.sup() && y.sup() <= b, "{x}");
+            assert_tight(arb_digamma_point(x), inf, sup);
         }
     }
 
@@ -198,7 +191,6 @@ mod tests {
             );
             assert_eq!(y.decoration(), dec);
         };
-        let iv = |a: f64, b: f64| interval!(a, b).unwrap();
         check(
             10.0,
             20.0,

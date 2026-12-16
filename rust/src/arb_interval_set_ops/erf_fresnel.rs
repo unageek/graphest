@@ -49,17 +49,17 @@ impl TupperIntervalSet {
 
     impl_arb_op!(erfi(x), {
         // erfi(x) > f64::MAX ⟺ x > 26.714033109640936…
-        const X_LIMIT: f64 = 27.0;
+        const OVERFLOW_X: f64 = 27.0;
         let a = x.inf();
         let b = x.sup();
         // erfi is increasing, and erfi(0) = 0.
-        let y = if a > -X_LIMIT && b < X_LIMIT && erf_ball_is_tight(x) {
+        let y = if a > -OVERFLOW_X && b < OVERFLOW_X && erf_ball_is_tight(x) {
             arb_erfi(x)
         } else {
             monotone_over(x, true, |t| {
-                if t <= -X_LIMIT {
+                if t <= -OVERFLOW_X {
                     N_INF_TO_MIN
-                } else if t >= X_LIMIT {
+                } else if t >= OVERFLOW_X {
                     MAX_TO_INF
                 } else {
                     arb_erfi(i(t))

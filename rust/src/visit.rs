@@ -3825,7 +3825,10 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
     e.subexprs().find_map(|e| match e {
         binary!(BesselI | BesselJ | BesselK | BesselY, n, _) => match value(n) {
             Some(n) if n % 0.5 == 0.0 => None,
-            _ => Some((n, "the order must be an integer or a half-integer")),
+            _ => Some((
+                n,
+                "the order must evaluate exactly to an integer or a half-integer",
+            )),
         },
         binary!(ExpIntegralE, n, _) => {
             if is_real_constant(n) {
@@ -3842,7 +3845,7 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
             if is_real_constant(a) {
                 None
             } else {
-                Some((a, "the argument must be a real constant"))
+                Some((a, "the parameter must be a real constant"))
             }
         }
         binary!(LambertW, k, _) => match value(k) {
@@ -3852,7 +3855,10 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
         binary!(PolyLog, n, _) => match value(n) {
             // FLINT aborts if n does not fit in `slong`.
             Some(n) if n > 0.0 && n < (1u64 << 63) as f64 && n % 0.5 == 0.0 => None,
-            _ => Some((n, "the order must be a positive integer or a half-integer")),
+            _ => Some((
+                n,
+                "the order must evaluate exactly to a positive integer or a positive half-integer",
+            )),
         },
         _ => None,
     })

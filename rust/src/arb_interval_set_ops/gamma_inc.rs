@@ -2,14 +2,14 @@ use super::{gamma::arb_gamma, *};
 
 impl TupperIntervalSet {
     impl_arb_op!(
-        exp_integral_e(s, x),
+        exp_integral_e(n, x),
         {
             use ExpIntegralEParamKind::*;
-            let kinds = || ExpIntegralEParamKind::possible_kinds(s);
+            let kinds = || ExpIntegralEParamKind::possible_kinds(n);
             let eval = |x: Interval| {
                 eval_over_kinds(kinds(), x, exp_integral_e_value, exp_integral_e_domain)
             };
-            // E_s is real on both sides of x = 0 only if s = 0, -1, -2, …,
+            // Eₙ is real on both sides of x = 0 only if n = 0, -1, -2, …,
             // where the two sides are kept apart.
             let two_sided = kinds().is_some_and(|mut kinds| {
                 kinds.any(|(kind, _)| matches!(kind, NonPositiveEven | NegativeOdd))
@@ -24,113 +24,113 @@ impl TupperIntervalSet {
             }
         },
         domain_over_kinds(
-            ExpIntegralEParamKind::possible_kinds(s),
+            ExpIntegralEParamKind::possible_kinds(n),
             x,
             exp_integral_e_domain
         )
     );
 
     impl_arb_op!(
-        gamma_inc(s, x),
+        gamma_inc(a, x),
         eval_over_kinds(
-            GammaIncParamKind::possible_kinds(s, false),
+            GammaIncParamKind::possible_kinds(a, false),
             x,
             gamma_inc_value,
             gamma_inc_domain
         ),
         domain_over_kinds(
-            GammaIncParamKind::possible_kinds(s, false),
+            GammaIncParamKind::possible_kinds(a, false),
             x,
             gamma_inc_domain
         )
     );
 
     impl_arb_op!(
-        gamma_inc_lower(s, x),
+        gamma_inc_lower(a, x),
         eval_over_kinds(
-            GammaIncParamKind::possible_kinds(s, false),
+            GammaIncParamKind::possible_kinds(a, false),
             x,
             gamma_inc_lower_value,
             gamma_inc_lower_domain
         ),
         domain_over_kinds(
-            GammaIncParamKind::possible_kinds(s, false),
+            GammaIncParamKind::possible_kinds(a, false),
             x,
             gamma_inc_lower_domain
         )
     );
 
     impl_arb_op!(
-        gamma_inc_lower_regularized(s, x),
+        gamma_inc_lower_regularized(a, x),
         eval_over_kinds(
-            GammaIncParamKind::possible_kinds(s, true),
+            GammaIncParamKind::possible_kinds(a, true),
             x,
             gamma_inc_lower_regularized_value,
             gamma_inc_regularized_domain
         ),
         domain_over_kinds(
-            GammaIncParamKind::possible_kinds(s, true),
+            GammaIncParamKind::possible_kinds(a, true),
             x,
             gamma_inc_regularized_domain
         )
     );
 
     impl_arb_op!(
-        gamma_inc_regularized(s, x),
+        gamma_inc_regularized(a, x),
         eval_over_kinds(
-            GammaIncParamKind::possible_kinds(s, true),
+            GammaIncParamKind::possible_kinds(a, true),
             x,
             gamma_inc_regularized_value,
             gamma_inc_regularized_domain
         ),
         domain_over_kinds(
-            GammaIncParamKind::possible_kinds(s, true),
+            GammaIncParamKind::possible_kinds(a, true),
             x,
             gamma_inc_regularized_domain
         )
     );
 }
 
-/// The kind of the order s of E_s(x), on which its domain and monotonicity depend.
+/// The kind of the order n of Eₙ(x), on which its domain and monotonicity depend.
 #[derive(Clone, Copy)]
 enum ExpIntegralEParamKind {
-    /// s = 0, -2, -4, …
+    /// n = 0, -2, -4, …
     NonPositiveEven,
-    /// s = -1, -3, -5, …
+    /// n = -1, -3, -5, …
     NegativeOdd,
-    /// s ≤ 1 ∧ s ∉ {0, -1, -2, …}.
+    /// n ≤ 1 ∧ n ∉ {0, -1, -2, …}.
     OneOrNonIntegerBelowOne,
-    /// s > 1.
+    /// n > 1.
     AboveOne,
 }
 
 impl ExpIntegralEParamKind {
-    /// Returns the possible kinds of s, given its enclosure `s`.
+    /// Returns the possible kinds of n, given its enclosure `n`.
     ///
-    /// Each kind is paired with an enclosure of the values of s of that kind.
-    /// Returns `None` if `s` contains more than one nonpositive integer.
-    fn possible_kinds(s: Interval) -> Option<impl Iterator<Item = (Self, Interval)>> {
-        let a = s.inf();
-        let b = s.sup();
+    /// Each kind is paired with an enclosure of the values of n of that kind.
+    /// Returns `None` if `n` contains more than one nonpositive integer.
+    fn possible_kinds(n: Interval) -> Option<impl Iterator<Item = (Self, Interval)>> {
+        let a = n.inf();
+        let b = n.sup();
         let m = a.ceil();
-        let n = b.floor().min(0.0);
-        if m < n {
+        let k = b.floor().min(0.0);
+        if m < k {
             return None;
         }
 
         Some(
             [
-                (m == n).then(|| {
-                    let kind = if n % 2.0 == 0.0 {
+                (m == k).then(|| {
+                    let kind = if k % 2.0 == 0.0 {
                         Self::NonPositiveEven
                     } else {
                         Self::NegativeOdd
                     };
-                    (kind, i(n))
+                    (kind, i(k))
                 }),
-                (!(a == n && n == b) && a <= 1.0)
-                    .then(|| (Self::OneOrNonIntegerBelowOne, s.intersection(N_INF_TO_ONE))),
-                (b > 1.0).then(|| (Self::AboveOne, s.intersection(ONE_TO_INF))),
+                (!(a == k && k == b) && a <= 1.0)
+                    .then(|| (Self::OneOrNonIntegerBelowOne, n.intersection(N_INF_TO_ONE))),
+                (b > 1.0).then(|| (Self::AboveOne, n.intersection(ONE_TO_INF))),
             ]
             .into_iter()
             .flatten(),
@@ -139,43 +139,43 @@ impl ExpIntegralEParamKind {
 }
 
 arb_fn!(
-    arb_expint(s, x),
-    arb_hypgeom_expint(s, s, x, ARB_PREC),
+    arb_expint(n, x),
+    arb_hypgeom_expint(n, n, x, ARB_PREC),
     Interval::ENTIRE
 );
 
-/// Returns an enclosure of E_s(x).
-fn arb_exp_integral_e(s: Interval, x: Interval) -> Interval {
-    if s.inf() > 1.0 && x.inf() > 0.0 {
-        // e^(-x)/(x + s) < E_s(x) < e^(-x)/(x + s - 1), which follows from
-        // p E_(p+1)(x) = e^(-x) - x E_p(x) (DLMF 8.19.12) with p = s and s - 1,
+/// Returns an enclosure of Eₙ(x).
+fn arb_exp_integral_e(n: Interval, x: Interval) -> Interval {
+    if n.inf() > 1.0 && x.inf() > 0.0 {
+        // e^(-x)/(x + n) < Eₙ(x) < e^(-x)/(x + n - 1), which follows from
+        // p E_(p+1)(x) = e^(-x) - x E_p(x) (DLMF 8.19.12) with p = n and n - 1,
         // since E_p(x) is decreasing in p.
         let e = (-x).exp();
-        let y = interval!((e / (x + s)).inf(), (e / (x + s - ONE)).sup()).unwrap();
+        let y = interval!((e / (x + n)).inf(), (e / (x + n - ONE)).sup()).unwrap();
         if is_accurate(y) {
-            // Arb takes long for large s, e.g., about 1 ms for s = 10^20 and x = 1.
+            // Arb takes long for large n, e.g., about 1 ms for n = 10^20 and x = 1.
             return y;
         }
-        // Arb fails for some arguments, e.g., s = 10^6 and x = 10^-300.
-        y.intersection(arb_expint(s, x))
+        // Arb fails for some arguments, e.g., n = 10^6 and x = 10^-300.
+        y.intersection(arb_expint(n, x))
     } else {
-        arb_expint(s, x)
+        arb_expint(n, x)
     }
 }
 
-/// Returns an enclosure of E_s(x), where s is of the kind `kind`.
-fn exp_integral_e_value(kind: ExpIntegralEParamKind, s: Interval, x: Interval) -> Interval {
+/// Returns an enclosure of Eₙ(x), where n is of the kind `kind`.
+fn exp_integral_e_value(kind: ExpIntegralEParamKind, n: Interval, x: Interval) -> Interval {
     use ExpIntegralEParamKind::*;
     let y_nonneg = if x.sup() > 0.0 || x.sup() == 0.0 && matches!(kind, AboveOne) {
-        exp_integral_e_decreasing(s, x.intersection(ZERO_TO_INF))
+        exp_integral_e_decreasing(n, x.intersection(ZERO_TO_INF))
     } else {
         Interval::EMPTY
     };
     let y_neg = if x.inf() < 0.0 {
         let x = x.intersection(N_INF_TO_ZERO);
         match kind {
-            NonPositiveEven => exp_integral_e_neg_unimodal(s, x),
-            NegativeOdd => exp_integral_e_neg_increasing(s, x),
+            NonPositiveEven => exp_integral_e_neg_unimodal(n, x),
+            NegativeOdd => exp_integral_e_neg_increasing(n, x),
             OneOrNonIntegerBelowOne | AboveOne => Interval::EMPTY,
         }
     } else {
@@ -184,53 +184,53 @@ fn exp_integral_e_value(kind: ExpIntegralEParamKind, s: Interval, x: Interval) -
     y_nonneg.convex_hull(y_neg)
 }
 
-/// Returns whether E_s(x) is defined on `x`, where s is of the kind `kind`.
+/// Returns whether Eₙ(x) is defined on `x`, where n is of the kind `kind`.
 fn exp_integral_e_domain(kind: ExpIntegralEParamKind, x: Interval) -> Ternary {
     use ExpIntegralEParamKind::*;
     match kind {
         NonPositiveEven | NegativeOdd => ne!(x, 0.0),
         OneOrNonIntegerBelowOne => gt!(x, 0.0),
-        // E_s(0) = 1/(s - 1).
+        // Eₙ(0) = 1/(n - 1).
         AboveOne => ge!(x, 0.0),
     }
 }
 
-/// Returns an enclosure of E_s(x) for x ⊆ [0, +∞], on which E_s is decreasing.
-fn exp_integral_e_decreasing(s: Interval, x: Interval) -> Interval {
+/// Returns an enclosure of Eₙ(x) for x ⊆ [0, +∞], on which Eₙ is decreasing.
+fn exp_integral_e_decreasing(n: Interval, x: Interval) -> Interval {
     monotone_over(x, false, |t| {
         if t == f64::INFINITY {
             ZERO
-        } else if t == 0.0 && s.inf() <= 1.0 {
-            // E_s(x) → +∞ as x → 0⁺ for s ≤ 1, whereas E_s(0) = 1/(s - 1) > 0 for s > 1.
+        } else if t == 0.0 && n.inf() <= 1.0 {
+            // Eₙ(x) → +∞ as x → 0⁺ for n ≤ 1, whereas Eₙ(0) = 1/(n - 1) > 0 for n > 1.
             ZERO_TO_INF
         } else {
-            arb_exp_integral_e(s, i(t))
+            arb_exp_integral_e(n, i(t))
         }
     })
     .intersection(ZERO_TO_INF)
 }
 
-/// Returns an enclosure of E_s(x) for x ⊆ [-∞, 0], where s = -1, -3, -5, …,
-/// on which E_s is increasing from -∞ to +∞.
-fn exp_integral_e_neg_increasing(s: Interval, x: Interval) -> Interval {
+/// Returns an enclosure of Eₙ(x) for x ⊆ [-∞, 0], where n = -1, -3, -5, …,
+/// on which Eₙ is increasing from -∞ to +∞.
+fn exp_integral_e_neg_increasing(n: Interval, x: Interval) -> Interval {
     monotone_over(x, true, |t| {
         if t == f64::NEG_INFINITY {
             N_INF_TO_MIN
         } else if t == 0.0 {
             MAX_TO_INF
         } else {
-            arb_exp_integral_e(s, i(t))
+            arb_exp_integral_e(n, i(t))
         }
     })
 }
 
-/// Returns an enclosure of E_s(x) for x ⊆ [-∞, 0], where s = 0, -2, -4, ….
+/// Returns an enclosure of Eₙ(x) for x ⊆ [-∞, 0], where n = 0, -2, -4, ….
 ///
-/// On (-∞, 0), E_s tends to -∞ at both ends and has a single critical point r, where
-/// E_(s-1)(r) = 0, and thus E_s(r) = -e^(-r)/(1 - s) by DLMF 8.19.12.
-fn exp_integral_e_neg_unimodal(s: Interval, x: Interval) -> Interval {
+/// On (-∞, 0), Eₙ tends to -∞ at both ends and has a single critical point r, where
+/// E_(n-1)(r) = 0, and thus Eₙ(r) = -e^(-r)/(1 - n) by DLMF 8.19.12.
+fn exp_integral_e_neg_unimodal(n: Interval, x: Interval) -> Interval {
     if x.is_singleton() {
-        return arb_exp_integral_e(s, x);
+        return arb_exp_integral_e(n, x);
     }
     let a = x.inf();
     let b = x.sup();
@@ -238,48 +238,48 @@ fn exp_integral_e_neg_unimodal(s: Interval, x: Interval) -> Interval {
         if t == f64::NEG_INFINITY || t == 0.0 {
             (f64::NEG_INFINITY, f64::NEG_INFINITY)
         } else {
-            let y = arb_exp_integral_e(s, i(t));
+            let y = arb_exp_integral_e(n, i(t));
             (y.inf(), y.sup())
         }
     };
     let (inf_a, sup_a) = ends(a);
     let (inf_b, sup_b) = ends(b);
     let inf = inf_a.min(inf_b);
-    // E_s' = -E_(s-1), which is positive on (-∞, r) and negative on (r, 0).
-    let increasing = b < 0.0 && arb_exp_integral_e(s - ONE, i(b)).sup() < 0.0;
-    let decreasing = a > f64::NEG_INFINITY && arb_exp_integral_e(s - ONE, i(a)).inf() > 0.0;
+    // Eₙ' = -E_(n-1), which is positive on (-∞, r) and negative on (r, 0).
+    let increasing = b < 0.0 && arb_exp_integral_e(n - ONE, i(b)).sup() < 0.0;
+    let decreasing = a > f64::NEG_INFINITY && arb_exp_integral_e(n - ONE, i(a)).inf() > 0.0;
     let sup = if increasing {
         sup_b
     } else if decreasing {
         sup_a
     } else {
-        // r can be in x, and E_s(r) ≤ -e^(-b)/(1 - s).
-        let sup_r = (-(-i(b)).exp() / (ONE - s)).sup();
+        // r can be in x, and Eₙ(r) ≤ -e^(-b)/(1 - n).
+        let sup_r = (-(-i(b)).exp() / (ONE - n)).sup();
         sup_a.max(sup_b).max(sup_r)
     };
     interval!(inf, sup).unwrap()
 }
 
-fn arb_gamma_inc(s: Interval, x: Interval) -> Interval {
-    arb_gamma_upper(s, x, false)
+fn arb_gamma_inc(a: Interval, x: Interval) -> Interval {
+    arb_gamma_upper(a, x, false)
 }
 
-/// Returns an enclosure of Γ(s, x), where s is of the kind `kind`.
-fn gamma_inc_value(kind: GammaIncParamKind, s: Interval, x: Interval) -> Interval {
+/// Returns an enclosure of Γ(a, x), where a is of the kind `kind`.
+fn gamma_inc_value(kind: GammaIncParamKind, a: Interval, x: Interval) -> Interval {
     use GammaIncParamKind::*;
-    // ∂Γ(s, x)/∂x = -x^(s-1) e^(-x), Γ(s, x) > 0 for x ≥ 0, and Γ(s, x) → 0 as x → +∞.
+    // ∂Γ(a, x)/∂x = -x^(a-1) e^(-x), Γ(a, x) > 0 for x ≥ 0, and Γ(a, x) → 0 as x → +∞.
     let g = |t: f64| {
         if t == f64::INFINITY {
             ZERO
         } else if t >= 0.0 {
-            arb_gamma_inc(s, i(t)).intersection(ZERO_TO_INF)
+            arb_gamma_inc(a, i(t)).intersection(ZERO_TO_INF)
         } else {
-            arb_gamma_inc(s, i(t))
+            arb_gamma_inc(a, i(t))
         }
     };
     match kind {
         PositiveOdd => {
-            // Γ(s, x) is positive and decreasing, and tends to +∞ as x → -∞.
+            // Γ(a, x) is positive and decreasing, and tends to +∞ as x → -∞.
             let at = |t| {
                 if t == f64::NEG_INFINITY {
                     MAX_TO_INF
@@ -290,7 +290,7 @@ fn gamma_inc_value(kind: GammaIncParamKind, s: Interval, x: Interval) -> Interva
             monotone_over(x, false, at).intersection(ZERO_TO_INF)
         }
         PositiveEven => {
-            // Γ(s, x) is increasing on (-∞, 0] and decreasing on [0, +∞),
+            // Γ(a, x) is increasing on (-∞, 0] and decreasing on [0, +∞),
             // and tends to -∞ as x → -∞.
             let at = |t| {
                 if t == f64::NEG_INFINITY {
@@ -302,9 +302,9 @@ fn gamma_inc_value(kind: GammaIncParamKind, s: Interval, x: Interval) -> Interva
             unimodal_over(x, 0.0, true, at)
         }
         NonPositiveInteger | PositiveNonInteger | NegativeNonInteger => {
-            // Γ(s, x) is decreasing on [0, +∞), and tends to +∞ as x → 0⁺ for s ≤ 0.
+            // Γ(a, x) is decreasing on [0, +∞), and tends to +∞ as x → 0⁺ for a ≤ 0.
             let at = |t| {
-                if t == 0.0 && s.inf() <= 0.0 {
+                if t == 0.0 && a.inf() <= 0.0 {
                     ZERO_TO_INF
                 } else {
                     g(t)
@@ -315,11 +315,11 @@ fn gamma_inc_value(kind: GammaIncParamKind, s: Interval, x: Interval) -> Interva
     }
 }
 
-/// Returns whether Γ(s, x) is defined on `x`, where s is of the kind `kind`.
+/// Returns whether Γ(a, x) is defined on `x`, where a is of the kind `kind`.
 fn gamma_inc_domain(kind: GammaIncParamKind, x: Interval) -> Ternary {
     match kind {
         GammaIncParamKind::PositiveOdd | GammaIncParamKind::PositiveEven => Ternary::True,
-        // Γ(s, 0) = Γ(s).
+        // Γ(a, 0) = Γ(a).
         GammaIncParamKind::PositiveNonInteger => ge!(x, 0.0),
         GammaIncParamKind::NonPositiveInteger | GammaIncParamKind::NegativeNonInteger => {
             gt!(x, 0.0)
@@ -333,20 +333,20 @@ arb_fn!(
     Interval::ENTIRE
 );
 
-/// Returns an enclosure of γ(s, x), where s is of the kind `kind`.
-fn gamma_inc_lower_value(kind: GammaIncParamKind, s: Interval, x: Interval) -> Interval {
+/// Returns an enclosure of γ(a, x), where a is of the kind `kind`.
+fn gamma_inc_lower_value(kind: GammaIncParamKind, a: Interval, x: Interval) -> Interval {
     use GammaIncParamKind::*;
-    // ∂γ(s, x)/∂x = x^(s-1) e^(-x), and γ(s, x) → Γ(s) as x → +∞.
+    // ∂γ(a, x)/∂x = x^(a-1) e^(-x), and γ(a, x) → Γ(a) as x → +∞.
     let g = |t: f64| {
         if t == f64::INFINITY {
-            arb_gamma(s)
+            arb_gamma(a)
         } else {
-            arb_gamma_inc_lower(s, i(t))
+            arb_gamma_inc_lower(a, i(t))
         }
     };
     match kind {
         PositiveOdd => {
-            // γ(s, x) is increasing, and tends to -∞ as x → -∞.
+            // γ(a, x) is increasing, and tends to -∞ as x → -∞.
             let at = |t| {
                 if t == f64::NEG_INFINITY {
                     N_INF_TO_MIN
@@ -357,7 +357,7 @@ fn gamma_inc_lower_value(kind: GammaIncParamKind, s: Interval, x: Interval) -> I
             monotone_over(x, true, at)
         }
         PositiveEven => {
-            // γ(s, x) is decreasing on (-∞, 0] and increasing on [0, +∞), where γ(s, 0) = 0,
+            // γ(a, x) is decreasing on (-∞, 0] and increasing on [0, +∞), where γ(a, 0) = 0,
             // and tends to +∞ as x → -∞.
             let at = |t| {
                 if t == f64::NEG_INFINITY {
@@ -372,9 +372,9 @@ fn gamma_inc_lower_value(kind: GammaIncParamKind, s: Interval, x: Interval) -> I
         }
         NonPositiveInteger => Interval::EMPTY,
         PositiveNonInteger | NegativeNonInteger => {
-            // γ(s, x) is increasing on [0, +∞), and tends to -∞ as x → 0⁺ for s < 0.
+            // γ(a, x) is increasing on [0, +∞), and tends to -∞ as x → 0⁺ for a < 0.
             let at = |t| {
-                if t == 0.0 && s.inf() < 0.0 {
+                if t == 0.0 && a.inf() < 0.0 {
                     N_INF_TO_MIN
                 } else {
                     g(t)
@@ -385,11 +385,11 @@ fn gamma_inc_lower_value(kind: GammaIncParamKind, s: Interval, x: Interval) -> I
     }
 }
 
-/// Returns whether γ(s, x) is defined on `x`, where s is of the kind `kind`.
+/// Returns whether γ(a, x) is defined on `x`, where a is of the kind `kind`.
 fn gamma_inc_lower_domain(kind: GammaIncParamKind, x: Interval) -> Ternary {
     match kind {
         GammaIncParamKind::PositiveOdd | GammaIncParamKind::PositiveEven => Ternary::True,
-        // γ(s, x) has poles at s = 0, -1, -2, ….
+        // γ(a, x) has poles at a = 0, -1, -2, ….
         GammaIncParamKind::NonPositiveInteger => Ternary::False,
         GammaIncParamKind::PositiveNonInteger => ge!(x, 0.0),
         GammaIncParamKind::NegativeNonInteger => gt!(x, 0.0),
@@ -402,43 +402,43 @@ arb_fn!(
     Interval::ENTIRE
 );
 
-/// Returns an enclosure of P(s, `x`).
-fn gamma_inc_lower_regularized_point(s: Interval, x: f64) -> Interval {
-    let y = arb_gamma_inc_lower_regularized(s, i(x));
+/// Returns an enclosure of P(a, `x`).
+fn gamma_inc_lower_regularized_point(a: Interval, x: f64) -> Interval {
+    let y = arb_gamma_inc_lower_regularized(a, i(x));
     if is_accurate(y) {
         y
     } else {
-        // Arb's P can be much looser than its Q, e.g., [-∞, +∞] if `s` contains a pole of Γ
+        // Arb's P can be much looser than its Q, e.g., [-∞, +∞] if `a` contains a pole of Γ
         // and is not a point.
-        y.intersection(ONE - arb_gamma_inc_regularized(s, i(x)))
+        y.intersection(ONE - arb_gamma_inc_regularized(a, i(x)))
     }
 }
 
-/// Returns an enclosure of P(s, x), where s is of the kind `kind`.
+/// Returns an enclosure of P(a, x), where a is of the kind `kind`.
 fn gamma_inc_lower_regularized_value(
     kind: GammaIncParamKind,
-    s: Interval,
+    a: Interval,
     x: Interval,
 ) -> Interval {
     use GammaIncParamKind::*;
-    // ∂P/∂x = x^(s-1) e^(-x)/Γ(s), and P(s, x) → 1 as x → +∞.
+    // ∂P/∂x = x^(a-1) e^(-x)/Γ(a), and P(a, x) → 1 as x → +∞.
     let p = |t: f64| {
         if t == f64::INFINITY {
             ONE
-        } else if s.inf() >= 0.0 {
-            // For s > 0 and x > 0, 1 - P(s, x) is the probability that a gamma variate with shape s
-            // exceeds x, which increases with s, since the sum of independent gamma variates
-            // with shapes s and δ is a gamma variate with shape s + δ. So P(s, x) is decreasing
-            // in s, and is evaluated at the endpoints of `s`, which is faster than over the ball.
-            monotone_over(s, false, |s| gamma_inc_lower_regularized_point(i(s), t))
+        } else if a.inf() >= 0.0 {
+            // For a > 0 and x > 0, 1 - P(a, x) = Pr(X > x) for a gamma variate X with shape a,
+            // which increases with a, since the sum of independent gamma variates with shapes a
+            // and δ is a gamma variate with shape a + δ. So P(a, x) is decreasing in a, and is
+            // evaluated at the endpoints of `a`, which is faster than over the ball.
+            monotone_over(a, false, |a| gamma_inc_lower_regularized_point(i(a), t))
         } else {
-            gamma_inc_lower_regularized_point(s, t)
+            gamma_inc_lower_regularized_point(a, t)
         }
     };
     let x_nonneg = x.intersection(ZERO_TO_INF);
     match kind {
         PositiveOdd => {
-            // P(s, x) is increasing, and tends to -∞ as x → -∞.
+            // P(a, x) is increasing, and tends to -∞ as x → -∞.
             let at = |t| {
                 if t == f64::NEG_INFINITY {
                     N_INF_TO_MIN
@@ -449,7 +449,7 @@ fn gamma_inc_lower_regularized_value(
             monotone_over(x, true, at).intersection(N_INF_TO_ONE)
         }
         PositiveEven => {
-            // P(s, x) is decreasing on (-∞, 0] and increasing on [0, +∞), where P(s, 0) = 0,
+            // P(a, x) is decreasing on (-∞, 0] and increasing on [0, +∞), where P(a, 0) = 0,
             // and tends to +∞ as x → -∞.
             let at = |t| {
                 if t == f64::NEG_INFINITY {
@@ -462,17 +462,17 @@ fn gamma_inc_lower_regularized_value(
             };
             unimodal_over(x, 0.0, false, at).intersection(ZERO_TO_INF)
         }
-        // P(s, x) = x^s γ*(s, x) = x^s x^(-s) = 1 (DLMF 8.2.6, 8.4.12).
+        // P(a, x) = x^a γ*(a, x) = x^a x^(-a) = 1 (DLMF 8.2.6, 8.4.12).
         NonPositiveInteger => ONE,
-        // P(s, 0) = 0.
+        // P(a, 0) = 0.
         PositiveNonInteger => monotone_over(x_nonneg, true, p).intersection(ZERO_TO_ONE),
         NegativeNonInteger => {
-            if gamma_is_positive_on(s) {
-                // P(s, x) → -∞ as x → 0⁺.
+            if gamma_is_positive_on(a) {
+                // P(a, x) → -∞ as x → 0⁺.
                 let at = |t| if t == 0.0 { N_INF_TO_MIN } else { p(t) };
                 monotone_over(x_nonneg, true, at).intersection(N_INF_TO_ONE)
             } else {
-                // P(s, x) → +∞ as x → 0⁺.
+                // P(a, x) → +∞ as x → 0⁺.
                 let at = |t| if t == 0.0 { MAX_TO_INF } else { p(t) };
                 monotone_over(x_nonneg, false, at).intersection(ONE_TO_INF)
             }
@@ -480,41 +480,41 @@ fn gamma_inc_lower_regularized_value(
     }
 }
 
-fn arb_gamma_inc_regularized(s: Interval, x: Interval) -> Interval {
-    arb_gamma_upper(s, x, true)
+fn arb_gamma_inc_regularized(a: Interval, x: Interval) -> Interval {
+    arb_gamma_upper(a, x, true)
 }
 
-/// Returns an enclosure of Q(s, `x`).
-fn gamma_inc_regularized_point(s: Interval, x: f64) -> Interval {
-    let y = arb_gamma_inc_regularized(s, i(x));
+/// Returns an enclosure of Q(a, `x`).
+fn gamma_inc_regularized_point(a: Interval, x: f64) -> Interval {
+    let y = arb_gamma_inc_regularized(a, i(x));
     if is_accurate(y) {
         y
     } else {
-        // Arb's Q can be much looser than its P, e.g., [-6.2e257, 6.2e257] for s = [0, 10^-17]
+        // Arb's Q can be much looser than its P, e.g., [-6.2e257, 6.2e257] for a = [0, 10^-17]
         // and x = 10^-300.
-        y.intersection(ONE - arb_gamma_inc_lower_regularized(s, i(x)))
+        y.intersection(ONE - arb_gamma_inc_lower_regularized(a, i(x)))
     }
 }
 
-/// Returns an enclosure of Q(s, x), where s is of the kind `kind`.
-fn gamma_inc_regularized_value(kind: GammaIncParamKind, s: Interval, x: Interval) -> Interval {
+/// Returns an enclosure of Q(a, x), where a is of the kind `kind`.
+fn gamma_inc_regularized_value(kind: GammaIncParamKind, a: Interval, x: Interval) -> Interval {
     use GammaIncParamKind::*;
-    // ∂Q/∂x = -x^(s-1) e^(-x)/Γ(s), and Q(s, x) → 0 as x → +∞.
+    // ∂Q/∂x = -x^(a-1) e^(-x)/Γ(a), and Q(a, x) → 0 as x → +∞.
     let q = |t: f64| {
         if t == f64::INFINITY {
             ZERO
-        } else if s.inf() >= 0.0 {
-            // Q(s, x) = 1 - P(s, x) is increasing in s for s > 0 and x > 0
+        } else if a.inf() >= 0.0 {
+            // Q(a, x) = 1 - P(a, x) is increasing in a for a > 0 and x > 0
             // (see `gamma_inc_lower_regularized_value`).
-            monotone_over(s, true, |s| gamma_inc_regularized_point(i(s), t))
+            monotone_over(a, true, |a| gamma_inc_regularized_point(i(a), t))
         } else {
-            gamma_inc_regularized_point(s, t)
+            gamma_inc_regularized_point(a, t)
         }
     };
     let x_nonneg = x.intersection(ZERO_TO_INF);
     match kind {
         PositiveOdd => {
-            // Q(s, x) is decreasing, and tends to +∞ as x → -∞.
+            // Q(a, x) is decreasing, and tends to +∞ as x → -∞.
             let at = |t| {
                 if t == f64::NEG_INFINITY {
                     MAX_TO_INF
@@ -525,7 +525,7 @@ fn gamma_inc_regularized_value(kind: GammaIncParamKind, s: Interval, x: Interval
             monotone_over(x, false, at).intersection(ZERO_TO_INF)
         }
         PositiveEven => {
-            // Q(s, x) is increasing on (-∞, 0] and decreasing on [0, +∞), where Q(s, 0) = 1,
+            // Q(a, x) is increasing on (-∞, 0] and decreasing on [0, +∞), where Q(a, 0) = 1,
             // and tends to -∞ as x → -∞.
             let at = |t| {
                 if t == f64::NEG_INFINITY {
@@ -538,17 +538,17 @@ fn gamma_inc_regularized_value(kind: GammaIncParamKind, s: Interval, x: Interval
             };
             unimodal_over(x, 0.0, true, at).intersection(N_INF_TO_ONE)
         }
-        // Q(s, x) = 1 - P(s, x) = 0.
+        // Q(a, x) = 1 - P(a, x) = 0.
         NonPositiveInteger => ZERO,
-        // Q(s, 0) = 1.
+        // Q(a, 0) = 1.
         PositiveNonInteger => monotone_over(x_nonneg, false, q).intersection(ZERO_TO_ONE),
         NegativeNonInteger => {
-            if gamma_is_positive_on(s) {
-                // Q(s, x) → +∞ as x → 0⁺.
+            if gamma_is_positive_on(a) {
+                // Q(a, x) → +∞ as x → 0⁺.
                 let at = |t| if t == 0.0 { MAX_TO_INF } else { q(t) };
                 monotone_over(x_nonneg, false, at).intersection(ZERO_TO_INF)
             } else {
-                // Q(s, x) → -∞ as x → 0⁺.
+                // Q(a, x) → -∞ as x → 0⁺.
                 let at = |t| if t == 0.0 { N_INF_TO_MIN } else { q(t) };
                 monotone_over(x_nonneg, true, at).intersection(N_INF_TO_ZERO)
             }
@@ -556,46 +556,47 @@ fn gamma_inc_regularized_value(kind: GammaIncParamKind, s: Interval, x: Interval
     }
 }
 
-/// The kind of the parameter s of Γ(s, x), γ(s, x), P(s, x) and Q(s, x), on which their domains
+/// The kind of the parameter a of Γ(a, x), γ(a, x), P(a, x) and Q(a, x), on which their domains
 /// and monotonicity depend.
 #[derive(Clone, Copy)]
 enum GammaIncParamKind {
-    /// s = 1, 3, 5, …
+    /// a = 1, 3, 5, …
     PositiveOdd,
-    /// s = 2, 4, 6, …
+    /// a = 2, 4, 6, …
     PositiveEven,
-    /// s = 0, -1, -2, …
+    /// a = 0, -1, -2, …
     NonPositiveInteger,
-    /// s > 0 ∧ s ∉ ℤ.
+    /// a > 0 ∧ a ∉ ℤ.
     PositiveNonInteger,
-    /// s < 0 ∧ s ∉ ℤ.
+    /// a < 0 ∧ a ∉ ℤ.
     NegativeNonInteger,
 }
 
 impl GammaIncParamKind {
-    /// Returns the possible kinds of s, given its enclosure `s`.
+    /// Returns the possible kinds of a, given its enclosure `a`.
     ///
-    /// Each kind is paired with an enclosure of the values of s of that kind.
+    /// Each kind is paired with an enclosure of the values of a of that kind.
     /// If `split_at_pole` is `true`, the negative non-integer values are split at the pole of Γ
     /// among them, so that Γ has a constant sign on each part, on which the monotonicity
-    /// of P(s, x) and Q(s, x) depends.
-    /// Returns `None` if `s` contains more than one integer.
+    /// of P(a, x) and Q(a, x) depends.
+    /// Returns `None` if `a` contains more than one integer.
     fn possible_kinds(
-        s: Interval,
+        a: Interval,
         split_at_pole: bool,
     ) -> Option<impl Iterator<Item = (Self, Interval)>> {
-        let a = s.inf();
-        let b = s.sup();
-        let m = a.ceil();
-        let n = b.floor();
+        let m = a.inf().ceil();
+        let n = a.sup().floor();
         if m < n {
             return None;
         }
 
-        let is_integer_singleton = a == n && n == b;
-        let neg = s.intersection(N_INF_TO_ZERO);
+        let is_integer_singleton = a.inf() == n && n == a.sup();
+        let neg = a.intersection(N_INF_TO_ZERO);
         let neg_parts = if split_at_pole && m == n && n < 0.0 {
-            [interval!(a, n).unwrap(), interval!(n, neg.sup()).unwrap()]
+            [
+                interval!(a.inf(), n).unwrap(),
+                interval!(n, neg.sup()).unwrap(),
+            ]
         } else {
             [neg, Interval::EMPTY]
         };
@@ -615,8 +616,8 @@ impl GammaIncParamKind {
                     };
                     (kind, i(n))
                 }),
-                (!is_integer_singleton && b > 0.0)
-                    .then(|| (Self::PositiveNonInteger, s.intersection(ZERO_TO_INF))),
+                (!is_integer_singleton && a.sup() > 0.0)
+                    .then(|| (Self::PositiveNonInteger, a.intersection(ZERO_TO_INF))),
                 neg_kind(neg_parts[0]),
                 neg_kind(neg_parts[1]),
             ]
@@ -626,20 +627,20 @@ impl GammaIncParamKind {
     }
 }
 
-/// Returns an enclosure of Γ(s, x), or Q(s, x) if `regularized` is `true`.
-fn arb_gamma_upper(s: Interval, x: Interval, regularized: bool) -> Interval {
+/// Returns an enclosure of Γ(a, x), or Q(a, x) if `regularized` is `true`.
+fn arb_gamma_upper(a: Interval, x: Interval, regularized: bool) -> Interval {
     use crate::arb::Arb;
     use graphest_flint_sys::arb_hypgeom_gamma_upper;
-    // Arb can lose all precision for tiny s, e.g., in Γ(10^-300, 10^-300),
+    // Arb can lose all precision for tiny a, e.g., in Γ(10^-300, 10^-300),
     // or give up, e.g., in Γ(-10^250, 10^300). So we retry with higher precision.
-    let s = Arb::from_interval(s);
+    let a = Arb::from_interval(a);
     let x = Arb::from_interval(x);
     let mut y = Arb::new();
     eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
         unsafe {
             arb_hypgeom_gamma_upper(
                 y.as_mut_ptr(),
-                s.as_ptr(),
+                a.as_ptr(),
                 x.as_ptr(),
                 regularized.into(),
                 prec,
@@ -660,8 +661,8 @@ fn eval_over_kinds<K: Copy>(
     match kinds {
         Some(kinds) => kinds
             .filter(|&(kind, _)| domain(kind, x).possibly_true())
-            .fold(Interval::EMPTY, |y, (kind, s)| {
-                y.convex_hull(value(kind, s, x))
+            .fold(Interval::EMPTY, |y, (kind, p)| {
+                y.convex_hull(value(kind, p, x))
             }),
         None => Interval::ENTIRE,
     }
@@ -683,11 +684,11 @@ fn domain_over_kinds<K: Copy>(
     }
 }
 
-/// Returns whether P(s, x) and Q(s, x) are defined on `x`, where s is of the kind `kind`.
+/// Returns whether P(a, x) and Q(a, x) are defined on `x`, where a is of the kind `kind`.
 fn gamma_inc_regularized_domain(kind: GammaIncParamKind, x: Interval) -> Ternary {
     use GammaIncParamKind::*;
     match kind {
-        // P(s, x) = x^s γ*(s, x) = x^s x^(-s) (DLMF 8.2.6, 8.4.12) is undefined at x = 0,
+        // P(a, x) = x^a γ*(a, x) = x^a x^(-a) (DLMF 8.2.6, 8.4.12) is undefined at x = 0,
         // as is 0^0.
         NonPositiveInteger => ne!(x, 0.0),
         PositiveOdd | PositiveEven | PositiveNonInteger | NegativeNonInteger => {
@@ -696,27 +697,28 @@ fn gamma_inc_regularized_domain(kind: GammaIncParamKind, x: Interval) -> Ternary
     }
 }
 
-/// Returns `true` if Γ is positive on `s`, which must lie between two consecutive poles of Γ.
-fn gamma_is_positive_on(s: Interval) -> bool {
-    // Γ(s) > 0 for s ∈ (-2, -1) ∪ (-4, -3) ∪ …, and Γ(s) < 0 for s ∈ (-1, 0) ∪ (-3, -2) ∪ ….
-    s.inf().floor() % 2.0 == 0.0
+/// Returns `true` if Γ is positive on `a`, which must lie between two consecutive poles of Γ.
+fn gamma_is_positive_on(a: Interval) -> bool {
+    // Γ(a) > 0 for a ∈ (-2, -1) ∪ (-4, -3) ∪ …, and Γ(a) < 0 for a ∈ (-1, 0) ∪ (-3, -2) ∪ ….
+    a.inf().floor() % 2.0 == 0.0
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arb_interval_set_ops::tests::assert_tight;
     use inari::*;
 
     #[test]
     fn exp_integral_e() {
         use Decoration::*;
-        let f = |s: Interval, (a, b): (f64, f64)| {
-            let s = TupperIntervalSet::from(DecInterval::new(s));
-            let ys = s.exp_integral_e(&TupperIntervalSet::from(dec_interval!(a, b).unwrap()));
+        let f = |n: Interval, (a, b): (f64, f64)| {
+            let n = TupperIntervalSet::from(DecInterval::new(n));
+            let ys = n.exp_integral_e(&TupperIntervalSet::from(dec_interval!(a, b).unwrap()));
             let hull = ys.iter().fold(Interval::EMPTY, |h, y| h.convex_hull(y.x));
             ys.iter().next().map(|y| (hull, y.d))
         };
-        let p = |s: f64| interval!(s, s).unwrap();
+        let p = |n: f64| interval!(n, n).unwrap();
         // Checks that `y` contains [y0, y1] and is at most `tol` wider.
         let check = |y: Interval, y0: f64, y1: f64, tol: f64| {
             assert!(
@@ -725,7 +727,7 @@ mod tests {
             );
         };
 
-        // E_s is decreasing on [0, +∞).
+        // Eₙ is decreasing on [0, +∞).
         let (y, d) = f(p(2.0), (1.0, 1.0)).unwrap();
         check(y, 0.14849550677592202, 0.14849550677592205, 1e-16);
         assert_eq!(d, Dac);
@@ -734,7 +736,7 @@ mod tests {
         assert_eq!(d, Dac);
         let (y, _) = f(p(0.5), (2.0, 2.0)).unwrap();
         check(y, 0.057026123992892044, 0.05702612399289205, 1e-16);
-        // E_s(x) → +∞ as x → 0⁺ for s ≤ 1.
+        // Eₙ(x) → +∞ as x → 0⁺ for n ≤ 1.
         assert_eq!(f(p(1.0), (0.0, 1.0)).unwrap().0.sup(), f64::INFINITY);
         // Arb fails to compute this one.
         let (y, _) = f(p(1e6), (1e-300, 1e-300)).unwrap();
@@ -752,7 +754,7 @@ mod tests {
         check(y, 0.30442944778415865, 0.3044294477841587, 1e-15);
         let (y, _) = f(const_interval!(0.09999999999999999, 0.1), (1.0, 1.0)).unwrap();
         check(y, 0.34688495375197775, 0.3468849537519778, 1e-15);
-        // An enclosure of 1 + 10^-20, for which E_s(0) = 1/(s - 1) = 10^20, unlike for s = 1.
+        // An enclosure of 1 + 10^-20, for which Eₙ(0) = 1/(n - 1) = 10^20, unlike for n = 1.
         let (y, d) = f(const_interval!(1.0, 1.0000000000000002), (0.0, 0.0)).unwrap();
         assert!(y.sup() == f64::INFINITY && d == Trv);
         // Huge orders.
@@ -761,11 +763,11 @@ mod tests {
         let (y, _) = f(const_interval!(1e20, 1.0000000000000002e20), (1.0, 1.0)).unwrap();
         check(y, 3.678794411714423e-21, 3.678794411714424e-21, 1e-35);
 
-        // For s = -1, -3, -5, …, E_s is increasing on (-∞, 0).
+        // For n = -1, -3, -5, …, Eₙ is increasing on (-∞, 0).
         let (y, d) = f(p(-1.0), (-2.0, -0.5)).unwrap();
         check(y, -1.8472640247326626, 3.2974425414002564, 1e-14);
         assert_eq!(d, Dac);
-        // For s = 0, -2, -4, …, E_s has a single maximum on (-∞, 0),
+        // For n = 0, -2, -4, …, Eₙ has a single maximum on (-∞, 0),
         // E_0(-1) = -e and E_-2(-1.5960…) = -1.6445….
         let (y, d) = f(p(0.0), (-2.0, -0.5)).unwrap();
         assert!(
@@ -805,14 +807,14 @@ mod tests {
         use Decoration::*;
         const INF: f64 = f64::INFINITY;
 
-        fn f(s: f64, (a, b): (f64, f64)) -> TupperIntervalSet {
-            let s = TupperIntervalSet::from(dec_interval!(s, s).unwrap());
-            s.gamma_inc(&TupperIntervalSet::from(dec_interval!(a, b).unwrap()))
+        fn f(a: f64, (x0, x1): (f64, f64)) -> TupperIntervalSet {
+            let a = TupperIntervalSet::from(dec_interval!(a, a).unwrap());
+            a.gamma_inc(&TupperIntervalSet::from(dec_interval!(x0, x1).unwrap()))
         }
 
-        // Checks that `f(s, x)` is a single interval with decoration `d` that contains [y0, y1].
-        fn test(s: f64, x: (f64, f64), (y0, y1): (f64, f64), d: Decoration) -> Interval {
-            let ys = f(s, x);
+        // Checks that `f(a, x)` is a single interval with decoration `d` that contains [y0, y1].
+        fn test(a: f64, x: (f64, f64), (y0, y1): (f64, f64), d: Decoration) -> Interval {
+            let ys = f(a, x);
             assert_eq!(ys.len(), 1);
             let y = ys.iter().next().unwrap();
             assert!(y.x.inf() <= y0 && y1 <= y.x.sup());
@@ -866,9 +868,9 @@ mod tests {
         type Op = fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet;
         let upper: Op = TupperIntervalSet::gamma_inc;
         let lower: Op = TupperIntervalSet::gamma_inc_lower;
-        let f = |op: Op, s: Interval, (a, b): (f64, f64)| {
-            let s = TupperIntervalSet::from(DecInterval::new(s));
-            let ys = op(&s, &TupperIntervalSet::from(dec_interval!(a, b).unwrap()));
+        let f = |op: Op, a: Interval, (x0, x1): (f64, f64)| {
+            let a = TupperIntervalSet::from(DecInterval::new(a));
+            let ys = op(&a, &TupperIntervalSet::from(dec_interval!(x0, x1).unwrap()));
             assert!(ys.len() <= 1);
             ys.iter().next().map(|y| (y.x, y.d))
         };
@@ -880,7 +882,7 @@ mod tests {
             );
         };
 
-        // Arb's Γ(s) over a ball around the minimum point of Γ, which is patched to bound the
+        // Arb's Γ(a) over a ball around the minimum point of Γ, which is patched to bound the
         // propagated error over the whole ball. Γ(1.4616371449683623) = 0.88560319442160085….
         let (y, _) = f(
             upper,
@@ -891,47 +893,47 @@ mod tests {
         assert!(y.sup() >= 0.885603194421601, "{y:?}");
 
         // Enclosures of 21/10, 1/3 and -1/3.
-        let s = const_interval!(2.0999999999999996, 2.1);
-        let (y, d) = f(upper, s, (1.0, 2.0)).unwrap();
+        let a = const_interval!(2.0999999999999996, 2.1);
+        let (y, d) = f(upper, a, (1.0, 2.0)).unwrap();
         check(y, 0.4555887483576975, 0.797795750191802, 1e-14);
         assert_eq!(d, Dac);
-        let (y, d) = f(upper, s, (0.0, 0.0)).unwrap();
+        let (y, d) = f(upper, a, (0.0, 0.0)).unwrap();
         check(y, 1.0464858468535605, 1.0464858468535607, 1e-14);
         assert_eq!(d, Dac);
-        assert_eq!(f(upper, s, (-1.0, 1.0)).unwrap().1, Trv);
-        assert_eq!(f(upper, s, (-2.0, -1.0)), None);
+        assert_eq!(f(upper, a, (-1.0, 1.0)).unwrap().1, Trv);
+        assert_eq!(f(upper, a, (-2.0, -1.0)), None);
 
-        let s = const_interval!(0.3333333333333333, 0.33333333333333337);
-        let (y, d) = f(lower, s, (0.0, 1.0)).unwrap();
+        let a = const_interval!(0.3333333333333333, 0.33333333333333337);
+        let (y, d) = f(lower, a, (0.0, 1.0)).unwrap();
         check(y, 0.0, 2.4225335464190145, 1e-14);
         assert_eq!(d, Dac);
 
-        let s = const_interval!(-0.33333333333333337, -0.3333333333333333);
-        let (y, d) = f(lower, s, (1.0, 2.0)).unwrap();
+        let a = const_interval!(-0.33333333333333337, -0.3333333333333333);
+        let (y, d) = f(lower, a, (1.0, 2.0)).unwrap();
         check(y, -4.252703798441052, -4.097683378496863, 1e-14);
         assert_eq!(d, Dac);
-        let (y, d) = f(lower, s, (0.0, 1.0)).unwrap();
+        let (y, d) = f(lower, a, (0.0, 1.0)).unwrap();
         assert!(y.inf() == f64::NEG_INFINITY && y.sup() >= -4.252703798441051);
         assert_eq!(d, Trv);
 
         // An enclosure of 2 + 10^-20, which contains the integer 2.
-        // Γ(2, x) = (1 + x) e^(-x), which is defined for x < 0, unlike Γ(s, x) for s ∉ ℤ.
-        let s = const_interval!(2.0, 2.0000000000000004);
-        let (y, d) = f(upper, s, (1.0, 2.0)).unwrap();
+        // Γ(2, x) = (1 + x) e^(-x), which is defined for x < 0, unlike Γ(a, x) for a ∉ ℤ.
+        let a = const_interval!(2.0, 2.0000000000000004);
+        let (y, d) = f(upper, a, (1.0, 2.0)).unwrap();
         check(y, 0.40600584970983805, 0.7357588823428847, 1e-14);
         assert_eq!(d, Dac);
-        let (y, d) = f(upper, s, (-2.0, -1.0)).unwrap();
+        let (y, d) = f(upper, a, (-2.0, -1.0)).unwrap();
         check(y, -7.38905609893065, 0.0, 1e-14);
         assert_eq!(d, Trv);
-        let (y, d) = f(upper, s, (-1.0, 0.0)).unwrap();
+        let (y, d) = f(upper, a, (-1.0, 0.0)).unwrap();
         check(y, 0.0, 1.0, 1e-14);
         assert_eq!(d, Trv);
-        let (_, d) = f(lower, s, (1.0, 2.0)).unwrap();
+        let (_, d) = f(lower, a, (1.0, 2.0)).unwrap();
         assert_eq!(d, Dac);
-        // An enclosure of 10^-400, which contains the pole of γ(s, x) at s = 0.
-        let s = const_interval!(0.0, 5e-324);
-        assert_eq!(f(lower, s, (1.0, 2.0)).unwrap(), (Interval::ENTIRE, Trv));
-        assert_eq!(f(lower, s, (-2.0, -1.0)), None);
+        // An enclosure of 10^-400, which contains the pole of γ(a, x) at a = 0.
+        let a = const_interval!(0.0, 5e-324);
+        assert_eq!(f(lower, a, (1.0, 2.0)).unwrap(), (Interval::ENTIRE, Trv));
+        assert_eq!(f(lower, a, (-2.0, -1.0)), None);
     }
 
     #[test]
@@ -939,14 +941,14 @@ mod tests {
         use Decoration::*;
         const INF: f64 = f64::INFINITY;
 
-        fn f(s: f64, (a, b): (f64, f64)) -> TupperIntervalSet {
-            let s = TupperIntervalSet::from(dec_interval!(s, s).unwrap());
-            s.gamma_inc_lower(&TupperIntervalSet::from(dec_interval!(a, b).unwrap()))
+        fn f(a: f64, (x0, x1): (f64, f64)) -> TupperIntervalSet {
+            let a = TupperIntervalSet::from(dec_interval!(a, a).unwrap());
+            a.gamma_inc_lower(&TupperIntervalSet::from(dec_interval!(x0, x1).unwrap()))
         }
 
-        // Checks that `f(s, x)` is a single interval with decoration `d` that contains [y0, y1].
-        fn test(s: f64, x: (f64, f64), (y0, y1): (f64, f64), d: Decoration) -> Interval {
-            let ys = f(s, x);
+        // Checks that `f(a, x)` is a single interval with decoration `d` that contains [y0, y1].
+        fn test(a: f64, x: (f64, f64), (y0, y1): (f64, f64), d: Decoration) -> Interval {
+            let ys = f(a, x);
             assert_eq!(ys.len(), 1);
             let y = ys.iter().next().unwrap();
             assert!(y.x.inf() <= y0 && y1 <= y.x.sup(), "{:?}", y.x);
@@ -958,7 +960,7 @@ mod tests {
         assert!(test(0.5, (2.0, 2.0), y, Dac).wid() < 1e-15);
         test(0.5, (-1.0, 2.0), (0.0, y.1), Trv);
         assert!(f(0.5, (-2.0, -1.0)).is_empty());
-        // γ(s, x) → Γ(s) as x → +∞.
+        // γ(a, x) → Γ(a) as x → +∞.
         test(
             2.5,
             (1.0, INF),
@@ -966,7 +968,7 @@ mod tests {
             Dac,
         );
 
-        // γ(s, x) → -∞ as x → 0⁺ for s < 0.
+        // γ(a, x) → -∞ as x → 0⁺ for a < 0.
         test(-0.5, (0.0, 1.0), (-INF, -3.7230554135925926), Trv);
         test(
             -0.5,
@@ -977,14 +979,14 @@ mod tests {
         assert!(f(0.0, (1.0, 2.0)).is_empty());
         assert!(f(-1.0, (1.0, 2.0)).is_empty());
 
-        // For odd s, γ(s, x) is increasing.
+        // For odd a, γ(a, x) is increasing.
         let y = (-0.7182818284590453, -0.7182818284590452);
         assert!(test(3.0, (-1.0, -1.0), y, Dac).wid() < 1e-15);
         let y = (-1806168.1951741509, -1806168.1951741506);
         assert!(test(3.0, (-10.0, -10.0), y, Dac).wid() < 1e-9);
         test(3.0, (-INF, INF), (-INF, 2.0), Dac);
 
-        // For even s, γ(s, x) is decreasing on (-∞, 0] and increasing on [0, +∞).
+        // For even a, γ(a, x) is decreasing on (-∞, 0] and increasing on [0, +∞).
         let y = (8.389056098930649, 8.38905609893065);
         assert!(test(2.0, (-2.0, -2.0), y, Dac).wid() < 1e-14);
         let y = test(2.0, (-2.0, 2.0), (0.0, y.1), Dac);
@@ -1002,25 +1004,20 @@ mod tests {
         type Op = fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet;
         let p: Op = TupperIntervalSet::gamma_inc_lower_regularized;
         let q: Op = TupperIntervalSet::gamma_inc_regularized;
-        let eval = |op: Op, s: (f64, f64), x: (f64, f64)| {
-            let s = TupperIntervalSet::from(dec_interval!(s.0, s.1).unwrap());
+        let eval = |op: Op, a: (f64, f64), x: (f64, f64)| {
+            let a = TupperIntervalSet::from(dec_interval!(a.0, a.1).unwrap());
             let x = TupperIntervalSet::from(dec_interval!(x.0, x.1).unwrap());
-            op(&s, &x)
+            op(&a, &x)
         };
         // Checks that the result is a single interval with decoration `d` that contains `inner`,
         // the exact range rounded outward, and exceeds it by at most 4 ulps at each endpoint.
-        let check = |op: Op, s: f64, x: (f64, f64), inner: Interval, d: Decoration| {
-            let y = eval(op, (s, s), x).into_iter().exactly_one().unwrap();
-            let lo = (0..4).fold(inner.inf(), |t, _| t.next_down());
-            let hi = (0..4).fold(inner.sup(), |t, _| t.next_up());
-            assert!(
-                inner.subset(y.x) && lo <= y.x.inf() && y.x.sup() <= hi,
-                "{y:?}"
-            );
+        let check = |op: Op, a: f64, x: (f64, f64), inner: Interval, d: Decoration| {
+            let y = eval(op, (a, a), x).into_iter().exactly_one().unwrap();
+            assert_tight(y.x, inner.inf(), inner.sup());
             assert_eq!(y.d, d);
         };
 
-        // s > 0 ∧ s ∉ ℤ, where P(s, 0) = 0 and Q(s, 0) = 1.
+        // a > 0 ∧ a ∉ ℤ, where P(a, 0) = 0 and Q(a, 0) = 1.
         check(
             p,
             1.5,
@@ -1066,7 +1063,7 @@ mod tests {
         check(p, 1.5, (-1.0, 0.0), const_interval!(0.0, 0.0), Trv);
         assert!(eval(p, (1.5, 1.5), (-2.0, -1.0)).is_empty());
 
-        // s = 1, 3, 5, …, where P(s, x) is increasing.
+        // a = 1, 3, 5, …, where P(a, x) is increasing.
         check(
             p,
             3.0,
@@ -1082,7 +1079,7 @@ mod tests {
             Dac,
         );
 
-        // s = 2, 4, 6, …, where P(s, x) attains the minimum 0 at x = 0.
+        // a = 2, 4, 6, …, where P(a, x) attains the minimum 0 at x = 0.
         check(
             p,
             2.0,
@@ -1100,7 +1097,7 @@ mod tests {
         check(p, 2.0, (-INF, 0.0), const_interval!(0.0, INF), Dac);
         check(q, 2.0, (-INF, 0.0), const_interval!(-INF, 1.0), Dac);
 
-        // s = 0, -1, -2, …
+        // a = 0, -1, -2, …
         check(p, -1.0, (1.0, 2.0), const_interval!(1.0, 1.0), Dac);
         check(q, -1.0, (1.0, 2.0), const_interval!(0.0, 0.0), Dac);
         check(p, -1.0, (-2.0, -1.0), const_interval!(1.0, 1.0), Dac);
@@ -1108,7 +1105,7 @@ mod tests {
         check(q, -1.0, (-1.0, 0.0), const_interval!(0.0, 0.0), Trv);
         assert!(eval(q, (-1.0, -1.0), (0.0, 0.0)).is_empty());
 
-        // s ∈ (-2, -1), where Γ(s) > 0.
+        // a ∈ (-2, -1), where Γ(a) > 0.
         check(
             p,
             -1.5,
@@ -1126,7 +1123,7 @@ mod tests {
         check(p, -1.5, (0.0, INF), const_interval!(-INF, 1.0), Trv);
         check(q, -1.5, (0.0, INF), const_interval!(0.0, INF), Trv);
 
-        // s ∈ (-1, 0), where Γ(s) < 0.
+        // a ∈ (-1, 0), where Γ(a) < 0.
         check(
             p,
             -0.5,
@@ -1158,10 +1155,10 @@ mod tests {
             assert!(y.x.contains(v) && (y.x - i(v)).mag() < 1e-14, "{y:?}");
         }
 
-        // Inexact s around poles of Γ, where P(s, x) and Q(s, x) tend to 1 and 0.
-        for s in [(-1.0000000000000002, -0.9999999999999999), (-1e-17, 1e-17)] {
+        // Inexact a around poles of Γ, where P(a, x) and Q(a, x) tend to 1 and 0.
+        for a in [(-1.0000000000000002, -0.9999999999999999), (-1e-17, 1e-17)] {
             for (op, v) in [(p, 1.0), (q, 0.0)] {
-                let y = eval(op, s, (1.0, 2.0)).into_iter().exactly_one().unwrap();
+                let y = eval(op, a, (1.0, 2.0)).into_iter().exactly_one().unwrap();
                 assert!(y.x.contains(v) && (y.x - i(v)).mag() < 1e-15, "{y:?}");
                 assert_eq!(y.d, Dac);
             }

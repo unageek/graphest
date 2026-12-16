@@ -22,13 +22,13 @@ impl TupperIntervalSet {
     impl_arb_op!(
         elliptic_e_inc(phi, m),
         odd_from_nonneg(phi, |phi| elliptic_e_inc_nonneg(phi, m)),
-        elliptic_inc_domain(phi, m, true)
+        elliptic_inc_domain(phi, m, EllipticIntegralKind::Second)
     );
 
     impl_arb_op!(
         elliptic_f(phi, m),
         odd_from_nonneg(phi, |phi| elliptic_f_nonneg(phi, m)),
-        elliptic_inc_domain(phi, m, false)
+        elliptic_inc_domain(phi, m, EllipticIntegralKind::First)
     );
 
     impl_arb_op!(
@@ -89,7 +89,7 @@ fn elliptic_e_inc_point(phi: f64, m: f64) -> Interval {
 /// where `phi` ⊆ [0, +∞].
 fn elliptic_e_inc_nonneg(phi: Interval, m: Interval) -> Interval {
     use Ternary::*;
-    let dom = |phi, m| elliptic_inc_point_domain(phi, m, true);
+    let dom = |phi, m| elliptic_inc_point_domain(phi, m, EllipticIntegralKind::Second);
     let a = phi.inf();
     let b = phi.sup();
     let c = m.inf();
@@ -106,9 +106,11 @@ fn elliptic_e_inc_nonneg(phi: Interval, m: Interval) -> Interval {
     // and the supremum at (φ', c), where φ' is the largest φ ≤ b with μ(φ) ≥ c.
     // Where the domain test is uncertain, both candidates are taken.
     let inf_d = (dom(a, d) != False).then(|| elliptic_e_inc_point(a, d).inf());
-    let inf_mu = (dom(a, d) != True).then(|| elliptic_inc_at_max_m(a, true).inf());
+    let inf_mu =
+        (dom(a, d) != True).then(|| elliptic_inc_at_max_m(a, EllipticIntegralKind::Second).inf());
     let sup_b = (dom(b, c) != False).then(|| elliptic_e_inc_point(b, c).sup());
-    let sup_mu = (dom(b, c) != True).then(|| elliptic_inc_at_max_phi(c, true).sup());
+    let sup_mu =
+        (dom(b, c) != True).then(|| elliptic_inc_at_max_phi(c, EllipticIntegralKind::Second).sup());
     let inf = inf_d
         .into_iter()
         .chain(inf_mu)
@@ -140,7 +142,7 @@ fn elliptic_f_point(phi: f64, m: f64) -> Interval {
 /// where `phi` ⊆ [0, +∞].
 fn elliptic_f_nonneg(phi: Interval, m: Interval) -> Interval {
     use Ternary::*;
-    let dom = |phi, m| elliptic_inc_point_domain(phi, m, false);
+    let dom = |phi, m| elliptic_inc_point_domain(phi, m, EllipticIntegralKind::First);
     let a = phi.inf();
     let b = phi.sup();
     let c = m.inf();
@@ -159,9 +161,10 @@ fn elliptic_f_nonneg(phi: Interval, m: Interval) -> Interval {
     // Where the domain test is uncertain, all candidates are taken.
     let inf = elliptic_f_point(a, c).inf();
     let sup_d = (dom(b, d) != False).then(|| elliptic_f_point(b, d).sup());
-    let sup_mu_b =
-        (dom(b, d) != True && dom(b, c) != False).then(|| elliptic_inc_at_max_m(b, false).sup());
-    let sup_mu_c = (dom(b, c) != True).then(|| elliptic_inc_at_max_phi(c, false).sup());
+    let sup_mu_b = (dom(b, d) != True && dom(b, c) != False)
+        .then(|| elliptic_inc_at_max_m(b, EllipticIntegralKind::First).sup());
+    let sup_mu_c =
+        (dom(b, c) != True).then(|| elliptic_inc_at_max_phi(c, EllipticIntegralKind::First).sup());
     let sup = sup_d
         .into_iter()
         .chain(sup_mu_b)
@@ -176,6 +179,14 @@ acb_fn_reals!(
     acb_elliptic_k(x, x, ARB_PREC),
     ZERO_TO_INF
 );
+
+/// The kind of an incomplete elliptic integral: F(φ, m) of the first kind
+/// or E(φ, m) of the second kind.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EllipticIntegralKind {
+    First,
+    Second,
+}
 
 /// Returns an enclosure of `f`(`phi`, `m`), where `f` is either `acb_elliptic_e_inc`
 /// or `acb_elliptic_f`, and `phi` and `m` must be finite.
@@ -211,10 +222,10 @@ fn acb_elliptic_inc(
     })
 }
 
-/// Returns an enclosure of E(φ, m) if `e` is `true` and F(φ, m) otherwise, where m sin²φ = 1
+/// Returns an enclosure of E(φ, m) or F(φ, m), as `kind` specifies, where m sin²φ = 1
 /// and 0 < φ < π/2, given a function that sets enclosures of sin φ and cos²φ at a precision.
 fn elliptic_inc_boundary(
-    e: bool,
+    kind: EllipticIntegralKind,
     sin_cos2: impl Fn(&mut crate::arb::Arb, &mut crate::arb::Arb, graphest_flint_sys::slong),
 ) -> Interval {
     use crate::arb::{Acb, Arb};
@@ -243,7 +254,7 @@ fn elliptic_inc_boundary(
                 0,
                 prec,
             );
-            if e {
+            if kind == EllipticIntegralKind::Second {
                 acb_elliptic_rj(
                     rd.as_mut_ptr(),
                     x.as_ptr(),
@@ -262,31 +273,30 @@ fn elliptic_inc_boundary(
     })
 }
 
-/// Returns an enclosure of E(φ, m) if `e` is `true` and F(φ, m) otherwise at the largest m
+/// Returns an enclosure of E(φ, m) or F(φ, m), as `kind` specifies, at the largest m
 /// at which it is defined at φ = `phi` > 0, or of its limit as m tends to it from below.
-fn elliptic_inc_at_max_m(phi: f64, e: bool) -> Interval {
+fn elliptic_inc_at_max_m(phi: f64, kind: EllipticIntegralKind) -> Interval {
     use graphest_flint_sys::{arb_sin_cos, arb_sqr};
     if phi > FRAC_PI_2_RD {
         // The largest m is 1, and F(φ, m) → +∞ as m → 1⁻.
-        if e {
-            elliptic_e_inc_point(phi, 1.0)
-        } else {
-            MAX_TO_INF
+        match kind {
+            EllipticIntegralKind::First => MAX_TO_INF,
+            EllipticIntegralKind::Second => elliptic_e_inc_point(phi, 1.0),
         }
     } else {
         // The largest m is 1/sin²φ.
         let phi = crate::arb::Arb::from_interval(i(phi));
-        elliptic_inc_boundary(e, |s, c2, prec| unsafe {
+        elliptic_inc_boundary(kind, |s, c2, prec| unsafe {
             arb_sin_cos(s.as_mut_ptr(), c2.as_mut_ptr(), phi.as_ptr(), prec);
             arb_sqr(c2.as_mut_ptr(), c2.as_ptr(), prec);
         })
     }
 }
 
-/// Returns an enclosure of E(φ, m) if `e` is `true` and F(φ, m) otherwise at the largest φ ≥ 0
+/// Returns an enclosure of E(φ, m) or F(φ, m), as `kind` specifies, at the largest φ ≥ 0
 /// at which it is defined at m = `m`, or of its limit as φ tends to it from below,
 /// where `m` must be finite, and `m` > 1 for E and `m` ≥ 1 for F.
-fn elliptic_inc_at_max_phi(m: f64, e: bool) -> Interval {
+fn elliptic_inc_at_max_phi(m: f64, kind: EllipticIntegralKind) -> Interval {
     use graphest_flint_sys::{arb_div, arb_rsqrt, arb_sub_ui};
     if m == 1.0 {
         // The largest φ is π/2, and F(φ, 1) → +∞ as φ → π/2⁻.
@@ -294,7 +304,7 @@ fn elliptic_inc_at_max_phi(m: f64, e: bool) -> Interval {
     } else {
         // The largest φ satisfies sin φ = 1/√m, and thus cos²φ = (m - 1)/m.
         let m = crate::arb::Arb::from_interval(i(m));
-        elliptic_inc_boundary(e, |s, c2, prec| unsafe {
+        elliptic_inc_boundary(kind, |s, c2, prec| unsafe {
             arb_rsqrt(s.as_mut_ptr(), m.as_ptr(), prec);
             arb_sub_ui(c2.as_mut_ptr(), m.as_ptr(), 1, prec);
             arb_div(c2.as_mut_ptr(), c2.as_ptr(), m.as_ptr(), prec);
@@ -302,24 +312,24 @@ fn elliptic_inc_at_max_phi(m: f64, e: bool) -> Interval {
     }
 }
 
-/// Returns whether E(φ, m) (if `e` is `true`) or F(φ, m) (otherwise) is defined on `phi` × `m`.
-fn elliptic_inc_domain(phi: Interval, m: Interval, e: bool) -> Ternary {
+/// Returns whether E(φ, m) or F(φ, m), as `kind` specifies, is defined on `phi` × `m`.
+fn elliptic_inc_domain(phi: Interval, m: Interval, kind: EllipticIntegralKind) -> Ternary {
     // The domain shrinks as |φ| or m grows.
     let p = phi.abs();
     Ternary::from((
-        elliptic_inc_point_domain(p.sup(), m.sup(), e).certainly_true(),
-        elliptic_inc_point_domain(p.inf(), m.inf(), e).possibly_true(),
+        elliptic_inc_point_domain(p.sup(), m.sup(), kind).certainly_true(),
+        elliptic_inc_point_domain(p.inf(), m.inf(), kind).possibly_true(),
     ))
 }
 
-/// Returns whether E(`phi`, `m`) (if `e` is `true`) or F(`phi`, `m`) (otherwise) is defined,
+/// Returns whether E(`phi`, `m`) or F(`phi`, `m`), as `kind` specifies, is defined,
 /// where `phi` ≥ 0.
-fn elliptic_inc_point_domain(phi: f64, m: f64, e: bool) -> Ternary {
+fn elliptic_inc_point_domain(phi: f64, m: f64, kind: EllipticIntegralKind) -> Ternary {
     if m < 1.0 || phi == 0.0 {
         Ternary::True
     } else if m == 1.0 {
         // F(φ, 1) = tanh⁻¹(sin φ) for |φ| < π/2, and F(φ, m) → ±∞ as m → 1⁻ for |φ| ≥ π/2.
-        Ternary::from(e || phi <= FRAC_PI_2_RD)
+        Ternary::from(kind == EllipticIntegralKind::Second || phi <= FRAC_PI_2_RD)
     } else if phi > FRAC_PI_2_RD || m == f64::INFINITY {
         Ternary::False
     } else {
@@ -332,10 +342,11 @@ fn elliptic_inc_point_domain(phi: f64, m: f64, e: bool) -> Ternary {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arb_interval_set_ops::tests::assert_tight;
     use inari::*;
 
     /// Checks that `f(x)` is a single interval with decoration `d` that contains `y`
-    /// and exceeds it by a relative error of at most 1e-12 at each endpoint.
+    /// and exceeds it by at most 4 ulps at each endpoint.
     /// If `y` is `None`, checks that `f(x)` is empty.
     fn test_tight(
         f: fn(&TupperIntervalSet) -> TupperIntervalSet,
@@ -349,13 +360,9 @@ mod tests {
             return;
         };
         let y = interval!(y).unwrap();
-        let zs = zs.iter().collect::<Vec<_>>();
-        assert_eq!(zs.len(), 1);
-        let z = zs[0];
+        let z = zs.into_iter().exactly_one().unwrap();
         assert_eq!(z.d, d);
-        assert!(y.subset(z.x));
-        assert!(z.x.inf() >= y.inf() - 1e-12 * y.inf().abs());
-        assert!(z.x.sup() <= y.sup() + 1e-12 * y.sup().abs());
+        assert_tight(z.x, y.inf(), y.sup());
     }
 
     #[test]

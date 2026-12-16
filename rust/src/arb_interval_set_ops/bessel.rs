@@ -98,7 +98,7 @@ impl TupperIntervalSet {
                             let k_b = if b == f64::INFINITY {
                                 0.0
                             } else {
-                                arb_bessel_k_rd(nu, i(b))
+                                arb_bessel_k(nu, i(b)).inf()
                             };
                             let inf = (interval!(i_a, f64::INFINITY).unwrap()
                                 + Interval::FRAC_2_PI * interval!(k_b, f64::INFINITY).unwrap())
@@ -340,22 +340,6 @@ arb_fn!(
     Interval::ENTIRE
 );
 
-/// Returns an enclosure of Jₙ(x) at a point.
-fn arb_bessel_j_point(n: Interval, x: f64) -> Interval {
-    use crate::arb::Arb;
-    // Arb gives no bits for x ≳ 10^293 and loses many of them near the zeros for large |n|
-    // (e.g., it gives 28 bits of J₁₀₀₀(1018.6608809679079)).
-    let n = Arb::from_interval(n);
-    let x = Arb::from_interval(i(x));
-    let mut y = Arb::new();
-    eval_until_accurate(ARB_PREC, 64 * ARB_PREC, |prec| {
-        unsafe {
-            graphest_flint_sys::arb_hypgeom_bessel_j(y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
-        }
-        y.to_interval()
-    })
-}
-
 /// Returns an enclosure of Jₙ(x) for x ⊆ [0, +∞), where `n` is an integer or a half-integer.
 fn bessel_j_nonneg(n: Interval, x: Interval) -> Interval {
     // Bisection at `s` is only valid for integer/half-integer orders.
@@ -462,6 +446,60 @@ fn bessel_j_ge_one(n: Interval, x: Interval) -> Interval {
     }
 }
 
+/// Returns an upper bound of Mₙ(x) = √[Jₙ(x)^2 + Yₙ(x)^2] for all x ≥ a > 0.
+fn bessel_m_sup(nu: f64, a: f64) -> f64 {
+    // M_ν is decreasing on (0, +∞) (Nicholson's formula, DLMF 10.9.30).
+    let m = bessel_envelope_elementary(nu, a);
+    if a < 2.0 * nu.abs() {
+        // The elementary bound is loose near x = |n|.
+        m.min(bessel_m_sup_at(
+            nu,
+            a,
+            arb_bessel_y_point(nu, a, f64::INFINITY),
+        ))
+    } else {
+        m
+    }
+}
+
+/// Returns an upper bound of √[J_ν(x)^2 + Y_ν(x)^2] for all x ≥ a, or +∞ if it is not available.
+fn bessel_envelope_elementary(nu: f64, a: f64) -> f64 {
+    let nu = nu.abs();
+    if nu <= 0.5 && a > 0.0 {
+        // x (J_ν(x)^2 + Y_ν(x)^2) is nondecreasing for 0 ≤ ν ≤ 1/2 and tends to 2/π (Watson §13.74).
+        (Interval::FRAC_2_PI / i(a)).sqrt().sup()
+    } else if nu > 0.5 && a > nu {
+        // √(x^2 - ν^2) (J_ν(x)^2 + Y_ν(x)^2) is increasing for ν > 1/2 and tends to 2/π (Watson §13.74).
+        (Interval::FRAC_2_PI / (i(a).sqr() - i(nu).sqr()).sqrt())
+            .sqrt()
+            .sup()
+    } else {
+        f64::INFINITY
+    }
+}
+
+arb_fn!(
+    arb_bessel_y(n, x),
+    arb_hypgeom_bessel_y(n, n, x, ARB_PREC),
+    Interval::ENTIRE
+);
+
+/// Returns an enclosure of Jₙ(x) at a point.
+fn arb_bessel_j_point(n: Interval, x: f64) -> Interval {
+    use crate::arb::Arb;
+    // Arb gives no bits for x ≳ 10^293 and loses many of them near the zeros for large |n|
+    // (e.g., it gives 28 bits of J₁₀₀₀(1018.6608809679079)).
+    let n = Arb::from_interval(n);
+    let x = Arb::from_interval(i(x));
+    let mut y = Arb::new();
+    eval_until_accurate(ARB_PREC, 64 * ARB_PREC, |prec| {
+        unsafe {
+            graphest_flint_sys::arb_hypgeom_bessel_j(y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
+        }
+        y.to_interval()
+    })
+}
+
 fn arb_bessel_k(n: Interval, x: Interval) -> Interval {
     use crate::arb::Arb;
     // At double precision, Arb fails to enclose Kₙ(x), e.g., for n = 1000 and x < 10^-300.
@@ -481,16 +519,6 @@ fn arb_bessel_k(n: Interval, x: Interval) -> Interval {
         y.to_interval().intersection(ZERO_TO_INF)
     })
 }
-
-fn arb_bessel_k_rd(n: Interval, x: Interval) -> f64 {
-    arb_bessel_k(n, x).inf()
-}
-
-arb_fn!(
-    arb_bessel_y(n, x),
-    arb_hypgeom_bessel_y(n, n, x, ARB_PREC),
-    Interval::ENTIRE
-);
 
 /// Returns an enclosure of Yₙ(x).
 ///
@@ -518,41 +546,9 @@ fn arb_bessel_y_point(n: f64, x: f64, tol: f64) -> Interval {
     }
 }
 
-/// Returns an upper bound of Mₙ(x) = √[Jₙ(x)^2 + Yₙ(x)^2] for all x ≥ a > 0.
-fn bessel_m_sup(nu: f64, a: f64) -> f64 {
-    // M_ν is decreasing on (0, +∞) (Nicholson's formula, DLMF 10.9.30).
-    let m = bessel_envelope_elementary(nu, a);
-    if a < 2.0 * nu.abs() {
-        // The elementary bound is loose near x = |n|.
-        m.min(bessel_m_sup_at(
-            nu,
-            a,
-            arb_bessel_y_point(nu, a, f64::INFINITY),
-        ))
-    } else {
-        m
-    }
-}
-
 /// Returns an upper bound of Mₙ(x) = √[Jₙ(x)^2 + Yₙ(x)^2], where `y` is an enclosure of Yₙ(x).
 fn bessel_m_sup_at(n: f64, x: f64, y: Interval) -> f64 {
     interval_set_ops::hypot(arb_bessel_j_point(i(n), x), y).sup()
-}
-
-/// Returns an upper bound of √[J_ν(x)^2 + Y_ν(x)^2] for all x ≥ a, or +∞ if it is not available.
-fn bessel_envelope_elementary(nu: f64, a: f64) -> f64 {
-    let nu = nu.abs();
-    if nu <= 0.5 && a > 0.0 {
-        // x (J_ν(x)^2 + Y_ν(x)^2) is nondecreasing for 0 ≤ ν ≤ 1/2 and tends to 2/π (Watson §13.74).
-        (Interval::FRAC_2_PI / i(a)).sqrt().sup()
-    } else if nu > 0.5 && a > nu {
-        // √(x^2 - ν^2) (J_ν(x)^2 + Y_ν(x)^2) is increasing for ν > 1/2 and tends to 2/π (Watson §13.74).
-        (Interval::FRAC_2_PI / (i(a).sqr() - i(nu).sqr()).sqrt())
-            .sqrt()
-            .sup()
-    } else {
-        f64::INFINITY
-    }
 }
 
 #[cfg(test)]

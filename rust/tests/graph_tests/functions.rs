@@ -33,6 +33,10 @@ t!(
 );
 t!(t_112860d06058472a874953bb188d5cc2, "y = E(2, x)");
 t!(t_db337020ebbb4d4f82d930d38c09ee7c, "y = Ei(x)");
+t!(t_5dcc09e13c7f4c2fb51d8b8c77d816d2, "y = En(-1, x)");
+t!(t_e9ffca0c24054ec49b3eda439b0352f7, "y = En(0, x)");
+t!(t_8498a48a2d9844ecb4262a9c41fc8b97, "y = En(1/2, x)");
+t!(t_cc5f0a9a4fa845c08b8501f3602e8b30, "y = En(2, x)");
 t!(t_ae7ed0eb236e4e579b04aadf26a2d767, "y = erf(x)");
 t!(t_93156a90660c43ce987d0cab7316cba3, "y = erfc(x)");
 t!(t_1cc0b236a5c34d2a81bc5dc6f3152fcf, "y = erfc⁻¹(x)");
@@ -55,6 +59,10 @@ t!(t_9903294009524c4aa671b035804cd213, "y = Γ(-1, x)");
 t!(t_7ba9b50587f64182a5fb7130232843f6, "y = Γ(0, x)");
 t!(t_3d165e6f280540cf88da4b1ececeb299, "y = Γ(1, x)");
 t!(t_eafdf80bfc1d45f6a244dfa827b389f9, "y = Γ(2, x)");
+t!(t_a089245548a24aadb547e03a84539795, "y = γ(-1/2, x)");
+t!(t_b16b269937424aca8986591e0c886ce2, "y = γ(1/2, x)");
+t!(t_225764a0232240f3a1c79fa849cad560, "y = γ(1, x)");
+t!(t_c04f2a14e92840b3abfed6807c2cef65, "y = γ(2, x)");
 t!(t_7077f3a5058d4f95a0b4ea0aaa2f6f42, "y = P(2, x)");
 t!(t_f5d1774cc3f74797a84de3f5e1129006, "y = P(-1/2, x)");
 t!(t_cb3de8842ed54bb8a902f87a828ecbba, "y = Q(1/3, x)");
@@ -82,6 +90,11 @@ t!(t_c6e28ae9902e4517885c39c5c776e26a, "y = Shi(x)");
 t!(t_1a93bd43905e4d7eb041e4fe75175534, "y = Si(x)");
 t!(t_b9fb18d5692e4ae6ab6e011ee31e32e6, "y = sin(x)");
 t!(t_2167a4da30594e209d49215d180c6edb, "y = sinc(x)");
+t!(t_9e4c167f00254e9396f3f0e04b32096b, "Re(sinc(x + i y)) = 0");
+t!(
+    t_95ef9e9c37574dc4aed55472669b695c,
+    "Im(sinc(x + i y)) = 1/2"
+);
 t!(t_5ac006668e084891a8394362499446ea, "y = sinh(x)");
 t!(t_58ee894ce5fb4164ac0e3c422ac7948f, "y = sqrt(x)");
 t!(t_51f6423ada6a45eba368eb03b57e10ee, "y = tan(x)");
@@ -89,6 +102,18 @@ t!(t_c88349f5b4a74502b82b56c56ffd9ea7, "y = tanh(x)");
 t!(t_0a655aecc017422a8a829bb33f8ff280, "y = W(x)");
 t!(t_91b4b44592264430835999d3ec1b0363, "y = W(-1, x)");
 t!(t_e2a2a39070e6465fb4ce10c6b6ab3588, "y = ζ(x)");
+t!(
+    t_1392e1a417054cf58a7ed92b03f4b4bb,
+    "x = Re(ζ(1/2 + i y))",
+    @bounds(-2, 4, 0, 40),
+    @timeout(4000),
+);
+t!(
+    t_fbb47367871f41049e9fb664de44cbde,
+    "x = Im(ζ(1/2 + i y))",
+    @bounds(-3, 3, 0, 40),
+    @timeout(4000),
+);
 
 // Bessel functions
 t!(

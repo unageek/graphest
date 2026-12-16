@@ -463,6 +463,7 @@ mod tests {
             TupperIntervalSet::bessel_j,
             TupperIntervalSet::bessel_k,
             TupperIntervalSet::bessel_y,
+            TupperIntervalSet::exp_integral_e,
             TupperIntervalSet::gamma_inc,
             TupperIntervalSet::gamma_inc_lower,
             TupperIntervalSet::gamma_inc_lower_regularized,
@@ -503,57 +504,48 @@ mod tests {
 
     #[test]
     fn accurate_at_points() {
-        // `inner` is the exact value rounded outward to f64, and `outer` is 4 ulps wider on each side.
-        fn check(y: TupperIntervalSet, inner: Interval, outer: Interval) {
+        // `inner` is the exact value rounded outward to f64.
+        fn check(y: TupperIntervalSet, inner: Interval) {
             let y = y.into_iter().exactly_one().unwrap().x;
-            assert!(inner.subset(y) && y.subset(outer), "{y:?}");
+            assert_tight(y, inner.inf(), inner.sup());
         }
         let p = |x: f64| TupperIntervalSet::from(dec_interval!(x, x).unwrap());
 
         check(
             p(-1e50).elliptic_e(),
             const_interval!(9.999999999999999e24, 1.0e25),
-            const_interval!(9.99999999999999e24, 1.000000000000001e25),
         );
         check(
             p(-1e300).elliptic_e(),
             const_interval!(1.0e150, 1.0000000000000002e150),
-            const_interval!(9.999999999999993e149, 1.0000000000000009e150),
         );
         check(
             p(1e-3).fresnel_s(),
             const_interval!(5.235987755982065e-10, 5.235987755982066e-10),
-            const_interval!(5.235987755982061e-10, 5.23598775598207e-10),
         );
         check(
             p(1e-10).fresnel_s(),
             const_interval!(5.235987755982989e-31, 5.23598775598299e-31),
-            const_interval!(5.2359877559829855e-31, 5.235987755982993e-31),
         );
         check(
             p(1e-100).fresnel_s(),
             const_interval!(5.2359877559829885e-301, 5.235987755982989e-301),
-            const_interval!(5.235987755982985e-301, 5.235987755982993e-301),
         );
         check(
             p(-1e-8).zeta(),
             const_interval!(-0.4999999908106148, -0.49999999081061475),
-            const_interval!(-0.499999990810615, -0.4999999908106145),
         );
         check(
             p(-1e-17).zeta(),
             const_interval!(-0.5, -0.49999999999999994),
-            const_interval!(-0.5000000000000002, -0.4999999999999997),
         );
         check(
             p(-1e-300).zeta(),
             const_interval!(-0.5, -0.49999999999999994),
-            const_interval!(-0.5000000000000002, -0.4999999999999997),
         );
         check(
             p(1e-300).gamma_inc(&p(1e-300)),
             const_interval!(690.1983122333121, 690.1983122333122),
-            const_interval!(690.1983122333116, 690.1983122333127),
         );
     }
 

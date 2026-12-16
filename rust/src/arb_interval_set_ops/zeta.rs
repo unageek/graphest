@@ -30,7 +30,7 @@ impl TupperIntervalSet {
                     && n.inf() > 0.0
                     && n.inf() < (1u64 << 63) as f64
                     && n.inf() % 0.5 == 0.0,
-                "`n` must be a positive integer or a half-integer in `Li(n, x)`"
+                "`n` must be a positive integer or a positive half-integer in `Li(n, x)`"
             );
             if n.inf() > 1.0 {
                 le!(x, 1.0)
@@ -130,8 +130,7 @@ fn arb_zeta_point(s: f64) -> Interval {
 /// Returns enclosures of ζ(x ∩ (-∞, 1)) and ζ(x ∩ (1, +∞)), or their convex hull
 /// and the empty interval if they overlap.
 fn zeta_pieces(x: Interval) -> [Interval; 2] {
-    // The largest local maximum point of ζ(s) for s < 1, rounded up:
-    //   FindRoot[Zeta'[s] == 0, {s, -2.7}] = -2.71726282920457410…
+    // The largest local maximum point of ζ(s) for s < 1, rounded up.
     // ζ(s) is decreasing on [ARGMAX_RU, 1).
     const ARGMAX_RU: f64 = -2.7172628292045737;
     let a = x.inf();
