@@ -196,15 +196,6 @@ pub fn is_certainly_nonzero(x: &Expr) -> bool {
         })
 }
 
-/// Returns `true` if `x` is constant and its value is certainly defined and nonnegative.
-fn is_certainly_nonnegative(x: &Expr) -> bool {
-    x.constant
-        && x.eval().is_some_and(|a| {
-            let a = a.interval();
-            a.decoration() >= Decoration::Def && a.iter().all(|a| a.x.inf() >= 0.0)
-        })
-}
-
 /// Returns `true` if `x` is constant and its value is certainly defined and within
 /// the normal range of [`f64`], i.e., [`f64::MIN_POSITIVE`] ≤ |x| ≤ [`f64::MAX`].
 fn is_certainly_normal(x: &Expr) -> bool {
@@ -215,6 +206,38 @@ fn is_certainly_normal(x: &Expr) -> bool {
                 && a.iter()
                     .all(|a| a.x.mig() >= f64::MIN_POSITIVE && a.x.mag() <= f64::MAX)
         })
+}
+
+/// Returns `true` if ¬(x < 0) follows from the structure of `x`, or from its value if constant.
+fn is_structurally_nonnegative(x: &Expr) -> bool {
+    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+    if x.ty != ValueType::Real {
+        return false;
+    }
+    match x {
+        unary!(Abs | Exp, _) => true,
+        unary!(UndefinedFor(u), y) if u.below_0 || is_structurally_nonnegative(y) => true,
+        binary!(Hypot, _, _) => true,
+        binary!(Pow, _, constant!(b))
+            if b.rational()
+                .is_some_and(|b| !b.is_integer() || b.numer().is_even()) =>
+        {
+            true
+        }
+        binary!(PowRational, _, constant!(b))
+            if b.rational()
+                .is_some_and(|b| b.numer().is_even() || b.denom().is_even()) =>
+        {
+            true
+        }
+        binary!(Pow | PowRational, y, _) if is_structurally_nonnegative(y) => true,
+        nary!(Times, xs) if xs.iter().all(is_structurally_nonnegative) => true,
+        _ => {
+            x.constant
+                && x.eval()
+                    .is_some_and(|a| a.interval().iter().all(|a| a.x.inf() >= 0.0))
+        }
+    }
 }
 
 /// A complex number whose real and imaginary parts are real expressions without variables,
@@ -2280,6 +2303,7 @@ impl VisitMut for Transform {
         traverse_expr_mut(self, e);
 
         self.modified |= match e {
+            unary!(Abs, _) => simplify_abs(e),
             unary!(Cos | Sin | Tan, _) => simplify_trig_argument(e),
             unary!(Exp, x) if x.ty == ValueType::Real && x.constant && x.exact => {
                 // exp(x) → e^x, so that it matches the powers of e written so
@@ -2310,6 +2334,43 @@ impl VisitMut for Transform {
             nary!(Times, xs) => simplify_product(xs),
             _ => false,
         };
+    }
+}
+
+fn simplify_abs(e: &mut Expr) -> bool {
+    use {NaryOp::*, UnaryOp::*};
+    let unary!(Abs, x) = e else { unreachable!() };
+    match x {
+        _ if is_structurally_nonnegative(x) => {
+            // |x| /; ¬(x < 0) → x
+            *e = take(x);
+            true
+        }
+        nary!(Times, xs)
+            if xs
+                .iter()
+                .any(|x| x.constant || is_structurally_nonnegative(x)) =>
+        {
+            // |c… x… y…| → |c|… x… |y…|,
+            // where c… are constant and ¬(x < 0) for each of x…
+            let mut factors = vec![];
+            let mut others = vec![];
+            for x in take(xs) {
+                if is_structurally_nonnegative(&x) {
+                    factors.push(x);
+                } else if x.constant {
+                    factors.push(Expr::unary(Abs, x));
+                } else {
+                    others.push(x);
+                }
+            }
+            if !others.is_empty() {
+                factors.push(Expr::unary(Abs, product(others)));
+            }
+            *e = product(factors);
+            true
+        }
+        _ => false,
     }
 }
 
@@ -2507,20 +2568,29 @@ fn simplify_conditional(e: &mut Expr) -> bool {
     true
 }
 
-/// Simplifies `e`, which is `(AndN …)` or `(OrN …)`, or `(MaxN …)` or `(MinN …)` of 0s, 1s,
-/// and Boole-valued terms, with the absorbing and the identity elements of the operation,
-/// e.g., `(AndN … false …)` → `false` and `(AndN … true …)` → `(AndN …)`.
+/// Simplifies `e`, which is `(AndN …)`, `(OrN …)`, `(MaxN …)`, or `(MinN …)`:
+///
+/// - Drops the repeated operands that are exact, e.g., `(OrN x x)` → `(OrN x)`.
+/// - Uses the absorbing and the identity elements of the operation,
+///   e.g., `(AndN … false …)` → `false` and `(AndN … true …)` → `(AndN …)`,
+///   but for `(MaxN …)` and `(MinN …)`, only if they are of 0s, 1s, and Boole-valued terms.
+///
 /// Returns `true` if `e` is modified.
 fn simplify_and_or(e: &mut Expr) -> bool {
     use {NaryOp::*, UnaryOp::*};
     let nary!(op, xs) = e else { unreachable!() };
-    let (absorbing, identity) = match op {
-        AndN => (Expr::bool_constant(false), Expr::bool_constant(true)),
-        MaxN => (Expr::one(), Expr::zero()),
-        MinN => (Expr::zero(), Expr::one()),
-        OrN => (Expr::bool_constant(true), Expr::bool_constant(false)),
-        _ => unreachable!(),
-    };
+    let len = xs.len();
+
+    // Structurally equal expressions that are not exact can have different values.
+    let mut i = 1;
+    while i < xs.len() {
+        if xs[i].exact && xs[..i].contains(&xs[i]) {
+            xs.remove(i);
+        } else {
+            i += 1;
+        }
+    }
+
     if matches!(op, MaxN | MinN)
         && !xs.iter().all(|x| match x {
             constant!(a) => a.to_f64().is_some_and(|a| a == 0.0 || a == 1.0),
@@ -2528,23 +2598,34 @@ fn simplify_and_or(e: &mut Expr) -> bool {
             _ => false,
         })
     {
-        return false;
+        return xs.len() < len;
     }
+
+    let (absorbing, identity) = match op {
+        AndN => (Expr::bool_constant(false), Expr::bool_constant(true)),
+        MaxN => (Expr::one(), Expr::zero()),
+        MinN => (Expr::zero(), Expr::one()),
+        OrN => (Expr::bool_constant(true), Expr::bool_constant(false)),
+        _ => unreachable!(),
+    };
+
     let is = |x: &Expr, y: &Expr| match (x, y) {
         (bool_constant!(a), bool_constant!(b)) => a == b,
         (constant!(a), constant!(b)) => a.to_f64().is_some() && a.to_f64() == b.to_f64(),
         _ => false,
     };
+
     if xs.iter().any(|x| is(x, &absorbing)) {
         *e = absorbing;
         return true;
     }
-    let len = xs.len();
+
     xs.retain(|x| !is(x, &identity));
     if xs.is_empty() {
         *e = identity;
         return true;
     }
+
     xs.len() < len
 }
 
@@ -2805,14 +2886,8 @@ fn make_power(x: &mut Expr, a: Rational, required: UndefinedDomain) -> Option<Ex
     let at_0 = required.at_0 && !inherent.at_0 && !is_certainly_nonzero(x);
     // With x = 0, x < 0 is included even if x^a is undefined there,
     // so that x^a is enclosed by ∅ rather than {0} for x ∈ [-δ, 0].
-    // x cannot be negative if it is of the form |y|, hypot(y, z),
-    // or y^b /; y ∈ ℝ ∧ (b ∈ ℚ \ ℤ ∨ b ∈ 2ℤ).
-    let below_0 = required.below_0
-        && (!inherent.below_0 || at_0)
-        && !matches!(x, unary!(Abs, _) | binary!(Hypot, _, _))
-        && !matches!(x, binary!(Pow, y, constant!(b)) if y.ty == ValueType::Real
-            && b.rational().is_some_and(|b| !b.is_integer() || b.numer().is_even()))
-        && !is_certainly_nonnegative(x);
+    let below_0 =
+        required.below_0 && (!inherent.below_0 || at_0) && !is_structurally_nonnegative(x);
     if a == 0 && !below_0 && is_certainly_nonzero(x) {
         return Some(Expr::one());
     }
@@ -3914,7 +3989,8 @@ pub fn find_explicit_relation(
 ///   since structurally equal expressions that are not exact can have different values;
 ///   see [`Real::is_exact`].
 /// - Zeros in sums and ones in products are removed, as well as the other trivial operands
-///   and operations; see [`Transform`].
+///   and operations, such as the repeated operands of the other associative n-ary operations
+///   that are exact; see [`Transform`].
 /// - The totally defined factors of a product other than constants are moved into a conditional
 ///   with a zero branch, so that they are evaluated only where needed,
 ///   and a few other expressions are rewritten into forms that are evaluated more tightly;
@@ -4711,6 +4787,54 @@ mod tests {
     }
 
     #[test]
+    fn simplify_abs() {
+        fn test(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
+
+        test("||x||", "(Abs x)");
+        test("|x^2|", "(Pow x 2)");
+        test("|sqrt(x)|", "(Pow x 0.5)");
+        test("|x^3|", "(Abs (Pow x 3))");
+        test("|-x|", "(Abs x)");
+        test("|-2 x|", "(Times 2 (Abs x))");
+        test("|2 x y|", "(Times 2 (Abs (Times x y)))");
+        test("|-π x|", "(Times @ (Abs x))");
+        test("|sqrt(2) x|", "(Times (Pow 2 0.5) (Abs x))");
+        test("|-sqrt(2) x|", "(Times (Pow 2 0.5) (Abs x))");
+        test("|π - 3|", "(Plus -3 @)");
+        test("|3 - π|", "(Abs (Plus 3 @))");
+        test("|(π - 3) x|", "(Times (Abs x) (Plus -3 @))");
+        // The enclosure of log(e^2) - 1 contains numbers greater than 1.
+        test("|cos⁻¹(log(e^2) - 1)|", "(Acos (Plus -1 (Ln (Pow E 2))))");
+        test("|i x|", "(Times (Abs x) (Abs (Complex 0 1)))");
+        test("|x abs(y)|", "(Times (Abs x) (Abs y))");
+        test(
+            "|x abs(x + i y)|",
+            "(Times (Abs x) (Abs (Plus x (Times y (Complex 0 1)))))",
+        );
+        test("|x y^2|", "(Times (Pow y 2) (Abs x))");
+        test("|exp(x)|", "(Exp x)");
+        test("|exp(i x)|", "(Abs (Exp (Times x (Complex 0 1))))");
+        test("|2^x|", "(Pow 2 x)");
+        test("|(-2)^x|", "(Abs (Pow -2 x))");
+        test("|abs(x)^y|", "(Pow (Abs x) y)");
+        test("|2^(i x)|", "(Abs (Pow 2 (Times x (Complex 0 1))))");
+        test("|x^^(4/3)|", "(PowRational x @)");
+        test("|x^^(1/2)|", "(PowRational x 0.5)");
+        test("|x^^(1/3)|", "(Abs (PowRational x @))");
+        test("|abs(x)^^y|", "(PowRational (Abs x) y)");
+        test("|sqrt(x) sqrt(x)|", "(UndefinedFor(Below0) x)");
+        test("|abs(x)^2/abs(x)|", "(UndefinedFor(At0) (Abs x))");
+        test("|x^2/x|", "(Abs (UndefinedFor(At0) x))");
+        test("|x / y|", "(Abs (Times x (Pow y -1)))");
+        test("|x + i y|", "(Abs (Plus x (Times y (Complex 0 1))))");
+    }
+
+    #[test]
     fn simplify_like_terms() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
@@ -4851,6 +4975,14 @@ mod tests {
             assert_eq!(v.modified, input != output);
         }
 
+        fn test_folded(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            FoldSymbolicConstants.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
+
         test("false && false", "False");
         test("false && true", "False");
         test("true && false", "False");
@@ -4870,6 +5002,22 @@ mod tests {
         test("y = x || false", "(Eq y x)");
         test("true || y = x", "True");
         test("y = x || true", "True");
+
+        test("y = x && y = x", "(Eq y x)");
+        test("y = x || y = x", "(Eq y x)");
+        test("y = x || x = 1 || y = x", "(OrN (Eq y x) (Eq x 1))");
+        test("max(x, x)", "x");
+        test("min(x, y, x)", "(MinN x y)");
+        // Once they are folded, structurally equal expressions that are not exact
+        // are not regarded as equal, since distinct constants can have the same enclosure.
+        test_folded(
+            "y = x + sqrt(2) || y = x + sqrt(2)",
+            "(OrN (Eq y (Plus @ x)) (Eq y (Plus @ x)))",
+        );
+        test_folded(
+            "max(x + sqrt(2), x + sqrt(2))",
+            "(MaxN (Plus @ x) (Plus @ x))",
+        );
 
         test("x^1", "x");
 
@@ -5188,7 +5336,7 @@ mod tests {
         // The fraction inside exp is transformed in both forms.
         test(
             "|exp(x / (x + 1)) / (x + i y)|",
-            "(Times (Abs (Exp (Intersect (Times x (Pow (Plus 1 x) -1)) (Plus 1 (Times -1 (Pow (Plus 1 x) -1)))))) (Pow (Hypot x y) -1))",
+            "(Times (Exp (Intersect (Times x (Pow (Plus 1 x) -1)) (Plus 1 (Times -1 (Pow (Plus 1 x) -1))))) (Pow (Hypot x y) -1))",
         );
         test("|x / y|", "(Abs (Times x (Pow y -1)))");
         test_same("|(x + i y)^3|", "|x + i y|^3");
@@ -5548,11 +5696,24 @@ mod tests {
             "(UndefinedFor(At0) (Plus -2 (Ln (Pow E 2))))",
         );
         test("(x^(1/2))^2", "(UndefinedFor(Below0) x)");
-        // y^a cannot be negative if a ∉ ℤ or a is even, and nor can |y|.
+        // ¬(y^a < 0) if a ∉ ℤ or a is even, and ¬(y^^(p/q) < 0) if p or q is even.
+        // The same holds for |y|, exp(y), and powers and products of such expressions.
         test("sqrt(sqrt(x))^4", "(UndefinedFor(Below0) x)");
         test("sqrt(x^2)^2", "(Pow x 2)");
         test("sqrt(abs(x))^2", "(Abs x)");
+        test("sqrt(exp(x))^2", "(Exp x)");
+        test("sqrt(2^x)^2", "(Pow 2 x)");
+        test("sqrt(2 abs(x) y^2)^2", "(Times 2 (Pow y 2) (Abs x))");
+        test(
+            "sqrt(-2 abs(x))^2",
+            "(UndefinedFor(Below0) (Times -2 (Abs x)))",
+        );
         test("sqrt(x^3)^2", "(UndefinedFor(Below0) (Pow x 3))");
+        test("sqrt(x^^(2/3))^2", "(PowRational x @)");
+        test(
+            "sqrt(x^^(1/3))^2",
+            "(UndefinedFor(Below0) (PowRational x @))",
+        );
         // 3^34 is not exactly representable in f64, whereas 3^33 is.
         test("(x^3)^5559060566555523", "(Pow (Pow x 3) 5559060566555523)");
         // The same for x^m x^n → x^(m + n): 2^53 + 1 = 2^52 + (2^52 + 1).
