@@ -3555,6 +3555,7 @@ impl AssignSite {
                 _,
                 _
             ) => true,
+            binary!(PolyGamma, constant!(n), _) => n.to_f64().is_some_and(|n| n % 2.0 == 0.0),
             pown!(_, n) if n % 2 == -1 => true,
             _ => false,
         }
@@ -3730,6 +3731,7 @@ impl<'a> CollectStatic<'a> {
                         Mod => ScalarBinaryOp::Mod,
                         ModCentered => ScalarBinaryOp::ModCentered,
                         Mul => ScalarBinaryOp::Mul,
+                        PolyGamma => ScalarBinaryOp::PolyGamma,
                         PolyLog => ScalarBinaryOp::PolyLog,
                         Pow => ScalarBinaryOp::Pow,
                         PowRational => ScalarBinaryOp::PowRational,
@@ -3900,6 +3902,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | ImSinc
                     | ImZeta
                     | LambertW
+                    | PolyGamma
                     | PolyLog
                     | ReSinc
                     | ReZeta,
@@ -3960,6 +3963,14 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
         binary!(LambertW, k, _) => match value(k) {
             Some(k) if k == 0.0 || k == -1.0 => None,
             _ => Some((k, "the branch index must be either 0 or -1")),
+        },
+        binary!(PolyGamma, n, _) => match value(n) {
+            // Arb's cost grows with n, e.g., to about 0.1 s per evaluation for n = 2^52.
+            Some(n) if n >= 0.0 && n < (1u64 << 32) as f64 && n % 1.0 == 0.0 => None,
+            _ => Some((
+                n,
+                "the order must evaluate exactly to a nonnegative integer",
+            )),
         },
         binary!(PolyLog, n, _) => match value(n) {
             // FLINT aborts if n does not fit in `slong`.

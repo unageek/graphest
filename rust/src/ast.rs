@@ -170,6 +170,7 @@ pub enum BinaryOp {
     ModCentered,
     Mul,
     Or,
+    PolyGamma,
     PolyLog,
     Pow,
     PowRational,
@@ -647,6 +648,7 @@ impl Expr {
             binary!(Mod, x, y) => Some(x.eval()?.modulo(y.eval()?)),
             binary!(ModCentered, x, y) => Some(x.eval()?.modulo_centered(y.eval()?)),
             binary!(Mul, x, y) => Some(x.eval()? * y.eval()?),
+            binary!(PolyGamma, n, x) => Some(n.eval()?.polygamma(x.eval()?)),
             binary!(PolyLog, n, x) => Some(n.eval()?.polylog(x.eval()?)),
             binary!(Pow | PowRational, nullary!(E), x) => Some(x.eval()?.exp()),
             binary!(Pow, x, y) => Some(x.eval()?.pow(y.eval()?)),
@@ -1061,6 +1063,7 @@ impl Expr {
                     | Mod
                     | ModCentered
                     | Mul
+                    | PolyGamma
                     | PolyLog
                     | Pow
                     | PowRational

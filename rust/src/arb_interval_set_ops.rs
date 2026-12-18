@@ -626,6 +626,16 @@ mod tests {
             }
         }
 
+        let ns = vec![0.0, 1.0, 2.0, 3.0]
+            .into_iter()
+            .map(|n| TupperIntervalSet::from(dec_interval!(n, n).unwrap()))
+            .collect::<Vec<_>>();
+        for n in &ns {
+            for x in &xs {
+                n.polygamma(x, None);
+            }
+        }
+
         let ns = vec![0.5, 1.0, 1.5, 2.0, 10.0]
             .into_iter()
             .map(|n| TupperIntervalSet::from(dec_interval!(n, n).unwrap()))

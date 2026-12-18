@@ -374,10 +374,10 @@ impl TupperIntervalSet {
 
     #[cfg(not(feature = "arb"))]
     pub fn digamma(&self, site: Option<Site>) -> Self {
-        self.digamma_impl(digamma_point, site)
+        self.polygamma_even_impl(digamma_point, site)
     }
 
-    impl_op_cut!(digamma_impl(x, f: fn(f64) -> Interval), {
+    impl_op_cut!(polygamma_even_impl(x, f: impl Fn(f64) -> Interval), {
         let a = x.inf();
         let b = x.sup();
         let ia = a.ceil();
@@ -388,8 +388,8 @@ impl TupperIntervalSet {
             let x0 = interval!(a, ia).unwrap();
             let x1 = interval!(ia, b).unwrap();
             (
-                DecInterval::set_dec(digamma(x0, f), dec),
-                Some(DecInterval::set_dec(digamma(x1, f), dec)),
+                DecInterval::set_dec(polygamma_even(x0, &f), dec),
+                Some(DecInterval::set_dec(polygamma_even(x1, &f), dec)),
             )
         } else {
             let dec = if ia < ib && a <= 0.0 {
@@ -399,7 +399,7 @@ impl TupperIntervalSet {
                 x.decoration()
             };
             let x = x.interval().unwrap();
-            (DecInterval::set_dec(digamma(x, f), dec), None)
+            (DecInterval::set_dec(polygamma_even(x, &f), dec), None)
         }
     });
 
@@ -1652,6 +1652,7 @@ impl TupperIntervalSet {
     requires_arb!(lambert_w(k, x));
     requires_arb!(li(x));
     requires_arb!(ln_gamma(x));
+    requires_arb!(polygamma(n, x), site);
     requires_arb!(polylog(n, x));
     requires_arb!(re_sinc(re_x, im_x));
     requires_arb!(re_zeta(re_x, im_x));
@@ -1772,11 +1773,14 @@ mpfr_fn_ui!(rootn_ui, rootn_rd, rootn_ru);
 mpfr_fn!(sinpi, sinpi_rd, sinpi_ru);
 mpfr_fn!(tan, tan_rd, tan_ru);
 
-/// Returns an enclosure of ψ(`x`).
+/// Returns an enclosure of ψ(`x`), or of its limit if `x` = +∞.
 ///
-/// `x` must be finite and must not be a pole.
+/// `x` must not be a pole or -∞.
 #[cfg(not(feature = "arb"))]
 pub(crate) fn digamma_point(x: f64) -> Interval {
+    if x == f64::INFINITY {
+        return const_interval!(f64::MAX, f64::INFINITY);
+    }
     let mut y = Float::with_val(f64::MANTISSA_DIGITS, x);
     let (inf, sup) = unsafe {
         let ternary = mpfr::digamma(y.as_raw_mut(), y.as_raw(), mpfr::rnd_t::RNDD);
@@ -1791,8 +1795,11 @@ pub(crate) fn digamma_point(x: f64) -> Interval {
     interval!(inf, sup).unwrap()
 }
 
-/// `x` must be nonempty, and `f(x)` must enclose ψ(x) for every x that is not a pole.
-pub(crate) fn digamma(x: Interval, f: fn(f64) -> Interval) -> Interval {
+/// Returns an enclosure of ψ^(n) over `x` for an even n ≥ 0, where ψ^(0) = ψ, given a function `f`
+/// that returns an enclosure of ψ^(n)(t) for every t that is not a pole, or of its limit if t = +∞.
+///
+/// `x` must be nonempty.
+pub(crate) fn polygamma_even(x: Interval, f: impl Fn(f64) -> Interval) -> Interval {
     let a = x.inf();
     let b = x.sup();
     let ia = a.ceil();
@@ -1811,7 +1818,7 @@ pub(crate) fn digamma(x: Interval, f: fn(f64) -> Interval) -> Interval {
         } else {
             f(a).inf()
         };
-        let sup = if b == ib && b <= 0.0 || b == f64::INFINITY {
+        let sup = if b == ib && b <= 0.0 {
             f64::INFINITY
         } else {
             f(b).sup()

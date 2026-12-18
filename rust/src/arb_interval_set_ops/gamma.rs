@@ -42,7 +42,7 @@ impl TupperIntervalSet {
     }
 
     pub fn digamma(&self, site: Option<Site>) -> Self {
-        self.digamma_impl(arb_digamma_point, site)
+        self.polygamma_even_impl(arb_digamma_point, site)
     }
 
     pub fn gamma(&self, site: Option<Site>) -> Self {
@@ -74,6 +74,45 @@ impl TupperIntervalSet {
         },
         gt!(x, 0.0)
     );
+
+    pub fn polygamma(&self, rhs: &Self, site: Option<Site>) -> Self {
+        let mut rs = Self::new();
+        for n in self {
+            assert!(
+                n.x.is_singleton() && n.x.inf() >= 0.0 && n.x.inf() % 1.0 == 0.0,
+                "`n` must be a nonnegative integer in `ψ(n, x)`"
+            );
+            let n_val = n.x.inf();
+            let insert = |rs: &mut Self, y: Interval, d: Decoration, g: BranchMap| {
+                if let Some(g) = n.g.union(g) {
+                    rs.insert(TupperInterval::new(DecInterval::set_dec(y, n.d.min(d)), g));
+                }
+            };
+            if n_val % 2.0 == 0.0 {
+                // Like ψ, ψ^(n) is increasing on each interval between poles,
+                // as ψ^(n+1)(x) = (n + 1)! ζ(n + 2, x) > 0 (DLMF 25.11.12, 25.11.1).
+                let ys = if n_val == 0.0 {
+                    rhs.digamma(site)
+                } else {
+                    rhs.polygamma_even_impl(|t| arb_polygamma_point(n_val, t), site)
+                };
+                for y in &ys {
+                    insert(&mut rs, y.x, y.d, y.g);
+                }
+            } else {
+                for x in rhs {
+                    let d = if is_pole_free(x.x) {
+                        x.d
+                    } else {
+                        Decoration::Trv
+                    };
+                    insert(&mut rs, polygamma_odd(n_val, x.x), d, x.g);
+                }
+            }
+        }
+        rs.normalize(false);
+        rs
+    }
 }
 
 /// Returns the parts of `x` divided at the pole of Γ in its interior, if `x` contains exactly
@@ -170,13 +209,7 @@ fn beta_with_positive_integer(m: f64, x: Interval) -> Interval {
 /// or in (k, k + 1) for some integer k < 0.
 fn digamma_over(x: Interval) -> Interval {
     // ψ is increasing on each of the intervals (DLMF 5.15.1).
-    monotone_over(x, true, |t| {
-        if t == f64::INFINITY {
-            MAX_TO_INF
-        } else {
-            arb_digamma_point(t)
-        }
-    })
+    monotone_over(x, true, arb_digamma_point)
 }
 
 /// Returns an enclosure of B(`a`, `b`), or of its limit if `a` or `b` is +∞,
@@ -312,11 +345,14 @@ fn rgamma_on_cell(u: f64, v: f64) -> Interval {
     }
 }
 
-/// Returns an enclosure of ψ(`x`).
+/// Returns an enclosure of ψ(`x`), or of its limit if `x` = +∞.
 ///
-/// `x` must be finite and must not be a pole.
+/// `x` must not be a pole or -∞.
 fn arb_digamma_point(x: f64) -> Interval {
     use crate::arb::Arb;
+    if x == f64::INFINITY {
+        return MAX_TO_INF;
+    }
     // Arb loses precision near the poles and the zeros, e.g., it gives only 12 bits
     // of ψ(-4 - 2^-50) at 64-bit precision. So we retry with higher precision.
     let x = Arb::from_interval(i(x));
@@ -406,6 +442,160 @@ fn arb_ln_gamma_point(x: f64) -> Interval {
         }
         y.to_interval()
             .intersection(const_interval!(LN_GAMMA_MIN_RD, f64::INFINITY))
+    })
+}
+
+/// Returns an enclosure of ψ^(`n`) over `x`, excluding the poles, where `n` must be odd.
+fn polygamma_odd(n: f64, x: Interval) -> Interval {
+    // ψ^(n)(x) = n! ζ(n + 1, x) = n! ∑_{k=0}^∞ (x + k)^(-n-1) (DLMF 25.11.12, 25.11.1) is positive,
+    // tends to +∞ at the poles, is decreasing on (0, +∞) and tends to 0 as x → +∞,
+    // and is convex on (k, k + 1) for each integer k < 0.
+    let a = x.inf();
+    let b = x.sup();
+    if x.is_empty() || x.is_singleton() && a <= 0.0 && a == a.floor() {
+        return Interval::EMPTY;
+    }
+
+    let at = |t: f64| {
+        if t <= 0.0 && t == t.floor() {
+            MAX_TO_INF
+        } else {
+            arb_polygamma_point(n, t)
+        }
+    };
+    let y_pos = if b > 0.0 {
+        monotone_over(x.intersection(ZERO_TO_INF), false, at)
+    } else {
+        Interval::EMPTY
+    };
+    if a >= 0.0 {
+        return y_pos;
+    }
+    // The negative part [a, c] of `x` spans (kl, kl + 1), …, (kr, kr + 1).
+    let c = b.min(0.0);
+    if c < -4503599627370496.0 {
+        // Every f64 below -2^52 is an integer, at which ψ^(n) has a pole.
+        // The lower bound given by `polygamma_odd_neg_unit_min` for k = c holds on (-∞, c).
+        return interval!(polygamma_odd_neg_unit_min(n, c), f64::INFINITY).unwrap();
+    }
+    let kl = a.floor();
+    let kr = c.ceil() - 1.0;
+    let y_neg = if kl == kr {
+        polygamma_odd_neg_unit(n, kl, a, c, at)
+    } else {
+        let y_left = if kr - kl == 1.0 {
+            polygamma_odd_neg_unit(n, kl, a, kr, at)
+        } else {
+            // The lower bound given by `polygamma_odd_neg_unit_min` for k = kr - 1 holds on (kl, kr).
+            interval!(polygamma_odd_neg_unit_min(n, kr - 1.0), f64::INFINITY).unwrap()
+        };
+        y_left.convex_hull(polygamma_odd_neg_unit(n, kr, kr, c, at))
+    };
+    y_neg.convex_hull(y_pos)
+}
+
+/// Returns an enclosure of ψ^(`n`) over [`a`, `b`] ⊆ [`k`, `k` + 1], excluding the poles,
+/// where `n` must be odd, `k` must be a negative integer, and `at` must be as in [`monotone_over`].
+fn polygamma_odd_neg_unit(
+    n: f64,
+    k: f64,
+    a: f64,
+    b: f64,
+    at: impl Fn(f64) -> Interval,
+) -> Interval {
+    if a == b {
+        return at(a);
+    }
+    let (ya, yb) = (at(a), at(b));
+    // ψ^(n) is decreasing on (k, k + 1/2], since for u ∈ (0, 1/2],
+    // ψ^(n+1)(k + u) = ψ^(n+1)(u) - ψ^(n+1)(1 - u) + ψ^(n+1)(1 - u - k) < 0,
+    // by applying DLMF 5.15.5 repeatedly, as ψ^(n+1) is negative and increasing on (0, +∞).
+    if b <= k + 0.5 {
+        return interval!(yb.inf(), ya.sup()).unwrap();
+    }
+    // The derivative ψ^(n+1) is increasing on (k, k + 1), from -∞ to +∞.
+    let da = if a == k {
+        N_INF_TO_MIN
+    } else {
+        arb_polygamma_point(n + 1.0, a)
+    };
+    if da.inf() >= 0.0 {
+        return interval!(ya.inf(), yb.sup()).unwrap();
+    }
+    let db = if b == k + 1.0 {
+        MAX_TO_INF
+    } else {
+        arb_polygamma_point(n + 1.0, b)
+    };
+    if db.sup() <= 0.0 {
+        return interval!(yb.inf(), ya.sup()).unwrap();
+    }
+    // If ψ^(n+1)(a) ≤ 0 ≤ ψ^(n+1)(b), the minimum is at least the value at which the tangent lines
+    // at a and b intersect. Otherwise, ψ^(n) is monotone on [a, b], and the minimum is ya or yb.
+    let t = (yb - ya + da * i(a) - db * i(b)) / (da - db);
+    let min_tangent = ya + da * (t - i(a));
+    let inf = [min_tangent, ya, yb]
+        .into_iter()
+        .map(|y| y.inf())
+        .fold(f64::INFINITY, f64::min)
+        .max(polygamma_odd_neg_unit_min(n, k));
+    interval!(inf, ya.sup().max(yb.sup())).unwrap()
+}
+
+/// Returns a lower bound of ψ^(`n`) on (`k`, `k` + 1), which increases as `k` decreases,
+/// where `n` must be odd and `k` must be a negative integer.
+fn polygamma_odd_neg_unit_min(n: f64, k: f64) -> f64 {
+    // For u ∈ (0, 1), ψ^(n)(k + u) = ψ^(n)(u) + ψ^(n)(1 - u) - ψ^(n)(1 - u - k),
+    // by applying DLMF 5.15.5 repeatedly, which is at least 2 ψ^(n)(1/2) - ψ^(n)(-k),
+    // since ψ^(n)(u) + ψ^(n)(1 - u) is convex and symmetric about u = 1/2,
+    // and ψ^(n) is decreasing on (0, +∞), which also makes the bound increase as k decreases.
+    arb_polygamma_sum(n, &[(2, 0, 0.5), (-1, 0, -k)]).inf()
+}
+
+/// Returns an enclosure of ψ^(`n`)(`x`), or of its limit 0 if `x` = +∞, where `n` must be
+/// a positive integer.
+///
+/// `x` must not be a pole or -∞.
+fn arb_polygamma_point(n: f64, x: f64) -> Interval {
+    if x == f64::INFINITY {
+        ZERO
+    } else if x >= -32.0 {
+        arb_polygamma_sum(n, &[(1, 0, x)])
+    } else {
+        // Arb takes time proportional to -x for x < 0, and gives, e.g., [-∞, +∞]
+        // for ψ^(1)(-10^9 - 0.3) even at 1024 bits. So we use
+        // ψ^(n)(x) = ψ^(n)(u) + (-1)^n (ψ^(n)(1 - x) - ψ^(n)(1 - u)), where u = x - ⌊x⌋,
+        // by applying DLMF 5.15.5 repeatedly. u and 1 - u are exact.
+        let u = x - x.floor();
+        let s = if n % 2.0 == 0.0 { 1 } else { -1 };
+        arb_polygamma_sum(n, &[(1, 0, u), (s, 1, -x), (-s, 0, 1.0 - u)])
+    }
+}
+
+/// Returns an enclosure of ∑ c ψ^(`n`)(m + x) over (c, m, x) ∈ `terms`, where m + x is computed
+/// in Arb.
+fn arb_polygamma_sum(n: f64, terms: &[(i64, i64, f64)]) -> Interval {
+    use crate::arb::{Acb, Arb};
+    use graphest_flint_sys::{acb_add_si, acb_addmul_si, acb_polygamma, acb_zero};
+    let acb = |x: f64| Acb::from(Arb::from_interval(i(x)));
+    let n = acb(n);
+    let xs = terms
+        .iter()
+        .map(|&(_, _, x)| acb(x))
+        .collect::<SmallVec<[_; 3]>>();
+    let mut y = Acb::new();
+    let mut t = Acb::new();
+    // As with ψ, Arb can lose precision near the poles and the zeros.
+    eval_until_accurate(ARB_PREC, 16 * ARB_PREC, |prec| {
+        unsafe {
+            acb_zero(y.as_mut_ptr());
+            for (&(c, m, _), x) in terms.iter().zip(&xs) {
+                acb_add_si(t.as_mut_ptr(), x.as_ptr(), m, prec);
+                acb_polygamma(t.as_mut_ptr(), n.as_ptr(), t.as_ptr(), prec);
+                acb_addmul_si(y.as_mut_ptr(), t.as_ptr(), c, prec);
+            }
+        }
+        y.real().to_interval()
     })
 }
 
@@ -764,5 +954,182 @@ mod tests {
             iv(-1e-15, f64::INFINITY),
             Decoration::Trv,
         );
+    }
+
+    #[test]
+    fn polygamma() {
+        use Decoration::*;
+        const INF: f64 = f64::INFINITY;
+        let eval = |n: f64, (x0, x1): (f64, f64)| {
+            let n = TupperIntervalSet::from(dec_interval!(n, n).unwrap());
+            n.polygamma(
+                &TupperIntervalSet::from(dec_interval!(x0, x1).unwrap()),
+                None,
+            )
+        };
+        // Checks that the result is a single interval with decoration `d` that contains `inner`,
+        // the exact range rounded outward, and exceeds it by at most 4 ulps at each endpoint.
+        let check = |n: f64, x: (f64, f64), inner: Interval, d: Decoration| {
+            let y = eval(n, x).into_iter().exactly_one().unwrap();
+            assert_tight(y.x, inner.inf(), inner.sup());
+            assert_eq!(y.d, d);
+        };
+
+        // ψ^(0) = ψ.
+        for x in [
+            (-2.5, -2.5),
+            (-1.75, -1.25),
+            (0.5, 2.0),
+            (1.0, INF),
+            (-1.5, -0.5),
+        ] {
+            let x_set = TupperIntervalSet::from(dec_interval!(x.0, x.1).unwrap());
+            assert_eq!(eval(0.0, x), x_set.digamma(None));
+        }
+
+        check(
+            1.0,
+            (0.5, 0.5),
+            const_interval!(4.934802200544679, 4.93480220054468),
+            Com,
+        );
+        check(
+            2.0,
+            (2.5, 2.5),
+            const_interval!(-0.23620405164172742, -0.2362040516417274),
+            Com,
+        );
+        check(
+            3.0,
+            (-2.5, -2.5),
+            const_interval!(194.74787621918762, 194.74787621918765),
+            Com,
+        );
+        check(
+            4.0,
+            (-0.5, -0.5),
+            const_interval!(-3.4742498266672253, -3.474249826667225),
+            Com,
+        );
+        check(
+            1.0,
+            (1e10, 1e10),
+            const_interval!(1.0000000000499999e-10, 1.00000000005e-10),
+            Com,
+        );
+
+        // ψ^(n) tends to 0 as x → +∞.
+        check(
+            1.0,
+            (1.0, INF),
+            const_interval!(0.0, 1.6449340668482266),
+            Dac,
+        );
+        check(
+            2.0,
+            (1.0, INF),
+            const_interval!(-2.404113806319189, 0.0),
+            Dac,
+        );
+
+        // For even n, ψ^(n) is increasing between poles.
+        check(
+            2.0,
+            (-1.75, -1.25),
+            const_interval!(-124.21382135423059, 123.72136678366236),
+            Com,
+        );
+        let ys = eval(2.0, (-1.25, -0.75));
+        assert_eq!(ys.len(), 2);
+        assert_eq!(ys.decoration(), Trv);
+        let ys = ys
+            .iter()
+            .map(|y| y.x)
+            .sorted_by(|x, y| x.inf().total_cmp(&y.inf()));
+        for (y, inner) in ys.zip([
+            const_interval!(-INF, -124.58699919679617),
+            const_interval!(123.72136678366235, INF),
+        ]) {
+            assert_tight(y, inner.inf(), inner.sup());
+        }
+
+        // For odd n, ψ^(n) is convex between negative poles. On (-2, -1), ψ^(1) attains
+        // the minimum 9.3791… at about -1.4988, and ψ^(3) attains 194.59… at about -1.49998.
+        // The lower ends come from the tangent lines at the ends of each box or from
+        // `polygamma_odd_neg_unit_min`, and are not tight.
+        for (n, x, (inf_lo, min), sup) in [
+            (
+                1.0,
+                (-1.5, -1.25),
+                (9.3, 9.379103290698263),
+                19.181879647671607,
+            ),
+            (
+                1.0,
+                (-1.5, -1.49),
+                (9.378, 9.379103290698263),
+                9.386620678596516,
+            ),
+            (
+                3.0,
+                (-1.75, -1.25),
+                (194.0, 194.59427301917864),
+                1558.3848404165497,
+            ),
+        ] {
+            let y = eval(n, x).into_iter().exactly_one().unwrap();
+            let sup_max = (0..4).fold(sup, |s: f64, _| s.next_up());
+            assert!(inf_lo < y.x.inf() && y.x.inf() <= min, "{y:?}");
+            assert!(sup <= y.x.sup() && y.x.sup() <= sup_max, "{y:?}");
+            assert_eq!(y.d, Com);
+        }
+
+        // For x < -32, ψ^(n)(x) is computed from values at positive arguments (DLMF 5.15.5).
+        check(
+            1.0,
+            (-1000000000.3, -1000000000.3),
+            const_interval!(15.079416984233086, 15.079416984233088),
+            Com,
+        );
+
+        // Every f64 below -2^52 is a pole, and the minima of ψ^(1) between poles tend to π²
+        // from below as x → -∞.
+        let y = eval(1.0, (-1e300, -1e299))
+            .into_iter()
+            .exactly_one()
+            .unwrap();
+        assert!(y.x.inf() > 9.8696 && y.x.inf() <= 9.86960440108936, "{y:?}");
+        assert!(y.x.sup() == INF && y.d == Trv, "{y:?}");
+
+        // ψ^(1001) exceeds f64::MAX on (-2, -1).
+        let y = eval(1001.0, (-2.0, -1.0))
+            .into_iter()
+            .exactly_one()
+            .unwrap();
+        assert!(y.x == const_interval!(f64::MAX, INF) && y.d == Trv, "{y:?}");
+
+        // The poles.
+        check(
+            1.0,
+            (-1.5, -0.5),
+            const_interval!(8.934802200544679, INF),
+            Trv,
+        );
+        // Each box contains the minimum of ψ^(1) on (k, k + 1) and a pole at its end, where
+        // the minima for k = -1, -2 and -11 are 8.9330…, 9.3791… and 9.7787…, and their lower
+        // bounds are 8.2246…, 9.2246… and 9.7744….
+        for (x, bound, min) in [
+            ((-1000.5, -0.4), 8.2246, 8.933026591184719),
+            ((-1.75, -1.0), 9.2246, 9.379103290698263),
+            ((-INF, -10.0), 9.7744, 9.778757565238534),
+        ] {
+            let y = eval(1.0, x).into_iter().exactly_one().unwrap();
+            assert!(y.x.inf() > bound && y.x.inf() <= min, "{y:?}");
+            assert!(y.x.sup() == INF && y.d == Trv, "{y:?}");
+        }
+        for n in [0.0, 1.0, 2.0] {
+            let y = eval(n, (-1.0, -1.0));
+            assert!(y.is_empty() && y.decoration() == Trv, "{y:?}");
+        }
     }
 }

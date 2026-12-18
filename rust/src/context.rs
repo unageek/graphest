@@ -430,6 +430,8 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
         .def("mod", Def::binary(Mod))
         .def("*", Def::binary(Mul))
         .def("||", Def::binary(Or))
+        .def("psi", Def::binary(PolyGamma))
+        .def("ψ", Def::binary(PolyGamma))
         .def("Li", Def::binary(PolyLog))
         .def("^", Def::binary(Pow))
         .def("^^", Def::binary(PowRational))

@@ -1017,11 +1017,16 @@ Undefined for stem:[x ≤ 0].
 |https://mathworld.wolfram.com/LogGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogGamma/[WFS]
 
-|`psi(x)` or ``ψ(x)``^<<key-psi,4>>^
-|stem:[ψ(x)]
-|The https://en.wikipedia.org/wiki/Digamma_function[digamma function].
+|`psi(x)` or ``ψ(x)``^<<key-psi,4>>^ +
+`psi(n, x)` or ``ψ(n, x)``^<<key-psi,4>>^
+|stem:[ψ(x) = ψ^{(0)}(x)] +
+stem:[ψ^{(n)}(x) = \dfrac{d^n}{dx^n} ψ(x)]
+|The https://en.wikipedia.org/wiki/Digamma_function[digamma] and https://en.wikipedia.org/wiki/Polygamma_function[polygamma] functions. +
+stem:[n] must be a nonnegative integer.
 |https://mathworld.wolfram.com/DigammaFunction.html[MW]
-https://functions.wolfram.com/GammaBetaErf/PolyGamma/[WFS]
+https://functions.wolfram.com/GammaBetaErf/PolyGamma/[WFS] +
+https://mathworld.wolfram.com/PolygammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/PolyGamma2/[WFS]
 
 |`Beta(a, b)` or ``Β(a, b)``^<<key-Beta,5>>^
 |stem:[\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}]
