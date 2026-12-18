@@ -552,10 +552,10 @@ fn expand_polar_coords(e: &mut Expr) {
 
     let x = ctx.get_constant("x").unwrap();
     let y = ctx.get_constant("y").unwrap();
-    let minus_x = Expr::product(vec![Expr::minus_one(), x.clone()]);
-    let minus_y = Expr::product(vec![Expr::minus_one(), y.clone()]);
+    let minus_x = Expr::negative(x.clone());
+    let minus_y = Expr::negative(y.clone());
     let hypot = Expr::binary(Hypot, x.clone(), y.clone());
-    let neg_hypot = Expr::product(vec![Expr::minus_one(), hypot.clone()]);
+    let neg_hypot = Expr::negative(hypot.clone());
     let atan2 = Expr::ternary(
         IfThenElse,
         // Restrict the domain to x > -ε |y| to reduce the computational cost.
@@ -1107,24 +1107,22 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
 
     let ([al, bl], cl) = affine_parts(l, ["x", "y"])?;
     let ([ar, br], cr) = affine_parts(r, ["x", "y"])?;
-    let minus = |x, y| Expr::sum(vec![x, Expr::product(vec![Expr::minus_one(), y])]);
     let simplified = |mut x| {
         simplify(&mut x);
         x
     };
     // Simplified, since the subtraction leaves zeros, such as 0 in z^3 + (−1) 0,
     // which keep |z^3 + (−1) 0| from being expanded into |z|^3.
-    let a = simplified(minus(al, ar));
-    let b = simplified(minus(bl, br));
-    let u = simplified(minus(cr, cl));
+    let a = simplified(Expr::difference(al, ar));
+    let b = simplified(Expr::difference(bl, br));
+    let u = simplified(Expr::difference(cr, cl));
 
-    let plus = |x, y| Expr::sum(vec![x, y]);
-    let times = |x, y| Expr::product(vec![x, y]);
-    let recip = |x| Expr::binary(Pow, x, Expr::minus_one());
+    let i = Expr::binary(Complex, Expr::zero(), Expr::one());
     let abs = |x| Expr::unary(Abs, x);
     let conj = |x| Expr::unary(Conj, x);
     let im = |x| Expr::unary(Im, x);
-    let i = Expr::binary(Complex, Expr::zero(), Expr::one());
+    let plus = |x, y| Expr::sum(vec![x, y]);
+    let times = |x, y| Expr::product(vec![x, y]);
     let expanded = |mut x| {
         expand_complex_functions(&mut x);
         // `simplify` evaluates the constants, which can require Arb after the expansion.
@@ -1149,14 +1147,14 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     }
 
     let is_zero = |x| expanded(abs(x)).is_some_and(|x| is_certainly_zero(&x));
-    if is_zero(minus(b.clone(), times(i.clone(), a.clone()))) {
+    if is_zero(Expr::difference(b.clone(), times(i.clone(), a.clone()))) {
         // a x + b y = a (x + i y) = u.
-        let w = times(u, recip(a));
+        let w = times(u, Expr::reciprocal(a));
         return Some((w.clone(), w));
     }
     if is_zero(plus(b.clone(), times(i.clone(), a.clone()))) {
         // a x + b y = a (x − i y) = u.
-        let w = conj(times(u, recip(a)));
+        let w = conj(times(u, Expr::reciprocal(a)));
         return Some((w.clone(), w));
     }
 
@@ -1179,11 +1177,14 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     let q = times(Expr::one_half(), plus(a, times(i, b)));
     let sgn_sqr = |u| Expr::binary(Pow, Expr::unary(Sign, u), Expr::two());
     let polar = if d_positive {
-        times(u.clone(), minus(p, times(q, sgn_sqr(conj(u)))))
+        times(u.clone(), Expr::difference(p, times(q, sgn_sqr(conj(u)))))
     } else {
-        times(conj(u.clone()), minus(times(p, sgn_sqr(u)), q))
+        times(conj(u.clone()), Expr::difference(times(p, sgn_sqr(u)), q))
     };
-    Some((times(cramer, recip(d.clone())), times(polar, recip(d))))
+    Some((
+        times(cramer, Expr::reciprocal(d.clone())),
+        times(polar, Expr::reciprocal(d)),
+    ))
 }
 
 /// Rewrites each equation `L = R` in the conjunction `e` to the equivalent equation `v = −b / a`
@@ -1216,16 +1217,12 @@ fn isolate_coordinate_variables(e: &mut Expr) {
                 let Some(([ar], br)) = affine_parts(r, [name]) else {
                     continue;
                 };
-                let a = Expr::sum(vec![al, Expr::product(vec![Expr::minus_one(), ar])]);
+                let a = Expr::difference(al, ar);
                 if !is_certainly_nonzero(&a) {
                     continue;
                 }
-                let minus_b = Expr::sum(vec![br, Expr::product(vec![Expr::minus_one(), bl])]);
-                *e = Expr::binary(
-                    Eq,
-                    var,
-                    Expr::product(vec![minus_b, Expr::binary(Pow, a, Expr::minus_one())]),
-                );
+                let minus_b = Expr::difference(br, bl);
+                *e = Expr::binary(Eq, var, Expr::product(vec![minus_b, Expr::reciprocal(a)]));
                 return;
             }
         }

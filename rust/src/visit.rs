@@ -407,10 +407,9 @@ impl Sub for ComplexConstant {
     type Output = Self;
 
     fn sub(self, rhs: Self) -> Self {
-        let neg = |x| Expr::product(vec![Expr::minus_one(), x]);
         Self::new(
-            Expr::sum(vec![self.re, neg(rhs.re)]),
-            Expr::sum(vec![self.im, neg(rhs.im)]),
+            Expr::sum(vec![self.re, Expr::negative(rhs.re)]),
+            Expr::sum(vec![self.im, Expr::negative(rhs.im)]),
         )
     }
 }
@@ -436,19 +435,17 @@ impl Div for ComplexConstant {
     type Output = Self;
 
     fn div(self, rhs: Self) -> Self {
-        use BinaryOp::*;
-        let recip = |x| Expr::binary(Pow, x, Expr::minus_one());
         let Self { re: a, im: b } = self;
         let Self { re: c, im: d } = rhs;
         if is_certainly_zero(&d) {
             // Avoids c^2, which does not cancel out with c.
             return Self::new(
-                Expr::product(vec![a, recip(c.clone())]),
-                Expr::product(vec![b, recip(c)]),
+                Expr::product(vec![a, Expr::reciprocal(c.clone())]),
+                Expr::product(vec![b, Expr::reciprocal(c)]),
             );
         }
         // (a + i b) / (c + i d) = ((a c + b d) + i (b c - a d)) / (c^2 + d^2).
-        let n = recip(Expr::sum(vec![
+        let n = Expr::reciprocal(Expr::sum(vec![
             Expr::product(vec![c.clone(), c.clone()]),
             Expr::product(vec![d.clone(), d.clone()]),
         ]));
@@ -723,7 +720,7 @@ impl VisitMut for PreTransform {
         match e {
             unary!(Neg, x) => {
                 // (Neg x) → (Times -1 x)
-                *e = Expr::product(vec![Expr::minus_one(), take(x)]);
+                *e = Expr::negative(take(x));
             }
             unary!(Sqrt, x) => {
                 // (Sqrt x) → (Pow x 1/2)
@@ -753,18 +750,14 @@ impl VisitMut for PreTransform {
             binary!(Div, x, unary!(Sin, y)) if y == x => {
                 // Ad-hoc.
                 // (Div x (Sin x)) → (Pow (Sinc (UndefinedFor(At0) x)) -1)
-                *e = Expr::binary(
-                    Pow,
-                    Expr::unary(
-                        Sinc,
-                        Expr::unary(UndefinedFor(UndefinedDomain::AT_0), take(x)),
-                    ),
-                    Expr::minus_one(),
-                );
+                *e = Expr::reciprocal(Expr::unary(
+                    Sinc,
+                    Expr::unary(UndefinedFor(UndefinedDomain::AT_0), take(x)),
+                ));
             }
             binary!(Div, x, y) => {
                 // (Div x y) → (Times x (Pow y -1))
-                *e = Expr::product(vec![take(x), Expr::binary(Pow, take(y), Expr::minus_one())]);
+                *e = Expr::product(vec![take(x), Expr::reciprocal(take(y))]);
             }
             binary!(PowRational, nullary!(E), x) if real_without_vars(x) => {
                 // (PowRational E x) → (Pow E x), since e > 0
@@ -776,10 +769,7 @@ impl VisitMut for PreTransform {
             }
             binary!(Sub, x, y) => {
                 // (Sub x y) → (Plus x (Times -1 y))
-                *e = Expr::sum(vec![
-                    take(x),
-                    Expr::product(vec![Expr::minus_one(), take(y)]),
-                ]);
+                *e = Expr::difference(take(x), take(y));
             }
             _ => (),
         }
@@ -1477,14 +1467,14 @@ fn instantiate(template: &Expr, args: Vec<Expr>) -> Expr {
 }
 
 /// Returns the reciprocal of `z`, which has been expanded.
-fn reciprocal(mut z: Expr) -> Expr {
+fn expanded_reciprocal(mut z: Expr) -> Expr {
     use BinaryOp::*;
     // 1 / (x + i y) = f(x, y) - i f(y, x), where f is `ReRecip`.
     let (x, y) = take_complex_parts(&mut z);
     Expr::binary(
         Complex,
         Expr::binary(ReRecip, x.clone(), y.clone()),
-        Expr::product(vec![Expr::minus_one(), Expr::binary(ReRecip, y, x)]),
+        Expr::negative(Expr::binary(ReRecip, y, x)),
     )
 }
 
@@ -1700,11 +1690,7 @@ impl ExpandComplexFunctions {
                 *e = Expr::binary(Atan2, Expr::zero(), take(x));
             }
             unary!(Conj, binary!(Complex, x, y)) => {
-                *e = Expr::binary(
-                    Complex,
-                    take(x),
-                    Expr::product(vec![Expr::minus_one(), take(y)]),
-                );
+                *e = Expr::binary(Complex, take(x), Expr::negative(take(y)));
             }
             unary!(Conj, x) => {
                 assert_eq!(x.ty, Real);
@@ -1737,44 +1723,23 @@ impl ExpandComplexFunctions {
                 // sgn(x + i y) = f(x, y) - f(-x, y) + i (f(y, x) - f(-y, x)), where f is `ReSignNonnegative`.
                 *e = Expr::binary(
                     Complex,
-                    Expr::sum(vec![
+                    Expr::difference(
                         Expr::binary(ReSignNonnegative, x.clone(), y.clone()),
-                        Expr::product(vec![
-                            Expr::minus_one(),
-                            Expr::binary(
-                                ReSignNonnegative,
-                                Expr::product(vec![Expr::minus_one(), x.clone()]),
-                                y.clone(),
-                            ),
-                        ]),
-                    ]),
-                    Expr::sum(vec![
+                        Expr::binary(ReSignNonnegative, Expr::negative(x.clone()), y.clone()),
+                    ),
+                    Expr::difference(
                         Expr::binary(ReSignNonnegative, y.clone(), x.clone()),
-                        Expr::product(vec![
-                            Expr::minus_one(),
-                            Expr::binary(
-                                ReSignNonnegative,
-                                Expr::product(vec![Expr::minus_one(), take(y)]),
-                                take(x),
-                            ),
-                        ]),
-                    ]),
+                        Expr::binary(ReSignNonnegative, Expr::negative(take(y)), take(x)),
+                    ),
                 );
             }
             unary!(Sign, x) => {
                 assert_eq!(x.ty, Real);
                 // sgn(x) = f(x, 0) - f(-x, 0).
-                *e = Expr::sum(vec![
+                *e = Expr::difference(
                     Expr::binary(ReSignNonnegative, x.clone(), Expr::zero()),
-                    Expr::product(vec![
-                        Expr::minus_one(),
-                        Expr::binary(
-                            ReSignNonnegative,
-                            Expr::product(vec![Expr::minus_one(), take(x)]),
-                            Expr::zero(),
-                        ),
-                    ]),
-                ]);
+                    Expr::binary(ReSignNonnegative, Expr::negative(take(x)), Expr::zero()),
+                );
             }
             unary!(UndefinedFor(UndefinedDomain::NONE), x) => {
                 // UndefinedFor(NONE)(x) → x
@@ -1826,7 +1791,7 @@ impl ExpandComplexFunctions {
                     log.then(|| self.real_power_via_log(z.clone(), Expr::constant(a.clone())));
                 let mut prod = self.product_power(z, n.unsigned_abs());
                 if n < 0 {
-                    prod = reciprocal(prod);
+                    prod = expanded_reciprocal(prod);
                 }
                 *e = match polar {
                     Some(polar) => {
@@ -1914,14 +1879,7 @@ impl VisitMut for NormalizeRelationalExprs {
         match e {
             binary!(op @ (Eq | Le | Lt), x, y) => {
                 // (op x y) → (op (Plus x (Times -1 y)) 0)
-                *e = Expr::binary(
-                    *op,
-                    Expr::sum(vec![
-                        take(x),
-                        Expr::product(vec![Expr::minus_one(), take(y)]),
-                    ]),
-                    Expr::zero(),
-                )
+                *e = Expr::binary(*op, Expr::difference(take(x), take(y)), Expr::zero())
             }
             binary!(op @ (Ge | Gt), x, y) => {
                 // (op x y) → (inv-op (Plus y (Times -1 x)) 0)
@@ -1930,14 +1888,7 @@ impl VisitMut for NormalizeRelationalExprs {
                     Gt => Lt,
                     _ => unreachable!(),
                 };
-                *e = Expr::binary(
-                    inv_op,
-                    Expr::sum(vec![
-                        take(y),
-                        Expr::product(vec![Expr::minus_one(), take(x)]),
-                    ]),
-                    Expr::zero(),
-                )
+                *e = Expr::binary(inv_op, Expr::difference(take(y), take(x)), Expr::zero())
             }
             _ => (),
         }
@@ -1964,10 +1915,7 @@ impl VisitMut for ExpandBoole {
                     modified = true;
                 }
                 unary!(Not, x) => {
-                    *e = Expr::sum(vec![
-                        Expr::one(),
-                        Expr::product(vec![Expr::minus_one(), Expr::unary(Boole, take(x))]),
-                    ]);
+                    *e = Expr::difference(Expr::one(), Expr::unary(Boole, take(x)));
                     modified = true;
                 }
                 binary!(op @ (Eq | Le | Lt), x, y) => {
@@ -2550,15 +2498,14 @@ fn simplify_atan2(e: &mut Expr) -> bool {
     // atan2(b u, a u) → if(u > 0, atan2(b, a), if(u < 0, atan2(-b, -a), ¿))
     // The former is enclosed by a range of angles where u varies,
     // whereas the latter is a constant for each sign of u.
-    let neg = |x| Expr::product(vec![Expr::minus_one(), x]);
     *e = Expr::ternary(
         IfThenElse,
-        Expr::unary(BooleLtZero, neg(u.clone())),
+        Expr::unary(BooleLtZero, Expr::negative(u.clone())),
         Expr::binary(Atan2, b.clone(), a.clone()),
         Expr::ternary(
             IfThenElse,
             Expr::unary(BooleLtZero, u),
-            Expr::binary(Atan2, neg(b), neg(a)),
+            Expr::binary(Atan2, Expr::negative(b), Expr::negative(a)),
             Expr::undefined(),
         ),
     );
@@ -2636,10 +2583,7 @@ fn simplify_re_recip(e: &mut Expr) -> bool {
     }
     // ReRecip(a u, b u) → ReRecip(a, b) u^-1
     // The latter has a single occurrence of u.
-    *e = Expr::product(vec![
-        Expr::binary(ReRecip, a, b),
-        Expr::binary(Pow, u, Expr::minus_one()),
-    ]);
+    *e = Expr::product(vec![Expr::binary(ReRecip, a, b), Expr::reciprocal(u)]);
     true
 }
 
@@ -2773,10 +2717,7 @@ fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
         }
         xs.remove(i);
         let nary!(Plus, ys) = s else { unreachable!() };
-        xs.extend(
-            ys.into_iter()
-                .map(|y| Expr::product(vec![Expr::minus_one(), y])),
-        );
+        xs.extend(ys.into_iter().map(Expr::negative));
         modified = true;
     }
 

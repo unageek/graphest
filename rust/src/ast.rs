@@ -409,6 +409,11 @@ impl Expr {
         Self::new(ExprKind::Constant(Box::new(x)))
     }
 
+    /// Creates the difference `x` − `y`.
+    pub fn difference(x: Expr, y: Expr) -> Self {
+        Self::sum(vec![x, Self::negative(y)])
+    }
+
     /// Creates a new expression of kind [`ExprKind::Error`].
     pub fn error() -> Self {
         Self::new(ExprKind::Error)
@@ -422,6 +427,11 @@ impl Expr {
     /// Creates a new expression of kind [`ExprKind::Nary`].
     pub fn nary(op: NaryOp, xs: Vec<Expr>) -> Self {
         Self::new(ExprKind::Nary(op, xs))
+    }
+
+    /// Creates the negative of `x`, which is written as −1 `x`.
+    pub fn negative(x: Expr) -> Self {
+        Self::product(vec![Self::minus_one(), x])
     }
 
     /// Creates a new expression of kind [`ExprKind::Nullary`].
@@ -456,6 +466,11 @@ impl Expr {
             [x] => take(x),
             _ => Self::nary(NaryOp::Times, xs),
         }
+    }
+
+    /// Creates the reciprocal of `x`, which is written as `x`^−1.
+    pub fn reciprocal(x: Expr) -> Self {
+        Self::binary(BinaryOp::Pow, x, Self::minus_one())
     }
 
     /// Creates a new expression of kind [`ExprKind::Rootn`].

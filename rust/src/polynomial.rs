@@ -241,7 +241,7 @@ impl RationalFunction {
     pub fn reversed_form(self, x: &Expr) -> Expr {
         use BinaryOp::*;
 
-        let w = Expr::binary(Pow, x.clone(), Expr::minus_one());
+        let w = Expr::reciprocal(x.clone());
         let k = self.asymptotic_exponent();
         let mut factors = vec![];
         if k != 0 {
@@ -252,11 +252,7 @@ impl RationalFunction {
             ));
         }
         factors.push(self.p.reversed_horner_form(&w));
-        factors.push(Expr::binary(
-            Pow,
-            self.q.reversed_horner_form(&w),
-            Expr::minus_one(),
-        ));
+        factors.push(Expr::reciprocal(self.q.reversed_horner_form(&w)));
         Expr::product(factors)
     }
 
