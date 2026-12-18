@@ -92,6 +92,27 @@ impl Def {
         }
     }
 
+    /// Creates a definition of the function 1/f(x), where f is the unary function `op`.
+    fn recip_of_unary(op: UnaryOp) -> Self {
+        Self::Function {
+            arity: 1,
+            body: Expr::binary(BinaryOp::Div, Expr::one(), Expr::unary(op, Expr::var("#0"))),
+            left_associative: false,
+        }
+    }
+
+    /// Creates a definition of the function f(1/x), where f is the unary function `op`.
+    fn unary_of_recip(op: UnaryOp) -> Self {
+        Self::Function {
+            arity: 1,
+            body: Expr::unary(
+                op,
+                Expr::binary(BinaryOp::Div, Expr::one(), Expr::var("#0")),
+            ),
+            left_associative: false,
+        }
+    }
+
     /// Marks the binary function as left-associative and returns `self`.
     ///
     /// Panics if `self` is not a function of arity 2.
@@ -296,22 +317,30 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
         )
         .def("abs", Def::unary(Abs))
         .def("cos⁻¹", Def::unary(Acos))
+        .def("sec⁻¹", Def::unary_of_recip(Acos))
         .def("cosh⁻¹", Def::unary(Acosh))
+        .def("sech⁻¹", Def::unary_of_recip(Acosh))
         .def("Ai", Def::unary(AiryAi))
         .def("Ai'", Def::unary(AiryAiPrime))
         .def("Bi", Def::unary(AiryBi))
         .def("Bi'", Def::unary(AiryBiPrime))
         .def("arg", Def::unary(Arg))
         .def("sin⁻¹", Def::unary(Asin))
+        .def("csc⁻¹", Def::unary_of_recip(Asin))
         .def("sinh⁻¹", Def::unary(Asinh))
+        .def("csch⁻¹", Def::unary_of_recip(Asinh))
         .def("tan⁻¹", Def::unary(Atan))
+        .def("cot⁻¹", Def::unary_of_recip(Atan))
         .def("tanh⁻¹", Def::unary(Atanh))
+        .def("coth⁻¹", Def::unary_of_recip(Atanh))
         .def("ceil", Def::unary(Ceil))
         .def("Chi", Def::unary(Chi))
         .def("Ci", Def::unary(Ci))
         .def("~", Def::unary(Conj))
         .def("cos", Def::unary(Cos))
+        .def("sec", Def::recip_of_unary(Cos))
         .def("cosh", Def::unary(Cosh))
+        .def("sech", Def::recip_of_unary(Cosh))
         .def("psi", Def::unary(Digamma))
         .def("ψ", Def::unary(Digamma))
         .def("Ei", Def::unary(Ei))
@@ -340,11 +369,15 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
         .def("Si", Def::unary(Si))
         .def("sgn", Def::unary(Sign))
         .def("sin", Def::unary(Sin))
+        .def("csc", Def::recip_of_unary(Sin))
         .def("sinc", Def::unary(Sinc))
         .def("sinh", Def::unary(Sinh))
+        .def("csch", Def::recip_of_unary(Sinh))
         .def("sqrt", Def::unary(Sqrt))
         .def("tan", Def::unary(Tan))
+        .def("cot", Def::recip_of_unary(Tan))
         .def("tanh", Def::unary(Tanh))
+        .def("coth", Def::recip_of_unary(Tanh))
         .def("zeta", Def::unary(Zeta))
         .def("ζ", Def::unary(Zeta))
         .def("+", Def::binary(Add))

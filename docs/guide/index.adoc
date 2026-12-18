@@ -427,6 +427,20 @@ https://functions.wolfram.com/ElementaryFunctions/Cos/[WFS]
 |https://mathworld.wolfram.com/Tangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tan/[WFS]
 
+|`csc(x)` +
+`sec(x)` +
+`cot(x)`
+|stem:[\csc x = 1/\sin x] +
+stem:[\sec x = 1/\cos x] +
+stem:[\cot x = 1/\tan x]
+|
+|https://mathworld.wolfram.com/Cosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Csc/[WFS] +
+https://mathworld.wolfram.com/Secant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sec/[WFS] +
+https://mathworld.wolfram.com/Cotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Cot/[WFS]
+
 4+s|Inverse Trigonometric Functions
 |`sin⁻¹(x)`
 |stem:[\sin^{−1} x]
@@ -454,6 +468,20 @@ The range is stem:[(−π, π\]].
 |https://mathworld.wolfram.com/InverseTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTan2/[WFS]
 
+|`csc⁻¹(x)` +
+`sec⁻¹(x)` +
+`cot⁻¹(x)`
+|stem:[\csc^{−1} x = \sin^{−1}(1/x)] +
+stem:[\sec^{−1} x = \cos^{−1}(1/x)] +
+stem:[\cot^{−1} x = \tan^{−1}(1/x)]
+|
+|https://mathworld.wolfram.com/InverseCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCsc/[WFS] +
+https://mathworld.wolfram.com/InverseSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSec/[WFS] +
+https://mathworld.wolfram.com/InverseCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCot/[WFS]
+
 4+s|Hyperbolic Functions
 |`sinh(x)`
 |stem:[\sinh x]
@@ -473,6 +501,20 @@ https://functions.wolfram.com/ElementaryFunctions/Cosh/[WFS]
 |https://mathworld.wolfram.com/HyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tanh/[WFS]
 
+|`csch(x)` +
+`sech(x)` +
+`coth(x)`
+|stem:[\operatorname{csch} x = 1/\sinh x] +
+stem:[\operatorname{sech} x = 1/\cosh x] +
+stem:[\coth x = 1/\tanh x]
+|
+|https://mathworld.wolfram.com/HyperbolicCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Csch/[WFS] +
+https://mathworld.wolfram.com/HyperbolicSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sech/[WFS] +
+https://mathworld.wolfram.com/HyperbolicCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Coth/[WFS]
+
 4+s|Inverse Hyperbolic Functions
 |`sinh⁻¹(x)`
 |stem:[\sinh^{−1} x]
@@ -491,6 +533,20 @@ https://functions.wolfram.com/ElementaryFunctions/ArcCosh/[WFS]
 |
 |https://mathworld.wolfram.com/InverseHyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTanh/[WFS]
+
+|`csch⁻¹(x)` +
+`sech⁻¹(x)` +
+`coth⁻¹(x)`
+|stem:[\operatorname{csch}^{−1} x = \sinh^{−1}(1/x)] +
+stem:[\operatorname{sech}^{−1} x = \cosh^{−1}(1/x)] +
+stem:[\coth^{−1} x = \tanh^{−1}(1/x)]
+|
+|https://mathworld.wolfram.com/InverseHyperbolicCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCsch/[WFS] +
+https://mathworld.wolfram.com/InverseHyperbolicSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSech/[WFS] +
+https://mathworld.wolfram.com/InverseHyperbolicCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[WFS]
 |===
 
 ==== Divisibility
@@ -719,6 +775,20 @@ https://functions.wolfram.com/ElementaryFunctions/Cos/[WFS]
 |https://mathworld.wolfram.com/Tangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tan/[WFS]
 
+|`csc(z)` +
+`sec(z)` +
+`cot(z)`
+|stem:[\csc z = 1/\sin z] +
+stem:[\sec z = 1/\cos z] +
+stem:[\cot z = 1/\tan z]
+|
+|https://mathworld.wolfram.com/Cosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Csc/[WFS] +
+https://mathworld.wolfram.com/Secant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sec/[WFS] +
+https://mathworld.wolfram.com/Cotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Cot/[WFS]
+
 4+s|Inverse Trigonometric Functions
 |`sin⁻¹(z)`
 |stem:[\sin^{−1} z]
@@ -737,6 +807,20 @@ https://functions.wolfram.com/ElementaryFunctions/ArcCos/[WFS]
 |Branch cuts: stem:[(−i∞, −i)], continuous from the left; stem:[(i, i∞)], continuous from the right.
 |https://mathworld.wolfram.com/InverseTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTan/[WFS]
+
+|`csc⁻¹(z)` +
+`sec⁻¹(z)` +
+`cot⁻¹(z)`
+|stem:[\csc^{−1} z = \sin^{−1}(1/z)] +
+stem:[\sec^{−1} z = \cos^{−1}(1/z)] +
+stem:[\cot^{−1} z = \tan^{−1}(1/z)]
+|
+|https://mathworld.wolfram.com/InverseCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCsc/[WFS] +
+https://mathworld.wolfram.com/InverseSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSec/[WFS] +
+https://mathworld.wolfram.com/InverseCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCot/[WFS]
 
 4+s|Hyperbolic Functions
 |`sinh(z)`
@@ -757,6 +841,20 @@ https://functions.wolfram.com/ElementaryFunctions/Cosh/[WFS]
 |https://mathworld.wolfram.com/HyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tanh/[WFS]
 
+|`csch(z)` +
+`sech(z)` +
+`coth(z)`
+|stem:[\operatorname{csch} z = 1/\sinh z] +
+stem:[\operatorname{sech} z = 1/\cosh z] +
+stem:[\coth z = 1/\tanh z]
+|
+|https://mathworld.wolfram.com/HyperbolicCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Csch/[WFS] +
+https://mathworld.wolfram.com/HyperbolicSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sech/[WFS] +
+https://mathworld.wolfram.com/HyperbolicCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Coth/[WFS]
+
 4+s|Inverse Hyperbolic Functions
 |`sinh⁻¹(z)`
 |stem:[\sinh^{−1} z]
@@ -775,6 +873,20 @@ https://functions.wolfram.com/ElementaryFunctions/ArcCosh/[WFS]
 |Branch cuts: stem:[(−∞, −1)], continuous from above; stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/InverseHyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTanh/[WFS]
+
+|`csch⁻¹(z)` +
+`sech⁻¹(z)` +
+`coth⁻¹(z)`
+|stem:[\operatorname{csch}^{−1} z = \sinh^{−1}(1/z)] +
+stem:[\operatorname{sech}^{−1} z = \cosh^{−1}(1/z)] +
+stem:[\coth^{−1} z = \tanh^{−1}(1/z)]
+|
+|https://mathworld.wolfram.com/InverseHyperbolicCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCsch/[WFS] +
+https://mathworld.wolfram.com/InverseHyperbolicSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSech/[WFS] +
+https://mathworld.wolfram.com/InverseHyperbolicCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[WFS]
 |===
 
 [#formulae]
