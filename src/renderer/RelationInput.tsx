@@ -527,7 +527,7 @@ export const RelationInput = (props: RelationInputProps): ReactNode => {
                 e.shiftKey ? shiftAltKeySymbols : altKeySymbols
               ).get(e.code);
               if (symbol) {
-                S.Transforms.insertText(editor, symbol);
+                editor.insertText(symbol);
                 e.preventDefault();
               }
               return;
@@ -601,6 +601,8 @@ const altKeySymbols: Map<string, string> = new Map([
   ["Digit1", "¬"],
   ["Digit7", "∧"],
   ["Backslash", "∨"],
+  ["BracketLeft", "⌊"],
+  ["BracketRight", "⌋"],
 ]);
 
 const shiftAltKeySymbols: Map<string, string> = new Map([
@@ -628,4 +630,6 @@ const shiftAltKeySymbols: Map<string, string> = new Map([
   ["KeyX", "Ξ"],
   ["KeyY", "Ψ"],
   ["KeyZ", "Ζ"],
+  ["BracketLeft", "⌈"],
+  ["BracketRight", "⌉"],
 ]);
