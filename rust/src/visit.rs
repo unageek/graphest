@@ -3539,6 +3539,7 @@ impl AssignSite {
             )
             | binary!(
                 Atan2
+                    | Beta
                     | Div
                     | Gcd
                     | Lcm
@@ -3706,6 +3707,7 @@ impl<'a> CollectStatic<'a> {
                         BesselJ => ScalarBinaryOp::BesselJ,
                         BesselK => ScalarBinaryOp::BesselK,
                         BesselY => ScalarBinaryOp::BesselY,
+                        Beta => ScalarBinaryOp::Beta,
                         Div => ScalarBinaryOp::Div,
                         EllipticEInc => ScalarBinaryOp::EllipticEInc,
                         EllipticF => ScalarBinaryOp::EllipticF,
@@ -3885,6 +3887,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | BesselJ
                     | BesselK
                     | BesselY
+                    | Beta
                     | EllipticEInc
                     | EllipticF
                     | ExpIntegralE

@@ -139,6 +139,7 @@ pub enum BinaryOp {
     BesselJ,
     BesselK,
     BesselY,
+    Beta,
     Complex,
     Div,
     EllipticEInc,
@@ -619,6 +620,7 @@ impl Expr {
             binary!(BesselJ, n, x) => Some(n.eval()?.bessel_j(x.eval()?)),
             binary!(BesselK, n, x) => Some(n.eval()?.bessel_k(x.eval()?)),
             binary!(BesselY, n, x) => Some(n.eval()?.bessel_y(x.eval()?)),
+            binary!(Beta, a, b) => Some(a.eval()?.beta(b.eval()?)),
             binary!(EllipticEInc, phi, m) => Some(phi.eval()?.elliptic_e_inc(m.eval()?)),
             binary!(EllipticF, phi, m) => Some(phi.eval()?.elliptic_f(m.eval()?)),
             binary!(ExpIntegralE, n, x) => Some(n.eval()?.exp_integral_e(x.eval()?)),
@@ -1030,6 +1032,7 @@ impl Expr {
                     | BesselJ
                     | BesselK
                     | BesselY
+                    | Beta
                     | Div
                     | EllipticEInc
                     | EllipticF

@@ -100,53 +100,6 @@ Each pixel of a graph is painted based on whether it contains a solution of the 
 
 == Keybindings
 
-=== Relation Input
-
-[cols="1a,1a,1a"]
-|===
-|Keybinding (macOS) |Keybinding (Windows) |Action
-
-|kbd:[⌥ + P]
-|kbd:[Alt + P]
-|Insert `π`
-
-|kbd:[⌥ + Q]
-|kbd:[Alt + Q]
-|Insert `θ`
-
-|kbd:[⌥ + ⇧ + G]
-|kbd:[Alt + Shift + G]
-|Insert `Γ`
-
-|kbd:[⌥ + -]
-|kbd:[Alt + -]
-|Insert `⁻¹` (inverse function)
-
-|kbd:[⌥ + ,]
-|kbd:[Alt + ,]
-|Insert `≤`
-
-|kbd:[⌥ + .]
-|kbd:[Alt + .]
-|Insert `≥`
-
-|kbd:[⌥ + 1]
-|kbd:[Alt + 1]
-|Insert `¬` (logical NOT)
-
-|kbd:[⌥ + 7]
-|kbd:[Alt + 7]
-|Insert `∧` (logical AND)
-
-|kbd:[⌥ + \ ]
-|kbd:[Alt + \ ]
-|Insert `∨` (logical OR)
-
-|kbd:[Return]
-|kbd:[Enter]
-|Focus the graph view
-|===
-
 === Graph View
 
 [cols="1a,1a,1"]
@@ -218,13 +171,13 @@ Zoom out faster
 |https://mathworld.wolfram.com/e.html[MW]
 https://functions.wolfram.com/Constants/E/[WFS]
 
-|`pi` or `π`
+|`pi` or ``π``^<<key-pi,1>>^
 |stem:[π ≈ 3.14159]
 |
 |https://mathworld.wolfram.com/Pi.html[MW]
 https://functions.wolfram.com/Constants/Pi/[WFS]
 
-|`gamma` or `γ`
+|`gamma` or ``γ``^<<key-gamma,2>>^
 |stem:[γ ≈ 0.577216]
 |The https://en.wikipedia.org/wiki/Euler%E2%80%93Mascheroni_constant[Euler–Mascheroni constant].
 |https://mathworld.wolfram.com/Euler-MascheroniConstant.html[MW]
@@ -237,6 +190,13 @@ https://functions.wolfram.com/Constants/EulerGamma/[WFS]
 |https://mathworld.wolfram.com/ImaginaryUnit.html[MW]
 https://functions.wolfram.com/Constants/I/[WFS]
 |===
+
+[.footnotes]
+--
+[[key-pi]]^1^ Type `π` with kbd:[⌥ + P] (macOS) or kbd:[Alt + P] (Windows).
+
+[[key-gamma]]^2^ Type `γ` with kbd:[⌥ + G] (macOS) or kbd:[Alt + G] (Windows).
+--
 
 === Variables
 
@@ -258,7 +218,7 @@ https://functions.wolfram.com/Constants/I/[WFS]
 |stem:[r]
 |The radial coordinate.
 
-|`theta` or `θ`
+|`theta` or ``θ``^<<key-theta,1>>^
 |stem:[θ]
 |The angular coordinate.
 
@@ -276,6 +236,11 @@ https://functions.wolfram.com/Constants/I/[WFS]
 |stem:[t]
 |A parameter that spans all real numbers.
 |===
+
+[.footnotes]
+--
+[[key-theta]]^1^ Type `θ` with kbd:[⌥ + Q] (macOS) or kbd:[Alt + Q] (Windows).
+--
 
 A relation stem:[R] that contains parameters is interpreted as stem:[∃m, n ∈ ℤ, ∃t ∈ ℝ : R].
 
@@ -442,19 +407,19 @@ https://mathworld.wolfram.com/Cotangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Cot/[WFS]
 
 4+s|Inverse Trigonometric Functions
-|`sin⁻¹(x)`
+|``sin⁻¹(x)``^<<key-inverse-real,1>>^
 |stem:[\sin^{−1} x]
 |The range is stem:[[−π/2, π/2\]].
 |https://mathworld.wolfram.com/InverseSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSin/[WFS]
 
-|`cos⁻¹(x)`
+|``cos⁻¹(x)``^<<key-inverse-real,1>>^
 |stem:[\cos^{−1} x]
 |The range is stem:[[0, π\]].
 |https://mathworld.wolfram.com/InverseCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCos/[WFS]
 
-|`tan⁻¹(x)`
+|``tan⁻¹(x)``^<<key-inverse-real,1>>^
 |stem:[\tan^{−1} x]
 |The range is stem:[(−π/2, π/2)].
 |https://mathworld.wolfram.com/InverseTangent.html[MW]
@@ -468,9 +433,9 @@ The range is stem:[(−π, π\]].
 |https://mathworld.wolfram.com/InverseTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTan2/[WFS]
 
-|`csc⁻¹(x)` +
-`sec⁻¹(x)` +
-`cot⁻¹(x)`
+|``csc⁻¹(x)``^<<key-inverse-real,1>>^ +
+``sec⁻¹(x)``^<<key-inverse-real,1>>^ +
+``cot⁻¹(x)``^<<key-inverse-real,1>>^
 |stem:[\csc^{−1} x = \sin^{−1}(1/x)] +
 stem:[\sec^{−1} x = \cos^{−1}(1/x)] +
 stem:[\cot^{−1} x = \tan^{−1}(1/x)]
@@ -516,27 +481,27 @@ https://mathworld.wolfram.com/HyperbolicCotangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Coth/[WFS]
 
 4+s|Inverse Hyperbolic Functions
-|`sinh⁻¹(x)`
+|``sinh⁻¹(x)``^<<key-inverse-real,1>>^
 |stem:[\sinh^{−1} x]
 |
 |https://mathworld.wolfram.com/InverseHyperbolicSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSinh/[WFS]
 
-|`cosh⁻¹(x)`
+|``cosh⁻¹(x)``^<<key-inverse-real,1>>^
 |stem:[\cosh^{−1} x]
 |
 |https://mathworld.wolfram.com/InverseHyperbolicCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCosh/[WFS]
 
-|`tanh⁻¹(x)`
+|``tanh⁻¹(x)``^<<key-inverse-real,1>>^
 |stem:[\tanh^{−1} x]
 |
 |https://mathworld.wolfram.com/InverseHyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTanh/[WFS]
 
-|`csch⁻¹(x)` +
-`sech⁻¹(x)` +
-`coth⁻¹(x)`
+|``csch⁻¹(x)``^<<key-inverse-real,1>>^ +
+``sech⁻¹(x)``^<<key-inverse-real,1>>^ +
+``coth⁻¹(x)``^<<key-inverse-real,1>>^
 |stem:[\operatorname{csch}^{−1} x = \sinh^{−1}(1/x)] +
 stem:[\operatorname{sech}^{−1} x = \cosh^{−1}(1/x)] +
 stem:[\coth^{−1} x = \tanh^{−1}(1/x)]
@@ -548,6 +513,11 @@ https://functions.wolfram.com/ElementaryFunctions/ArcSech/[WFS] +
 https://mathworld.wolfram.com/InverseHyperbolicCotangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[WFS]
 |===
+
+[.footnotes]
+--
+[[key-inverse-real]]^1^ Type `⁻¹` with kbd:[⌥ + -] (macOS) or kbd:[Alt + -] (Windows).
+--
 
 ==== Divisibility
 
@@ -612,18 +582,25 @@ https://functions.wolfram.com/ElementaryFunctions/Min/[WFS]
 |===
 |Input |Interpreted as |Notes |Links
 
-|`floor(x)` or `⌊x⌋`
+|`floor(x)` or ``⌊x⌋``^<<key-floor,1>>^
 |stem:[⌊x⌋]
 |The https://en.wikipedia.org/wiki/Floor_and_ceiling_functions[floor function].
 |https://mathworld.wolfram.com/FloorFunction.html[MW]
 https://functions.wolfram.com/IntegerFunctions/Floor/[WFS]
 
-|`ceil(x)` or `⌈x⌉`
+|`ceil(x)` or ``⌈x⌉``^<<key-ceil,2>>^
 |stem:[⌈x⌉]
 |The https://en.wikipedia.org/wiki/Floor_and_ceiling_functions[ceiling function].
 |https://mathworld.wolfram.com/CeilingFunction.html[MW]
 https://functions.wolfram.com/IntegerFunctions/Ceiling/[WFS]
 |===
+
+[.footnotes]
+--
+[[key-floor]]^1^ Type `⌊` and `⌋` with kbd:[⌥ + [] and kbd:[⌥ + \]] (macOS) or kbd:[Alt + [] and kbd:[Alt + \]] (Windows).
+
+[[key-ceil]]^2^ Type `⌈` and `⌉` with kbd:[⌥ + ⇧ + [] and kbd:[⌥ + ⇧ + \]] (macOS) or kbd:[Alt + Shift + [] and kbd:[Alt + Shift + \]] (Windows).
+--
 
 === Complex Functions
 
@@ -790,27 +767,27 @@ https://mathworld.wolfram.com/Cotangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Cot/[WFS]
 
 4+s|Inverse Trigonometric Functions
-|`sin⁻¹(z)`
+|``sin⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\sin^{−1} z]
 |Branch cuts: stem:[(−∞, −1)], continuous from above; stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/InverseSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSin/[WFS]
 
-|`cos⁻¹(z)`
+|``cos⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\cos^{−1} z]
 |Branch cuts: stem:[(−∞, −1)], continuous from above; stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/InverseCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCos/[WFS]
 
-|`tan⁻¹(z)`
+|``tan⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\tan^{−1} z]
 |Branch cuts: stem:[(−i∞, −i)], continuous from the left; stem:[(i, i∞)], continuous from the right.
 |https://mathworld.wolfram.com/InverseTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTan/[WFS]
 
-|`csc⁻¹(z)` +
-`sec⁻¹(z)` +
-`cot⁻¹(z)`
+|``csc⁻¹(z)``^<<key-inverse-complex,1>>^ +
+``sec⁻¹(z)``^<<key-inverse-complex,1>>^ +
+``cot⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\csc^{−1} z = \sin^{−1}(1/z)] +
 stem:[\sec^{−1} z = \cos^{−1}(1/z)] +
 stem:[\cot^{−1} z = \tan^{−1}(1/z)]
@@ -856,27 +833,27 @@ https://mathworld.wolfram.com/HyperbolicCotangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Coth/[WFS]
 
 4+s|Inverse Hyperbolic Functions
-|`sinh⁻¹(z)`
+|``sinh⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\sinh^{−1} z]
 |Branch cuts: stem:[(−i∞, −i)], continuous from the left; stem:[(i, i∞)], continuous from the right.
 |https://mathworld.wolfram.com/InverseHyperbolicSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSinh/[WFS]
 
-|`cosh⁻¹(z)`
+|``cosh⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\cosh^{−1} z]
 |Branch cuts: stem:[(−∞, 1)], continuous from above.
 |https://mathworld.wolfram.com/InverseHyperbolicCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCosh/[WFS]
 
-|`tanh⁻¹(z)`
+|``tanh⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\tanh^{−1} z]
 |Branch cuts: stem:[(−∞, −1)], continuous from above; stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/InverseHyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTanh/[WFS]
 
-|`csch⁻¹(z)` +
-`sech⁻¹(z)` +
-`coth⁻¹(z)`
+|``csch⁻¹(z)``^<<key-inverse-complex,1>>^ +
+``sech⁻¹(z)``^<<key-inverse-complex,1>>^ +
+``coth⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\operatorname{csch}^{−1} z = \sinh^{−1}(1/z)] +
 stem:[\operatorname{sech}^{−1} z = \cosh^{−1}(1/z)] +
 stem:[\coth^{−1} z = \tanh^{−1}(1/z)]
@@ -888,6 +865,11 @@ https://functions.wolfram.com/ElementaryFunctions/ArcSech/[WFS] +
 https://mathworld.wolfram.com/InverseHyperbolicCotangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[WFS]
 |===
+
+[.footnotes]
+--
+[[key-inverse-complex]]^1^ Type `⁻¹` with kbd:[⌥ + -] (macOS) or kbd:[Alt + -] (Windows).
+--
 
 [#formulae]
 === Formulas
@@ -906,7 +888,7 @@ https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[WFS]
 |stem:[x < y]
 |stem:[x] and stem:[y] must be real.
 
-|`x \<= y` or `x ≤ y`
+|`x \<= y` or ``x ≤ y``^<<key-le,1>>^
 |stem:[x ≤ y]
 |stem:[x] and stem:[y] must be real.
 
@@ -914,10 +896,17 @@ https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[WFS]
 |stem:[x > y]
 |stem:[x] and stem:[y] must be real.
 
-|`x >= y` or `x ≥ y`
+|`x >= y` or ``x ≥ y``^<<key-ge,2>>^
 |stem:[x ≥ y]
 |stem:[x] and stem:[y] must be real.
 |===
+
+[.footnotes]
+--
+[[key-le]]^1^ Type `≤` with kbd:[⌥ + ,] (macOS) or kbd:[Alt + ,] (Windows).
+
+[[key-ge]]^2^ Type `≥` with kbd:[⌥ + .] (macOS) or kbd:[Alt + .] (Windows).
+--
 
 These operators can be chained. For example, `0 ≤ θ < 2π` is equivalent to `0 ≤ θ ∧ θ < 2π`.
 
@@ -928,18 +917,27 @@ These operators can be chained. For example, `0 ≤ θ < 2π` is equivalent to `
 |===
 |Input |Interpreted as |Notes
 
-|`P && Q` or `P ∧ Q`
+|`P && Q` or ``P ∧ Q``^<<key-and,1>>^
 |stem:[P ∧ Q]
 |https://en.wikipedia.org/wiki/Logical_conjunction[Logical conjunction] (logical AND).
 
-|`P \|\| Q` or `P ∨ Q`
+|`P \|\| Q` or ``P ∨ Q``^<<key-or,2>>^
 |stem:[P ∨ Q]
 |https://en.wikipedia.org/wiki/Logical_disjunction[Logical disjunction] (logical OR).
 
-|`!P` or `¬P`
+|`!P` or ``¬P``^<<key-not,3>>^
 |stem:[¬P]
 |https://en.wikipedia.org/wiki/Negation[Negation] (logical NOT).
 |===
+
+[.footnotes]
+--
+[[key-and]]^1^ Type `∧` with kbd:[⌥ + 7] (macOS) or kbd:[Alt + 7] (Windows).
+
+[[key-or]]^2^ Type `∨` with kbd:[⌥ + \ ] (macOS) or kbd:[Alt + \ ] (Windows).
+
+[[key-not]]^3^ Type `¬` with kbd:[⌥ + 1] (macOS) or kbd:[Alt + 1] (Windows).
+--
 
 stem:[P] and stem:[Q] must be formulas.
 
@@ -976,20 +974,20 @@ https://functions.wolfram.com/ElementaryFunctions/ProductLog/[WFS] +
 https://mathworld.wolfram.com/LambertW-Function.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ProductLog2/[WFS]
 
-|`Gamma(x)` or `Γ(x)`
+|`Gamma(x)` or ``Γ(x)``^<<key-Gamma,1>>^
 |stem:[Γ(x)]
 |The https://en.wikipedia.org/wiki/Gamma_function[gamma function].
 |https://mathworld.wolfram.com/GammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma/[WFS]
 
-|`Gamma(a, x)` or `Γ(a, x)`
+|`Gamma(a, x)` or ``Γ(a, x)``^<<key-Gamma,1>>^
 |stem:[Γ(a, x)]
 |The https://en.wikipedia.org/wiki/Incomplete_gamma_function[upper incomplete gamma function]. +
 stem:[a] must be a real constant.
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma2/[WFS]
 
-|`gamma(a, x)` or ``γ(a, x)``^<<gamma-note,1>>^
+|`gamma(a, x)` or ``γ(a, x)``^<<key-gamma-function,2>>,<<gamma-note,3>>^
 |stem:[γ(a, x)]
 |The https://en.wikipedia.org/wiki/Incomplete_gamma_function[lower incomplete gamma function]. +
 stem:[a] must be a real constant.
@@ -1012,18 +1010,26 @@ For stem:[a = 0, −1, −2, …], stem:[P(a, 0)] is left undefined, as is stem:
 |https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/[WFS]
 
-|`logGamma(x)` or `logΓ(x)`
+|`logGamma(x)` or ``logΓ(x)``^<<key-Gamma,1>>^
 |stem:[\log Γ(x)]
 |The https://en.wikipedia.org/wiki/Gamma_function[log-gamma function]. +
 Undefined for stem:[x ≤ 0].
 |https://mathworld.wolfram.com/LogGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogGamma/[WFS]
 
-|`psi(x)` or `ψ(x)`
+|`psi(x)` or ``ψ(x)``^<<key-psi,4>>^
 |stem:[ψ(x)]
 |The https://en.wikipedia.org/wiki/Digamma_function[digamma function].
 |https://mathworld.wolfram.com/DigammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/PolyGamma/[WFS]
+
+|`Beta(a, b)` or ``Β(a, b)``^<<key-Beta,5>>^
+|stem:[\mathrm{B}(a, b)]
+|The https://en.wikipedia.org/wiki/Beta_function[beta function], stem:[Γ(a) Γ(b) / Γ(a + b)]. +
+Undefined for stem:[a = 0, −1, −2, …] and for stem:[b = 0, −1, −2, …]. +
+Otherwise, stem:[\mathrm{B}(a, b) = 0] for stem:[a + b = 0, −1, −2, …].
+|https://mathworld.wolfram.com/BetaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Beta/[WFS]
 
 |`erf(x)`
 |stem:[\operatorname{erf}(x)]
@@ -1043,13 +1049,13 @@ https://functions.wolfram.com/GammaBetaErf/Erfc/[WFS]
 |https://mathworld.wolfram.com/Erfi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Erfi/[WFS]
 
-|`erf⁻¹(x)`
+|``erf⁻¹(x)``^<<key-inverse-special,6>>^
 |stem:[\operatorname{erf}^{-1}(x)]
 |The inverse error function.
 |https://mathworld.wolfram.com/InverseErf.html[MW]
 https://functions.wolfram.com/GammaBetaErf/InverseErf/[WFS]
 
-|`erfc⁻¹(x)`
+|``erfc⁻¹(x)``^<<key-inverse-special,6>>^
 |stem:[\operatorname{erfc}^{-1}(x)]
 |The inverse complementary error function.
 |https://mathworld.wolfram.com/InverseErfc.html[MW]
@@ -1190,11 +1196,26 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[WFS]
 |https://mathworld.wolfram.com/SincFunction.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Sinc/[WFS]
 
-|`zeta(s)` or `ζ(s)`
+|`zeta(s)` or ``ζ(s)``^<<key-zeta,7>>^
 |stem:[ζ(s)]
 |The https://en.wikipedia.org/wiki/Riemann_zeta_function[Riemann zeta function].
 |https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[WFS]
 |===
 
-[[gamma-note]]^1^ `gamma` or `γ` also denotes the Euler–Mascheroni constant, so `γ(x)` is interpreted as stem:[γ] times stem:[x].
+[.footnotes]
+--
+[[key-Gamma]]^1^ Type `Γ` with kbd:[⌥ + ⇧ + G] (macOS) or kbd:[Alt + Shift + G] (Windows).
+
+[[key-gamma-function]]^2^ Type `γ` with kbd:[⌥ + G] (macOS) or kbd:[Alt + G] (Windows).
+
+[[gamma-note]]^3^ `gamma` or `γ` also denotes the Euler–Mascheroni constant, so `γ(x)` is interpreted as stem:[γ] times stem:[x].
+
+[[key-psi]]^4^ Type `ψ` with kbd:[⌥ + Y] (macOS) or kbd:[Alt + Y] (Windows).
+
+[[key-Beta]]^5^ Type `Β` (Beta) with kbd:[⌥ + ⇧ + B] (macOS) or kbd:[Alt + Shift + B] (Windows).
+
+[[key-inverse-special]]^6^ Type `⁻¹` with kbd:[⌥ + -] (macOS) or kbd:[Alt + -] (Windows).
+
+[[key-zeta]]^7^ Type `ζ` with kbd:[⌥ + Z] (macOS) or kbd:[Alt + Z] (Windows).
+--

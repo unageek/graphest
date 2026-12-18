@@ -387,6 +387,8 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
         .def("J", Def::binary(BesselJ))
         .def("K", Def::binary(BesselK))
         .def("Y", Def::binary(BesselY))
+        .def("Beta", Def::binary(Beta))
+        .def("Β", Def::binary(Beta))
         .def("/", Def::binary(Div))
         .def("E", Def::binary(EllipticEInc))
         .def("F", Def::binary(EllipticF))

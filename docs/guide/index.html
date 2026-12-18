@@ -443,6 +443,16 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
   .katex {
     font-size: 1.125em;
   }
+
+  .openblock.footnotes {
+    margin-bottom: 1.25em;
+  }
+
+  .openblock.footnotes p {
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    margin-bottom: 0.25em;
+  }
 </style>
 <script
   defer
@@ -489,7 +499,6 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_reading_a_graph">Reading a Graph</a></li>
 <li><a href="#_keybindings">Keybindings</a>
 <ul class="sectlevel2">
-<li><a href="#_relation_input">Relation Input</a></li>
 <li><a href="#_graph_view">Graph View</a></li>
 </ul>
 </li>
@@ -677,135 +686,6 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <h2 id="_keybindings"><a class="anchor" href="#_keybindings"></a><a class="link" href="#_keybindings">Keybindings</a></h2>
 <div class="sectionbody">
 <div class="sect2">
-<h3 id="_relation_input"><a class="anchor" href="#_relation_input"></a><a class="link" href="#_relation_input">Relation Input</a></h3>
-<table class="tableblock frame-all grid-all stretch">
-<colgroup>
-<col style="width: 33.3333%;">
-<col style="width: 33.3333%;">
-<col style="width: 33.3334%;">
-</colgroup>
-<thead>
-<tr>
-<th class="tableblock halign-left valign-top">Keybinding (macOS)</th>
-<th class="tableblock halign-left valign-top">Keybinding (Windows)</th>
-<th class="tableblock halign-left valign-top">Action</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>P</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Alt</kbd>+<kbd>P</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Insert <code>π</code></p>
-</div></div></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>Q</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Alt</kbd>+<kbd>Q</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Insert <code>θ</code></p>
-</div></div></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Insert <code>Γ</code></p>
-</div></div></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>-</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Alt</kbd>+<kbd>-</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Insert <code>⁻¹</code> (inverse function)</p>
-</div></div></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>,</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Alt</kbd>+<kbd>,</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Insert <code>≤</code></p>
-</div></div></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>.</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Alt</kbd>+<kbd>.</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Insert <code>≥</code></p>
-</div></div></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>1</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Alt</kbd>+<kbd>1</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Insert <code>¬</code> (logical NOT)</p>
-</div></div></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>7</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Alt</kbd>+<kbd>7</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Insert <code>∧</code> (logical AND)</p>
-</div></div></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>\</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Alt</kbd>+<kbd>\</kbd></span></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Insert <code>∨</code> (logical OR)</p>
-</div></div></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><kbd>Return</kbd></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><kbd>Enter</kbd></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Focus the graph view</p>
-</div></div></td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="sect2">
 <h3 id="_graph_view"><a class="anchor" href="#_graph_view"></a><a class="link" href="#_graph_view">Graph View</a></h3>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -933,7 +813,7 @@ Zoom out faster</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>pi</code> or <code>π</code></p>
+<p><code>pi</code> or <code>π</code><sup><a href="#key-pi">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(π ≈ 3.14159\)</p></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -942,7 +822,7 @@ Zoom out faster</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>gamma</code> or <code>γ</code></p>
+<p><code>gamma</code> or <code>γ</code><sup><a href="#key-gamma">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(γ ≈ 0.577216\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Euler%E2%80%93Mascheroni_constant">Euler–Mascheroni constant</a>.</p></td>
@@ -963,6 +843,16 @@ Zoom out faster</p></td>
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-pi"></a><sup>1</sup> Type <code>π</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>P</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>P</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-gamma"></a><sup>2</sup> Type <code>γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>G</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_variables"><a class="anchor" href="#_variables"></a><a class="link" href="#_variables">Variables</a></h3>
@@ -1009,7 +899,7 @@ Zoom out faster</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>theta</code> or <code>θ</code></p>
+<p><code>theta</code> or <code>θ</code><sup><a href="#key-theta">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(θ\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The angular coordinate.</p></td>
@@ -1043,6 +933,13 @@ Zoom out faster</p></td>
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-theta"></a><sup>1</sup> Type <code>θ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Q</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Q</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
 <div class="paragraph">
 <p>A relation \(R\) that contains parameters is interpreted as \(∃m, n ∈ ℤ, ∃t ∈ ℝ : R\).</p>
 </div>
@@ -1336,7 +1233,7 @@ Zoom out faster</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>sin⁻¹(x)</code></p>
+<p><code>sin⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\sin^{−1} x\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The range is \([−π/2, π/2]\).</p></td>
@@ -1345,7 +1242,7 @@ Zoom out faster</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>cos⁻¹(x)</code></p>
+<p><code>cos⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\cos^{−1} x\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The range is \([0, π]\).</p></td>
@@ -1354,7 +1251,7 @@ Zoom out faster</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>tan⁻¹(x)</code></p>
+<p><code>tan⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\tan^{−1} x\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The range is \((−π/2, π/2)\).</p></td>
@@ -1374,9 +1271,9 @@ The range is \((−π, π]\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>csc⁻¹(x)</code><br>
-<code>sec⁻¹(x)</code><br>
-<code>cot⁻¹(x)</code></p>
+<p><code>csc⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup><br>
+<code>sec⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup><br>
+<code>cot⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\csc^{−1} x = \sin^{−1}(1/x)\)<br>
 \(\sec^{−1} x = \cos^{−1}(1/x)\)<br>
@@ -1441,7 +1338,7 @@ The range is \((−π, π]\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>sinh⁻¹(x)</code></p>
+<p><code>sinh⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\sinh^{−1} x\)</p></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -1450,7 +1347,7 @@ The range is \((−π, π]\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>cosh⁻¹(x)</code></p>
+<p><code>cosh⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\cosh^{−1} x\)</p></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -1459,7 +1356,7 @@ The range is \((−π, π]\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>tanh⁻¹(x)</code></p>
+<p><code>tanh⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\tanh^{−1} x\)</p></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -1468,9 +1365,9 @@ The range is \((−π, π]\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>csch⁻¹(x)</code><br>
-<code>sech⁻¹(x)</code><br>
-<code>coth⁻¹(x)</code></p>
+<p><code>csch⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup><br>
+<code>sech⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup><br>
+<code>coth⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{csch}^{−1} x = \sinh^{−1}(1/x)\)<br>
 \(\operatorname{sech}^{−1} x = \cosh^{−1}(1/x)\)<br>
@@ -1485,6 +1382,13 @@ The range is \((−π, π]\).</p></td>
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-inverse-real"></a><sup>1</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>-</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>-</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
 </div>
 <div class="sect3">
 <h4 id="_divisibility"><a class="anchor" href="#_divisibility"></a><a class="link" href="#_divisibility">Divisibility</a></h4>
@@ -1606,7 +1510,7 @@ Undefined if any of the numbers is irrational.</p></td>
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>floor(x)</code> or <code>⌊x⌋</code></p>
+<p><code>floor(x)</code> or <code>⌊x⌋</code><sup><a href="#key-floor">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(⌊x⌋\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Floor_and_ceiling_functions">floor function</a>.</p></td>
@@ -1615,7 +1519,7 @@ Undefined if any of the numbers is irrational.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>ceil(x)</code> or <code>⌈x⌉</code></p>
+<p><code>ceil(x)</code> or <code>⌈x⌉</code><sup><a href="#key-ceil">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(⌈x⌉\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Floor_and_ceiling_functions">ceiling function</a>.</p></td>
@@ -1624,6 +1528,16 @@ Undefined if any of the numbers is irrational.</p></td>
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-floor"></a><sup>1</sup> Type <code>⌊</code> and <code>⌋</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>⌥</kbd>+<kbd>]</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>Alt</kbd>+<kbd>]</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-ceil"></a><sup>2</sup> Type <code>⌈</code> and <code>⌉</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>]</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>]</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
 </div>
 </div>
 <div class="sect2">
@@ -1914,7 +1828,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>sin⁻¹(z)</code></p>
+<p><code>sin⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\sin^{−1} z\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Branch cuts: \((−∞, −1)\), continuous from above; \((1, ∞)\), continuous from below.</p></td>
@@ -1923,7 +1837,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>cos⁻¹(z)</code></p>
+<p><code>cos⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\cos^{−1} z\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Branch cuts: \((−∞, −1)\), continuous from above; \((1, ∞)\), continuous from below.</p></td>
@@ -1932,7 +1846,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>tan⁻¹(z)</code></p>
+<p><code>tan⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\tan^{−1} z\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Branch cuts: \((−i∞, −i)\), continuous from the left; \((i, i∞)\), continuous from the right.</p></td>
@@ -1941,9 +1855,9 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>csc⁻¹(z)</code><br>
-<code>sec⁻¹(z)</code><br>
-<code>cot⁻¹(z)</code></p>
+<p><code>csc⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup><br>
+<code>sec⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup><br>
+<code>cot⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\csc^{−1} z = \sin^{−1}(1/z)\)<br>
 \(\sec^{−1} z = \cos^{−1}(1/z)\)<br>
@@ -2008,7 +1922,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>sinh⁻¹(z)</code></p>
+<p><code>sinh⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\sinh^{−1} z\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Branch cuts: \((−i∞, −i)\), continuous from the left; \((i, i∞)\), continuous from the right.</p></td>
@@ -2017,7 +1931,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>cosh⁻¹(z)</code></p>
+<p><code>cosh⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\cosh^{−1} z\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Branch cuts: \((−∞, 1)\), continuous from above.</p></td>
@@ -2026,7 +1940,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>tanh⁻¹(z)</code></p>
+<p><code>tanh⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\tanh^{−1} z\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Branch cuts: \((−∞, −1)\), continuous from above; \((1, ∞)\), continuous from below.</p></td>
@@ -2035,9 +1949,9 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>csch⁻¹(z)</code><br>
-<code>sech⁻¹(z)</code><br>
-<code>coth⁻¹(z)</code></p>
+<p><code>csch⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup><br>
+<code>sech⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup><br>
+<code>coth⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{csch}^{−1} z = \sinh^{−1}(1/z)\)<br>
 \(\operatorname{sech}^{−1} z = \cosh^{−1}(1/z)\)<br>
@@ -2052,6 +1966,13 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-inverse-complex"></a><sup>1</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>-</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>-</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
 </div>
 </div>
 <div class="sect2">
@@ -2088,7 +2009,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>x &lt;= y</code> or <code>x ≤ y</code></p>
+<p><code>x &lt;= y</code> or <code>x ≤ y</code><sup><a href="#key-le">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≤ y\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) and \(y\) must be real.</p></td>
@@ -2102,13 +2023,23 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>x &gt;= y</code> or <code>x ≥ y</code></p>
+<p><code>x &gt;= y</code> or <code>x ≥ y</code><sup><a href="#key-ge">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≥ y\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) and \(y\) must be real.</p></td>
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-le"></a><sup>1</sup> Type <code>≤</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>,</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>,</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-ge"></a><sup>2</sup> Type <code>≥</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>.</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>.</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
 <div class="paragraph">
 <p>These operators can be chained. For example, <code>0 ≤ θ &lt; 2π</code> is equivalent to <code>0 ≤ θ ∧ θ &lt; 2π</code>.</p>
 </div>
@@ -2131,27 +2062,40 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>P &amp;&amp; Q</code> or <code>P ∧ Q</code></p>
+<p><code>P &amp;&amp; Q</code> or <code>P ∧ Q</code><sup><a href="#key-and">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(P ∧ Q\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Logical_conjunction">Logical conjunction</a> (logical AND).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>P || Q</code> or <code>P ∨ Q</code></p>
+<p><code>P || Q</code> or <code>P ∨ Q</code><sup><a href="#key-or">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(P ∨ Q\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Logical_disjunction">Logical disjunction</a> (logical OR).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>!P</code> or <code>¬P</code></p>
+<p><code>!P</code> or <code>¬P</code><sup><a href="#key-not">3</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(¬P\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Negation">Negation</a> (logical NOT).</p></td>
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-and"></a><sup>1</sup> Type <code>∧</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>7</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>7</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-or"></a><sup>2</sup> Type <code>∨</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>\</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>\</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-not"></a><sup>3</sup> Type <code>¬</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>1</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>1</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
 <div class="paragraph">
 <p>\(P\) and \(Q\) must be formulas.</p>
 </div>
@@ -2224,7 +2168,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Gamma(x)</code> or <code>Γ(x)</code></p>
+<p><code>Gamma(x)</code> or <code>Γ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Gamma_function">gamma function</a>.</p></td>
@@ -2233,7 +2177,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Gamma(a, x)</code> or <code>Γ(a, x)</code></p>
+<p><code>Gamma(a, x)</code> or <code>Γ(a, x)</code><sup><a href="#key-Gamma">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(a, x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">upper incomplete gamma function</a>.<br>
@@ -2243,7 +2187,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>gamma(a, x)</code> or <code>γ(a, x)</code><sup><a href="#gamma-note">1</a></sup></p>
+<p><code>gamma(a, x)</code> or <code>γ(a, x)</code><sup><a href="#key-gamma-function">2</a>,<a href="#gamma-note">3</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(γ(a, x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">lower incomplete gamma function</a>.<br>
@@ -2275,7 +2219,7 @@ For \(a = 0, −1, −2, …\), \(P(a, 0)\) is left undefined, as is \(0^0\).</p
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>logGamma(x)</code> or <code>logΓ(x)</code></p>
+<p><code>logGamma(x)</code> or <code>logΓ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Gamma_function">log-gamma function</a>.<br>
@@ -2285,12 +2229,23 @@ Undefined for \(x ≤ 0\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>psi(x)</code> or <code>ψ(x)</code></p>
+<p><code>psi(x)</code> or <code>ψ(x)</code><sup><a href="#key-psi">4</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(ψ(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Digamma_function">digamma function</a>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/DigammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/PolyGamma/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Beta(a, b)</code> or <code>Β(a, b)</code><sup><a href="#key-Beta">5</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}(a, b)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function">beta function</a>, \(Γ(a) Γ(b) / Γ(a + b)\).<br>
+Undefined for \(a = 0, −1, −2, …\) and for \(b = 0, −1, −2, …\).<br>
+Otherwise, \(\mathrm{B}(a, b) = 0\) for \(a + b = 0, −1, −2, …\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/BetaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Beta/">WFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
@@ -2321,7 +2276,7 @@ Undefined for \(x ≤ 0\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>erf⁻¹(x)</code></p>
+<p><code>erf⁻¹(x)</code><sup><a href="#key-inverse-special">6</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erf}^{-1}(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The inverse error function.</p></td>
@@ -2330,7 +2285,7 @@ Undefined for \(x ≤ 0\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>erfc⁻¹(x)</code></p>
+<p><code>erfc⁻¹(x)</code><sup><a href="#key-inverse-special">6</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erfc}^{-1}(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The inverse complementary error function.</p></td>
@@ -2527,7 +2482,7 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>zeta(s)</code> or <code>ζ(s)</code></p>
+<p><code>zeta(s)</code> or <code>ζ(s)</code><sup><a href="#key-zeta">7</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(ζ(s)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Riemann_zeta_function">Riemann zeta function</a>.</p></td>
@@ -2536,8 +2491,30 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
 <div class="paragraph">
-<p><a id="gamma-note"></a><sup>1</sup> <code>gamma</code> or <code>γ</code> also denotes the Euler–Mascheroni constant, so <code>γ(x)</code> is interpreted as \(γ\) times \(x\).</p>
+<p><a id="key-Gamma"></a><sup>1</sup> Type <code>Γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-gamma-function"></a><sup>2</sup> Type <code>γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>G</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="gamma-note"></a><sup>3</sup> <code>gamma</code> or <code>γ</code> also denotes the Euler–Mascheroni constant, so <code>γ(x)</code> is interpreted as \(γ\) times \(x\).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-psi"></a><sup>4</sup> Type <code>ψ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Y</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Y</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-Beta"></a><sup>5</sup> Type <code>Β</code> (Beta) with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-inverse-special"></a><sup>6</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>-</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>-</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-zeta"></a><sup>7</sup> Type <code>ζ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Z</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Z</kbd></span> (Windows).</p>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -2545,7 +2522,7 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-18 15:50:40 +0900
+Last updated 2026-12-18 21:23:55 +0900
 </div>
 </div>
 

@@ -7,6 +7,13 @@ t!(t_e46074d3fb3d4876aa7cde273ded0a34, "y = sin⁻¹(x)");
 t!(t_9301c82b5f894f16b9b5122c09221aee, "y = sinh⁻¹(x)");
 t!(t_0444c061f4974171a76c9726967ecdd4, "y = tan⁻¹(x)");
 t!(t_d0cb560e76f64a2c96b51cc659192105, "y = tanh⁻¹(x)");
+t!(t_0d53cc86a4df40bf9561b9d19fcc844c, "y = Β(x, 1/2)");
+t!(t_f1938e72e8cd460fa870ae51e9c80b5d, "y = Β(x, -1/3)");
+t!(
+    t_aee433953f304e7c9a0c86981dcb96a3,
+    "Β(x, y) = 1",
+    @bounds(-4.013, 3.987, -4.021, 3.979),
+);
 t!(t_0dd58ad0988349c3bf70719d5db1b195, "y = Bi(x)");
 t!(t_99d818f7f192402a9c7579b1e3bda62b, "y = Bi'(x)");
 t!(

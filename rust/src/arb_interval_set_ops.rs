@@ -1,5 +1,5 @@
 use crate::{
-    interval_set::{BranchMap, Site, TupperInterval, TupperIntervalSet},
+    interval_set::{Branch, BranchMap, Site, TupperInterval, TupperIntervalSet},
     interval_set_ops, Ternary,
 };
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
@@ -544,6 +544,12 @@ mod tests {
                 for y in &xs {
                     f(x, y);
                 }
+            }
+        }
+
+        for a in &xs {
+            for b in &xs {
+                a.beta(b, None);
             }
         }
 

@@ -1604,6 +1604,18 @@ macro_rules! requires_arb {
             ))
         }
     };
+
+    ($op:ident($x:ident $(,$y:ident)*), site) => {
+        #[cfg(not(feature = "arb"))]
+        #[allow(unused_variables)]
+        pub fn $op(&self $(,$y: &Self)*, site: Option<Site>) -> Self {
+            panic!(concat!(
+                "function `",
+                stringify!($op),
+                "` is only available when the feature `arb` is enabled"
+            ))
+        }
+    };
 }
 
 impl TupperIntervalSet {
@@ -1615,6 +1627,7 @@ impl TupperIntervalSet {
     requires_arb!(bessel_j(n, x));
     requires_arb!(bessel_k(n, x));
     requires_arb!(bessel_y(n, x));
+    requires_arb!(beta(a, b), site);
     requires_arb!(chi(x));
     requires_arb!(ci(x));
     requires_arb!(ei(x));

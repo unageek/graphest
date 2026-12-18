@@ -308,6 +308,7 @@ impl Real {
     impl_op!(bessel_j(n, x));
     impl_op!(bessel_k(n, x));
     impl_op!(bessel_y(n, x));
+    impl_op!(beta(a, b), a.beta(&b, None));
     impl_op!(boole_eq_zero(x), x.boole_eq_zero(None));
     impl_op!(boole_le_zero(x), x.boole_le_zero(None));
     impl_op!(boole_lt_zero(x), x.boole_lt_zero(None));

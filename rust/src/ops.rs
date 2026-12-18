@@ -102,6 +102,7 @@ pub enum ScalarBinaryOp {
     BesselJ,
     BesselK,
     BesselY,
+    Beta,
     Div,
     EllipticEInc,
     EllipticF,
@@ -316,6 +317,9 @@ impl StaticTerm {
             }
             Binary(BesselY, n, x) => {
                 self.put(ts, ts.get(*n).unwrap().bessel_y(ts.get(*x).unwrap()))
+            }
+            Binary(Beta, a, b) => {
+                self.put(ts, ts.get(*a).unwrap().beta(ts.get(*b).unwrap(), self.site))
             }
             Binary(Div, x, y) => {
                 self.put(ts, ts.get(*x).unwrap().div(ts.get(*y).unwrap(), self.site))
