@@ -1,5 +1,27 @@
 import { Range } from "../common/range";
-import { Token, tokenize, TokenKind } from "./relationUtils";
+import { findAbsoluteValueBars } from "./absoluteValueBars";
+import { getDecorations, Token, tokenize, TokenKind } from "./relationUtils";
+
+test("getDecorations highlights the innermost brackets", () => {
+  const highlighted = (rel: string, cursor: number) => {
+    const tokens = [...tokenize(rel)];
+    const decs = getDecorations(
+      tokens,
+      findAbsoluteValueBars(tokens),
+      new Range(cursor, cursor),
+    );
+    return [
+      ...decs.highlightedLeftBrackets,
+      ...decs.highlightedRightBrackets,
+    ].map((t) => t.range.start);
+  };
+
+  expect(highlighted("|x| + (|y|)", 1)).toStrictEqual([0, 2]);
+  expect(highlighted("|x| + (|y|)", 7)).toStrictEqual([6, 10]);
+  expect(highlighted("|x| + (|y|)", 8)).toStrictEqual([7, 9]);
+  expect(highlighted("|x| + (|y|)", 10)).toStrictEqual([6, 10]);
+  expect(highlighted("x = 1 || y = 1", 7)).toStrictEqual([]);
+});
 
 test("tokenize", () => {
   const tokens = [...tokenize("y = sin(x)")];

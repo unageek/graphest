@@ -163,6 +163,7 @@ const EXPECTED_TOKENS_BEFORE_RIGHT_BRACKETS = new Set([
 
 export function getDecorations(
   tokens: Token[],
+  absoluteValueBars: [Token, Token][],
   selection: Range | null,
 ): {
   highlightedLeftBrackets: Token[];
@@ -170,12 +171,16 @@ export function getDecorations(
   multiplications: Token[];
   syntaxErrors: Token[];
 } {
-  const highlightedLeftBrackets: Token[] = [];
-  const highlightedRightBrackets: Token[] = [];
+  let highlightedBrackets: [Token, Token] | undefined;
   const multiplications: Token[] = [];
   const syntaxErrors: Token[] = [];
 
   const leftBrackets: Token[] = [];
+
+  const encloses = ([left, right]: [Token, Token]) =>
+    selection !== null &&
+    left.range.start < selection.start &&
+    selection.end <= right.range.start;
 
   {
     const next = tokens[0];
@@ -204,14 +209,8 @@ export function getDecorations(
         }
         syntaxErrors.push(token);
         leftBrackets.length = 0;
-      } else if (selection && highlightedLeftBrackets.length === 0) {
-        if (
-          left.range.start < selection.start &&
-          selection.end <= token.range.start
-        ) {
-          highlightedLeftBrackets.push(left);
-          highlightedRightBrackets.push(token);
-        }
+      } else if (!highlightedBrackets && encloses([left, token])) {
+        highlightedBrackets = [left, token];
       }
 
       if (prev && !EXPECTED_TOKENS_BEFORE_RIGHT_BRACKETS.has(prev.kind)) {
@@ -235,9 +234,23 @@ export function getDecorations(
     }
   }
 
+  for (const bars of absoluteValueBars) {
+    if (
+      encloses(bars) &&
+      (!highlightedBrackets ||
+        bars[0].range.start > highlightedBrackets[0].range.start)
+    ) {
+      highlightedBrackets = bars;
+    }
+  }
+
   return {
-    highlightedLeftBrackets,
-    highlightedRightBrackets,
+    highlightedLeftBrackets: highlightedBrackets
+      ? [highlightedBrackets[0]]
+      : [],
+    highlightedRightBrackets: highlightedBrackets
+      ? [highlightedBrackets[1]]
+      : [],
     multiplications,
     syntaxErrors,
   };

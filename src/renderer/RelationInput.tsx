@@ -22,6 +22,7 @@ import {
 import { RelationError, RequestRelationResult } from "../common/ipc";
 import { NormalizationRules } from "../common/normalize";
 import { Range } from "../common/range";
+import { findAbsoluteValueBars } from "./absoluteValueBars";
 import {
   Token,
   TokenKind,
@@ -70,6 +71,7 @@ type CustomText = Decoration & {
 };
 
 type CustomEditorProps = {
+  absoluteValueBars: [Token, Token][];
   tokens: Token[];
 };
 
@@ -123,6 +125,7 @@ const insertSymbolPair = (editor: S.Editor, left: string, right: string) => {
 const withRelationEditingExtensions = (editor: S.Editor) => {
   const { deleteBackward, insertText, normalizeNode } = editor;
 
+  editor.absoluteValueBars = [];
   editor.tokens = [];
 
   editor.deleteBackward = (unit) => {
@@ -359,6 +362,7 @@ export const RelationInput = (props: RelationInputProps): ReactNode => {
 
       const decs = getDecorations(
         editor.tokens,
+        editor.absoluteValueBars,
         selection &&
           new Range(
             S.Range.start(selection).offset,
@@ -452,6 +456,7 @@ export const RelationInput = (props: RelationInputProps): ReactNode => {
   const updateTokens = useCallback(() => {
     const rel = S.Node.string(editor);
     editor.tokens = [...tokenize(rel)];
+    editor.absoluteValueBars = findAbsoluteValueBars(editor.tokens);
   }, [editor]);
 
   useEffect(() => {

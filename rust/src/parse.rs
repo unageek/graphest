@@ -228,6 +228,32 @@ fn fail_expr(i: InputWithContext) -> ParseResult<Expr> {
     Err(Err::Error(Error::expected_expr(i)))
 }
 
+/// Returns the byte offset of the first character in `s` that the content of absolute value bars
+/// cannot contain, or `s.len()` if there is none.
+///
+/// Such characters are unmatched right brackets and the following ones outside brackets:
+/// the first characters of relational operators, `&&`, `∧` and `∨`.
+/// An expression that contains such an operator outside brackets is a relational expression
+/// or a logical operation, which is not taken as the content of absolute value bars.
+/// Nor can the operator be inside nested bars, as the content of those would then be such an expression.
+fn content_barrier(s: &str) -> usize {
+    let mut depth = 0;
+    for (i, c) in s.char_indices() {
+        match c {
+            '(' | '[' | '⌈' | '⌊' => depth += 1,
+            ')' | ']' | '⌉' | '⌋' => {
+                if depth == 0 {
+                    return i;
+                }
+                depth -= 1;
+            }
+            '=' | '<' | '>' | '≤' | '≥' | '&' | '∧' | '∨' if depth == 0 => return i,
+            _ => (),
+        }
+    }
+    s.len()
+}
+
 fn expr_within_bars_terminated_with_space0(i: InputWithContext) -> ParseResult<Expr> {
     use crate::{
         ast::{
@@ -237,10 +263,16 @@ fn expr_within_bars_terminated_with_space0(i: InputWithContext) -> ParseResult<E
         binary, bool_constant, unary,
     };
 
+    let barrier = content_barrier(i.source);
     let mut o = recognize(take_while(|c| c != '|')).parse(i.clone())?;
     let mut even_bars_taken = true;
     loop {
         let (rest, taken) = o;
+        if taken.source.len() > barrier {
+            // None of the remaining candidates is an absolute value.
+            // Skipping them reduces the time to parse a long chain of `||` operators.
+            return expr(i);
+        }
         if even_bars_taken {
             if let Ok((_, x)) = all_consuming(terminated(expr, space0)).parse(taken.clone()) {
                 match x {
@@ -813,5 +845,170 @@ mod tests {
             "(x = y || y = z) && z = x",
             "(And (Or (Eq x y) (Eq y z)) (Eq z x))",
         );
+    }
+
+    /// Checks the test cases for `findAbsoluteValueBars` in the renderer,
+    /// which mimics how the parser pairs up absolute value bars.
+    ///
+    /// If the file does not exist, generates it instead.
+    #[test]
+    fn absolute_value_bars() {
+        use crate::ast::{ExprKind, UnaryOp};
+        use std::{
+            collections::{BTreeSet, HashSet},
+            fmt::Write,
+            fs,
+            path::Path,
+        };
+
+        fn trim_spaces(source: &str, r: Range<usize>) -> Range<usize> {
+            let s = &source[r.clone()];
+            let start = r.start + (s.len() - s.trim_start_matches([' ', '\t']).len());
+            let end = r.end - (s.len() - s.trim_end_matches([' ', '\t']).len());
+            start..end
+        }
+
+        fn collect_bars(source: &str, e: &Expr, bars: &mut BTreeSet<(usize, usize)>) {
+            if matches!(e.kind, ExprKind::Unary(UnaryOp::Abs, _)) {
+                let mut r = e.source_range.clone();
+                // A parenthesized expression is given the source range that includes the parentheses,
+                // along with the unary plus operators that the expression is preceded by.
+                loop {
+                    if source[r.clone()].starts_with('(') {
+                        r = trim_spaces(source, r.start + 1..r.end - 1);
+                    } else if source[r.clone()].starts_with('+') {
+                        r = trim_spaces(source, r.start + 1..r.end);
+                    } else {
+                        break;
+                    }
+                }
+                if source[r.clone()].starts_with('|') {
+                    let char_offset = |i: usize| source[..i].chars().count();
+                    bars.insert((char_offset(r.start), char_offset(r.end) - 1));
+                }
+            }
+            match &e.kind {
+                ExprKind::Unary(_, x) | ExprKind::Pown(x, _) | ExprKind::Rootn(x, _) => {
+                    collect_bars(source, x, bars);
+                }
+                ExprKind::Binary(_, x, y) => {
+                    collect_bars(source, x, bars);
+                    collect_bars(source, y, bars);
+                }
+                ExprKind::Ternary(_, x, y, z) => {
+                    collect_bars(source, x, bars);
+                    collect_bars(source, y, bars);
+                    collect_bars(source, z, bars);
+                }
+                ExprKind::Nary(_, xs) => {
+                    for x in xs {
+                        collect_bars(source, x, bars);
+                    }
+                }
+                _ => (),
+            }
+        }
+
+        /// Returns all nonempty strings over `alphabet` of length up to `max_len`.
+        fn strings(alphabet: &[char], max_len: usize) -> Vec<String> {
+            let mut all = vec![];
+            let mut ss = vec![String::new()];
+            for _ in 0..max_len {
+                ss = ss
+                    .iter()
+                    .flat_map(|s| alphabet.iter().map(move |c| format!("{s}{c}")))
+                    .collect();
+                all.extend(ss.iter().cloned());
+            }
+            all
+        }
+
+        let handpicked = [
+            "|x|",
+            "||x| + y|",
+            "|x + |y||",
+            "y = ||x|| || |||x|| + |||y|||| = y",
+            "y = x || x || x",
+            "y = x || x || x = y",
+            "y = x || x | x | = y",
+            "true || true || true",
+            "x = y || |x| = 1",
+            "x = y ∨ |x| = 1",
+            "|x| = 1 || |y| = 1",
+            "|x| = 1 && |y| = 1",
+            "|x| = 1 ∧ ¬(|y| = 1)",
+            "|x| < |y| < |x + y|",
+            "(|x|)",
+            "( |x| )",
+            "((|x|))",
+            "|(x)|",
+            "|+x|",
+            "|−x|",
+            "|~x|",
+            "|!x x|",
+            "!|x|",
+            "|x|^|y|",
+            "|x^|y||",
+            "|x|^^|y|",
+            "|x||y|",
+            "|x|\t|y|",
+            "|x |y| x|",
+            "|x|y|x|",
+            "2|x|",
+            "|x| ∨ |y| = 1",
+            "atan2(|y|, |x|)",
+            "abs(|x|)",
+            "[|x|, |y|]",
+            "⌊|x|⌋ = ⌈|y|⌉",
+            "|⌊x⌋| + |⌈y⌉|",
+            "|sin(|x|)|",
+            "|if(x > 0, x, −x)|",
+            "y = if(|x| < 1 || |x| > 2, |x|, 0)",
+            "y = |if(x < 0 ∧ |y| < 1, x, y)|",
+            "y = if(x = 1 || |y| = 1, |x|, 0) || x = |y|",
+            "y = if(!(|x| < 1), ||x| − 1|, 0)",
+        ];
+        for input in handpicked {
+            assert!(
+                super::parse_expr(input, &[Context::builtin()]).is_ok(),
+                "{input}"
+            );
+        }
+        let inputs = handpicked
+            .into_iter()
+            .map(String::from)
+            .chain(strings(&['x', '|', ' ', '='], 8))
+            .chain(strings(&['x', '|', ' ', '=', '!', '+', '(', ')'], 6))
+            .filter(|s| s.matches('|').count() >= 2);
+
+        let mut seen = HashSet::new();
+        let mut actual = String::new();
+        for input in inputs {
+            if !seen.insert(input.clone()) {
+                continue;
+            }
+            let Ok(e) = super::parse_expr(&input, &[Context::builtin()]) else {
+                continue;
+            };
+            let mut bars = BTreeSet::new();
+            collect_bars(&input, &e, &mut bars);
+            let bars = bars
+                .into_iter()
+                .map(|(l, r)| format!("[{l},{r}]"))
+                .collect::<Vec<_>>()
+                .join(",");
+            writeln!(actual, "[{input:?},[{bars}]]").unwrap();
+        }
+
+        let path = Path::new("../src/renderer/absoluteValueBars.jsonl");
+        if path.exists() {
+            let expected = fs::read_to_string(path).unwrap();
+            for (e, a) in expected.lines().zip(actual.lines()) {
+                assert_eq!(e, a);
+            }
+            assert_eq!(expected.lines().count(), actual.lines().count());
+        } else {
+            fs::write(path, actual).unwrap();
+        }
     }
 }
