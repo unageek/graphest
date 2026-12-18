@@ -980,34 +980,27 @@ https://functions.wolfram.com/ElementaryFunctions/ProductLog2/[WFS]
 |https://mathworld.wolfram.com/GammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma/[WFS]
 
-|`Gamma(a, x)` or ``Γ(a, x)``^<<key-Gamma,1>>^
-|stem:[Γ(a, x)]
-|The https://en.wikipedia.org/wiki/Incomplete_gamma_function[upper incomplete gamma function]. +
+|`Gamma(a, x)` or ``Γ(a, x)``^<<key-Gamma,1>>^ +
+`gamma(a, x)` or ``γ(a, x)``^<<key-gamma-function,2>>,<<gamma-note,3>>^
+|stem:[Γ(a, x)] +
+stem:[γ(a, x)]
+|The https://en.wikipedia.org/wiki/Incomplete_gamma_function[upper and lower incomplete gamma functions]. +
 stem:[a] must be a real constant.
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
-https://functions.wolfram.com/GammaBetaErf/Gamma2/[WFS]
-
-|`gamma(a, x)` or ``γ(a, x)``^<<key-gamma-function,2>>,<<gamma-note,3>>^
-|stem:[γ(a, x)]
-|The https://en.wikipedia.org/wiki/Incomplete_gamma_function[lower incomplete gamma function]. +
-stem:[a] must be a real constant.
-|https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Gamma2/[WFS] +
+https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma3/[WFS]
 
-|`Q(a, x)`
-|stem:[Q(a, x)]
-|The https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[regularized upper incomplete gamma function]. +
+|`Q(a, x)` +
+`P(a, x)`
+|stem:[Q(a, x) = \dfrac{Γ(a, x)}{Γ(a)}] +
+stem:[P(a, x) = \dfrac{γ(a, x)}{Γ(a)}]
+|The https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[regularized upper and lower incomplete gamma functions]. +
 stem:[a] must be a real constant. +
-For stem:[a = 0, −1, −2, …], stem:[Q(a, 0)] is left undefined, as is stem:[0^0].
+stem:[Q(a, x) = 0] and stem:[P(a, x) = 1] for stem:[x ≠ 0] where stem:[Γ(a)] is not defined.
 |https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
-https://functions.wolfram.com/GammaBetaErf/GammaRegularized/[WFS]
-
-|`P(a, x)`
-|stem:[P(a, x)]
-|The https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[regularized lower incomplete gamma function]. +
-stem:[a] must be a real constant. +
-For stem:[a = 0, −1, −2, …], stem:[P(a, 0)] is left undefined, as is stem:[0^0].
-|https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/GammaRegularized/[WFS] +
+https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/[WFS]
 
 |`logGamma(x)` or ``logΓ(x)``^<<key-Gamma,1>>^
@@ -1213,7 +1206,7 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[WFS]
   1                 & \if z = 0, \\
   \dfrac{\sin z}{z} & \if z ≠ 0
  \end{cases}]
-|The (unnormalized) https://en.wikipedia.org/wiki/Sinc_function[sinc function].
+|The https://en.wikipedia.org/wiki/Sinc_function[sinc function].
 |https://mathworld.wolfram.com/SincFunction.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Sinc/[WFS]
 

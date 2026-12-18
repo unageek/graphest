@@ -2177,44 +2177,31 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Gamma(a, x)</code> or <code>Γ(a, x)</code><sup><a href="#key-Gamma">1</a></sup></p>
+<p><code>Gamma(a, x)</code> or <code>Γ(a, x)</code><sup><a href="#key-Gamma">1</a></sup><br>
+<code>gamma(a, x)</code> or <code>γ(a, x)</code><sup><a href="#key-gamma-function">2</a>,<a href="#gamma-note">3</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(a, x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">upper incomplete gamma function</a>.<br>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(a, x)\)<br>
+\(γ(a, x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">upper and lower incomplete gamma functions</a>.<br>
 \(a\) must be a real constant.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/Gamma2/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>gamma(a, x)</code> or <code>γ(a, x)</code><sup><a href="#key-gamma-function">2</a>,<a href="#gamma-note">3</a></sup></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(γ(a, x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">lower incomplete gamma function</a>.<br>
-\(a\) must be a real constant.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Gamma2/">WFS</a><br>
+<a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Gamma3/">WFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Q(a, x)</code></p>
+<p><code>Q(a, x)</code><br>
+<code>P(a, x)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q(a, x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables">regularized upper incomplete gamma function</a>.<br>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q(a, x) = \dfrac{Γ(a, x)}{Γ(a)}\)<br>
+\(P(a, x) = \dfrac{γ(a, x)}{Γ(a)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables">regularized upper and lower incomplete gamma functions</a>.<br>
 \(a\) must be a real constant.<br>
-For \(a = 0, −1, −2, …\), \(Q(a, 0)\) is left undefined, as is \(0^0\).</p></td>
+\(Q(a, x) = 0\) and \(P(a, x) = 1\) for \(x ≠ 0\) where \(Γ(a)\) is not defined.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>P(a, x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(P(a, x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables">regularized lower incomplete gamma function</a>.<br>
-\(a\) must be a real constant.<br>
-For \(a = 0, −1, −2, …\), \(P(a, 0)\) is left undefined, as is \(0^0\).</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized/">WFS</a><br>
+<a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/">WFS</a></p></td>
 </tr>
 <tr>
@@ -2503,7 +2490,7 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
   1                 &amp; \if z = 0, \\
   \dfrac{\sin z}{z} &amp; \if z ≠ 0
  \end{cases}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The (unnormalized) <a href="https://en.wikipedia.org/wiki/Sinc_function">sinc function</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Sinc_function">sinc function</a>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SincFunction.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Sinc/">WFS</a></p></td>
 </tr>
@@ -2549,7 +2536,7 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-19 00:29:18 +0900
+Last updated 2026-12-19 02:21:56 +0900
 </div>
 </div>
 
