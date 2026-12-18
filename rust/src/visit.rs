@@ -208,36 +208,147 @@ fn is_certainly_normal(x: &Expr) -> bool {
         })
 }
 
-/// Returns `true` if ¬(x < 0) follows from the structure of `x`, or from its value if constant.
-fn is_structurally_nonnegative(x: &Expr) -> bool {
+/// What follows about the sign of a real value x where it is defined.
+#[derive(Clone, Copy)]
+struct RangeSign {
+    /// ¬(x < 0) if `true`.
+    nonnegative: bool,
+    /// ¬(x > 0) if `true`.
+    nonpositive: bool,
+}
+
+impl RangeSign {
+    const NONNEGATIVE: Self = Self {
+        nonnegative: true,
+        nonpositive: false,
+    };
+    const UNKNOWN: Self = Self {
+        nonnegative: false,
+        nonpositive: false,
+    };
+
+    /// Returns the sign of |x|, where `self` is that of x.
+    fn abs(self) -> Self {
+        Self {
+            nonnegative: true,
+            // |x| > 0 only if x < 0 or x > 0
+            // ⟺ ¬(|x| > 0) if ¬(x < 0) ∧ ¬(x > 0).
+            nonpositive: self.nonnegative && self.nonpositive,
+        }
+    }
+}
+
+impl Mul for RangeSign {
+    type Output = Self;
+
+    fn mul(self, rhs: Self) -> Self {
+        Self {
+            // x y < 0 only if x < 0 < y or y < 0 < x
+            // ⟺ ¬(x y < 0) if (¬(x < 0) ∨ ¬(y > 0)) ∧ (¬(x > 0) ∨ ¬(y < 0)).
+            nonnegative: (self.nonnegative || rhs.nonpositive)
+                && (self.nonpositive || rhs.nonnegative),
+            // x y > 0 only if x, y > 0 or x, y < 0
+            // ⟺ ¬(x y > 0) if (¬(x > 0) ∨ ¬(y > 0)) ∧ (¬(x < 0) ∨ ¬(y < 0)).
+            nonpositive: (self.nonpositive || rhs.nonpositive)
+                && (self.nonnegative || rhs.nonnegative),
+        }
+    }
+}
+
+/// Returns what follows about the sign of `x` from its value if constant,
+/// and from its structure otherwise. `x` must be real.
+fn structural_sign(x: &Expr) -> RangeSign {
     use {BinaryOp::*, NaryOp::*, UnaryOp::*};
-    if x.ty != ValueType::Real {
-        return false;
+    if x.constant {
+        if let Some(a) = x.eval() {
+            let a = a.interval();
+            return RangeSign {
+                nonnegative: a.iter().all(|a| a.x.inf() >= 0.0),
+                nonpositive: a.iter().all(|a| a.x.sup() <= 0.0),
+            };
+        }
     }
     match x {
-        unary!(Abs | Exp, _) => true,
-        unary!(UndefinedFor(u), y) if u.below_0 || is_structurally_nonnegative(y) => true,
-        binary!(Hypot, _, _) => true,
-        binary!(Pow, _, constant!(b))
-            if b.rational()
-                .is_some_and(|b| !b.is_integer() || b.numer().is_even()) =>
-        {
-            true
+        unary!(Abs | Exp, _) => RangeSign::NONNEGATIVE,
+        unary!(UndefinedFor(u), y) => {
+            let s = structural_sign(y);
+            RangeSign {
+                nonnegative: s.nonnegative || u.below_0,
+                ..s
+            }
         }
-        binary!(PowRational, _, constant!(b))
-            if b.rational()
-                .is_some_and(|b| b.numer().is_even() || b.denom().is_even()) =>
-        {
-            true
+        binary!(Hypot, _, _) => RangeSign::NONNEGATIVE,
+        binary!(op @ (Pow | PowRational), y, b) => {
+            let s = structural_sign(y);
+            let b = match b {
+                constant!(b) => b.rational(),
+                _ => None,
+            };
+            match b {
+                // y^b is an odd or an even function of y.
+                Some(b) if b.is_integer() || *op == PowRational && b.denom().is_odd() => {
+                    if b.numer().is_odd() {
+                        s
+                    } else {
+                        s.abs()
+                    }
+                }
+                // y^b is undefined for y < 0.
+                Some(_) => RangeSign {
+                    nonnegative: true,
+                    ..s
+                },
+                None if s.nonnegative => s,
+                None => RangeSign::UNKNOWN,
+            }
         }
-        binary!(Pow | PowRational, y, _) if is_structurally_nonnegative(y) => true,
-        nary!(Times, xs) if xs.iter().all(is_structurally_nonnegative) => true,
-        _ => {
-            x.constant
-                && x.eval()
-                    .is_some_and(|a| a.interval().iter().all(|a| a.x.inf() >= 0.0))
-        }
+        nary!(Times, xs) => xs
+            .iter()
+            .map(structural_sign)
+            .fold(RangeSign::NONNEGATIVE, |p, s| p * s),
+        _ => RangeSign::UNKNOWN,
     }
+}
+
+/// Returns `true` if `x` is real and ¬(x < 0) follows from its structure,
+/// or from its value if constant.
+fn is_structurally_nonnegative(x: &Expr) -> bool {
+    x.ty == ValueType::Real && structural_sign(x).nonnegative
+}
+
+/// Returns `true` if `x` is real and ¬(x > 0) follows from its structure,
+/// or from its value if constant.
+fn is_structurally_nonpositive(x: &Expr) -> bool {
+    x.ty == ValueType::Real && structural_sign(x).nonpositive
+}
+
+/// Returns `true` if `e` has an operand that is ¿ and is undefined for all values of the others,
+/// which is tested by evaluating `e` with ℝ in place of each operand that is not constant.
+fn is_undefined_by_operand(e: &Expr) -> bool {
+    if e.constant
+        || e.ty != ValueType::Real
+        || !e.children().all(|x| x.ty == ValueType::Real)
+        || !e
+            .children()
+            .any(|x| matches!(x, constant!(a) if a.interval().is_empty()))
+    {
+        return false;
+    }
+
+    let probe = |x: &Expr| {
+        if x.constant {
+            x.clone()
+        } else {
+            Expr::constant(DecInterval::ENTIRE.into())
+        }
+    };
+    let f = match e {
+        binary!(op, x, y) => Expr::binary(*op, probe(x), probe(y)),
+        ternary!(op, x, y, z) => Expr::ternary(*op, probe(x), probe(y), probe(z)),
+        nary!(op, xs) => Expr::nary(*op, xs.iter().map(probe).collect()),
+        _ => return false,
+    };
+    f.eval().is_some_and(|a| a.interval().is_empty())
 }
 
 /// A complex number whose real and imaginary parts are real expressions without variables,
@@ -2315,10 +2426,40 @@ impl VisitMut for Transform {
                 *e = Expr::unary(UndefinedFor(*u | *v), take(x));
                 true
             }
+            unary!(Ln, x) if is_structurally_nonpositive(x) => {
+                // ln(x) /; ¬(x > 0) → ¿
+                *e = Expr::undefined();
+                true
+            }
             binary!(Atan2, _, _) => simplify_atan2(e),
             binary!(Intersect, x, y) if x == y => {
                 // intersect(x, x) → x
                 *e = take(x);
+                true
+            }
+            binary!(Log, b, x)
+                if b.ty == ValueType::Real
+                    && x.ty == ValueType::Real
+                    && (is_structurally_nonpositive(b) || is_structurally_nonpositive(x)) =>
+            {
+                // log_b(x) /; b, x ∈ ℝ ∧ (¬(b > 0) ∨ ¬(x > 0)) → ¿
+                *e = Expr::undefined();
+                true
+            }
+            binary!(Pow, x, constant!(a))
+                if a.rational().is_some_and(|a| *a < 0 && !a.is_integer())
+                    && is_structurally_nonpositive(x) =>
+            {
+                // x^a /; a < 0 ∧ a ∉ ℤ ∧ ¬(x > 0) → ¿
+                *e = Expr::undefined();
+                true
+            }
+            binary!(PowRational, x, constant!(a))
+                if a.rational().is_some_and(|a| *a < 0 && a.denom().is_even())
+                    && is_structurally_nonpositive(x) =>
+            {
+                // x^^(p/q) /; p < 0 ∧ q ∈ 2ℤ ∧ ¬(x > 0) → ¿
+                *e = Expr::undefined();
                 true
             }
             binary!(Pow | PowRational, x, constant!(a)) if a.to_f64() == Some(1.0) => {
@@ -2510,6 +2651,7 @@ fn simplify_integer_power(e: &mut Expr) -> bool {
             // and x^n, y^n, … are certainly within the normal range of f64.
             // Otherwise, a factor can overflow or underflow even if the product does not,
             // e.g., (2 e^-1)^-1000 → 2^-1000 (e^-1)^-1000, where (e^-1)^-1000 overflows.
+            // The powers of the same base can then be collected, e.g., (2 e)^-1 2 e → 1.
             let n = Expr::constant(n.into());
             let ys = xs
                 .iter()
@@ -2934,6 +3076,11 @@ impl VisitMut for FoldConstant {
             }
         }
 
+        if is_undefined_by_operand(e) {
+            *e = Expr::undefined();
+            self.modified = true;
+            return;
+        }
         if !e.constant || matches!(e, bool_constant!(_) | constant!(_) | nullary!(_)) {
             return;
         }
@@ -2962,6 +3109,7 @@ impl FoldConstant {
         match e {
             // ln(e) → 1
             unary!(Ln, nullary!(E)) => Some(Expr::one()),
+            unary!(Not, bool_constant!(a)) => Some(Expr::bool_constant(!a)),
             binary!(op @ (Eq | Le | Lt), x, constant!(b)) if b.to_f64() == Some(0.0) => {
                 let a = x.eval()?;
                 let certainly_true = match op {
@@ -3970,31 +4118,10 @@ pub fn find_explicit_relation(
 ///   and the constant operands of each sum, product, maximum, or minimum are combined into one.
 ///   However, exact operands are not evaluated into a constant that is not exact,
 ///   i.e., such a subexpression is kept symbolic; see [`FoldSymbolicConstants`].
-/// - exp(x) is written as e^x if x is real, exact, and has no variables, where e is [`NullaryOp::E`].
-/// - Rational powers are rewritten as follows,
-///   so that the powers of the same base can be collected, e.g., (2 e)^-1 2 e → 1:
-///   - x^a x^b → x^(a + b) /; a, b ∈ ℚ and (x^a)^n → x^(a n) /; a ∈ ℚ, n ∈ ℤ,
-///     if the new exponent can be evaluated exactly (see [`make_power`]).
-///     x^a with a ∉ ℤ is regarded as a base rather than as a power of x if x is constant
-///     or complex, except that its integer powers are reduced to those of x
-///     where possible after all (see [`is_atomic_fractional_power`]).
-///     Where the original is undefined but the new power is not, x is made undefined there
-///     with UndefinedFor, e.g., x^2 x^-1 → UndefinedFor(At0)(x)
-///     and x^(1/2) x^(1/2) → UndefinedFor(Below0)(x).
-///   - (x y …)^n → x^n y^n … /; n ∈ ℤ, if x y … is constant
-///     and x^n, y^n, … are certainly within the normal range of f64.
-/// - Like terms in sums are collected, i.e., a x… + b x… → (a + b) x…, where a and b are
-///   the coefficients, which are the factors without variables (see [`monomial`]),
-///   and so are powers of the same base in products, provided that x… or the base is exact,
-///   since structurally equal expressions that are not exact can have different values;
-///   see [`Real::is_exact`].
-/// - Zeros in sums and ones in products are removed, as well as the other trivial operands
-///   and operations, such as the repeated operands of the other associative n-ary operations
-///   that are exact; see [`Transform`].
-/// - The totally defined factors of a product other than constants are moved into a conditional
-///   with a zero branch, so that they are evaluated only where needed,
-///   and a few other expressions are rewritten into forms that are evaluated more tightly;
-///   see [`Transform`].
+/// - Like terms in sums and powers of the same base in products are collected if they are exact;
+///   see [`simplify_sum`] and [`simplify_product`].
+///
+/// The other rules are applied by [`Transform`].
 ///
 /// Precondition: [`PreTransform`] has been applied to the expression.
 pub fn simplify(e: &mut Expr) {
@@ -4728,12 +4855,32 @@ mod tests {
             assert_eq!(v.modified, input != output);
         };
 
+        // An undefined constant, which is not folded here, since `FoldConstant` would fold
+        // the products and the sums that it is in.
+        let test_undefined = |input, expected| {
+            let ctx = Context::new().def(
+                "u",
+                Def::Constant {
+                    body: Expr::undefined(),
+                },
+            );
+            let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            Flatten::default().visit_expr_mut(&mut e);
+            let input = format!("{}", e.dump_short());
+            let mut v = SortTerms::default();
+            v.visit_expr_mut(&mut e);
+            let output = format!("{}", e.dump_short());
+            assert_eq!(output, expected);
+            assert_eq!(v.modified, input != output);
+        };
+
         test("1 + x", "(Plus 1 x)");
         test("x + 1", "(Plus 1 x)");
         test("x + 2x", "(Plus x (Times 2 x))");
         test("2x + x", "(Plus x (Times 2 x))");
-        test("x + sqrt(-1) x", "(Plus x (Times @ x))");
-        test("sqrt(-1) x + x", "(Plus x (Times @ x))");
+        test_undefined("x + u x", "(Plus x (Times @ x))");
+        test_undefined("u x + x", "(Plus x (Times @ x))");
         test("2 x", "(Times 2 x)");
         test("x 2", "(Times 2 x)");
         test("x x^2", "(Times x (Pow x 2))");
@@ -4823,6 +4970,17 @@ mod tests {
         test("|(-2)^x|", "(Abs (Pow -2 x))");
         test("|abs(x)^y|", "(Pow (Abs x) y)");
         test("|2^(i x)|", "(Abs (Pow 2 (Times x (Complex 0 1))))");
+        // −(nonpositive) is nonnegative, and so is the product of two nonpositive factors.
+        test("|(-abs(x))^3|", "(Abs (Pow (Times -1 (Abs x)) 3))");
+        test("|-(-abs(x))^3|", "(Times -1 (Pow (Times -1 (Abs x)) 3))");
+        test(
+            "|-((-x^2)^2 (-x^2)^-1)|",
+            "(Times -1 (UndefinedFor(At0) (Times -1 (Pow x 2))))",
+        );
+        test(
+            "|(-abs(x))^^(1/3) (-abs(y))^^(5/3)|",
+            "(Times (PowRational (Times -1 (Abs x)) @) (PowRational (Times -1 (Abs y)) @))",
+        );
         test("|x^^(4/3)|", "(PowRational x @)");
         test("|x^^(1/2)|", "(PowRational x 0.5)");
         test("|x^^(1/3)|", "(Abs (PowRational x @))");
@@ -5732,6 +5890,62 @@ mod tests {
         test("(2 x)^-1", "(Pow (Times 2 x) -1)");
         // (e^-1)^-1000 overflows, whereas (2 e^-1)^-1000 does not.
         test("(2 e^-1)^-1000", "(Pow (Times 2 (Pow E -1)) -1000)");
+    }
+
+    #[test]
+    fn simplify_undefined() {
+        fn test(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            NormalizeRelationalExprs.visit_expr_mut(&mut e);
+            simplify(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
+
+        // Any relation with ¿ is false.
+        test("log(-abs(x)) = y", "False");
+        test("log((-abs(x))^2 (-abs(x))^-1) = y", "False");
+        test("log((-abs(x))^3) = y", "False");
+        test("log((-abs(x))^^(1/3)) = y", "False");
+        test("log(-x^2) = y", "False");
+        test("log(-2 abs(x) y^2) = y", "False");
+        test(
+            "log(-x) = y",
+            "(Eq (Plus (Times -1 y) (Ln (Times -1 x))) 0)",
+        );
+        test("log(2, -abs(x)) = y", "False");
+        test("log(-abs(x), 2) = y", "False");
+        // Complex logarithms.
+        test("log(i, -1)", "(Log (Complex 0 1) -1)");
+        test("log(-1, i)", "(Log -1 (Complex 0 1))");
+        test("(-abs(x))^(-1/2) = y", "False");
+        // Defined at x = 0.
+        test(
+            "(-abs(x))^(1/2) = y",
+            "(Eq (Plus (Times -1 y) (Pow (Times -1 (Abs x)) 0.5)) 0)",
+        );
+        test("(-abs(x))^^(-1/2) = y", "False");
+        // Defined for x ≠ 0.
+        test(
+            "(-abs(x))^^(-1/3) = y",
+            "(Eq (Plus (Times -1 y) (PowRational (Times -1 (Abs x)) @)) 0)",
+        );
+        test("sqrt(-1) + x = y", "False");
+        test("max(sqrt(-1), x) = y", "False");
+        // The value is x for x ≥ 0.
+        test(
+            "if(x < 0, sqrt(-1), x) = y",
+            "(Eq (Plus (Times -1 y) (IfThenElse (Boole (Lt x 0)) @ x)) 0)",
+        );
+        test("log(-abs(x)) = y || x = y", "(Eq (Plus x (Times -1 y)) 0)");
+        test("log(-abs(x)) = y && x = y", "False");
+        test("log(-abs(x)) < y", "False");
+        test("x < log(-abs(x))", "False");
+        test("¬(log(-abs(x)) < y)", "True");
+        test(
+            "¬(log(-abs(x)) < y) && x = y",
+            "(Eq (Plus x (Times -1 y)) 0)",
+        );
     }
 
     #[test]
