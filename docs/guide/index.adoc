@@ -1030,6 +1030,23 @@ stem:[\mathrm{B}(a, b) = 0] where stem:[Γ(a)] and stem:[Γ(b)] are defined but 
 |https://mathworld.wolfram.com/BetaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Beta/[WFS]
 
+|`Beta(x, a, b)` or ``Β(x, a, b)``^<<key-Beta,5>>^
+|stem:[\mathrm{B}_x(a, b)]
+|The https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[incomplete beta function]. +
+stem:[a] and stem:[b] must be real constants. +
+Undefined for stem:[a = 0, −1, −2, …].
+|https://mathworld.wolfram.com/IncompleteBetaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Beta3/[WFS]
+
+|`I(x, a, b)`
+|stem:[I_x(a, b) = \dfrac{\mathrm{B}_x(a, b)}{\mathrm{B}(a, b)}]
+|The https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[regularized incomplete beta function]. +
+stem:[a] and stem:[b] must be real constants. +
+stem:[I_x(a, b) = 1] for stem:[x ≠ 0] where stem:[Γ(a + b)] is defined but stem:[Γ(a)] is not. +
+stem:[I_x(a, b) = 0] for stem:[x ≠ 1] where stem:[Γ(a + b)] is defined but stem:[Γ(b)] is not.
+|https://mathworld.wolfram.com/RegularizedBetaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/BetaRegularized/[WFS]
+
 |`erf(x)`
 |stem:[\operatorname{erf}(x)]
 |The https://en.wikipedia.org/wiki/Error_function[error function].

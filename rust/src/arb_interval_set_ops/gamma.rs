@@ -90,7 +90,7 @@ fn split_at_pole(x: Interval) -> SmallVec<[Interval; 2]> {
 }
 
 /// Returns an enclosure of B over `a` × `b`, excluding the points where B is undefined.
-fn beta_over(a: Interval, b: Interval) -> Interval {
+pub(super) fn beta_over(a: Interval, b: Interval) -> Interval {
     if a.is_empty() || b.is_empty() {
         return Interval::EMPTY;
     }

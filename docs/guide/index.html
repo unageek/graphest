@@ -2248,6 +2248,29 @@ Undefined for \(x ≤ 0\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Beta(x, a, b)</code> or <code>Β(x, a, b)</code><sup><a href="#key-Beta">5</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_x(a, b)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">incomplete beta function</a>.<br>
+\(a\) and \(b\) must be real constants.<br>
+Undefined for \(a = 0, −1, −2, …\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteBetaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Beta3/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>I(x, a, b)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_x(a, b) = \dfrac{\mathrm{B}_x(a, b)}{\mathrm{B}(a, b)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">regularized incomplete beta function</a>.<br>
+\(a\) and \(b\) must be real constants.<br>
+\(I_x(a, b) = 1\) for \(x ≠ 0\) where \(Γ(a + b)\) is defined but \(Γ(a)\) is not.<br>
+\(I_x(a, b) = 0\) for \(x ≠ 1\) where \(Γ(a + b)\) is defined but \(Γ(b)\) is not.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedBetaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/BetaRegularized/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>erf(x)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erf}(x)\)</p></td>
@@ -2521,7 +2544,7 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-18 23:08:12 +0900
+Last updated 2026-12-19 00:33:39 +0900
 </div>
 </div>
 

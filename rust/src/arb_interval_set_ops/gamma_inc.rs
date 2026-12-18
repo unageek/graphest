@@ -1,6 +1,36 @@
-use super::{gamma::arb_gamma, *};
+use super::{
+    gamma::{arb_gamma, beta_over},
+    *,
+};
+use smallvec::SmallVec;
 
 impl TupperIntervalSet {
+    impl_arb_op!(
+        beta_inc(x, a, b),
+        eval_over_kinds(
+            beta_inc_param_kinds(a, b),
+            x,
+            beta_inc_value,
+            beta_inc_domain
+        ),
+        domain_over_kinds(beta_inc_param_kinds(a, b), x, beta_inc_domain)
+    );
+
+    impl_arb_op!(
+        beta_inc_regularized(x, a, b),
+        eval_over_kinds(
+            beta_inc_regularized_param_kinds(a, b),
+            x,
+            beta_inc_regularized_value,
+            beta_inc_regularized_domain
+        ),
+        domain_over_kinds(
+            beta_inc_regularized_param_kinds(a, b),
+            x,
+            beta_inc_regularized_domain
+        )
+    );
+
     impl_arb_op!(
         exp_integral_e(n, x),
         {
@@ -564,8 +594,8 @@ fn gamma_inc_regularized_value(kind: GammaIncParamKind, a: Interval, x: Interval
     }
 }
 
-/// The kind of the parameter a of Γ(a, x), γ(a, x), P(a, x) and Q(a, x), on which their domains
-/// and monotonicity depend.
+/// The kind of the parameter a of Γ(a, x), γ(a, x), P(a, x) and Q(a, x), and of the parameters
+/// a, b and a + b of B_x(a, b) and I_x(a, b), on which their domains and monotonicity depend.
 #[derive(Clone, Copy)]
 enum GammaIncParamKind {
     /// a = 1, 3, 5, …
@@ -586,7 +616,7 @@ impl GammaIncParamKind {
     /// Each kind is paired with an enclosure of the values of a of that kind.
     /// If `split_at_pole` is `true`, the negative non-integer values are split at the pole of Γ
     /// among them, so that Γ has a constant sign on each part, on which the monotonicity
-    /// of P(a, x) and Q(a, x) depends.
+    /// of P(a, x), Q(a, x) and I_x(a, b) depends.
     /// Returns `None` if `a` contains more than one integer.
     fn possible_kinds(
         a: Interval,
@@ -658,12 +688,13 @@ fn arb_gamma_upper(a: Interval, x: Interval, regularized: bool) -> Interval {
     })
 }
 
-/// Returns the hull of the enclosures given by `value` over the possible kinds of the parameter
-/// for which the function may be defined at some point of `x`, according to `domain`.
-fn eval_over_kinds<K: Copy>(
-    kinds: Option<impl Iterator<Item = (K, Interval)>>,
+/// Returns the hull of the enclosures given by `value` over the possible kinds of the parameters,
+/// each paired with enclosures of their values, for which the function may be defined
+/// at some point of `x`, according to `domain`.
+fn eval_over_kinds<K: Copy, P>(
+    kinds: Option<impl Iterator<Item = (K, P)>>,
     x: Interval,
-    value: fn(K, Interval, Interval) -> Interval,
+    value: fn(K, P, Interval) -> Interval,
     domain: fn(K, Interval) -> Ternary,
 ) -> Interval {
     match kinds {
@@ -677,9 +708,9 @@ fn eval_over_kinds<K: Copy>(
 }
 
 /// Returns [`Ternary::True`] or [`Ternary::False`] if `domain` gives it for all possible kinds
-/// of the parameter, and [`Ternary::Uncertain`] otherwise.
-fn domain_over_kinds<K: Copy>(
-    kinds: Option<impl Iterator<Item = (K, Interval)>>,
+/// of the parameters, and [`Ternary::Uncertain`] otherwise.
+fn domain_over_kinds<K: Copy, P>(
+    kinds: Option<impl Iterator<Item = (K, P)>>,
     x: Interval,
     domain: fn(K, Interval) -> Ternary,
 ) -> Ternary {
@@ -711,11 +742,670 @@ fn gamma_is_positive_on(a: Interval) -> bool {
     a.inf().floor() % 2.0 == 0.0
 }
 
+/// Enclosures of the parameters a and b of B_x(a, b) and I_x(a, b), and of a + b.
+#[derive(Clone, Copy)]
+struct BetaIncParams {
+    a: Interval,
+    b: Interval,
+    s: Interval,
+}
+
+/// Returns the possible kinds of the parameters a and b of B_x(a, b), given their enclosures,
+/// each paired with enclosures of the values of those kinds and of their sum.
+///
+/// Returns `None` if `a` or `b` contains more than one integer.
+fn beta_inc_param_kinds(
+    a: Interval,
+    b: Interval,
+) -> Option<impl Iterator<Item = ((GammaIncParamKind, GammaIncParamKind), BetaIncParams)>> {
+    let mut kinds = SmallVec::<[_; 1]>::new();
+    for (ka, a) in GammaIncParamKind::possible_kinds(a, true)? {
+        for (kb, b) in GammaIncParamKind::possible_kinds(b, true)? {
+            kinds.push(((ka, kb), BetaIncParams { a, b, s: a + b }));
+        }
+    }
+    Some(kinds.into_iter())
+}
+
+/// Returns the possible kinds of the parameters a and b of I_x(a, b) and of a + b,
+/// given enclosures of a and b, each paired with enclosures of the values of those kinds.
+///
+/// Returns `None` if `a`, `b` or a + b contains more than one integer.
+fn beta_inc_regularized_param_kinds(
+    a: Interval,
+    b: Interval,
+) -> Option<
+    impl Iterator<
+        Item = (
+            (GammaIncParamKind, GammaIncParamKind, GammaIncParamKind),
+            BetaIncParams,
+        ),
+    >,
+> {
+    use GammaIncParamKind::*;
+    let mut kinds = SmallVec::<[_; 1]>::new();
+    for ((ka, kb), p) in beta_inc_param_kinds(a, b)? {
+        for (ks, s) in GammaIncParamKind::possible_kinds(p.s, true)? {
+            // For a + b > 0, I_x(a, b) does not depend on whether a + b is an integer,
+            // and the part of positive non-integers contains the positive integer in `p.s`.
+            if matches!(ks, PositiveOdd | PositiveEven) && !p.s.is_singleton() {
+                continue;
+            }
+            kinds.push(((ka, kb, ks), BetaIncParams { s, ..p }));
+        }
+    }
+    Some(kinds.into_iter())
+}
+
+/// Returns an enclosure of B_x(a, b) over `x`, or of I_x(a, b) if `regularized` is `true`.
+fn arb_beta_lower(a: Interval, b: Interval, x: Interval, regularized: bool) -> Interval {
+    use crate::arb::Arb;
+    use graphest_flint_sys::arb_hypgeom_beta_lower;
+    let a = Arb::from_interval(a);
+    let b = Arb::from_interval(b);
+    let x = Arb::from_interval(x);
+    let mut y = Arb::new();
+    // Arb can lose all precision, e.g., in B_1.25(1.5, 1000) at 64 and 128 bits.
+    // So we retry with higher precision.
+    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
+        unsafe {
+            arb_hypgeom_beta_lower(
+                y.as_mut_ptr(),
+                a.as_ptr(),
+                b.as_ptr(),
+                x.as_ptr(),
+                regularized.into(),
+                prec,
+            );
+        }
+        y.to_interval()
+    })
+}
+
+/// Returns an enclosure of B_x(a, b), where a and b are of the kinds `ka` and `kb`.
+fn beta_inc_value(
+    (ka, kb): (GammaIncParamKind, GammaIncParamKind),
+    p: BetaIncParams,
+    x: Interval,
+) -> Interval {
+    use GammaIncParamKind::*;
+    let BetaIncParams { a, b, s } = p;
+    if matches!(ka, NonPositiveInteger) {
+        return Interval::EMPTY;
+    }
+
+    // ∂B_x(a, b)/∂x = x^(a-1) (1 - x)^(b-1) (DLMF 8.17.1), which is positive on (0, 1),
+    // and has the sign of (-1)^(a-1) on (-∞, 0) and of (-1)^(b-1) on (1, +∞)
+    // for integers a and b, respectively.
+    let increasing_below_0 = matches!(ka, PositiveOdd);
+    let increasing_above_1 = matches!(kb, PositiveOdd);
+    let at = |t: f64| {
+        if t == f64::NEG_INFINITY {
+            // For a = 1, 2, …, substituting t = u/(u - 1) in DLMF 8.17.1 gives
+            // B_x(a, b) = (-1)^a B_(x/(x-1))(a, 1 - a - b) for x < 0, which tends to
+            // (-1)^a B(a, 1 - a - b) as x → -∞ if a + b < 1, and diverges otherwise.
+            if s.sup() < 1.0 {
+                let y = beta_over(a, ONE - s);
+                if matches!(ka, PositiveOdd) {
+                    -y
+                } else {
+                    y
+                }
+            } else if increasing_below_0 {
+                N_INF_TO_MIN
+            } else {
+                MAX_TO_INF
+            }
+        } else if t == f64::INFINITY {
+            // For b = 1, 2, …, B_x(a, b) = B(a, b) - B_(1-x)(b, a) (DLMF 8.17.4), where
+            // B_(1-x)(b, a) tends to (-1)^b B(b, 1 - a - b) = B(a, b) as x → +∞ if a + b < 1
+            // (DLMF 5.12.1, 5.2.5, 5.2.6), and diverges otherwise.
+            if s.sup() < 1.0 {
+                ZERO
+            } else if increasing_above_1 {
+                MAX_TO_INF
+            } else {
+                N_INF_TO_MIN
+            }
+        } else if t == 0.0 {
+            // B_0(a, b) = 0 for a > 0, and B_x(a, b) → -∞ as x → 0⁺ for a < 0.
+            if matches!(ka, NegativeNonInteger) {
+                N_INF_TO_MIN
+            } else {
+                ZERO
+            }
+        } else if t == 1.0 {
+            // B_1(a, b) = B(a, b) for b > 0 (DLMF 8.17.1, 5.12.1), and B_x(a, b) → +∞
+            // as x → 1⁻ for b ≤ 0.
+            if matches!(kb, NegativeNonInteger | NonPositiveInteger) {
+                MAX_TO_INF
+            } else {
+                beta_over(a, b)
+            }
+        } else {
+            arb_beta_lower(a, b, i(t), false)
+        }
+    };
+
+    let below_0 = if matches!(ka, PositiveOdd | PositiveEven) {
+        monotone_over(x.intersection(N_INF_TO_ZERO), increasing_below_0, at)
+    } else {
+        Interval::EMPTY
+    };
+    let between_0_and_1 = monotone_over(x.intersection(ZERO_TO_ONE), true, at);
+    let above_1 = if matches!(kb, PositiveOdd | PositiveEven) {
+        monotone_over(x.intersection(ONE_TO_INF), increasing_above_1, at)
+    } else {
+        Interval::EMPTY
+    };
+    below_0.convex_hull(between_0_and_1).convex_hull(above_1)
+}
+
+/// Returns whether B_x(a, b) is defined on `x`, where a and b are of the kinds `ka` and `kb`.
+fn beta_inc_domain((ka, kb): (GammaIncParamKind, GammaIncParamKind), x: Interval) -> Ternary {
+    use GammaIncParamKind::*;
+    // B_x(a, b) is real for x < 0 only if a is an integer, and for x > 1 only if b is
+    // a positive integer, and has a pole at x = 0 for a < 0 and at x = 1 for b ≤ 0.
+    let lower_bound = match ka {
+        // B_x(a, b) = Γ(a) x^a 𝐅(a, 1 - b; a + 1; x) (DLMF 8.17.7, 15.2.2) has poles
+        // at a = 0, -1, -2, …, and has no limit where they cancel out.
+        NonPositiveInteger => return Ternary::False,
+        PositiveOdd | PositiveEven => Ternary::True,
+        PositiveNonInteger => ge!(x, 0.0),
+        NegativeNonInteger => gt!(x, 0.0),
+    };
+    let upper_bound = match kb {
+        PositiveOdd | PositiveEven => Ternary::True,
+        PositiveNonInteger => le!(x, 1.0),
+        NegativeNonInteger | NonPositiveInteger => lt!(x, 1.0),
+    };
+    lower_bound & upper_bound
+}
+
+/// Returns an enclosure of I_`x`(a, b).
+fn beta_inc_regularized_point(a: Interval, b: Interval, x: f64) -> Interval {
+    let y = arb_beta_lower(a, b, i(x), true);
+    if is_accurate(y) {
+        y
+    } else {
+        // Arb's I_x(a, b) can be [-∞, +∞] if `a` contains a pole of Γ other than 0
+        // and is not a point, while its I_(1-x)(b, a) is accurate (DLMF 8.17.4).
+        y.intersection(ONE - arb_beta_lower(b, a, ONE - i(x), true))
+    }
+}
+
+/// Returns an enclosure of I_x(a, b), where a, b and a + b are of the kinds `ka`, `kb` and `ks`.
+fn beta_inc_regularized_value(
+    (ka, kb, ks): (GammaIncParamKind, GammaIncParamKind, GammaIncParamKind),
+    p: BetaIncParams,
+    x: Interval,
+) -> Interval {
+    use GammaIncParamKind::*;
+    let BetaIncParams { a, b, s } = p;
+    match (ka, kb, ks) {
+        (_, _, NonPositiveInteger) => return Interval::EMPTY,
+        // I_x(a, b) = Γ(a + b) / Γ(b) x^a 𝐅(a, 1 - b; a + 1; x) (DLMF 8.17.7, 15.2.2),
+        // which is 1 for a = 0, and also for a = -1, -2, … (DLMF 15.2.3_5, 5.2.5, 5.2.6).
+        (NonPositiveInteger, _, _) => return ONE,
+        // I_x(a, b) = 1 - I_(1-x)(b, a) = 0 (DLMF 8.17.4).
+        (_, NonPositiveInteger, _) => return ZERO,
+        _ => (),
+    }
+
+    let gamma_is_positive = |k, t| {
+        matches!(k, PositiveOdd | PositiveEven | PositiveNonInteger) || gamma_is_positive_on(t)
+    };
+    // ∂I_x(a, b)/∂x = x^(a-1) (1 - x)^(b-1) / B(a, b) (DLMF 8.17.1, 8.17.2),
+    // which has the sign of B(a, b) = Γ(a) Γ(b) / Γ(a + b) on (0, 1),
+    // and that of (-1)^(a-1) B(a, b) on (-∞, 0) and of (-1)^(b-1) B(a, b) on (1, +∞)
+    // for integers a and b, respectively.
+    let increasing =
+        gamma_is_positive(ka, a) == (gamma_is_positive(kb, b) == gamma_is_positive(ks, s));
+    let increasing_below_0 = increasing == matches!(ka, PositiveOdd);
+    let increasing_above_1 = increasing == matches!(kb, PositiveOdd);
+    let at = |t: f64| {
+        if t == f64::NEG_INFINITY {
+            // For a = 1, 2, …, I_x(a, b) = B_x(a, b) / B(a, b) tends to
+            // (-1)^a B(a, 1 - a - b) / B(a, b) = 1 as x → -∞ if a + b < 1
+            // (DLMF 5.12.1, 5.2.5, 5.2.6), and diverges otherwise (see `beta_inc_value`).
+            if s.sup() < 1.0 {
+                ONE
+            } else if increasing_below_0 {
+                N_INF_TO_MIN
+            } else {
+                MAX_TO_INF
+            }
+        } else if t == f64::INFINITY {
+            // For b = 1, 2, …, I_x(a, b) tends to 0 as x → +∞ if a + b < 1,
+            // and diverges otherwise (see `beta_inc_value`).
+            if s.sup() < 1.0 {
+                ZERO
+            } else if increasing_above_1 {
+                MAX_TO_INF
+            } else {
+                N_INF_TO_MIN
+            }
+        } else if t == 0.0 {
+            // I_0(a, b) = 0 for a > 0, and I_x(a, b) → ∓∞ as x → 0⁺ for a < 0.
+            match (ka, increasing) {
+                (NegativeNonInteger, true) => N_INF_TO_MIN,
+                (NegativeNonInteger, false) => MAX_TO_INF,
+                _ => ZERO,
+            }
+        } else if t == 1.0 {
+            // I_1(a, b) = 1 for b > 0, and I_x(a, b) → ±∞ as x → 1⁻ for b < 0.
+            match (kb, increasing) {
+                (NegativeNonInteger, true) => MAX_TO_INF,
+                (NegativeNonInteger, false) => N_INF_TO_MIN,
+                _ => ONE,
+            }
+        } else {
+            beta_inc_regularized_point(a, b, t)
+        }
+    };
+
+    let below_0 = if matches!(ka, PositiveOdd | PositiveEven) {
+        monotone_over(x.intersection(N_INF_TO_ZERO), increasing_below_0, at)
+    } else {
+        Interval::EMPTY
+    };
+    let between_0_and_1 = monotone_over(x.intersection(ZERO_TO_ONE), increasing, at)
+        .intersection(at(0.0).convex_hull(at(1.0)));
+    let above_1 = if matches!(kb, PositiveOdd | PositiveEven) {
+        monotone_over(x.intersection(ONE_TO_INF), increasing_above_1, at)
+    } else {
+        Interval::EMPTY
+    };
+    below_0.convex_hull(between_0_and_1).convex_hull(above_1)
+}
+
+/// Returns whether I_x(a, b) is defined on `x`, where a, b and a + b are of the kinds
+/// `ka`, `kb` and `ks`.
+fn beta_inc_regularized_domain(
+    (ka, kb, ks): (GammaIncParamKind, GammaIncParamKind, GammaIncParamKind),
+    x: Interval,
+) -> Ternary {
+    use GammaIncParamKind::*;
+    match (ka, kb, ks) {
+        // I_x(a, b) = B_x(a, b) / B(a, b) (DLMF 8.17.2), where B(a, b) = 0 if a + b = 0, -1, -2, …
+        // but neither a nor b is, and I_x(a, b) has no limit if also a or b is.
+        (_, _, NonPositiveInteger) => Ternary::False,
+        // I_x(a, b) = 1 for a = 0, -1, -2, … is undefined at x = 0, as is 0^0.
+        (NonPositiveInteger, _, _) => ne!(x, 0.0),
+        // I_x(a, b) = 0 for b = 0, -1, -2, … is undefined at x = 1, as is 0^0.
+        (_, NonPositiveInteger, _) => ne!(x, 1.0),
+        // Otherwise, B(a, b) is finite and nonzero.
+        _ => beta_inc_domain((ka, kb), x),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::arb_interval_set_ops::tests::assert_tight;
     use inari::*;
+
+    #[test]
+    fn beta_inc() {
+        use Decoration::*;
+        const INF: f64 = f64::INFINITY;
+        let eval = |x: (f64, f64), a: f64, b: f64| {
+            let x = TupperIntervalSet::from(dec_interval!(x.0, x.1).unwrap());
+            let a = TupperIntervalSet::from(dec_interval!(a, a).unwrap());
+            let b = TupperIntervalSet::from(dec_interval!(b, b).unwrap());
+            x.beta_inc(&a, &b)
+        };
+        // Checks that the result is a single interval with decoration `d` that contains `inner`,
+        // the exact range rounded outward, and exceeds it by at most 4 ulps at each endpoint.
+        let check = |x: (f64, f64), a: f64, b: f64, inner: Interval, d: Decoration| {
+            let y = eval(x, a, b).into_iter().exactly_one().unwrap();
+            assert_tight(y.x, inner.inf(), inner.sup());
+            assert_eq!(y.d, d);
+        };
+
+        // a > 0 ∧ b > 0.
+        check(
+            (0.3, 0.3),
+            2.0,
+            3.0,
+            const_interval!(0.029024999999999995, 0.029025),
+            Dac,
+        );
+        check(
+            (0.9, 0.9),
+            0.5,
+            0.5,
+            const_interval!(2.498091544796509, 2.4980915447965093),
+            Dac,
+        );
+        check(
+            (1e-10, 1e-10),
+            1.5,
+            0.5,
+            const_interval!(6.666666666866666e-16, 6.666666666866667e-16),
+            Dac,
+        );
+        check(
+            (0.0, 1.0),
+            0.5,
+            0.5,
+            const_interval!(0.0, 3.1415926535897936),
+            Dac,
+        );
+        assert!(eval((-2.0, -1.0), 0.5, 0.5).is_empty());
+        assert!(eval((1.5, 2.0), 0.5, 0.5).is_empty());
+
+        // x < 0 for a = 1, 2, …, and x > 1 for b = 1, 2, ….
+        check(
+            (-2.0, -2.0),
+            3.0,
+            2.5,
+            const_interval!(-10.63843419020285, -10.638434190202847),
+            Dac,
+        );
+        check(
+            (3.0, 3.0),
+            2.5,
+            4.0,
+            const_interval!(-16.84363174944903, -16.843631749449028),
+            Dac,
+        );
+        check(
+            (1.5, 1.5),
+            0.5,
+            1.0,
+            const_interval!(2.449489742783178, 2.4494897427831783),
+            Dac,
+        );
+        check(
+            (2.0, 3.0),
+            -0.5,
+            3.0,
+            const_interval!(-5.185449728701349, -4.618802153517006),
+            Dac,
+        );
+        check(
+            (-2.0, -1.0),
+            4.0,
+            -2.5,
+            const_interval!(0.03467170879758247, 0.16896306277974205),
+            Dac,
+        );
+
+        // As x → -∞, B_x(a, b) → B(a, b) if a + b < 1, and diverges otherwise, and as x → +∞,
+        // B_x(a, b) → 0 if a + b < 1.
+        check(
+            (-INF, -1.0),
+            2.0,
+            -1.5,
+            const_interval!(0.15482203135575412, 1.3333333333333335),
+            Dac,
+        );
+        check(
+            (-INF, -1.0),
+            3.0,
+            0.5,
+            const_interval!(-INF, -0.253265991548222),
+            Dac,
+        );
+        check(
+            (2.0, INF),
+            -1.5,
+            2.0,
+            const_interval!(0.0, 1.1785113019775793),
+            Dac,
+        );
+
+        // a < 0, where B_x(a, b) → -∞ as x → 0⁺, and b ≤ 0, where B_x(a, b) → +∞ as x → 1⁻.
+        check(
+            (0.5, 0.5),
+            -2.5,
+            3.0,
+            const_interval!(-1.319932658214889, -1.3199326582148887),
+            Dac,
+        );
+        check(
+            (0.25, 0.75),
+            -2.5,
+            3.0,
+            const_interval!(-6.133333333333334, -1.0777205024873013),
+            Dac,
+        );
+        check(
+            (0.0, 0.75),
+            -2.5,
+            3.0,
+            const_interval!(-INF, -1.0777205024873013),
+            Trv,
+        );
+        check(
+            (0.25, 0.75),
+            3.0,
+            -2.5,
+            const_interval!(0.01105383582063476, 5.066666666666667),
+            Dac,
+        );
+        check(
+            (0.25, 1.0),
+            3.0,
+            -2.5,
+            const_interval!(0.01105383582063476, INF),
+            Trv,
+        );
+        check(
+            (-0.5, 0.5),
+            2.0,
+            0.0,
+            const_interval!(0.0, 0.19314718055994531),
+            Dac,
+        );
+        check(
+            (0.5, 2.0),
+            2.0,
+            0.0,
+            const_interval!(0.1931471805599453, INF),
+            Trv,
+        );
+
+        // a + b = 0, -1, -2, … is not special.
+        check((0.5, 0.5), 0.5, -0.5, const_interval!(2.0, 2.0), Dac);
+
+        // a = 0, -1, -2, …, where B_x(a, b) is undefined.
+        for (a, b) in [(0.0, 2.5), (-1.0, 1.0), (-2.0, -2.0)] {
+            let y = eval((-1.0, 2.0), a, b);
+            assert!(y.is_empty() && y.decoration() == Trv, "{y:?}");
+        }
+    }
+
+    #[test]
+    fn beta_inc_regularized() {
+        use Decoration::*;
+        const INF: f64 = f64::INFINITY;
+        let eval = |x: (f64, f64), a: (f64, f64), b: (f64, f64)| {
+            let x = TupperIntervalSet::from(dec_interval!(x.0, x.1).unwrap());
+            let a = TupperIntervalSet::from(dec_interval!(a.0, a.1).unwrap());
+            let b = TupperIntervalSet::from(dec_interval!(b.0, b.1).unwrap());
+            x.beta_inc_regularized(&a, &b)
+        };
+        // Checks that the result is a single interval with decoration `d` that contains `inner`,
+        // the exact range rounded outward, and exceeds it by at most 4 ulps at each endpoint.
+        let check = |x: (f64, f64), a: f64, b: f64, inner: Interval, d: Decoration| {
+            let y = eval(x, (a, a), (b, b)).into_iter().exactly_one().unwrap();
+            assert_tight(y.x, inner.inf(), inner.sup());
+            assert_eq!(y.d, d);
+        };
+
+        // a > 0 ∧ b > 0.
+        check(
+            (0.3, 0.3),
+            2.0,
+            3.0,
+            const_interval!(0.34829999999999994, 0.3483),
+            Dac,
+        );
+        check(
+            (0.9, 0.9),
+            0.5,
+            0.5,
+            const_interval!(0.7951672353008665, 0.7951672353008666),
+            Dac,
+        );
+        check(
+            (1e-10, 1e-10),
+            1.5,
+            0.5,
+            const_interval!(4.2441318159111997e-16, 4.2441318159112e-16),
+            Dac,
+        );
+        check((0.0, 1.0), 0.5, 0.5, const_interval!(0.0, 1.0), Dac);
+        check(
+            (-1.0, 0.9),
+            0.5,
+            0.5,
+            const_interval!(0.0, 0.7951672353008666),
+            Trv,
+        );
+        assert!(eval((-2.0, -1.0), (0.5, 0.5), (0.5, 0.5)).is_empty());
+        assert!(eval((1.5, 2.0), (0.5, 0.5), (0.5, 0.5)).is_empty());
+
+        // x < 0 for a = 1, 2, …, and x > 1 for b = 1, 2, ….
+        check(
+            (-2.0, -2.0),
+            3.0,
+            2.5,
+            const_interval!(-209.4441731196186, -209.44417311961857),
+            Dac,
+        );
+        check(
+            (3.0, 3.0),
+            2.5,
+            4.0,
+            const_interval!(-607.949833456676, -607.9498334566758),
+            Dac,
+        );
+        check(
+            (1.5, 1.5),
+            0.5,
+            1.0,
+            const_interval!(1.224744871391589, 1.2247448713915892),
+            Dac,
+        );
+        check(
+            (2.0, 3.0),
+            0.5,
+            3.0,
+            const_interval!(1.237436867076458, 2.598076211353316),
+            Dac,
+        );
+        check(
+            (-2.0, -1.0),
+            4.0,
+            -2.5,
+            const_interval!(-0.026400478559334695, -0.005417454499622261),
+            Dac,
+        );
+
+        // As x → -∞, I_x(a, b) → 1 if a + b < 1, and diverges otherwise, and as x → +∞,
+        // I_x(a, b) → 0 if a + b < 1.
+        check(
+            (-INF, -1.0),
+            2.0,
+            -1.5,
+            const_interval!(0.11611652351681559, 1.0),
+            Dac,
+        );
+        check(
+            (-INF, -1.0),
+            3.0,
+            0.5,
+            const_interval!(-INF, -0.23743686707645814),
+            Dac,
+        );
+        check(
+            (2.0, INF),
+            -1.5,
+            2.0,
+            const_interval!(0.0, 0.8838834764831844),
+            Dac,
+        );
+
+        // a < 0, where I_x(a, b) → ±∞ as x → 0⁺, and b < 0, where I_x(a, b) → ±∞ as x → 1⁻.
+        check(
+            (0.5, 0.5),
+            -2.5,
+            3.0,
+            const_interval!(1.237436867076458, 1.2374368670764582),
+            Dac,
+        );
+        check(
+            (0.25, 0.75),
+            -2.5,
+            3.0,
+            const_interval!(1.010362971081845, 5.75),
+            Dac,
+        );
+        check(
+            (0.0, 0.75),
+            -2.5,
+            3.0,
+            const_interval!(1.010362971081845, INF),
+            Trv,
+        );
+        check(
+            (0.5, 0.5),
+            3.0,
+            -2.5,
+            const_interval!(-0.23743686707645817, -0.23743686707645814),
+            Dac,
+        );
+        check(
+            (0.25, 0.75),
+            3.0,
+            -2.5,
+            const_interval!(-4.75, -0.010362971081845087),
+            Dac,
+        );
+        check(
+            (0.25, 1.0),
+            3.0,
+            -2.5,
+            const_interval!(-INF, -0.010362971081845087),
+            Trv,
+        );
+
+        // a = 0, -1, -2, …, where I_x(a, b) = 1.
+        check((1.0, 2.0), -2.0, 2.5, const_interval!(1.0, 1.0), Dac);
+        check((-2.0, -1.0), -2.0, 2.5, const_interval!(1.0, 1.0), Dac);
+        check((-1.0, 1.0), 0.0, 2.5, const_interval!(1.0, 1.0), Trv);
+        assert!(eval((0.0, 0.0), (-2.0, -2.0), (2.5, 2.5)).is_empty());
+
+        // b = 0, -1, -2, …, where I_x(a, b) = 0.
+        check((0.0, 0.5), 2.5, -2.0, const_interval!(0.0, 0.0), Dac);
+        check((0.5, 2.0), 2.5, -2.0, const_interval!(0.0, 0.0), Trv);
+        assert!(eval((1.0, 1.0), (2.5, 2.5), (-2.0, -2.0)).is_empty());
+
+        // a + b = 0, -1, -2, …, where I_x(a, b) is undefined.
+        for (a, b) in [
+            (0.5, -0.5),
+            (-2.0, 1.0),
+            (-2.0, 2.0),
+            (2.0, -2.0),
+            (-2.0, -2.0),
+        ] {
+            let y = eval((-1.0, 2.0), (a, a), (b, b));
+            assert!(y.is_empty() && y.decoration() == Trv, "{y:?}");
+        }
+
+        // Inexact a around poles of Γ, where I_x(a, b) tends to 1.
+        for a in [(-1.0000000000000002, -0.9999999999999999), (-1e-17, 1e-17)] {
+            let y = eval((0.25, 0.5), a, (2.5, 2.5))
+                .into_iter()
+                .exactly_one()
+                .unwrap();
+            assert!(y.x.contains(1.0) && (y.x - ONE).mag() < 1e-14, "{y:?}");
+            assert_eq!(y.d, Dac);
+        }
+    }
 
     #[test]
     fn exp_integral_e() {

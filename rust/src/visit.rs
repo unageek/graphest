@@ -3746,6 +3746,8 @@ impl<'a> CollectStatic<'a> {
                 })()
                 .map(|op| StaticTermKind::Binary(op, self.store_index(x), self.store_index(y))),
                 ternary!(op, x, y, z) => Some(match op {
+                    BetaInc => ScalarTernaryOp::BetaInc,
+                    BetaIncRegularized => ScalarTernaryOp::BetaIncRegularized,
                     IfThenElse => ScalarTernaryOp::IfThenElse,
                     MulAdd => ScalarTernaryOp::MulAdd,
                 })
@@ -3857,7 +3859,7 @@ pub fn find_unknown_type_expr(e: &Expr) -> Option<&Expr> {
 /// Finds an expression that requires Arb.
 #[cfg(not(feature = "arb"))]
 pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
-    use {BinaryOp::*, UnaryOp::*};
+    use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
     e.subexprs().find(|e| {
         matches!(
             e,
@@ -3903,7 +3905,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | ReZeta,
                 _,
                 _
-            )
+            ) | ternary!(BetaInc | BetaIncRegularized, _, _, _)
         )
     })
 }
@@ -3913,7 +3915,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
 ///
 /// Precondition: [`find_unknown_type_expr`] has found no expression in the expression.
 pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
-    use BinaryOp::*;
+    use {BinaryOp::*, TernaryOp::*};
     let eval = |x: &Expr| {
         let mut x = x.clone();
         PreTransform.visit_expr_mut(&mut x);
@@ -3967,6 +3969,10 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
                 "the order must evaluate exactly to a positive integer or a positive half-integer",
             )),
         },
+        ternary!(BetaInc | BetaIncRegularized, _, a, b) => [a, b]
+            .into_iter()
+            .find(|x| !is_real_constant(x))
+            .map(|x| (x, "the parameter must be a real constant")),
         _ => None,
     })
 }

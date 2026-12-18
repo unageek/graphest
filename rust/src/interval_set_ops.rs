@@ -1628,6 +1628,8 @@ impl TupperIntervalSet {
     requires_arb!(bessel_k(n, x));
     requires_arb!(bessel_y(n, x));
     requires_arb!(beta(a, b), site);
+    requires_arb!(beta_inc(x, a, b));
+    requires_arb!(beta_inc_regularized(x, a, b));
     requires_arb!(chi(x));
     requires_arb!(ci(x));
     requires_arb!(ei(x));

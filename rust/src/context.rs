@@ -92,6 +92,15 @@ impl Def {
         }
     }
 
+    /// Creates a definition of a ternary function.
+    fn ternary(op: TernaryOp) -> Self {
+        Self::Function {
+            arity: 3,
+            body: Expr::ternary(op, Expr::var("#0"), Expr::var("#1"), Expr::var("#2")),
+            left_associative: false,
+        }
+    }
+
     /// Creates a definition of the function 1/f(x), where f is the unary function `op`.
     fn recip_of_unary(op: UnaryOp) -> Self {
         Self::Function {
@@ -427,6 +436,9 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
         .def("rankedMax", Def::binary(RankedMax))
         .def("rankedMin", Def::binary(RankedMin))
         .def("-", Def::binary(Sub))
+        .def("Beta", Def::ternary(BetaInc))
+        .def("Β", Def::ternary(BetaInc))
+        .def("I", Def::ternary(BetaIncRegularized))
         .def(
             "if",
             Def::Function {

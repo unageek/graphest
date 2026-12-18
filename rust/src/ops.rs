@@ -139,6 +139,8 @@ pub enum ScalarBinaryOp {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScalarTernaryOp {
+    BetaInc,
+    BetaIncRegularized,
     IfThenElse,
     MulAdd,
 }
@@ -424,6 +426,18 @@ impl StaticTerm {
                 self.put(ts, ts.get(*re_x).unwrap().re_zeta(ts.get(*im_x).unwrap()))
             }
             Binary(Sub, x, y) => self.put(ts, ts.get(*x).unwrap() - ts.get(*y).unwrap()),
+            Ternary(BetaInc, x, a, b) => self.put(
+                ts,
+                ts.get(*x)
+                    .unwrap()
+                    .beta_inc(ts.get(*a).unwrap(), ts.get(*b).unwrap()),
+            ),
+            Ternary(BetaIncRegularized, x, a, b) => self.put(
+                ts,
+                ts.get(*x)
+                    .unwrap()
+                    .beta_inc_regularized(ts.get(*a).unwrap(), ts.get(*b).unwrap()),
+            ),
             Ternary(IfThenElse, cond, t, f) => self.put(
                 ts,
                 ts.get(*cond).unwrap().if_then_else(

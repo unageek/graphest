@@ -96,6 +96,37 @@ macro_rules! impl_arb_op {
             rs
         }
     };
+
+    ($op:ident($x:ident, $y:ident, $z:ident), $result:expr, $def:expr) => {
+        pub fn $op(&self, $y: &Self, $z: &Self) -> Self {
+            let mut rs = Self::new();
+            for x in self {
+                for y in $y {
+                    for z in $z {
+                        if let Some(g) = x.g.union(y.g).and_then(|g| g.union(z.g)) {
+                            let $x = x.x;
+                            let $y = y.x;
+                            let $z = z.x;
+                            let def = $def;
+                            if def.possibly_true() {
+                                let dec = if def.certainly_true() {
+                                    // Assuming the restriction of f to x × y × z is continuous.
+                                    Decoration::Dac.min(x.d).min(y.d).min(z.d)
+                                } else {
+                                    Decoration::Trv
+                                };
+                                rs.insert_pieces(IntoPieces::into_pieces($result), dec, g);
+                            } else {
+                                rs.insert(TupperInterval::new(DecInterval::EMPTY, g));
+                            }
+                        }
+                    }
+                }
+            }
+            rs.normalize(false);
+            rs
+        }
+    };
 }
 
 macro_rules! arb_fn {
@@ -572,6 +603,15 @@ mod tests {
             for n in &ns {
                 for x in &xs {
                     f(n, x);
+                }
+            }
+        }
+
+        for a in &ns {
+            for b in &ns {
+                for x in &xs {
+                    x.beta_inc(a, b);
+                    x.beta_inc_regularized(a, b);
                 }
             }
         }

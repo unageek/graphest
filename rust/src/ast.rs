@@ -186,6 +186,8 @@ pub enum BinaryOp {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TernaryOp {
+    BetaInc,
+    BetaIncRegularized,
     IfThenElse,
     MulAdd,
 }
@@ -679,6 +681,10 @@ impl Expr {
                 _,
                 _
             ) => None,
+            ternary!(BetaInc, x, a, b) => Some(x.eval()?.beta_inc(a.eval()?, b.eval()?)),
+            ternary!(BetaIncRegularized, x, a, b) => {
+                Some(x.eval()?.beta_inc_regularized(a.eval()?, b.eval()?))
+            }
             ternary!(IfThenElse, cond, t, f) => {
                 Some(cond.eval()?.if_then_else(t.eval()?, f.eval()?))
             }
@@ -1069,8 +1075,12 @@ impl Expr {
                 y
             ) if real(x) && real(y) => Real,
             binary!(RankedMax | RankedMin, x, y) if real_vector(x) && real(y) => Real,
+            ternary!(BetaInc | BetaIncRegularized | MulAdd, x, y, z)
+                if real(x) && real(y) && real(z) =>
+            {
+                Real
+            }
             ternary!(IfThenElse, cond, t, f) if real(cond) && real(t) && real(f) => Real,
-            ternary!(MulAdd, x, y, z) if real(x) && real(y) && real(z) => Real,
             nary!(MaxN | MinN | Plus | Times, xs) if xs.iter().all(real) => Real,
             pown!(x, _) | rootn!(x, _) if real(x) => Real,
             // RealVector
