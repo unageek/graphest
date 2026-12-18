@@ -1539,28 +1539,9 @@ impl ExpandComplexFunctions {
 
     /// Returns |`z`| expanded, where `z` has not been expanded.
     ///
-    /// |z| is transformed as follows before `z` is expanded:
-    ///
-    /// - |z₁ … zₙ| → |z₁| … |zₙ|,
-    /// - |conj(z)| → |z|,
-    /// - |z^x| /; x ∈ ℝ → |z|^x,
-    /// - |a^z| /; a > 0 → a^Re(z),
-    /// - |exp(z)| → exp(Re(z)),
-    /// - |sgn(z)| → sgn(|z|),
-    /// - |if(c, z, w)| → if(c, |z|, |w|),
-    /// - |intersect(z, w)| → intersect(|z|, |w|),
-    /// - |f(z)| for some elementary functions f, such as cos and tan,
-    ///
-    /// and the magnitudes on the right-hand sides recursively.
-    ///
-    /// The real and imaginary parts of the expressions on the left-hand sides are enclosed
-    /// independently, and are wide where the arguments of the expressions vary widely.
-    /// For example, near z = 0, either part of z^x with x < 0 can be 0,
-    /// thus |z^x| is enclosed by [0, ∞], whereas |z|^x is tight.
-    /// Given the same enclosures of the zᵢ, |z₁| … |zₙ| is never wider than |z₁ … zₙ|,
-    /// unless some |zᵢ| exceeds f64::MAX.
-    /// The transformed expressions are undefined exactly where the original ones are,
-    /// such as at z = 0 with x ≤ 0.
+    /// |z| is transformed recursively before `z` is expanded, since the real and imaginary parts
+    /// of an expression are enclosed independently, and are wide where its arguments vary widely.
+    /// The transformed expressions are undefined exactly where the original ones are.
     fn abs(&mut self, mut z: Expr) -> Expr {
         use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
         let is_positive_constant = |e: &Expr| {
@@ -1572,30 +1553,75 @@ impl ExpandComplexFunctions {
             self.visit_expr_mut(&mut z);
             return Expr::unary(Abs, z);
         }
+        let has_coords = z.vars.intersects(VarSet::X | VarSet::Y);
         let mut e = match &mut z {
-            nary!(Times, zs) => Expr::product(zs.drain(..).map(|z| self.abs(z)).collect()),
-            unary!(Conj, z) => self.abs(take(z)),
-            binary!(Pow, z, w) if w.ty == ValueType::Real => {
-                self.visit_expr_mut(w);
-                Expr::binary(Pow, self.abs(take(z)), take(w))
+            unary!(Conj, z) => {
+                // |conj(z)| → |z|
+                self.abs(take(z))
             }
-            binary!(Pow, a, z) if is_positive_constant(a) => {
-                Expr::binary(Pow, take(a), self.re(take(z)))
+            unary!(Exp, z) => {
+                // |exp(z)| → exp(Re(z))
+                Expr::unary(Exp, self.re(take(z)))
             }
-            unary!(Exp, z) => Expr::unary(Exp, self.re(take(z))),
-            unary!(Sign, z) => Expr::unary(Sign, self.abs(take(z))),
-            ternary!(IfThenElse, c, z, w) => {
-                self.visit_expr_mut(c);
-                Expr::ternary(IfThenElse, take(c), self.abs(take(z)), self.abs(take(w)))
-            }
-            binary!(Intersect, z, w) => {
-                Expr::binary(Intersect, self.abs(take(z)), self.abs(take(w)))
+            unary!(Sign, z) => {
+                // |sgn(z)| → sgn(|z|)
+                Expr::unary(Sign, self.abs(take(z)))
             }
             unary!(op, z) if self.abs_unary_ops.contains_key(op) => {
+                // |f(x + i y)| → g(x, y) for some elementary functions f, such as cos and tan,
+                // where g is defined in `abs_unary_ops`.
                 let op = *op;
                 self.visit_expr_mut(z);
                 let (x, y) = take_complex_parts(z);
                 instantiate(&self.abs_unary_ops[&op], vec![x, y])
+            }
+            binary!(Intersect, z, w) => {
+                // |intersect(z, w)| → intersect(|z|, |w|)
+                Expr::binary(Intersect, self.abs(take(z)), self.abs(take(w)))
+            }
+            binary!(Pow, z, w) if w.ty == ValueType::Real => {
+                // |z^w| /; w ∈ ℝ → |z|^w, which is undefined at z = 0 with w ≤ 0, as z^w is.
+                // Near z = 0, either part of z^w with w < 0 can be 0,
+                // thus |z^w| is enclosed by [0, ∞], whereas |z|^w is tight.
+                self.visit_expr_mut(w);
+                Expr::binary(Pow, self.abs(take(z)), take(w))
+            }
+            binary!(Pow, a, z) if is_positive_constant(a) => {
+                // |a^z| /; a > 0 → a^Re(z)
+                Expr::binary(Pow, take(a), self.re(take(z)))
+            }
+            ternary!(IfThenElse, c, z, w) => {
+                // |if(c, z, w)| → if(c, |z|, |w|)
+                self.visit_expr_mut(c);
+                Expr::ternary(IfThenElse, take(c), self.abs(take(z)), self.abs(take(w)))
+            }
+            nary!(Plus, zs)
+                if !has_coords
+                    && zs.iter().any(|z| z.constant)
+                    && zs.iter().any(|z| !z.constant) =>
+            {
+                // |v + c| → intersect(hypot(Re(v + c), Im(v + c)), |v| + [−|c|, |c|]),
+                // where c is the sum of the constant terms. The bound keeps |v + c| away from 0
+                // where |v| is large, as it can be over the large blocks of the parameters.
+                // The rule applies only if v has neither x nor y, since within the image,
+                // the bound rarely helps but adds cost.
+                let (cs, vs): (Vec<_>, Vec<_>) = zs.iter().cloned().partition(|z| z.constant);
+                self.visit_expr_mut(&mut z);
+                let bound = Expr::sum(vec![
+                    self.abs(Expr::sum(vs)),
+                    Expr::product(vec![
+                        Expr::constant(DecInterval::try_from((-1.0, 1.0)).unwrap().into()),
+                        self.abs(Expr::sum(cs)),
+                    ]),
+                ]);
+                let mut exact = Expr::unary(Abs, take(&mut z));
+                self.expand(&mut exact);
+                Expr::binary(Intersect, exact, bound)
+            }
+            nary!(Times, zs) => {
+                // |z₁ … zₙ| → |z₁| … |zₙ|, which is never wider than |z₁ … zₙ|
+                // given the same enclosures of the zᵢ, unless some |zᵢ| exceeds f64::MAX.
+                Expr::product(zs.drain(..).map(|z| self.abs(z)).collect())
             }
             _ => {
                 self.visit_expr_mut(&mut z);
@@ -5411,6 +5437,9 @@ mod tests {
             "(Times (Exp (Intersect (Times x (Pow (Plus 1 x) -1)) (Plus 1 (Times -1 (Pow (Plus 1 x) -1))))) (Pow (Hypot x y) -1))",
         );
         test("|x / y|", "(Abs (Times x (Pow y -1)))");
+        // |v + c| is bounded by |v| + [−|c|, |c|], where v has no x or y and c is constant.
+        test("|i t + 1|", "(Intersect (Hypot 1 t) (Plus @ (Abs t)))");
+        test("|x + i y + 1|", "(Hypot (Plus 1 x) y)");
         test_same("|(x + i y)^3|", "|x + i y|^3");
         test_same("|sqrt(x + i y)|", "sqrt(|x + i y|)");
         test_same("|(x + i y)^x|", "|x + i y|^x");
