@@ -905,6 +905,16 @@ Zoom out faster</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The angular coordinate.</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top" colspan="3"><p class="tableblock"><strong>Real Parameter</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>t</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(t\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A parameter that spans all real numbers.</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top" colspan="3"><p class="tableblock"><strong>Integer Parameters</strong></p></td>
 </tr>
 <tr>
@@ -921,16 +931,6 @@ Zoom out faster</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(n\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">A parameter that spans all integers.</p></td>
 </tr>
-<tr>
-<td class="tableblock halign-left valign-top" colspan="3"><p class="tableblock"><strong>Real Parameter</strong></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>t</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(t\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">A parameter that spans all real numbers.</p></td>
-</tr>
 </tbody>
 </table>
 <div class="openblock footnotes">
@@ -941,7 +941,7 @@ Zoom out faster</p></td>
 </div>
 </div>
 <div class="paragraph">
-<p>A relation \(R\) that contains parameters is interpreted as \(∃m, n ∈ ℤ, ∃t ∈ ℝ : R\).</p>
+<p>A relation \(R\) that contains parameters is interpreted as \(∃t ∈ ℝ, ∃m, n ∈ ℤ : R\).</p>
 </div>
 </div>
 <div class="sect2">
@@ -2240,10 +2240,9 @@ Undefined for \(x ≤ 0\).</p></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>Beta(a, b)</code> or <code>Β(a, b)</code><sup><a href="#key-Beta">5</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}(a, b)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function">beta function</a>, \(Γ(a) Γ(b) / Γ(a + b)\).<br>
-Undefined for \(a = 0, −1, −2, …\) and for \(b = 0, −1, −2, …\).<br>
-Otherwise, \(\mathrm{B}(a, b) = 0\) for \(a + b = 0, −1, −2, …\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function">beta function</a>.<br>
+\(\mathrm{B}(a, b) = 0\) where \(Γ(a)\) and \(Γ(b)\) are defined but \(Γ(a + b)\) is not.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/BetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Beta/">WFS</a></p></td>
 </tr>
@@ -2522,7 +2521,7 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-18 21:23:55 +0900
+Last updated 2026-12-18 23:08:12 +0900
 </div>
 </div>
 

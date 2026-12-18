@@ -222,6 +222,11 @@ https://functions.wolfram.com/Constants/I/[WFS]
 |stem:[θ]
 |The angular coordinate.
 
+3+s|Real Parameter
+|`t`
+|stem:[t]
+|A parameter that spans all real numbers.
+
 3+s|Integer Parameters
 |`m`
 |stem:[m]
@@ -230,11 +235,6 @@ https://functions.wolfram.com/Constants/I/[WFS]
 |`n`
 |stem:[n]
 |A parameter that spans all integers.
-
-3+s|Real Parameter
-|`t`
-|stem:[t]
-|A parameter that spans all real numbers.
 |===
 
 [.footnotes]
@@ -242,7 +242,7 @@ https://functions.wolfram.com/Constants/I/[WFS]
 [[key-theta]]^1^ Type `θ` with kbd:[⌥ + Q] (macOS) or kbd:[Alt + Q] (Windows).
 --
 
-A relation stem:[R] that contains parameters is interpreted as stem:[∃m, n ∈ ℤ, ∃t ∈ ℝ : R].
+A relation stem:[R] that contains parameters is interpreted as stem:[∃t ∈ ℝ, ∃m, n ∈ ℤ : R].
 
 === Real Functions
 
@@ -1024,10 +1024,9 @@ https://functions.wolfram.com/GammaBetaErf/LogGamma/[WFS]
 https://functions.wolfram.com/GammaBetaErf/PolyGamma/[WFS]
 
 |`Beta(a, b)` or ``Β(a, b)``^<<key-Beta,5>>^
-|stem:[\mathrm{B}(a, b)]
-|The https://en.wikipedia.org/wiki/Beta_function[beta function], stem:[Γ(a) Γ(b) / Γ(a + b)]. +
-Undefined for stem:[a = 0, −1, −2, …] and for stem:[b = 0, −1, −2, …]. +
-Otherwise, stem:[\mathrm{B}(a, b) = 0] for stem:[a + b = 0, −1, −2, …].
+|stem:[\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}]
+|The https://en.wikipedia.org/wiki/Beta_function[beta function]. +
+stem:[\mathrm{B}(a, b) = 0] where stem:[Γ(a)] and stem:[Γ(b)] are defined but stem:[Γ(a + b)] is not.
 |https://mathworld.wolfram.com/BetaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Beta/[WFS]
 
