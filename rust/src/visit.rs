@@ -179,12 +179,12 @@ impl VisitMut for ExpandConstantMultiplesOfSums {
     }
 }
 
-/// Returns `true` if the value of `x` is certainly defined and zero.
+/// Returns `true` if `x` is constant and its value is certainly defined and zero.
 ///
 /// The value is tested, since an expression can be zero without being simplified to 0,
 /// such as 0 ln(2), because `simplify` drops x from 0 x only if x is totally defined.
-fn is_certainly_zero(x: &Expr) -> bool {
-    x.eval().is_some_and(|a| a.to_f64() == Some(0.0))
+pub fn is_certainly_zero(x: &Expr) -> bool {
+    x.constant && x.eval().is_some_and(|a| a.to_f64() == Some(0.0))
 }
 
 /// Returns `true` if `x` is constant and its value is certainly defined and nonzero.
@@ -1262,6 +1262,7 @@ impl RewriteFractions<'_> {
 /// and the magnitude of each complex-valued expression with a real-valued one; see [`Self::abs`].
 ///
 /// Precondition: [`PreTransform`] has been applied to the expression.
+#[derive(Clone)]
 struct ExpandComplexFunctions {
     ctx: Context,
     binary_ops: HashMap<BinaryOp, Expr>,   // f(z, w)
@@ -1343,6 +1344,15 @@ impl ExpandComplexFunctions {
 
 impl Default for ExpandComplexFunctions {
     fn default() -> Self {
+        // Building the definitions is costly.
+        static DEFAULT: LazyLock<ExpandComplexFunctions> =
+            LazyLock::new(ExpandComplexFunctions::with_definitions);
+        DEFAULT.clone()
+    }
+}
+
+impl ExpandComplexFunctions {
+    fn with_definitions() -> Self {
         use {BinaryOp::*, UnaryOp::*};
 
         let mut v = Self::new();
@@ -1567,6 +1577,7 @@ impl ExpandComplexFunctions {
     /// |z| is transformed as follows before `z` is expanded:
     ///
     /// - |z₁ … zₙ| → |z₁| … |zₙ|,
+    /// - |conj(z)| → |z|,
     /// - |z^x| /; x ∈ ℝ → |z|^x,
     /// - |a^z| /; a > 0 → a^Re(z),
     /// - |exp(z)| → exp(Re(z)),
@@ -1598,6 +1609,7 @@ impl ExpandComplexFunctions {
         }
         let mut e = match &mut z {
             nary!(Times, zs) => Expr::nary(Times, zs.drain(..).map(|z| self.abs(z)).collect()),
+            unary!(Conj, z) => self.abs(take(z)),
             binary!(Pow, z, w) if w.ty == ValueType::Real => {
                 self.visit_expr_mut(w);
                 Expr::binary(Pow, self.abs(take(z)), take(w))

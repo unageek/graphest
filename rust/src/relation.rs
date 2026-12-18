@@ -19,7 +19,7 @@ use crate::{
 use inari::{const_dec_interval, const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::Itertools;
 use rug::{Integer, Rational};
-use std::{collections::HashMap, mem::take, str::FromStr, vec};
+use std::{array::from_fn, collections::HashMap, mem::take, str::FromStr, sync::LazyLock, vec};
 
 /// The type of a [`Relation`], which decides the graphing algorithm to be used.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1050,38 +1050,168 @@ fn collect_conjuncts(e: &Expr) -> Vec<&Expr> {
     }
 }
 
-/// Returns `(a, b)` such that `e` = a v + b, where `v` is the variable named `name`,
-/// `a` has no variables, and `b` depends only on the parameters, if `e` is of this form.
+/// Returns `([a₁, …, aₙ], b)` such that `e` = a₁ v₁ + … + aₙ vₙ + b, where v₁, …, vₙ are
+/// the variables named `names`, a₁, …, aₙ have no variables, and `b` depends only on the parameters,
+/// if `e` is of this form.
 ///
 /// Precondition: `e` has been pre-transformed.
-fn affine_parts(e: &Expr, name: &str) -> Option<(Expr, Expr)> {
+fn affine_parts<const N: usize>(e: &Expr, names: [&str; N]) -> Option<([Expr; N], Expr)> {
     use NaryOp::*;
 
+    // A part that is 0 is written as 0 rather than as 0 + 0 or c 0,
+    // since `simplify` does not fold c 0 if c is complex.
+    // The domains of the operands are kept by the parts that are not 0.
+    let is_zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
+
+    let sum = |xs: Vec<Expr>| {
+        let mut xs = xs.into_iter().filter(|x| !is_zero(x)).collect::<Vec<_>>();
+        match xs.len() {
+            0 => Expr::zero(),
+            1 => xs.pop().unwrap(),
+            _ => Expr::nary(Plus, xs),
+        }
+    };
+
     match e {
-        _ if PARAMS.contains(e.vars) => Some((Expr::zero(), e.clone())),
-        var!(v) if v == name => Some((Expr::one(), Expr::zero())),
+        _ if PARAMS.contains(e.vars) => Some((from_fn(|_| Expr::zero()), e.clone())),
+        var!(v) if names.contains(&v.as_str()) => Some((
+            names.map(|name| if v == name { Expr::one() } else { Expr::zero() }),
+            Expr::zero(),
+        )),
         nary!(Plus, xs) => {
-            let (a, b): (Vec<_>, Vec<_>) = xs
+            let parts = xs
                 .iter()
-                .map(|x| affine_parts(x, name))
-                .collect::<Option<Vec<_>>>()?
-                .into_iter()
-                .unzip();
-            Some((Expr::nary(Plus, a), Expr::nary(Plus, b)))
+                .map(|x| affine_parts(x, names))
+                .collect::<Option<Vec<_>>>()?;
+            Some((
+                from_fn(|i| sum(parts.iter().map(|(a, _)| a[i].clone()).collect())),
+                sum(parts.into_iter().map(|(_, b)| b).collect()),
+            ))
         }
         nary!(Times, xs) => {
             let (cs, vs): (Vec<_>, Vec<_>) = xs.iter().partition(|x| x.constant);
             let [v] = vs[..] else {
                 return None;
             };
-            let (a, b) = affine_parts(v, name)?;
-            Some((
-                Expr::nary(Times, cs.iter().copied().cloned().chain([a]).collect()),
-                Expr::nary(Times, cs.iter().copied().cloned().chain([b]).collect()),
-            ))
+            let (a, b) = affine_parts(v, names)?;
+            let times = |x: Expr| {
+                if is_zero(&x) {
+                    x
+                } else {
+                    Expr::nary(Times, cs.iter().copied().cloned().chain([x]).collect())
+                }
+            };
+            Some((a.map(times), times(b)))
         }
         _ => None,
     }
+}
+
+/// x + i y, pre-transformed and simplified.
+static X_PLUS_I_Y: LazyLock<Expr> = LazyLock::new(|| {
+    let mut e = parse_expr("x + i y", &[Context::builtin()]).unwrap();
+    PreTransform.visit_expr_mut(&mut e);
+    simplify(&mut e);
+    e
+});
+
+/// Returns `true` if `e` is simplified to x + i y.
+fn is_x_plus_i_y(e: &Expr) -> bool {
+    let mut e = e.clone();
+    simplify(&mut e);
+    e == *X_PLUS_I_Y
+}
+
+/// Returns `(w, m)` such that the equation l = r is equivalent to both x + i y = w and x + i y = m,
+/// if l − r can be reduced to the form a x + b y + c, where a, b ∈ ℂ are constants and c depends
+/// only on the parameters, and the determinant Im(ā b) is certainly nonzero.
+/// Returns `None` otherwise.
+///
+/// `w` is written so that its real and imaginary parts are tight, and `m` so that its magnitude is.
+///
+/// Precondition: `l` and `r` have been pre-transformed.
+fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
+    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+
+    let ([al, bl], cl) = affine_parts(l, ["x", "y"])?;
+    let ([ar, br], cr) = affine_parts(r, ["x", "y"])?;
+    let minus = |x, y| Expr::nary(Plus, vec![x, Expr::nary(Times, vec![Expr::minus_one(), y])]);
+    let simplified = |mut x| {
+        simplify(&mut x);
+        x
+    };
+    // Simplified, since the subtraction leaves zeros, such as 0 in z^3 + (−1) 0,
+    // which keep |z^3 + (−1) 0| from being expanded into |z|^3.
+    let a = simplified(minus(al, ar));
+    let b = simplified(minus(bl, br));
+    let u = simplified(minus(cr, cl));
+
+    let plus = |x, y| Expr::nary(Plus, vec![x, y]);
+    let times = |x, y| Expr::nary(Times, vec![x, y]);
+    let recip = |x| Expr::binary(Pow, x, Expr::minus_one());
+    let abs = |x| Expr::unary(Abs, x);
+    let conj = |x| Expr::unary(Conj, x);
+    let im = |x| Expr::unary(Im, x);
+    let i = Expr::binary(Complex, Expr::zero(), Expr::one());
+    let expanded = |mut x| {
+        expand_complex_functions(&mut x);
+        // `simplify` evaluates the constants, which can require Arb after the expansion.
+        #[cfg(not(feature = "arb"))]
+        if find_arb_only_expr(&x).is_some() {
+            return None;
+        }
+        simplify(&mut x);
+        Some(x)
+    };
+
+    // The real and imaginary parts of a x + b y = u form the system of linear equations
+    // Re(a) x + Re(b) y = Re(u) and Im(a) x + Im(b) y = Im(u) in x and y,
+    // whose coefficient matrix has the determinant Re(a) Im(b) − Im(a) Re(b) = Im(ā b).
+    let d = im(times(conj(a.clone()), b.clone()));
+    let d_value = expanded(d.clone())?.eval()?;
+    let d_value = d_value.interval();
+    let d_positive = d_value.iter().all(|x| x.x.inf() > 0.0);
+    let d_negative = d_value.iter().all(|x| x.x.sup() < 0.0);
+    if d_value.decoration() < Decoration::Def || !d_positive && !d_negative {
+        return None;
+    }
+
+    let is_zero = |x| expanded(abs(x)).is_some_and(|x| is_certainly_zero(&x));
+    if is_zero(minus(b.clone(), times(i.clone(), a.clone()))) {
+        // a x + b y = a (x + i y) = u.
+        let w = times(u, recip(a));
+        return Some((w.clone(), w));
+    }
+    if is_zero(plus(b.clone(), times(i.clone(), a.clone()))) {
+        // a x + b y = a (x − i y) = u.
+        let w = conj(times(u, recip(a)));
+        return Some((w.clone(), w));
+    }
+
+    // Cramer's rule applied to the real and imaginary parts of a x + b y = u gives
+    // x = Im(b ū) / Im(ā b) and y = Im(ā u) / Im(ā b).
+    let cramer = Expr::binary(
+        Complex,
+        im(times(b.clone(), conj(u.clone()))),
+        im(times(conj(a.clone()), u.clone())),
+    );
+    // Solving a x + b y = u and ā x + b̄ y = ū for x + i y also gives
+    // x + i y = (p u − q ū) / Im(ā b), where p = (ā + i b̄) / 2, q = (a + i b) / 2,
+    // and Im(ā b) = |p|² − |q|². Substituting ū = u sgn(ū)² if |p| > |q|
+    // and u = ū sgn(u)² otherwise, both of which also hold at u = 0, makes its magnitude
+    // |u| times a factor that is bounded away from 0, unlike the magnitude of Cramer's form.
+    let p = times(
+        Expr::one_half(),
+        plus(conj(a.clone()), times(i.clone(), conj(b.clone()))),
+    );
+    let q = times(Expr::one_half(), plus(a, times(i, b)));
+    let sgn_sqr = |u| Expr::binary(Pow, Expr::unary(Sign, u), Expr::two());
+    let polar = if d_positive {
+        times(u.clone(), minus(p, times(q, sgn_sqr(conj(u)))))
+    } else {
+        times(conj(u.clone()), minus(times(p, sgn_sqr(u)), q))
+    };
+    Some((times(cramer, recip(d.clone())), times(polar, recip(d))))
 }
 
 /// Rewrites each equation `L = R` in the conjunction `e` to the equivalent equation `v = −b / a`
@@ -1108,10 +1238,10 @@ fn isolate_coordinate_variables(e: &mut Expr) {
                     // `L = R` does not contain v or is already solved for v.
                     continue;
                 }
-                let Some((al, bl)) = affine_parts(l, name) else {
+                let Some(([al], bl)) = affine_parts(l, [name]) else {
                     continue;
                 };
-                let Some((ar, br)) = affine_parts(r, name) else {
+                let Some(([ar], br)) = affine_parts(r, [name]) else {
                     continue;
                 };
                 let a = Expr::nary(
@@ -1204,40 +1334,58 @@ fn convert_polar_parametric_relation(e: &mut Expr) {
 /// `(ExplicitRel(Eq) <|x + i y|> |f(m, n, t)|)`, so that parametric graphing can discard
 /// parameter blocks that are mapped outside the image, as well as pixels that they cannot reach.
 ///
+/// If `e` is of the form `L = R ∧ P(m, n, t)` instead, where `L = R` is a complex equation
+/// that [`solve_for_x_plus_i_y`] solves, rewrites `L = R` to x + i y = f(m, n, t) and adds
+/// the relation, where |f(m, n, t)| is written with the expression for the magnitude
+/// that [`solve_for_x_plus_i_y`] also returns.
+///
 /// Precondition: `e` has been pre-transformed.
 fn add_magnitude_relation(e: &mut Expr) {
     use {BinaryOp::*, NaryOp::*};
 
+    fn into_conjuncts(e: Expr) -> Vec<Expr> {
+        match e {
+            nary!(AndN, xs) => xs.into_iter().flat_map(into_conjuncts).collect(),
+            _ => vec![e],
+        }
+    }
+
     let ctx = Context::builtin();
-    let mut x_plus_i_y = parse_expr("x + i y", &[ctx]).unwrap();
-    PreTransform.visit_expr_mut(&mut x_plus_i_y);
-    simplify(&mut x_plus_i_y);
-    let is_x_plus_i_y = |e: &Expr| {
-        let mut e = e.clone();
-        simplify(&mut e);
-        e == x_plus_i_y
-    };
 
     // The conjuncts that depend on x or y.
     let conjuncts = collect_conjuncts(e)
         .into_iter()
         .filter(|c| c.vars.intersects(VarSet::X | VarSet::Y))
         .collect::<Vec<_>>();
-    let f = match conjuncts[..] {
+    let (equation, f) = match conjuncts[..] {
         [binary!(Eq, z, f)] | [binary!(Eq, f, z)]
             if PARAMS.contains(f.vars) && is_x_plus_i_y(z) =>
         {
-            f
+            (None, f.clone())
+        }
+        [binary!(Eq, l, r)] if l.ty == ValueType::Complex || r.ty == ValueType::Complex => {
+            let Some((w, m)) = solve_for_x_plus_i_y(l, r) else {
+                return;
+            };
+            (Some(Expr::binary(Eq, X_PLUS_I_Y.clone(), w)), m)
         }
         _ => return,
     };
 
-    let rel = Expr::binary(
+    let mut es = into_conjuncts(take(e));
+    if let Some(equation) = equation {
+        let c = es
+            .iter_mut()
+            .find(|c| c.vars.intersects(VarSet::X | VarSet::Y))
+            .unwrap();
+        *c = equation;
+    }
+    es.push(Expr::binary(
         ExplicitRel(ExplicitRelOp::Eq),
         ctx.get_constant("<|x + i y|>").unwrap(),
-        Expr::unary(UnaryOp::Abs, f.clone()),
-    );
-    *e = Expr::nary(AndN, vec![take(e), rel]);
+        Expr::unary(UnaryOp::Abs, f),
+    ));
+    *e = Expr::nary(AndN, es);
 }
 
 /// Replaces `f` in `(ExplicitRel x f)` with `if(cond, f, undefined)`.
@@ -1532,6 +1680,11 @@ mod tests {
         assert!(f("x + i y = (t + i)^3 && t > 0 && t > 1"));
         assert!(f("t > 0 && t > 1 && x + i y = (t + i)^3"));
         assert!(f("x + i y = t + i/t"));
+        assert!(f("2(x + i y) = exp(i t)"));
+        assert!(f("(1 + 2i)(x + i y) + 3 = exp(i t) && 0 < t < 1"));
+        assert!(f("x + 2 i y = exp(i t)"));
+        assert!(f("(1 + i) x + (2 - i) y = exp(i t)"));
+        assert!(!f("(1 + i)(x + y) = exp(i t)"));
         assert!(!f("x = t^3 && y = t^2"));
         assert!(f("r = cos(t) && θ = sin(t)"));
     }
@@ -1615,6 +1768,8 @@ mod tests {
         assert_eq!(f("x = 2x + t && y = t"), Parametric);
         assert_eq!(f("x + 2 i y = (t + i n/10)^3"), Parametric);
         assert_eq!(f("2(x + i y) = exp(i t)"), Parametric);
+        assert_eq!(f("(1 + 2i)(x + i y) + 3 = exp(i t)"), Parametric);
+        assert_eq!(f("(1 + i) x + (2 - i) y = exp(i t)"), Parametric);
         assert_eq!(f("sqrt(2) x = t && y = t"), Parametric);
         assert_eq!(f("r = t && 2θ = t"), Parametric);
         assert_eq!(f("t x = 0 && y = t"), Implicit);
@@ -1627,6 +1782,7 @@ mod tests {
         assert_eq!(f("x + sin(x) = t && y = t"), Implicit);
         assert_eq!(f("x/0 = t && y = t"), Implicit);
         assert_eq!(f("(1/(exp(log(2)) - 2)) x = t && y = t"), Implicit);
+        assert_eq!(f("(1 + i)(x + y) = exp(i t)"), Implicit);
     }
 
     #[test]
@@ -1667,6 +1823,48 @@ mod tests {
         assert_eq!(f("x - x + 1 = t"), None);
         assert_eq!(f("x/0 = t"), None);
         assert_eq!(f("(exp(log(2)) - 2) x + 1 = t"), None);
+    }
+
+    #[test]
+    fn solve_for_x_plus_i_y() {
+        // Returns the solution x + i y of the equation at t = 6,
+        // after testing that the magnitude is consistent with it.
+        fn f(rel: &str) -> Option<(f64, f64)> {
+            let mut e = parse_expr(rel, &[Context::builtin()]).unwrap();
+            PreTransform.visit_expr_mut(&mut e);
+            let binary!(BinaryOp::Eq, l, r) = &e else {
+                panic!();
+            };
+            let (mut w, m) = super::solve_for_x_plus_i_y(l, r)?;
+            let mut m_sqr = Expr::binary(BinaryOp::Pow, Expr::unary(UnaryOp::Abs, m), Expr::two());
+            for e in [&mut w, &mut m_sqr] {
+                ReplaceAll::new(|e| match e {
+                    var!(t) if t == "t" => Some(Expr::constant(Rational::from(6).into())),
+                    _ => None,
+                })
+                .visit_expr_mut(e);
+                expand_complex_functions(e);
+                simplify(e);
+            }
+            let binary!(BinaryOp::Complex, x, y) = &w else {
+                panic!();
+            };
+            let (x, y) = (x.eval()?.to_f64()?, y.eval()?.to_f64()?);
+            let m_sqr = m_sqr.eval().unwrap();
+            assert!(m_sqr.interval().iter().any(|a| a.x.contains(x * x + y * y)));
+            Some((x, y))
+        }
+
+        assert_eq!(f("(1 + i)(x + i y) = t + 2i"), Some((4.0, -2.0)));
+        assert_eq!(f("(x + i y - 2)/(1 + i) = t"), Some((8.0, 6.0)));
+        assert_eq!(f("x + 2i y = t + i t"), Some((6.0, 3.0)));
+        assert_eq!(f("(1 + i) x + (1 - i) y = t"), Some((3.0, 3.0)));
+        // Im(ā b) > 0 and Im(ā b) < 0, where p and q are not real.
+        assert_eq!(f("(1 + i) x + 2i y = t - 4 + 4i"), Some((2.0, 1.0)));
+        assert_eq!(f("(1 + i) x + (2 - i) y = t - 1 - i"), Some((1.0, 2.0)));
+        assert_eq!(f("(1 + i)(x - i y) = t + 2i"), Some((4.0, 2.0)));
+        assert_eq!(f("x + y = t + i"), None);
+        assert_eq!(f("(1 + i)(x + y) = t"), None);
     }
 
     #[test]
