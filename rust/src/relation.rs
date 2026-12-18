@@ -552,30 +552,22 @@ fn expand_polar_coords(e: &mut Expr) {
 
     let x = ctx.get_constant("x").unwrap();
     let y = ctx.get_constant("y").unwrap();
-    let minus_x = Expr::nary(Times, vec![Expr::minus_one(), x.clone()]);
-    let minus_y = Expr::nary(Times, vec![Expr::minus_one(), y.clone()]);
+    let minus_x = Expr::product(vec![Expr::minus_one(), x.clone()]);
+    let minus_y = Expr::product(vec![Expr::minus_one(), y.clone()]);
     let hypot = Expr::binary(Hypot, x.clone(), y.clone());
-    let neg_hypot = Expr::nary(Times, vec![Expr::minus_one(), hypot.clone()]);
+    let neg_hypot = Expr::product(vec![Expr::minus_one(), hypot.clone()]);
     let atan2 = Expr::ternary(
         IfThenElse,
         // Restrict the domain to x > -ε |y| to reduce the computational cost.
         Expr::unary(
             BooleLtZero,
-            Expr::nary(
-                Plus,
-                vec![
-                    minus_x.clone(),
-                    Expr::nary(
-                        Times,
-                        vec![
-                            Expr::constant(
-                                const_dec_interval!(-6.103515625e-05, -6.103515625e-05).into(),
-                            ),
-                            Expr::unary(Abs, y.clone()),
-                        ],
-                    ),
-                ],
-            ),
+            Expr::sum(vec![
+                minus_x.clone(),
+                Expr::product(vec![
+                    Expr::constant(const_dec_interval!(-6.103515625e-05, -6.103515625e-05).into()),
+                    Expr::unary(Abs, y.clone()),
+                ]),
+            ]),
         ),
         Expr::binary(Atan2, y.clone(), x.clone()),
         Expr::undefined(),
@@ -585,39 +577,25 @@ fn expand_polar_coords(e: &mut Expr) {
         // Restrict the domain to x < ε |y| to reduce the computational cost.
         Expr::unary(
             BooleLtZero,
-            Expr::nary(
-                Plus,
-                vec![
-                    x.clone(),
-                    Expr::nary(
-                        Times,
-                        vec![
-                            Expr::constant(
-                                const_dec_interval!(-6.103515625e-05, -6.103515625e-05).into(),
-                            ),
-                            Expr::unary(Abs, y.clone()),
-                        ],
-                    ),
-                ],
-            ),
+            Expr::sum(vec![
+                x.clone(),
+                Expr::product(vec![
+                    Expr::constant(const_dec_interval!(-6.103515625e-05, -6.103515625e-05).into()),
+                    Expr::unary(Abs, y.clone()),
+                ]),
+            ]),
         ),
         Expr::binary(Atan2, minus_y.clone(), minus_x.clone()),
         Expr::undefined(),
     );
-    let two_pi_n_theta = Expr::nary(
-        Times,
-        vec![Expr::tau(), ctx.get_constant("<n-theta>").unwrap()],
-    );
+    let two_pi_n_theta = Expr::product(vec![Expr::tau(), ctx.get_constant("<n-theta>").unwrap()]);
 
     // e11 = e /. {r → sqrt(x^2 + y^2), θ → 2π n_θ + atan2(y, x)}.
     let e11 = {
         let mut e = e.clone();
         let mut v = ReplaceAll::new(|e| match e {
             var!(x) if x == "r" => Some(hypot.clone()),
-            var!(x) if x == "theta" => Some(Expr::nary(
-                Plus,
-                vec![two_pi_n_theta.clone(), atan2.clone()],
-            )),
+            var!(x) if x == "theta" => Some(Expr::sum(vec![two_pi_n_theta.clone(), atan2.clone()])),
             _ => None,
         });
         v.visit_expr_mut(&mut e);
@@ -633,10 +611,11 @@ fn expand_polar_coords(e: &mut Expr) {
         let mut e = e.clone();
         let mut v = ReplaceAll::new(|e| match e {
             var!(x) if x == "r" => Some(hypot.clone()),
-            var!(x) if x == "theta" => Some(Expr::nary(
-                Plus,
-                vec![Expr::pi(), two_pi_n_theta.clone(), anti_atan2.clone()],
-            )),
+            var!(x) if x == "theta" => Some(Expr::sum(vec![
+                Expr::pi(),
+                two_pi_n_theta.clone(),
+                anti_atan2.clone(),
+            ])),
             _ => None,
         });
         v.visit_expr_mut(&mut e);
@@ -648,10 +627,9 @@ fn expand_polar_coords(e: &mut Expr) {
         let mut e = e.clone();
         let mut v = ReplaceAll::new(|e| match e {
             var!(x) if x == "r" => Some(neg_hypot.clone()),
-            var!(x) if x == "theta" => Some(Expr::nary(
-                Plus,
-                vec![two_pi_n_theta.clone(), anti_atan2.clone()],
-            )),
+            var!(x) if x == "theta" => {
+                Some(Expr::sum(vec![two_pi_n_theta.clone(), anti_atan2.clone()]))
+            }
             _ => None,
         });
         v.visit_expr_mut(&mut e);
@@ -663,10 +641,11 @@ fn expand_polar_coords(e: &mut Expr) {
         let mut e = e.clone();
         let mut v = ReplaceAll::new(|e| match e {
             var!(x) if x == "r" => Some(neg_hypot.clone()),
-            var!(x) if x == "theta" => Some(Expr::nary(
-                Plus,
-                vec![Expr::pi(), two_pi_n_theta.clone(), atan2.clone()],
-            )),
+            var!(x) if x == "theta" => Some(Expr::sum(vec![
+                Expr::pi(),
+                two_pi_n_theta.clone(),
+                atan2.clone(),
+            ])),
             _ => None,
         });
         v.visit_expr_mut(&mut e);
@@ -1063,14 +1042,7 @@ fn affine_parts<const N: usize>(e: &Expr, names: [&str; N]) -> Option<([Expr; N]
     // The domains of the operands are kept by the parts that are not 0.
     let is_zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
 
-    let sum = |xs: Vec<Expr>| {
-        let mut xs = xs.into_iter().filter(|x| !is_zero(x)).collect::<Vec<_>>();
-        match xs.len() {
-            0 => Expr::zero(),
-            1 => xs.pop().unwrap(),
-            _ => Expr::nary(Plus, xs),
-        }
-    };
+    let sum = |xs: Vec<Expr>| Expr::sum(xs.into_iter().filter(|x| !is_zero(x)).collect());
 
     match e {
         _ if PARAMS.contains(e.vars) => Some((from_fn(|_| Expr::zero()), e.clone())),
@@ -1098,7 +1070,7 @@ fn affine_parts<const N: usize>(e: &Expr, names: [&str; N]) -> Option<([Expr; N]
                 if is_zero(&x) {
                     x
                 } else {
-                    Expr::nary(Times, cs.iter().copied().cloned().chain([x]).collect())
+                    Expr::product(cs.iter().copied().cloned().chain([x]).collect())
                 }
             };
             Some((a.map(times), times(b)))
@@ -1131,11 +1103,11 @@ fn is_x_plus_i_y(e: &Expr) -> bool {
 ///
 /// Precondition: `l` and `r` have been pre-transformed.
 fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
-    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+    use {BinaryOp::*, UnaryOp::*};
 
     let ([al, bl], cl) = affine_parts(l, ["x", "y"])?;
     let ([ar, br], cr) = affine_parts(r, ["x", "y"])?;
-    let minus = |x, y| Expr::nary(Plus, vec![x, Expr::nary(Times, vec![Expr::minus_one(), y])]);
+    let minus = |x, y| Expr::sum(vec![x, Expr::product(vec![Expr::minus_one(), y])]);
     let simplified = |mut x| {
         simplify(&mut x);
         x
@@ -1146,8 +1118,8 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     let b = simplified(minus(bl, br));
     let u = simplified(minus(cr, cl));
 
-    let plus = |x, y| Expr::nary(Plus, vec![x, y]);
-    let times = |x, y| Expr::nary(Times, vec![x, y]);
+    let plus = |x, y| Expr::sum(vec![x, y]);
+    let times = |x, y| Expr::product(vec![x, y]);
     let recip = |x| Expr::binary(Pow, x, Expr::minus_one());
     let abs = |x| Expr::unary(Abs, x);
     let conj = |x| Expr::unary(Conj, x);
@@ -1244,24 +1216,15 @@ fn isolate_coordinate_variables(e: &mut Expr) {
                 let Some(([ar], br)) = affine_parts(r, [name]) else {
                     continue;
                 };
-                let a = Expr::nary(
-                    Plus,
-                    vec![al, Expr::nary(Times, vec![Expr::minus_one(), ar])],
-                );
+                let a = Expr::sum(vec![al, Expr::product(vec![Expr::minus_one(), ar])]);
                 if !is_certainly_nonzero(&a) {
                     continue;
                 }
-                let minus_b = Expr::nary(
-                    Plus,
-                    vec![br, Expr::nary(Times, vec![Expr::minus_one(), bl])],
-                );
+                let minus_b = Expr::sum(vec![br, Expr::product(vec![Expr::minus_one(), bl])]);
                 *e = Expr::binary(
                     Eq,
                     var,
-                    Expr::nary(
-                        Times,
-                        vec![minus_b, Expr::binary(Pow, a, Expr::minus_one())],
-                    ),
+                    Expr::product(vec![minus_b, Expr::binary(Pow, a, Expr::minus_one())]),
                 );
                 return;
             }
@@ -1313,12 +1276,12 @@ fn convert_polar_parametric_relation(e: &mut Expr) {
         Expr::binary(
             Eq,
             ctx.get_constant("x").unwrap(),
-            Expr::nary(Times, vec![f.clone(), Expr::unary(Cos, g.clone())]),
+            Expr::product(vec![f.clone(), Expr::unary(Cos, g.clone())]),
         ),
         Expr::binary(
             Eq,
             ctx.get_constant("y").unwrap(),
-            Expr::nary(Times, vec![f.clone(), Expr::unary(Sin, g.clone())]),
+            Expr::product(vec![f.clone(), Expr::unary(Sin, g.clone())]),
         ),
         Expr::binary(
             ExplicitRel(ExplicitRelOp::Eq),

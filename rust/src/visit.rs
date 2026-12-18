@@ -170,12 +170,12 @@ impl VisitMut for ExpandConstantMultiplesOfSums {
         let terms = ys
             .into_iter()
             .map(|y| {
-                let mut t = Expr::nary(Times, xs.iter().cloned().chain([y]).collect());
+                let mut t = Expr::product(xs.iter().cloned().chain([y]).collect());
                 self.visit_expr_mut(&mut t);
                 t
             })
             .collect();
-        *e = Expr::nary(Plus, terms);
+        *e = Expr::sum(terms);
     }
 }
 
@@ -396,10 +396,9 @@ impl Add for ComplexConstant {
     type Output = Self;
 
     fn add(self, rhs: Self) -> Self {
-        use NaryOp::*;
         Self::new(
-            Expr::nary(Plus, vec![self.re, rhs.re]),
-            Expr::nary(Plus, vec![self.im, rhs.im]),
+            Expr::sum(vec![self.re, rhs.re]),
+            Expr::sum(vec![self.im, rhs.im]),
         )
     }
 }
@@ -408,11 +407,10 @@ impl Sub for ComplexConstant {
     type Output = Self;
 
     fn sub(self, rhs: Self) -> Self {
-        use NaryOp::*;
-        let neg = |x| Expr::nary(Times, vec![Expr::minus_one(), x]);
+        let neg = |x| Expr::product(vec![Expr::minus_one(), x]);
         Self::new(
-            Expr::nary(Plus, vec![self.re, neg(rhs.re)]),
-            Expr::nary(Plus, vec![self.im, neg(rhs.im)]),
+            Expr::sum(vec![self.re, neg(rhs.re)]),
+            Expr::sum(vec![self.im, neg(rhs.im)]),
         )
     }
 }
@@ -421,22 +419,15 @@ impl Mul for ComplexConstant {
     type Output = Self;
 
     fn mul(self, rhs: Self) -> Self {
-        use NaryOp::*;
         let Self { re: a, im: b } = self;
         let Self { re: c, im: d } = rhs;
         // (a + i b) (c + i d) = (a c - b d) + i (a d + b c).
         Self::new(
-            Expr::nary(
-                Plus,
-                vec![
-                    Expr::nary(Times, vec![a.clone(), c.clone()]),
-                    Expr::nary(Times, vec![Expr::minus_one(), b.clone(), d.clone()]),
-                ],
-            ),
-            Expr::nary(
-                Plus,
-                vec![Expr::nary(Times, vec![a, d]), Expr::nary(Times, vec![b, c])],
-            ),
+            Expr::sum(vec![
+                Expr::product(vec![a.clone(), c.clone()]),
+                Expr::product(vec![Expr::minus_one(), b.clone(), d.clone()]),
+            ]),
+            Expr::sum(vec![Expr::product(vec![a, d]), Expr::product(vec![b, c])]),
         )
     }
 }
@@ -445,52 +436,37 @@ impl Div for ComplexConstant {
     type Output = Self;
 
     fn div(self, rhs: Self) -> Self {
-        use {BinaryOp::*, NaryOp::*};
+        use BinaryOp::*;
         let recip = |x| Expr::binary(Pow, x, Expr::minus_one());
         let Self { re: a, im: b } = self;
         let Self { re: c, im: d } = rhs;
         if is_certainly_zero(&d) {
             // Avoids c^2, which does not cancel out with c.
             return Self::new(
-                Expr::nary(Times, vec![a, recip(c.clone())]),
-                Expr::nary(Times, vec![b, recip(c)]),
+                Expr::product(vec![a, recip(c.clone())]),
+                Expr::product(vec![b, recip(c)]),
             );
         }
         // (a + i b) / (c + i d) = ((a c + b d) + i (b c - a d)) / (c^2 + d^2).
-        let n = recip(Expr::nary(
-            Plus,
-            vec![
-                Expr::nary(Times, vec![c.clone(), c.clone()]),
-                Expr::nary(Times, vec![d.clone(), d.clone()]),
-            ],
-        ));
+        let n = recip(Expr::sum(vec![
+            Expr::product(vec![c.clone(), c.clone()]),
+            Expr::product(vec![d.clone(), d.clone()]),
+        ]));
         Self::new(
-            Expr::nary(
-                Times,
-                vec![
-                    Expr::nary(
-                        Plus,
-                        vec![
-                            Expr::nary(Times, vec![a.clone(), c.clone()]),
-                            Expr::nary(Times, vec![b.clone(), d.clone()]),
-                        ],
-                    ),
-                    n.clone(),
-                ],
-            ),
-            Expr::nary(
-                Times,
-                vec![
-                    Expr::nary(
-                        Plus,
-                        vec![
-                            Expr::nary(Times, vec![b, c]),
-                            Expr::nary(Times, vec![Expr::minus_one(), a, d]),
-                        ],
-                    ),
-                    n,
-                ],
-            ),
+            Expr::product(vec![
+                Expr::sum(vec![
+                    Expr::product(vec![a.clone(), c.clone()]),
+                    Expr::product(vec![b.clone(), d.clone()]),
+                ]),
+                n.clone(),
+            ]),
+            Expr::product(vec![
+                Expr::sum(vec![
+                    Expr::product(vec![b, c]),
+                    Expr::product(vec![Expr::minus_one(), a, d]),
+                ]),
+                n,
+            ]),
         )
     }
 }
@@ -566,7 +542,7 @@ impl LinearCombination {
                         }
                     }
                 }
-                (Expr::nary(Times, vec![a, b]), Some(m))
+                (Expr::product(vec![a, b]), Some(m))
             };
             let c = if imaginary {
                 ComplexConstant::new(Expr::zero(), a)
@@ -747,7 +723,7 @@ impl VisitMut for PreTransform {
         match e {
             unary!(Neg, x) => {
                 // (Neg x) → (Times -1 x)
-                *e = Expr::nary(Times, vec![Expr::minus_one(), take(x)]);
+                *e = Expr::product(vec![Expr::minus_one(), take(x)]);
             }
             unary!(Sqrt, x) => {
                 // (Sqrt x) → (Pow x 1/2)
@@ -788,10 +764,7 @@ impl VisitMut for PreTransform {
             }
             binary!(Div, x, y) => {
                 // (Div x y) → (Times x (Pow y -1))
-                *e = Expr::nary(
-                    Times,
-                    vec![take(x), Expr::binary(Pow, take(y), Expr::minus_one())],
-                );
+                *e = Expr::product(vec![take(x), Expr::binary(Pow, take(y), Expr::minus_one())]);
             }
             binary!(PowRational, nullary!(E), x) if real_without_vars(x) => {
                 // (PowRational E x) → (Pow E x), since e > 0
@@ -803,10 +776,10 @@ impl VisitMut for PreTransform {
             }
             binary!(Sub, x, y) => {
                 // (Sub x y) → (Plus x (Times -1 y))
-                *e = Expr::nary(
-                    Plus,
-                    vec![take(x), Expr::nary(Times, vec![Expr::minus_one(), take(y)])],
-                );
+                *e = Expr::sum(vec![
+                    take(x),
+                    Expr::product(vec![Expr::minus_one(), take(y)]),
+                ]);
             }
             _ => (),
         }
@@ -940,7 +913,7 @@ impl<'a> RewriteRationalFunctions<'a> {
 
     /// Returns `e` transformed, or `None` if `e` is not to be transformed.
     fn rewrite(&mut self, e: &Expr) -> Option<Expr> {
-        use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
+        use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
         let s = parameter_in_denominator(e)?;
         let (bounded_factors, rest) = self.split_bounded_factors(e);
         let b = root(&rest).to_i32()?;
@@ -960,8 +933,7 @@ impl<'a> RewriteRationalFunctions<'a> {
                 Expr::constant(Rational::from((1, b)).into()),
             ),
         };
-        let large = Expr::nary(
-            Times,
+        let large = Expr::product(
             bounded_factors
                 .into_iter()
                 .chain([f.reversed_form(&u)])
@@ -970,7 +942,7 @@ impl<'a> RewriteRationalFunctions<'a> {
         // |s| - 1 < 0
         let small = Expr::unary(
             BooleLtZero,
-            Expr::nary(Plus, vec![Expr::unary(Abs, s.clone()), Expr::minus_one()]),
+            Expr::sum(vec![Expr::unary(Abs, s.clone()), Expr::minus_one()]),
         );
         Some(Expr::ternary(IfThenElse, small, e.clone(), large))
     }
@@ -989,11 +961,7 @@ impl<'a> RewriteRationalFunctions<'a> {
                 ) && !x.constant
                     && self.is_bounded(x)
             });
-        let others = match &others[..] {
-            [x] => x.clone(),
-            _ => Expr::nary(NaryOp::Times, others),
-        };
-        (bounded, others)
+        (bounded, Expr::product(others))
     }
 
     /// Returns P(u) / Q(u), trimmed with [`Self::is_zero`], that is undefined exactly where `e` is,
@@ -1223,7 +1191,7 @@ impl RewriteFractions<'_> {
             }
             let mut w_lc = None;
             for zs in numerators {
-                let z = Expr::nary(Times, zs.iter().map(|&i| xs[i].clone()).collect());
+                let z = Expr::product(zs.iter().map(|&i| xs[i].clone()).collect());
                 // Skip z with a variable that w does not have,
                 // for which z = q w + r holds only if the variable cancels out.
                 if !w.vars.contains(z.vars) {
@@ -1241,9 +1209,9 @@ impl RewriteFractions<'_> {
                     continue;
                 };
                 let complex = z.ty == ValueType::Complex || w.ty == ValueType::Complex;
-                let z_winv = Expr::nary(Times, vec![z, winv.clone()]);
-                let r_winv = Expr::nary(Times, vec![r.to_expr(complex), winv.clone()]);
-                let q_plus_r_winv = Expr::nary(Plus, vec![q.to_expr(complex), r_winv]);
+                let z_winv = Expr::product(vec![z, winv.clone()]);
+                let r_winv = Expr::product(vec![r.to_expr(complex), winv.clone()]);
+                let q_plus_r_winv = Expr::sum(vec![q.to_expr(complex), r_winv]);
                 let inter = Expr::binary(Intersect, z_winv, q_plus_r_winv);
 
                 let mut factors = (0..xs.len())
@@ -1251,7 +1219,7 @@ impl RewriteFractions<'_> {
                     .map(|i| xs[i].clone())
                     .collect::<Vec<_>>();
                 factors.push(inter);
-                return Some(Expr::nary(Times, factors));
+                return Some(Expr::product(factors));
             }
         }
         None
@@ -1516,10 +1484,7 @@ fn reciprocal(mut z: Expr) -> Expr {
     Expr::binary(
         Complex,
         Expr::binary(ReRecip, x.clone(), y.clone()),
-        Expr::nary(
-            NaryOp::Times,
-            vec![Expr::minus_one(), Expr::binary(ReRecip, y, x)],
-        ),
+        Expr::product(vec![Expr::minus_one(), Expr::binary(ReRecip, y, x)]),
     )
 }
 
@@ -1608,7 +1573,7 @@ impl ExpandComplexFunctions {
             return Expr::unary(Abs, z);
         }
         let mut e = match &mut z {
-            nary!(Times, zs) => Expr::nary(Times, zs.drain(..).map(|z| self.abs(z)).collect()),
+            nary!(Times, zs) => Expr::product(zs.drain(..).map(|z| self.abs(z)).collect()),
             unary!(Conj, z) => self.abs(take(z)),
             binary!(Pow, z, w) if w.ty == ValueType::Real => {
                 self.visit_expr_mut(w);
@@ -1663,7 +1628,7 @@ impl ExpandComplexFunctions {
 
     /// Returns z w, where `z` and `w` have been expanded.
     fn multiply(&mut self, z: Expr, w: Expr) -> Expr {
-        let mut e = Expr::nary(NaryOp::Times, vec![z, w]);
+        let mut e = Expr::product(vec![z, w]);
         self.expand(&mut e);
         e
     }
@@ -1712,7 +1677,7 @@ impl ExpandComplexFunctions {
                 *e = Expr::binary(
                     Complex,
                     take(x),
-                    Expr::nary(Times, vec![Expr::minus_one(), take(y)]),
+                    Expr::product(vec![Expr::minus_one(), take(y)]),
                 );
             }
             unary!(Conj, x) => {
@@ -1720,29 +1685,23 @@ impl ExpandComplexFunctions {
                 *e = take(x);
             }
             unary!(Im, binary!(Complex, x, y)) => {
-                *e = Expr::nary(
-                    Plus,
-                    vec![
-                        // Keep `x` to preserve the domain.
-                        Expr::nary(Times, vec![Expr::zero(), take(x)]),
-                        take(y),
-                    ],
-                );
+                *e = Expr::sum(vec![
+                    // Keep `x` to preserve the domain.
+                    Expr::product(vec![Expr::zero(), take(x)]),
+                    take(y),
+                ]);
             }
             unary!(Im, x) => {
                 assert_eq!(x.ty, Real);
                 // Keep `x` to preserve the domain.
-                *e = Expr::nary(Times, vec![Expr::zero(), take(x)]);
+                *e = Expr::product(vec![Expr::zero(), take(x)]);
             }
             unary!(Re, binary!(Complex, x, y)) => {
-                *e = Expr::nary(
-                    Plus,
-                    vec![
-                        take(x),
-                        // Keep `y` to preserve the domain.
-                        Expr::nary(Times, vec![Expr::zero(), take(y)]),
-                    ],
-                );
+                *e = Expr::sum(vec![
+                    take(x),
+                    // Keep `y` to preserve the domain.
+                    Expr::product(vec![Expr::zero(), take(y)]),
+                ]);
             }
             unary!(Re, x) => {
                 assert_eq!(x.ty, Real);
@@ -1752,62 +1711,44 @@ impl ExpandComplexFunctions {
                 // sgn(x + i y) = f(x, y) - f(-x, y) + i (f(y, x) - f(-y, x)), where f is `ReSignNonnegative`.
                 *e = Expr::binary(
                     Complex,
-                    Expr::nary(
-                        Plus,
-                        vec![
-                            Expr::binary(ReSignNonnegative, x.clone(), y.clone()),
-                            Expr::nary(
-                                Times,
-                                vec![
-                                    Expr::minus_one(),
-                                    Expr::binary(
-                                        ReSignNonnegative,
-                                        Expr::nary(Times, vec![Expr::minus_one(), x.clone()]),
-                                        y.clone(),
-                                    ),
-                                ],
+                    Expr::sum(vec![
+                        Expr::binary(ReSignNonnegative, x.clone(), y.clone()),
+                        Expr::product(vec![
+                            Expr::minus_one(),
+                            Expr::binary(
+                                ReSignNonnegative,
+                                Expr::product(vec![Expr::minus_one(), x.clone()]),
+                                y.clone(),
                             ),
-                        ],
-                    ),
-                    Expr::nary(
-                        Plus,
-                        vec![
-                            Expr::binary(ReSignNonnegative, y.clone(), x.clone()),
-                            Expr::nary(
-                                Times,
-                                vec![
-                                    Expr::minus_one(),
-                                    Expr::binary(
-                                        ReSignNonnegative,
-                                        Expr::nary(Times, vec![Expr::minus_one(), take(y)]),
-                                        take(x),
-                                    ),
-                                ],
+                        ]),
+                    ]),
+                    Expr::sum(vec![
+                        Expr::binary(ReSignNonnegative, y.clone(), x.clone()),
+                        Expr::product(vec![
+                            Expr::minus_one(),
+                            Expr::binary(
+                                ReSignNonnegative,
+                                Expr::product(vec![Expr::minus_one(), take(y)]),
+                                take(x),
                             ),
-                        ],
-                    ),
+                        ]),
+                    ]),
                 );
             }
             unary!(Sign, x) => {
                 assert_eq!(x.ty, Real);
                 // sgn(x) = f(x, 0) - f(-x, 0).
-                *e = Expr::nary(
-                    Plus,
-                    vec![
-                        Expr::binary(ReSignNonnegative, x.clone(), Expr::zero()),
-                        Expr::nary(
-                            Times,
-                            vec![
-                                Expr::minus_one(),
-                                Expr::binary(
-                                    ReSignNonnegative,
-                                    Expr::nary(Times, vec![Expr::minus_one(), take(x)]),
-                                    Expr::zero(),
-                                ),
-                            ],
+                *e = Expr::sum(vec![
+                    Expr::binary(ReSignNonnegative, x.clone(), Expr::zero()),
+                    Expr::product(vec![
+                        Expr::minus_one(),
+                        Expr::binary(
+                            ReSignNonnegative,
+                            Expr::product(vec![Expr::minus_one(), take(x)]),
+                            Expr::zero(),
                         ),
-                    ],
-                );
+                    ]),
+                ]);
             }
             unary!(UndefinedFor(UndefinedDomain::NONE), x) => {
                 // UndefinedFor(NONE)(x) → x
@@ -1889,7 +1830,7 @@ impl ExpandComplexFunctions {
             }
             nary!(Plus, zs) if e.ty == ComplexT => {
                 let (xs, ys) = zs.iter_mut().map(take_complex_parts).unzip();
-                *e = Expr::binary(Complex, Expr::nary(Plus, xs), Expr::nary(Plus, ys));
+                *e = Expr::binary(Complex, Expr::sum(xs), Expr::sum(ys));
             }
             nary!(Times, zs) if e.ty == ComplexT => {
                 // The parts of each factor, where the imaginary part is `None` if it is zero.
@@ -1901,35 +1842,29 @@ impl ExpandComplexFunctions {
                 for (u, v) in parts {
                     // (x + i y) (u + i v) = (x u - y v) + i (y u + x v).
                     (x, y) = match (y, v) {
-                        (None, None) => (Expr::nary(Times, vec![x, u]), None),
+                        (None, None) => (Expr::product(vec![x, u]), None),
                         (None, Some(v)) => (
-                            Expr::nary(Times, vec![x.clone(), u]),
-                            Some(Expr::nary(Times, vec![x, v])),
+                            Expr::product(vec![x.clone(), u]),
+                            Some(Expr::product(vec![x, v])),
                         ),
                         (Some(y), None) => (
-                            Expr::nary(Times, vec![x, u.clone()]),
-                            Some(Expr::nary(Times, vec![y, u])),
+                            Expr::product(vec![x, u.clone()]),
+                            Some(Expr::product(vec![y, u])),
                         ),
                         (Some(y), Some(v)) => (
-                            Expr::nary(
-                                Plus,
-                                vec![
-                                    Expr::nary(Times, vec![x.clone(), u.clone()]),
-                                    Expr::nary(
-                                        Times,
-                                        vec![Expr::minus_one(), y.clone(), v.clone()],
-                                    ),
-                                ],
-                            ),
-                            Some(Expr::nary(
-                                Plus,
-                                vec![Expr::nary(Times, vec![y, u]), Expr::nary(Times, vec![x, v])],
-                            )),
+                            Expr::sum(vec![
+                                Expr::product(vec![x.clone(), u.clone()]),
+                                Expr::product(vec![Expr::minus_one(), y.clone(), v.clone()]),
+                            ]),
+                            Some(Expr::sum(vec![
+                                Expr::product(vec![y, u]),
+                                Expr::product(vec![x, v]),
+                            ])),
                         ),
                     };
                 }
                 // If the product is real, keep its domain in the imaginary part.
-                let y = y.unwrap_or_else(|| Expr::nary(Times, vec![Expr::zero(), x.clone()]));
+                let y = y.unwrap_or_else(|| Expr::product(vec![Expr::zero(), x.clone()]));
                 *e = Expr::binary(Complex, x, y);
             }
             _ => (),
@@ -1947,7 +1882,7 @@ pub struct NormalizeRelationalExprs;
 
 impl VisitMut for NormalizeRelationalExprs {
     fn visit(&mut self, e: &mut Expr) {
-        use {BinaryOp::*, NaryOp::*};
+        use BinaryOp::*;
         traverse_expr_mut(self, e);
 
         match e {
@@ -1955,10 +1890,10 @@ impl VisitMut for NormalizeRelationalExprs {
                 // (op x y) → (op (Plus x (Times -1 y)) 0)
                 *e = Expr::binary(
                     *op,
-                    Expr::nary(
-                        Plus,
-                        vec![take(x), Expr::nary(Times, vec![Expr::minus_one(), take(y)])],
-                    ),
+                    Expr::sum(vec![
+                        take(x),
+                        Expr::product(vec![Expr::minus_one(), take(y)]),
+                    ]),
                     Expr::zero(),
                 )
             }
@@ -1971,10 +1906,10 @@ impl VisitMut for NormalizeRelationalExprs {
                 };
                 *e = Expr::binary(
                     inv_op,
-                    Expr::nary(
-                        Plus,
-                        vec![take(y), Expr::nary(Times, vec![Expr::minus_one(), take(x)])],
-                    ),
+                    Expr::sum(vec![
+                        take(y),
+                        Expr::product(vec![Expr::minus_one(), take(x)]),
+                    ]),
                     Expr::zero(),
                 )
             }
@@ -2003,13 +1938,10 @@ impl VisitMut for ExpandBoole {
                     modified = true;
                 }
                 unary!(Not, x) => {
-                    *e = Expr::nary(
-                        Plus,
-                        vec![
-                            Expr::one(),
-                            Expr::nary(Times, vec![Expr::minus_one(), Expr::unary(Boole, take(x))]),
-                        ],
-                    );
+                    *e = Expr::sum(vec![
+                        Expr::one(),
+                        Expr::product(vec![Expr::minus_one(), Expr::unary(Boole, take(x))]),
+                    ]);
                     modified = true;
                 }
                 binary!(op @ (Eq | Le | Lt), x, y) => {
@@ -2074,7 +2006,7 @@ impl VisitMut for ModEqTransform {
             binary!(Eq, z, _) if matches!(&*z, nary!(Times, zs) if zs.iter().all(|z| matches!(z, binary!(Mod, _, _)))) =>
             {
                 let nary!(Times, zs) = z else { unreachable!() };
-                *z = Expr::nary(Times, zs.iter_mut().map(Self::center).collect());
+                *z = Expr::product(zs.iter_mut().map(Self::center).collect());
             }
             _ => (),
         }
@@ -2278,16 +2210,7 @@ fn split_coefficient(e: Expr) -> (Expr, Expr) {
     } else {
         (vec![], xs)
     };
-    (product(a), product(u))
-}
-
-/// Returns the product of `xs`, which is 1 if `xs` is empty.
-fn product(mut xs: Vec<Expr>) -> Expr {
-    match xs.len() {
-        0 => Expr::one(),
-        1 => xs.pop().unwrap(),
-        _ => Expr::nary(NaryOp::Times, xs),
-    }
+    (Expr::product(a), Expr::product(u))
 }
 
 /// Compares constants: rational numbers come first, then rational multiples of π,
@@ -2518,9 +2441,9 @@ fn simplify_abs(e: &mut Expr) -> bool {
                 }
             }
             if !others.is_empty() {
-                factors.push(Expr::unary(Abs, product(others)));
+                factors.push(Expr::unary(Abs, Expr::product(others)));
             }
-            *e = product(factors);
+            *e = Expr::product(factors);
             true
         }
         _ => false,
@@ -2547,8 +2470,7 @@ fn simplify_trig_argument(e: &mut Expr) -> bool {
                     if a_reduced != *a {
                         *e = Expr::unary(
                             *op,
-                            Expr::nary(
-                                Plus,
+                            Expr::sum(
                                 iter::once(Expr::constant(a_reduced))
                                     .chain(xs.drain(1..))
                                     .collect(),
@@ -2568,19 +2490,13 @@ fn simplify_trig_argument(e: &mut Expr) -> bool {
                     if c.rational_pi().is_some() {
                         *e = Expr::unary(
                             *op,
-                            Expr::nary(
-                                Plus,
-                                vec![
-                                    Expr::constant(c),
-                                    Expr::nary(
-                                        Times,
-                                        vec![
-                                            Expr::constant(take(a)),
-                                            Expr::nary(Plus, ys.drain(1..).collect()),
-                                        ],
-                                    ),
-                                ],
-                            ),
+                            Expr::sum(vec![
+                                Expr::constant(c),
+                                Expr::product(vec![
+                                    Expr::constant(take(a)),
+                                    Expr::sum(ys.drain(1..).collect()),
+                                ]),
+                            ]),
                         );
                         return true;
                     }
@@ -2595,7 +2511,7 @@ fn simplify_trig_argument(e: &mut Expr) -> bool {
 /// Transforms `e`, which is atan2(y, x), into a conditional
 /// if y and x are proportional and have variables. Returns `true` if `e` is modified.
 fn simplify_atan2(e: &mut Expr) -> bool {
-    use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
+    use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
     let binary!(Atan2, y, x) = e else {
         unreachable!()
     };
@@ -2608,7 +2524,7 @@ fn simplify_atan2(e: &mut Expr) -> bool {
     // atan2(b u, a u) → if(u > 0, atan2(b, a), if(u < 0, atan2(-b, -a), ¿))
     // The former is enclosed by a range of angles where u varies,
     // whereas the latter is a constant for each sign of u.
-    let neg = |x| Expr::nary(Times, vec![Expr::minus_one(), x]);
+    let neg = |x| Expr::product(vec![Expr::minus_one(), x]);
     *e = Expr::ternary(
         IfThenElse,
         Expr::unary(BooleLtZero, neg(u.clone())),
@@ -2672,7 +2588,7 @@ fn simplify_integer_power(e: &mut Expr) -> bool {
             if !ys.iter().all(is_certainly_normal) {
                 return false;
             }
-            *e = Expr::nary(Times, ys);
+            *e = Expr::product(ys);
             true
         }
         _ => false,
@@ -2682,7 +2598,7 @@ fn simplify_integer_power(e: &mut Expr) -> bool {
 /// Transforms `e`, which is ReRecip(x, y), if x and y are proportional and have variables.
 /// Returns `true` if `e` is modified.
 fn simplify_re_recip(e: &mut Expr) -> bool {
-    use {BinaryOp::*, NaryOp::*};
+    use BinaryOp::*;
     let binary!(ReRecip, x, y) = e else {
         unreachable!()
     };
@@ -2694,13 +2610,10 @@ fn simplify_re_recip(e: &mut Expr) -> bool {
     }
     // ReRecip(a u, b u) → ReRecip(a, b) u^-1
     // The latter has a single occurrence of u.
-    *e = Expr::nary(
-        Times,
-        vec![
-            Expr::binary(ReRecip, a, b),
-            Expr::binary(Pow, u, Expr::minus_one()),
-        ],
-    );
+    *e = Expr::product(vec![
+        Expr::binary(ReRecip, a, b),
+        Expr::binary(Pow, u, Expr::minus_one()),
+    ]);
     true
 }
 
@@ -2807,7 +2720,7 @@ fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
         }
         let (a, u) = split_coefficient(take(x));
         let (b, _) = split_coefficient(take(y));
-        Some(Expr::nary(Times, vec![Expr::nary(Plus, vec![a, b]), u]))
+        Some(Expr::product(vec![Expr::sum(vec![a, b]), u]))
     });
     let mut modified = xs.len() < len;
 
@@ -2836,7 +2749,7 @@ fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
         let nary!(Plus, ys) = s else { unreachable!() };
         xs.extend(
             ys.into_iter()
-                .map(|y| Expr::nary(Times, vec![Expr::minus_one(), y])),
+                .map(|y| Expr::product(vec![Expr::minus_one(), y])),
         );
         modified = true;
     }
@@ -2848,7 +2761,6 @@ fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
 /// and moves totally defined factors into a conditional with a zero branch
 /// in the product of `xs`. Returns `true` if `xs` is modified.
 fn simplify_product(xs: &mut Vec<Expr>) -> bool {
-    use NaryOp::*;
     let len = xs.len();
 
     // (Times … 0 … x …) → (Times … 0 …), where x is totally defined.
@@ -2907,7 +2819,7 @@ fn simplify_product(xs: &mut Vec<Expr>) -> bool {
             let ternary!(TernaryOp::IfThenElse, c, t, f) = &mut cond else {
                 unreachable!()
             };
-            let product = |x: Expr| Expr::nary(Times, moved.into_iter().chain([x]).collect());
+            let product = |x: Expr| Expr::product(moved.into_iter().chain([x]).collect());
             let (t, f) = if is_zero(t) {
                 (take(t), product(take(f)))
             } else {
@@ -3245,13 +3157,10 @@ impl VisitMut for FactorIntegerParams {
 
         let nary!(Times, zs) = y else { unreachable!() };
         let [a, n] = &mut zs[..] else { unreachable!() };
-        *y = Expr::nary(
-            Times,
-            vec![
-                take(a),
-                Expr::nary(Plus, vec![Expr::constant(c.into()), take(n)]),
-            ],
-        );
+        *y = Expr::product(vec![
+            take(a),
+            Expr::sum(vec![Expr::constant(c.into()), take(n)]),
+        ]);
         xs.remove(0);
         if let [x] = &mut xs[..] {
             *e = take(x);
@@ -3288,9 +3197,8 @@ impl VisitMut for HornerForm {
             let (a, x) = match term {
                 nary!(Times, ys) => {
                     let (cs, xs): (Vec<_>, Vec<_>) = ys.iter().partition(|y| y.constant);
-                    match (&cs[..], &xs[..]) {
-                        ([c], [x]) => ((*c).clone(), *x),
-                        (_, [x]) => (Expr::nary(Times, cs.into_iter().cloned().collect()), *x),
+                    match xs[..] {
+                        [x] => (Expr::product(cs.into_iter().cloned().collect()), x),
                         _ => (Expr::one(), term),
                     }
                 }
@@ -3348,13 +3256,7 @@ impl VisitMut for HornerForm {
             if cs.len() < 2 {
                 return None;
             }
-            let ts = cs
-                .into_iter()
-                .map(|(k, mut cs)| match cs.len() {
-                    1 => (k, cs.pop().unwrap()),
-                    _ => (k, Expr::nary(Plus, cs)),
-                })
-                .collect();
+            let ts = cs.into_iter().map(|(k, cs)| (k, Expr::sum(cs))).collect();
             let w = make_power(&mut x.clone(), Rational::from((sign, q)), u)?;
             Some((horner_form(&w, ts), is))
         }
@@ -3416,7 +3318,7 @@ impl VisitMut for SubDivTransform {
                             match e {
                                 nary!(Times, ref mut xs) => match &xs[..] {
                                     [constant!(a), ..] if a.to_f64() == Some(-1.0) => {
-                                        rhs.push(Expr::nary(Times, xs.drain(1..).collect()));
+                                        rhs.push(Expr::product(xs.drain(1..).collect()));
                                     }
                                     _ => lhs.push(e),
                                 },
@@ -3428,11 +3330,11 @@ impl VisitMut for SubDivTransform {
                         });
 
                 *e = if lhs.is_empty() {
-                    Expr::unary(Neg, Expr::nary(Plus, rhs))
+                    Expr::unary(Neg, Expr::sum(rhs))
                 } else if rhs.is_empty() {
-                    Expr::nary(Plus, lhs)
+                    Expr::sum(lhs)
                 } else {
-                    Expr::binary(Sub, Expr::nary(Plus, lhs), Expr::nary(Plus, rhs))
+                    Expr::binary(Sub, Expr::sum(lhs), Expr::sum(rhs))
                 };
             }
             nary!(Times, xs) => {
@@ -3458,11 +3360,11 @@ impl VisitMut for SubDivTransform {
                     });
 
                 *e = if num.is_empty() {
-                    Expr::unary(Recip, Expr::nary(Times, den))
+                    Expr::unary(Recip, Expr::product(den))
                 } else if den.is_empty() {
-                    Expr::nary(Times, num)
+                    Expr::product(num)
                 } else {
-                    Expr::binary(Div, Expr::nary(Times, num), Expr::nary(Times, den))
+                    Expr::binary(Div, Expr::product(num), Expr::product(den))
                 };
             }
             _ => (),
@@ -5467,7 +5369,7 @@ mod tests {
         let z = "((x + i y + 1) / (x + i y))";
         let e = rewrite(&format!("({z}^2 + 1) / {z}^2"), true);
         assert!(
-            matches!(&e, nary!(NaryOp::Times, xs) if matches!(&xs[..], [binary!(BinaryOp::Intersect, _, _)])),
+            matches!(&e, binary!(BinaryOp::Intersect, _, _)),
             "{}",
             e.dump_short()
         );

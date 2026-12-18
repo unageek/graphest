@@ -1,5 +1,5 @@
 use crate::{
-    ast::{BinaryOp, Expr, NaryOp},
+    ast::{BinaryOp, Expr},
     constant,
 };
 use rug::Rational;
@@ -83,7 +83,7 @@ impl Add for &Polynomial {
         Polynomial(
             (0..p.len().max(q.len()))
                 .map(|i| match (p.get(i), q.get(i)) {
-                    (Some(a), Some(b)) => Expr::nary(NaryOp::Plus, vec![a.clone(), b.clone()]),
+                    (Some(a), Some(b)) => Expr::sum(vec![a.clone(), b.clone()]),
                     (Some(a), None) | (None, Some(a)) => a.clone(),
                     (None, None) => unreachable!(),
                 })
@@ -106,14 +106,11 @@ impl Mul for &Polynomial {
         Polynomial(
             (0..p.len() + q.len() - 1)
                 .map(|k| {
-                    let mut terms = (k.saturating_sub(q.len() - 1)..=k.min(p.len() - 1))
-                        .map(|i| Expr::nary(NaryOp::Times, vec![p[i].clone(), q[k - i].clone()]))
-                        .collect::<Vec<_>>();
-                    if terms.len() == 1 {
-                        terms.pop().unwrap()
-                    } else {
-                        Expr::nary(NaryOp::Plus, terms)
-                    }
+                    Expr::sum(
+                        (k.saturating_sub(q.len() - 1)..=k.min(p.len() - 1))
+                            .map(|i| Expr::product(vec![p[i].clone(), q[k - i].clone()]))
+                            .collect(),
+                    )
                 })
                 .collect(),
         )
@@ -242,7 +239,8 @@ impl RationalFunction {
     /// Returns x^(p - q) Π(x) / Θ(x), where `x` is the variable, p and q are the degrees of P and Q,
     /// and Π(x) = x^-p P(x) and Θ(x) = x^-q Q(x) are written as polynomials in 1/x.
     pub fn reversed_form(self, x: &Expr) -> Expr {
-        use {BinaryOp::*, NaryOp::*};
+        use BinaryOp::*;
+
         let w = Expr::binary(Pow, x.clone(), Expr::minus_one());
         let k = self.asymptotic_exponent();
         let mut factors = vec![];
@@ -259,7 +257,7 @@ impl RationalFunction {
             self.q.reversed_horner_form(&w),
             Expr::minus_one(),
         ));
-        Expr::nary(Times, factors)
+        Expr::product(factors)
     }
 
     /// Returns `self` if the coefficients are within [`Self::MAX_SIZE`].
@@ -272,19 +270,20 @@ impl RationalFunction {
 /// the Horner form of a_0 x^k_0 + a_1 x^k_1 + … + a_n x^k_n,
 /// where `terms`, which must not be empty, are (k_i, a_i) in strictly ascending order of k_i.
 pub fn horner_form(x: &Expr, mut terms: Vec<(u32, Expr)>) -> Expr {
-    use {BinaryOp::*, NaryOp::*};
+    use BinaryOp::*;
+
     let pow = |k: u32| match k {
         1 => x.clone(),
         _ => Expr::binary(Pow, x.clone(), Expr::constant(Rational::from(k).into())),
     };
     let (mut k, mut h) = terms.pop().unwrap();
     while let Some((k1, a)) = terms.pop() {
-        h = Expr::nary(Plus, vec![a, Expr::nary(Times, vec![pow(k - k1), h])]);
+        h = Expr::sum(vec![a, Expr::product(vec![pow(k - k1), h])]);
         k = k1;
     }
     match k {
         0 => h,
-        _ => Expr::nary(Times, vec![pow(k), h]),
+        _ => Expr::product(vec![pow(k), h]),
     }
 }
 

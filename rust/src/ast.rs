@@ -5,6 +5,7 @@ use std::{
     collections::hash_map::DefaultHasher,
     fmt,
     hash::{Hash, Hasher},
+    mem::take,
     ops::{BitOr, Range},
 };
 
@@ -448,9 +449,27 @@ impl Expr {
         Self::new(ExprKind::Pown(Box::new(x), n))
     }
 
+    /// Creates the product of `xs`, which is 1 if `xs` is empty and `x` if `xs` is [x].
+    pub fn product(mut xs: Vec<Expr>) -> Self {
+        match &mut xs[..] {
+            [] => Self::one(),
+            [x] => take(x),
+            _ => Self::nary(NaryOp::Times, xs),
+        }
+    }
+
     /// Creates a new expression of kind [`ExprKind::Rootn`].
     pub fn rootn(x: Expr, n: u32) -> Self {
         Self::new(ExprKind::Rootn(Box::new(x), n))
+    }
+
+    /// Creates the sum of `xs`, which is 0 if `xs` is empty and `x` if `xs` is [x].
+    pub fn sum(mut xs: Vec<Expr>) -> Self {
+        match &mut xs[..] {
+            [] => Self::zero(),
+            [x] => take(x),
+            _ => Self::nary(NaryOp::Plus, xs),
+        }
     }
 
     /// Creates a constant node with value 2π.
