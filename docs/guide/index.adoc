@@ -9,6 +9,7 @@
 :experimental:
 :webfonts!:
 
+image::images/farey.png[The Farey tessellation graphed in Graphest,656,align=center]
 
 == Basics
 
@@ -1306,7 +1307,7 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[WFS]
 [[key-zeta]]^1^ Type `ζ` with kbd:[⌥ + Z] (macOS) or kbd:[{nbsp}Alt{nbsp} + Z] (Windows).
 --
 
-==== Other Functions
+==== Miscellaneous
 
 [cols="3a,3,3,1"]
 |===
