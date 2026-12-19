@@ -127,14 +127,14 @@ export function createMainMenu(
         },
         {
           ...commandItem(Command.ShowMajorGrid),
-          label: "Show Major &Grid",
+          label: "Show &Major Grid",
           accelerator: "CmdOrCtrl+2",
           type: "checkbox",
           checked: state.viewOptions.showMajorGrid,
         },
         {
           ...commandItem(Command.ShowMinorGrid),
-          label: "Show &Minor Grid",
+          label: "Show M&inor Grid",
           accelerator: "CmdOrCtrl+3",
           type: "checkbox",
           checked: state.viewOptions.showMinorGrid,
@@ -179,7 +179,7 @@ export function createMainMenu(
       label: "&Help",
       submenu: [
         {
-          label: "Graphest &Help",
+          label: "&Graphest User Guide",
           accelerator: isMac ? "" : "F1",
           click: async () => {
             await shell.openExternal(
@@ -189,7 +189,7 @@ export function createMainMenu(
         },
         { type: "separator" },
         {
-          label: "What's New",
+          label: "&Release Notes",
           click: async () => {
             await shell.openExternal(
               "https://github.com/unageek/graphest/releases",
@@ -197,7 +197,7 @@ export function createMainMenu(
           },
         },
         {
-          label: "Example Relations",
+          label: "&Example Relations",
           click: async () => {
             await shell.openExternal(
               "https://github.com/unageek/graphest/blob/main/Examples.md",
