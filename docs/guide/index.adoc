@@ -87,7 +87,7 @@ x = t cos(t) ∧ y = t sin(t) ∧ 0 ≤ t < 2π
 
 Each pixel of a graph is painted based on whether it contains a solution of the relation or not.
 
-[cols="1,2"]
+[cols="3,7"]
 |===
 |Pixel Color |Meaning
 
@@ -106,7 +106,7 @@ Each pixel of a graph is painted based on whether it contains a solution of the 
 
 === Graph View
 
-[cols="1a,1a,1"]
+[cols="3a,3a,4"]
 |===
 |Keybinding (macOS) |Keybinding (Windows) |Action
 
@@ -204,7 +204,7 @@ https://functions.wolfram.com/Constants/I/[WFS]
 
 === Variables
 
-[cols="a,,"]
+[cols="3a,3,4"]
 |===
 |Input |Interpreted as |Notes
 
@@ -252,7 +252,7 @@ A relation stem:[R] that contains parameters is interpreted as stem:[∃t ∈ �
 
 ==== Arithmetic
 
-[cols="a,,"]
+[cols="3a,3,4"]
 |===
 |Input |Interpreted as |Notes
 
@@ -612,7 +612,7 @@ To use a complex function when all arguments are real, add a dummy imaginary par
 
 ==== Arithmetic
 
-[cols="a,,"]
+[cols="3a,3,4"]
 |===
 |Input |Interpreted as |Notes
 
@@ -880,7 +880,7 @@ https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[WFS]
 
 ==== Equations and Inequalities
 
-[cols="a,,"]
+[cols="3a,3,4"]
 |===
 |Input |Interpreted as |Notes
 
@@ -917,7 +917,7 @@ These operators can be chained. For example, `0 ≤ θ < 2π` is equivalent to `
 [#logical-connectives]
 ==== Logical Connectives
 
-[cols="a,,"]
+[cols="3a,3,4"]
 |===
 |Input |Interpreted as |Notes
 
@@ -947,7 +947,7 @@ stem:[P] and stem:[Q] must be relations.
 
 === Conditional Expressions
 
-[cols="a,,"]
+[cols="3a,3,4"]
 |===
 |Input |Interpreted as |Notes
 
