@@ -3556,6 +3556,9 @@ impl AssignSite {
                 _
             ) => true,
             binary!(PolyGamma, constant!(n), _) => n.to_f64().is_some_and(|n| n % 2.0 == 0.0),
+            binary!(PolyLog, constant!(n), _) => {
+                n.to_f64().is_some_and(|n| n <= 0.0 && n % 2.0 == 0.0)
+            }
             pown!(_, n) if n % 2 == -1 => true,
             _ => false,
         }
@@ -3984,10 +3987,10 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
         },
         binary!(PolyLog, n, _) => match value(n) {
             // FLINT aborts if n does not fit in `slong`.
-            Some(n) if n > 0.0 && n < (1u64 << 63) as f64 && n % 0.5 == 0.0 => None,
+            Some(n) if n.abs() < (1u64 << 63) as f64 && n % 0.5 == 0.0 => None,
             _ => Some((
                 n,
-                "the order must evaluate exactly to a positive integer or a positive half-integer",
+                "the order must evaluate exactly to an integer or a half-integer",
             )),
         },
         ternary!(BetaInc | BetaIncRegularized, _, a, b) => [a, b]

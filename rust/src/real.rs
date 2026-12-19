@@ -441,7 +441,7 @@ impl Real {
 
     impl_op!(neg(x), -&x, Some(-x), Some(-x));
     impl_op!(polygamma(n, x), n.polygamma(&x, None));
-    impl_op!(polylog(n, x));
+    impl_op!(polylog(n, x), n.polylog(&x, None));
 
     pub fn pow(self, rhs: Self) -> Self {
         self.pow_impl(rhs, false)

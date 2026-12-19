@@ -406,7 +406,10 @@ impl StaticTerm {
                     .unwrap()
                     .polygamma(ts.get(*x).unwrap(), self.site),
             ),
-            Binary(PolyLog, n, x) => self.put(ts, ts.get(*n).unwrap().polylog(ts.get(*x).unwrap())),
+            Binary(PolyLog, n, x) => self.put(
+                ts,
+                ts.get(*n).unwrap().polylog(ts.get(*x).unwrap(), self.site),
+            ),
             Binary(Pow, x, y) => {
                 self.put(ts, ts.get(*x).unwrap().pow(ts.get(*y).unwrap(), self.site))
             }

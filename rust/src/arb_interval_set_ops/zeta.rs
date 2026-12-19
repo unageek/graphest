@@ -1,44 +1,52 @@
-use super::*;
+use super::{gamma::arb_gamma, *};
 
 impl TupperIntervalSet {
-    impl_arb_op!(
-        polylog(n, x),
-        {
-            // Liₙ is increasing on (-∞, 1]: Liₙ(x) = x/Γ(n) ∫₀^∞ tⁿ⁻¹/(eᵗ - x) dt (DLMF 25.12.11),
-            // where d/dx x/(eᵗ - x) = eᵗ/(eᵗ - x)² > 0.
-            let n = n.inf();
-            let x = x.intersection(N_INF_TO_ONE);
-            let a = x.inf();
-            let b = x.sup();
-            // The ball is much looser than the endpoints, even when it is narrow.
-            let y = monotone_over(x, true, |t| {
-                if t == f64::NEG_INFINITY {
-                    N_INF_TO_MIN
-                } else if t == 1.0 && n <= 1.0 {
-                    // Liₙ(x) → +∞ as x → 1⁻.
-                    MAX_TO_INF
-                } else {
-                    arb_polylog(n, t)
-                }
-            });
-            // Liₙ(0) = 0.
-            clamp_increasing(a, b, y, 0.0, 0.0)
-        },
-        {
+    pub fn polylog(&self, rhs: &Self, site: Option<Site>) -> Self {
+        let mut rs = Self::new();
+        for n in self {
             assert!(
-                n.is_singleton()
-                    && n.inf() > 0.0
-                    && n.inf() < (1u64 << 63) as f64
-                    && n.inf() % 0.5 == 0.0,
-                "`n` must be a positive integer or a positive half-integer in `Li(n, x)`"
+                n.x.is_singleton()
+                    && n.x.inf().abs() < (1u64 << 63) as f64
+                    && n.x.inf() % 0.5 == 0.0,
+                "`n` must be an integer or a half-integer in `Li(n, x)`"
             );
-            if n.inf() > 1.0 {
-                le!(x, 1.0)
-            } else {
-                lt!(x, 1.0)
+            let order = n.x.inf();
+            for x in rhs {
+                let Some(g) = n.g.union(x.g) else {
+                    continue;
+                };
+                let def = polylog_domain(order, x.x);
+                if !def.possibly_true() {
+                    rs.insert(TupperInterval::new(DecInterval::EMPTY, g));
+                    continue;
+                }
+                let d = if def.certainly_true() {
+                    // Assuming the restriction of Liₙ to x is continuous.
+                    Decoration::Dac.min(n.d).min(x.d)
+                } else {
+                    Decoration::Trv
+                };
+                let [y0, y1] = polylog_pieces(order, x.x);
+                if y0.is_empty() || y1.is_empty() || !y0.disjoint(y1) {
+                    rs.insert(TupperInterval::new(
+                        DecInterval::set_dec(y0.convex_hull(y1), d),
+                        g,
+                    ));
+                } else {
+                    // The parts on either side of the pole at 1.
+                    for (k, y) in [y0, y1].into_iter().enumerate() {
+                        let g = match site {
+                            Some(site) => g.inserted(site, Branch::new(k as u8)),
+                            _ => g,
+                        };
+                        rs.insert(TupperInterval::new(DecInterval::set_dec(y, d), g));
+                    }
+                }
             }
         }
-    );
+        rs.normalize(false);
+        rs
+    }
 
     impl_arb_op!(zeta(x), zeta_pieces(x), ne!(x, 1.0));
 
@@ -53,11 +61,184 @@ impl TupperIntervalSet {
     }
 }
 
-/// Returns an enclosure of Liₙ(`x`), where `x` ≤ 1 must be finite, and n > 1 if `x` = 1.
+/// Returns whether Liₙ(x) is defined on `x`, where `n` is an integer or a half-integer.
+fn polylog_domain(n: f64, x: Interval) -> Ternary {
+    if n > 1.0 {
+        // Liₙ(1) = ζ(n).
+        le!(x, 1.0)
+    } else if n <= 0.0 && n % 1.0 == 0.0 {
+        // Liₙ is a rational function with a pole at 1, since Li₀(x) = x/(1 - x)
+        // and x Liₙ'(x) = Liₙ₋₁(x) (DLMF 25.12.10).
+        ne!(x, 1.0)
+    } else {
+        lt!(x, 1.0)
+    }
+}
+
+/// Returns enclosures of Liₙ over the parts of `x` below and above 1 in its domain,
+/// where `n` is an integer or a half-integer.
+fn polylog_pieces(n: f64, x: Interval) -> [Interval; 2] {
+    let a = x.inf();
+    let b = x.sup();
+    if n > 0.0 {
+        // Liₙ is increasing on (-∞, 1]: Liₙ(x) = x/Γ(n) ∫₀^∞ tⁿ⁻¹/(eᵗ - x) dt (DLMF 25.12.11),
+        // where d/dx x/(eᵗ - x) = eᵗ/(eᵗ - x)² > 0.
+        let x = x.intersection(N_INF_TO_ONE);
+        // The ball is much looser than the endpoints, even when it is narrow.
+        let y = monotone_over(x, true, |t| {
+            if t == f64::NEG_INFINITY {
+                N_INF_TO_MIN
+            } else if t == 1.0 && n <= 1.0 {
+                // Liₙ(x) → +∞ as x → 1⁻.
+                MAX_TO_INF
+            } else {
+                arb_polylog(n, t)
+            }
+        });
+        // Liₙ(0) = 0.
+        return [clamp_increasing(a, b, y, 0.0, 0.0), Interval::EMPTY];
+    }
+    // For n ≤ 0, Liₙ is increasing on [-2ⁿ⁻², 1) and tends to +∞ as x → 1⁻. By DLMF 25.12.10,
+    // on [0, 1), all coefficients of the power series are positive, and on [-2ⁿ⁻², 0], the terms of
+    // Liₙ'(x) = Σ k¹⁻ⁿ xᵏ⁻¹ alternate in sign and decrease at least by half each, so Liₙ'(x) ≥ 1/2.
+    // Liₙ is not monotone on (-∞, -2ⁿ⁻²) in general, e.g., Li₋₁(x) = x/(1 - x)² has a minimum at -1.
+    let c = -(n - 2.0).exp2();
+    let y_neg = interval!(a, b.min(c)).map_or(Interval::EMPTY, |x| polylog_neg(n, x));
+    let y_inc = if a < 1.0 {
+        interval!(a.max(c), b.min(1.0)).map_or(Interval::EMPTY, |x| {
+            monotone_over(x, true, |t| {
+                if t == 1.0 {
+                    MAX_TO_INF
+                } else {
+                    arb_polylog(n, t)
+                }
+            })
+        })
+    } else {
+        Interval::EMPTY
+    };
+    let y_above = if n % 1.0 == 0.0 && b > 1.0 {
+        polylog_above_1(n, interval!(a.max(1.0), b).unwrap())
+    } else {
+        Interval::EMPTY
+    };
+    [y_neg.convex_hull(y_inc), y_above]
+}
+
+/// Returns an enclosure of Liₙ over `x` ⊆ [-∞, -2ⁿ⁻²], where n ≤ 0.
+fn polylog_neg(n: f64, x: Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    let integer = n % 1.0 == 0.0;
+    if integer && a < -1.0 && a != b {
+        // The derivatives give no enclosure over an unbounded interval, and Arb's enclosure over
+        // a wide interval far from 0 is loose. So we map [-∞, -1] onto [-1, 0]. A point is left to
+        // `arb_polylog_prec`, which inverts it more precisely.
+        let [y, _] = polylog_pieces(n, ONE / interval!(a, b.min(-1.0)).unwrap());
+        let y_rest = interval!(-1.0, b).map_or(Interval::EMPTY, |x| polylog_neg(n, x));
+        return polylog_inverted(n, y).convex_hull(y_rest);
+    }
+    // Liₙ'(x) = Liₙ₋₁(x)/x and Liₙ''(x) = (Liₙ₋₂(x) - Liₙ₋₁(x))/x² (DLMF 25.12.10).
+    let y = range_by_derivatives(x, |x, k| {
+        let y = arb_polylog_over(n, x);
+        let y1 = if k >= 2 {
+            arb_polylog_over(n - 1.0, x)
+        } else {
+            Interval::ENTIRE
+        };
+        let y2 = if k >= 3 {
+            arb_polylog_over(n - 2.0, x)
+        } else {
+            Interval::ENTIRE
+        };
+        [y, y1 / x, (y2 - y1) / x.sqr()]
+    })
+    .unwrap_or_else(|| arb_polylog_over(n, x));
+    if !integer && b < -1.0 {
+        // The asymptotic form tightens the enclosure far from 0,
+        // and gives the only finite one over an unbounded interval.
+        y.intersection(polylog_asymptotic(n, x))
+    } else {
+        y
+    }
+}
+
+/// Returns an enclosure of Liₙ over `x` ⊆ [-∞, -1), where n < 0 is a half-integer,
+/// by its asymptotic form as x → -∞.
+fn polylog_asymptotic(n: f64, x: Interval) -> Interval {
+    // Let s < 0 be a half-integer and x = -eᴸ with L > 0. Then e^(π i s) = ±i, and Liₛ(x) and
+    // Liₛ(1/x) are real. So by DLMF 25.12.13 and 25.11.25,
+    //
+    //   Liₛ(x) = sin(π s) Re[e^(π i s/2) ∫₀^∞ u⁻ˢ e^(i L u)/sinh(π u) du].
+    //
+    // Rotating the path to arg u = π/4, which passes over no poles, as they are on the imaginary
+    // axis, and then replacing 1/sinh(π u) with 1/(π u) gives -Lˢ/Γ(1 + s). On the ray,
+    // |u/sinh(π u) - 1/π| ≤ π|u|²/6, which bounds the difference by π/6 Γ(2 - s) (√2/L)^(2 - s).
+    // For the inequality, let w = π u. Then w/sinh(w) = ∏ₖ (1 + w²/(k π)²)⁻¹ (DLMF 4.36.1),
+    // where w² is imaginary, so each factor is in the unit disk and within |w|²/(k π)² of 1.
+    let s = i(n);
+    let l = (-x).ln();
+    let e = (Interval::FRAC_PI_6
+        * arb_gamma(const_interval!(2.0, 2.0) - s)
+        * (Interval::SQRT_2 / i(l.inf())).pow(const_interval!(2.0, 2.0) - s))
+    .sup();
+    -l.pow(s) / arb_gamma(ONE + s) + interval!(-e, e).unwrap_or(Interval::ENTIRE)
+}
+
+/// Returns an enclosure of Liₙ(x) given an enclosure `y` of Liₙ(1/x), where n = 0, -1, -2, ….
+fn polylog_inverted(n: f64, y: Interval) -> Interval {
+    // Liₙ(x) = (-1)^(n + 1) Liₙ(1/x) for n ≤ -1 and Li₀(x) = -1 - Li₀(1/x) (DLMF 25.12.13),
+    // which also hold for x > 1, as both sides are rational.
+    if n == 0.0 {
+        -ONE - y
+    } else if n % 2.0 == 0.0 {
+        -y
+    } else {
+        y
+    }
+}
+
+/// Returns an enclosure of Liₙ over `x` ⊆ [1, +∞], excluding 1, where n = 0, -1, -2, ….
+fn polylog_above_1(n: f64, x: Interval) -> Interval {
+    // By the identities in `polylog_inverted`, for x > 1, Liₙ₋₁ has the sign of (-1)^n, and Liₙ
+    // is increasing for even n and decreasing for odd n, since Liₙ'(x) = Liₙ₋₁(x)/x. It tends to
+    // -∞ and +∞, respectively, as x → 1⁺, and to -1 for n = 0 and 0 otherwise as x → +∞.
+    let even = n % 2.0 == 0.0;
+    monotone_over(x, even, |t| {
+        if t == 1.0 {
+            if even {
+                N_INF_TO_MIN
+            } else {
+                MAX_TO_INF
+            }
+        } else if t == f64::INFINITY {
+            if n == 0.0 {
+                const_interval!(-1.0, -1.0)
+            } else {
+                ZERO
+            }
+        } else {
+            arb_polylog(n, t)
+        }
+    })
+}
+
+/// Returns an enclosure of Liₙ over `x`, which must be in its domain.
+fn arb_polylog_over(n: f64, x: Interval) -> Interval {
+    if x.is_singleton() {
+        arb_polylog(n, x.inf())
+    } else {
+        arb_polylog_prec(n, x, ARB_PREC)
+    }
+}
+
+/// Returns an enclosure of Liₙ(`x`), where `x` must be finite and in the domain of Liₙ.
 fn arb_polylog(n: f64, x: f64) -> Interval {
-    use crate::arb::Arb;
-    use graphest_flint_sys::{arb_polylog, arb_zeta};
-    let bounds = if x < 1.0 {
+    if x == 1.0 {
+        // Liₙ(1) = ζ(n), at which Arb's polylog gives NaN.
+        return arb_zeta_point(n);
+    }
+    let bounds = if n > 0.0 && x < 1.0 {
         polylog_bounds(n, x)
     } else {
         Interval::ENTIRE
@@ -68,23 +249,69 @@ fn arb_polylog(n: f64, x: f64) -> Interval {
     }
     // Arb loses precision as n grows, e.g., it gives only 10 bits of Li₁₀(1/2)
     // at 64-bit precision. So we retry with higher precision.
-    let n = Arb::from_interval(i(n));
-    let x_is_one = x == 1.0;
-    let x = Arb::from_interval(i(x));
-    let mut y = Arb::new();
     eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
-        unsafe {
-            if x_is_one {
-                // Liₙ(1) = ζ(n), at which Arb's polylog gives NaN.
-                arb_zeta(y.as_mut_ptr(), n.as_ptr(), prec);
-            } else {
-                arb_polylog(y.as_mut_ptr(), n.as_ptr(), x.as_ptr(), prec);
-            }
-        }
-        y.to_interval()
+        arb_polylog_prec(n, i(x), prec)
     })
     // The bounds can be much tighter, e.g., for Li₅₀(0.9).
     .intersection(bounds)
+}
+
+/// Returns an enclosure of Liₙ over `x` computed by Arb at precision `prec`,
+/// where `x` must be in the domain of Liₙ and exclude 1.
+fn arb_polylog_prec(n: f64, x: Interval, prec: graphest_flint_sys::slong) -> Interval {
+    use crate::arb::{Acb, Arb};
+    use graphest_flint_sys::{arb_inv, arb_polylog};
+    // For |x| < 1/2, Arb sums the power series Σ k⁻ⁿ xᵏ (DLMF 25.12.10), and otherwise,
+    // two Hurwitz zeta functions. For n ≤ 0 and x < 0, the terms of the series alternate in sign,
+    // and for |x| > 2ⁿ, they grow before they decay. Then Arb loses precision to their cancellation,
+    // and even more over a ball, whose radius it propagates through the terms of the derivative:
+    // e.g., it gives [-3.8e7, 3.8e7] for Li₋₁₀([-0.49, -0.47]), which is within [-11.9, -9.4].
+    // So for x reaching below -2ⁿ⁻², beyond which the terms of the derivative do not necessarily
+    // halve (see `polylog_pieces`), we use the other algorithm. It needs x ≠ 0 and loses
+    // precision as x → 0⁻. It also loses absolute precision as |x| grows: e.g., at 64-bit precision,
+    // it gives [-3.1e-22, 3.1e-22] for Li₋₁(1e100) ≈ 1e-100. So for n = 0, -1, -2, … and |x| > 1,
+    // we compute Liₙ(1/x) instead (see `polylog_inverted`).
+    let invert = n <= 0.0 && n % 1.0 == 0.0 && x.mig() > 1.0;
+    let mut z = Arb::from_interval(x);
+    let x = if invert {
+        unsafe {
+            arb_inv(z.as_mut_ptr(), z.as_ptr(), prec);
+        }
+        z.to_interval()
+    } else {
+        x
+    };
+    let s = Arb::from_interval(i(n));
+    let y = if n <= 0.0 && x.inf() < -(n - 2.0).exp2() && x.sup() < 0.0 {
+        let s = Acb::from(s);
+        let z = Acb::from(z);
+        let mut y = Acb::new();
+        unsafe {
+            _acb_poly_polylog_cpx_zeta(y.as_mut_ptr(), s.as_ptr(), z.as_ptr(), 1, prec);
+        }
+        y.real().to_interval()
+    } else {
+        unsafe {
+            arb_polylog(z.as_mut_ptr(), s.as_ptr(), z.as_ptr(), prec);
+        }
+        z.to_interval()
+    };
+    if invert {
+        polylog_inverted(n, y)
+    } else {
+        y
+    }
+}
+
+extern "C" {
+    // Declared in acb_poly.h, which the bindings do not cover.
+    fn _acb_poly_polylog_cpx_zeta(
+        w: graphest_flint_sys::acb_ptr,
+        s: graphest_flint_sys::acb_srcptr,
+        z: graphest_flint_sys::acb_srcptr,
+        len: graphest_flint_sys::slong,
+        prec: graphest_flint_sys::slong,
+    );
 }
 
 /// Returns an enclosure of Liₙ(`x`), where n > 0 and `x` < 1, which is tight for large n.
@@ -377,7 +604,7 @@ mod tests {
         fn f(n: f64, a: f64, b: f64) -> TupperIntervalSet {
             let n = TupperIntervalSet::from(dec_interval!(n, n).unwrap());
             let x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
-            n.polylog(&x)
+            n.polylog(&x, None)
         }
 
         // `inner` is the exact range rounded outward to f64.
@@ -420,6 +647,84 @@ mod tests {
             0.0,
             const_interval!(-0.46229778219006346, 0.0),
             const_interval!(-0.4622977822, 0.0),
+            Dac,
+        );
+        check(
+            -0.5,
+            0.0,
+            0.5,
+            const_interval!(0.0, 1.3472537527357509),
+            const_interval!(0.0, 1.34725375274),
+            Dac,
+        );
+
+        // Liₙ for n = 0, -1, -2, … is also defined for x > 1.
+        check(
+            -2.0,
+            2.0,
+            2.0,
+            const_interval!(-6.0, -6.0),
+            const_interval!(-6.00000000001, -5.99999999999),
+            Dac,
+        );
+        check(
+            -2.0,
+            1.5,
+            INF,
+            const_interval!(-30.0, 0.0),
+            const_interval!(-30.0000000001, 0.0),
+            Dac,
+        );
+        check(
+            -1.0,
+            0.0,
+            2.0,
+            const_interval!(0.0, INF),
+            const_interval!(0.0, INF),
+            Trv,
+        );
+        // Li₀(x) = x/(1 - x) changes its sign across the pole at 1. The parts on either side
+        // are told apart by the branches of the site.
+        let site = Site::new(0);
+        let ys = TupperIntervalSet::from(const_dec_interval!(0.0, 0.0)).polylog(
+            &TupperIntervalSet::from(const_dec_interval!(0.0, 2.0)),
+            Some(site),
+        );
+        assert_eq!(ys.len(), 2);
+        assert_eq!(ys.decoration(), Trv);
+        let ys = ys.iter().sorted_by(|x, y| x.x.inf().total_cmp(&y.x.inf()));
+        for (y, (inner, k)) in ys.zip([
+            (const_interval!(-INF, -2.0), 1),
+            (const_interval!(0.0, INF), 0),
+        ]) {
+            assert_tight(y.x, inner.inf(), inner.sup());
+            assert_eq!(y.g, BranchMap::new().inserted(site, Branch::new(k)));
+        }
+
+        // Unbounded.
+        check(
+            -1.0,
+            -INF,
+            -1e6,
+            const_interval!(-9.99998000003e-7, 0.0),
+            const_interval!(-9.9999800001e-7, 0.0),
+            Dac,
+        );
+        check(
+            -2.0,
+            -INF,
+            -1e6,
+            const_interval!(0.0, 9.99996000009e-7),
+            const_interval!(0.0, 9.9999600001e-7),
+            Dac,
+        );
+        // By the asymptotic form.
+        check(
+            -0.5,
+            -INF,
+            -1e6,
+            const_interval!(-0.15283249630454593, 0.0),
+            const_interval!(-0.16, 0.01),
             Dac,
         );
 
@@ -467,6 +772,14 @@ mod tests {
             Trv,
         );
         check(
+            -0.5,
+            0.5,
+            2.0,
+            const_interval!(1.3472537527357507, INF),
+            const_interval!(1.34725375273, INF),
+            Trv,
+        );
+        check(
             1.0,
             0.0,
             1.0,
@@ -476,7 +789,14 @@ mod tests {
         );
 
         // Undefined.
-        for (n, a, b) in [(0.5, 1.0, 1.0), (1.0, 1.0, INF), (2.0, 1.5, 2.0)] {
+        for (n, a, b) in [
+            (0.5, 1.0, 1.0),
+            (1.0, 1.0, INF),
+            (2.0, 1.5, 2.0),
+            (0.0, 1.0, 1.0),
+            (-1.0, 1.0, 1.0),
+            (-0.5, 2.0, 3.0),
+        ] {
             assert!(f(n, a, b).is_empty());
         }
 
@@ -513,6 +833,30 @@ mod tests {
             const_interval!(0.500246320606, 0.500246320607),
             Dac,
         );
+        check(
+            -10.0,
+            -0.49,
+            -0.47,
+            const_interval!(-11.844386788967057, -9.424132906751433),
+            const_interval!(-11.844386789, -9.4241329067),
+            Dac,
+        );
+        check(
+            -10.5,
+            -0.3,
+            -0.29,
+            const_interval!(5.769366309693178, 7.557812431447825),
+            const_interval!(5.7693663096, 7.5578124315),
+            Dac,
+        );
+        check(
+            -200.0,
+            -0.3,
+            -0.3,
+            const_interval!(-1.8790481295585563e269, -1.879048129558556e269),
+            const_interval!(-1.87904812956e269, -1.87904812955e269),
+            Dac,
+        );
     }
 
     #[test]
@@ -521,14 +865,14 @@ mod tests {
         let single = |y: TupperIntervalSet| y.into_iter().exactly_one().unwrap().x;
 
         // x ≤ Liₙ(x) ≤ x (1 + x 2^(-n)/(1 - x)) for 0 ≤ x < 1, and x ≤ Liₙ(x) ≤ x (1 - |x| 2^(-n)) for x < 0.
-        let y = single(p(1000.0).polylog(&p(0.5)));
+        let y = single(p(1000.0).polylog(&p(0.5), None));
         assert!(y.subset(const_interval!(0.5, 0.5000000000000001)), "{y:?}");
-        let y = single(p(100.0).polylog(&p(-1e10)));
+        let y = single(p(100.0).polylog(&p(-1e10), None));
         assert!(
             y.subset(const_interval!(-1e10, -9999999999.999998)),
             "{y:?}"
         );
-        let y = single(p(1e15).polylog(&p(-1e170)));
+        let y = single(p(1e15).polylog(&p(-1e170), None));
         assert!(
             y.subset(interval!(-1e170, (-1e170f64).next_up()).unwrap()),
             "{y:?}"

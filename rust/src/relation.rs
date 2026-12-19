@@ -1595,10 +1595,12 @@ mod tests {
         assert!(f("y = Li(1/2, x)"));
         assert!(f("y = Li(3, x)"));
         assert!(f("y = Li(2^63 - 1024, x)"));
-        assert!(!f("y = Li(0, x)"));
-        assert!(!f("y = Li(-1/2, x)"));
+        assert!(f("y = Li(0, x)"));
+        assert!(f("y = Li(-1/2, x)"));
+        assert!(f("y = Li(-2^63 + 1024, x)"));
         assert!(!f("y = Li(1/3, x)"));
         assert!(!f("y = Li(2^63, x)"));
+        assert!(!f("y = Li(-2^63, x)"));
         assert!(!f("y = Li(10^19, 1/4)"));
         assert!(!f("y = Li(x, 1)"));
     }

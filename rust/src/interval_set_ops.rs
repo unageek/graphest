@@ -1655,7 +1655,7 @@ impl TupperIntervalSet {
     requires_arb!(li(x));
     requires_arb!(ln_gamma(x));
     requires_arb!(polygamma(n, x), site);
-    requires_arb!(polylog(n, x));
+    requires_arb!(polylog(n, x), site);
     requires_arb!(re_sinc(re_x, im_x));
     requires_arb!(re_zeta(re_x, im_x));
     requires_arb!(shi(x));
