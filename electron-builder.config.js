@@ -1,7 +1,6 @@
 /** @type { import("electron-builder").Configuration } */
 export default {
   appId: "io.github.unageek.graphest",
-  productName: "Graphest",
   directories: {
     output: "release",
   },
