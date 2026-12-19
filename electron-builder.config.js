@@ -5,7 +5,6 @@ export default {
     output: "release",
   },
   files: ["dist/**/*"],
-  afterSign: "build/hooks/afterSign.js",
   protocols: [{ name: "Graphest", schemes: ["graphest"] }],
   mac: {
     category: "public.app-category.utilities",

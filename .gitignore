@@ -6,5 +6,5 @@
 /target/
 /rust/tests/graph_tests/actual/
 .DS_Store
-.env
+electron-builder.env
 graph.png
