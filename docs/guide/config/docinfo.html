@@ -51,7 +51,7 @@
   }
 
   /*
-   * Text is 1rem, secondary text 0.875rem, and headings 1.2^n rem, with line heights 1.5 and 1.2.
+   * Text is 1rem, secondary text 0.875rem, and headings 1.2^n rem, with line heights 1.6 and 1.2.
    * Inline code and math match the x-height of the surrounding text.
    */
   p,
@@ -94,7 +94,7 @@
   table.tableblock th,
   table.tableblock td,
   #footer-text {
-    line-height: 1.5;
+    line-height: 1.6;
   }
 
   /* Asciidoctor's translucent colors, made opaque. */
@@ -136,20 +136,107 @@
   }
 
   /*
-   * Blocks are 1.25rem apart and list items half that, as in Asciidoctor.
-   * Footnotes and TOC entries are spaced as list items, and so are a table and its footnotes.
+   * Margins and paddings of 1.25em and 0.625em in Asciidoctor are 1em and 0.5em, so that blocks
+   * are 1em apart and list items 0.5em. Footnotes and TOC entries are spaced as list items,
+   * and so are a table and its footnotes.
    */
-  .openblock.footnotes {
-    margin-bottom: 1.25em;
+  p {
+    margin-bottom: 1rem;
   }
 
+  ul,
+  ol,
+  dl,
+  table,
+  details,
+  .audioblock,
+  .imageblock,
+  .literalblock,
+  .listingblock,
+  .stemblock,
+  .videoblock,
+  .openblock.footnotes {
+    margin-bottom: 1em;
+  }
+
+  ul li ul,
+  ul li ol,
+  ol li ul,
+  ol li ol {
+    margin-left: 1em;
+  }
+
+  table thead tr th,
+  table thead tr td,
+  table tfoot tr th,
+  table tfoot tr td,
+  table tr th,
+  table tr td {
+    padding: 0.5em;
+  }
+
+  /* Cancels the last margin in an AsciiDoc cell. */
+  td.tableblock > .content {
+    margin-bottom: 1em;
+  }
+
+  td.tableblock > .content > :last-child {
+    margin-bottom: -1em;
+  }
+
+  #content {
+    margin-top: 1em;
+    margin-bottom: 0.5em;
+  }
+
+  .sect1 {
+    padding-bottom: 0.5em;
+  }
+
+  #footer {
+    padding: 1em;
+  }
+
+  @media screen and (min-width: 768px) {
+    #content {
+      margin-bottom: 1em;
+    }
+
+    .sect1 {
+      padding-bottom: 1em;
+    }
+
+    #toc.toc2 {
+      padding: 1em;
+    }
+  }
+
+  @media screen and (min-width: 1280px) {
+    #toc.toc2 ul ul {
+      padding-left: 1em;
+    }
+  }
+
+  @media amzn-kf8, print {
+    #header > h1:first-child {
+      margin-top: 1rem;
+    }
+  }
+
+  li p,
+  ul dd,
+  ol dd,
+  .olist .olist,
+  .ulist .ulist,
+  .ulist .olist,
+  .olist .ulist,
   .openblock.footnotes p,
   table.tableblock:has(+ .openblock.footnotes) {
-    margin-bottom: 0.625rem;
+    margin-bottom: 0.5rem;
   }
 
   #toc li {
-    margin-top: 0.625rem;
+    margin-top: 0.5rem;
   }
 
   /* As below other headings. */
@@ -174,6 +261,19 @@
     /* The height, so that single-character keys are square. */
     min-width: calc(1.2em + 2 * 0.2em + 2px);
     text-align: center;
+  }
+
+  /* As at the ends of a key sequence, so that keys line up. */
+  :not(.keyseq) > kbd {
+    margin: 0;
+  }
+
+  @media screen {
+    #header,
+    #content,
+    #footnotes {
+      max-width: 75em;
+    }
   }
 </style>
 <script

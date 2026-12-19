@@ -1022,7 +1022,8 @@ https://functions.wolfram.com/GammaBetaErf/Beta/[WFS]
 |stem:[Γ(a, x)] +
 stem:[γ(a, x)]
 |The https://en.wikipedia.org/wiki/Incomplete_gamma_function[upper and lower incomplete gamma functions]. +
-stem:[a] must be a real constant.
+stem:[a] must be a real constant. +
+stem:[γ(a, x)] is undefined for stem:[a = 0, −1, −2, …].
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma2/[WFS] +
 https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
