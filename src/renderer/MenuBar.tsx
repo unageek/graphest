@@ -50,6 +50,8 @@ export const MenuBar = (): ReactNode => {
   const keyboardMode = useRef(false);
   // The element to focus when the menu bar is no longer used.
   const focusToReturn = useRef<HTMLElement | null>(null);
+  // Whether the last mouse button press was on the menu bar.
+  const pressedOnBar = useRef(false);
 
   const activate = useCallback(() => {
     if (isActive.current) return;
@@ -261,8 +263,23 @@ export const MenuBar = (): ReactNode => {
       }
     };
 
-    const onMouseDown = () => {
+    const onMouseDown = (e: MouseEvent) => {
       altAlone = false;
+      pressedOnBar.current =
+        barRef.current?.contains(e.target as Node) ?? false;
+    };
+
+    // Choose the menu item on which the mouse button pressed on the menu bar is released.
+    // A release elsewhere leaves the menu open.
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button !== 0 || !pressedOnBar.current || !isActive.current) return;
+      const item = (e.target as Element).closest<HTMLElement>(
+        "[role=menu] [role^=menuitem]",
+      );
+      // A submenu opens on hover, and a click toggles it.
+      if (item && !item.hasAttribute("aria-haspopup")) {
+        item.click();
+      }
     };
 
     const onBlur = () => {
@@ -277,11 +294,13 @@ export const MenuBar = (): ReactNode => {
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("mousedown", onMouseDown, true);
+    window.addEventListener("mouseup", onMouseUp, true);
     window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("mousedown", onMouseDown, true);
+      window.removeEventListener("mouseup", onMouseUp, true);
       window.removeEventListener("blur", onBlur);
     };
   }, [deactivate, findMenu, openMenu, toggleFocus]);
@@ -361,8 +380,12 @@ export const MenuBar = (): ReactNode => {
               if (data.open) return;
               switch (data.type) {
                 case "clickOutside":
-                  // Clicks on the menu bar are handled by the buttons.
-                  if (barRef.current?.contains(data.event.target as Node)) {
+                  // For a click that starts on the menu bar, the buttons handle the press,
+                  // and the mouseup listener handles the release.
+                  if (
+                    barRef.current?.contains(data.event.target as Node) ||
+                    pressedOnBar.current
+                  ) {
                     return;
                   }
                   // The click moves the focus.
