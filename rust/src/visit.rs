@@ -3712,6 +3712,7 @@ impl<'a> CollectStatic<'a> {
                         Div => ScalarBinaryOp::Div,
                         EllipticEInc => ScalarBinaryOp::EllipticEInc,
                         EllipticF => ScalarBinaryOp::EllipticF,
+                        EllipticPi => ScalarBinaryOp::EllipticPi,
                         ExpIntegralE => ScalarBinaryOp::ExpIntegralE,
                         GammaInc => ScalarBinaryOp::GammaInc,
                         GammaIncLower => ScalarBinaryOp::GammaIncLower,
@@ -3750,6 +3751,7 @@ impl<'a> CollectStatic<'a> {
                 ternary!(op, x, y, z) => Some(match op {
                     BetaInc => ScalarTernaryOp::BetaInc,
                     BetaIncRegularized => ScalarTernaryOp::BetaIncRegularized,
+                    EllipticPiInc => ScalarTernaryOp::EllipticPiInc,
                     IfThenElse => ScalarTernaryOp::IfThenElse,
                     MulAdd => ScalarTernaryOp::MulAdd,
                 })
@@ -3894,6 +3896,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | Beta
                     | EllipticEInc
                     | EllipticF
+                    | EllipticPi
                     | ExpIntegralE
                     | GammaInc
                     | GammaIncLower
@@ -3908,7 +3911,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | ReZeta,
                 _,
                 _
-            ) | ternary!(BetaInc | BetaIncRegularized, _, _, _)
+            ) | ternary!(BetaInc | BetaIncRegularized | EllipticPiInc, _, _, _)
         )
     })
 }
@@ -3942,6 +3945,13 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
                 "the order must evaluate exactly to an integer or a half-integer",
             )),
         },
+        binary!(EllipticPi, n, _) | ternary!(EllipticPiInc, n, _, _) => {
+            if is_real_constant(n) {
+                None
+            } else {
+                Some((n, "the characteristic must be a real constant"))
+            }
+        }
         binary!(ExpIntegralE, n, _) => {
             if is_real_constant(n) {
                 None

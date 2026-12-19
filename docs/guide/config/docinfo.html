@@ -4,19 +4,176 @@
   integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG"
   crossorigin="anonymous"
 />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@500&family=Noto+Sans:ital,wght@0,400..600;1,400..600"
+/>
+<!-- The key symbols, which Google Fonts leaves out of Inter's subsets; add any new one to text. -->
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@500&text=←↑→↓⇧⌥"
+/>
 <style type="text/css">
-  .katex {
-    font-size: 1.125em;
+  @font-face {
+    font-family: "DejaVu Mono";
+    src: url("fonts/DejaVuSansMono.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
   }
 
+  /* Noto Sans is loaded in weights 400 to 600 only, so bold text renders at 600. */
+  body {
+    font-weight: 450;
+    font-synthesis-weight: none;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  #toctitle,
+  #toc ul {
+    font-family: "Noto Sans", sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  #toctitle {
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  /*
+   * Text is 1rem, secondary text 0.875rem, and headings 1.2^n rem, with line heights 1.5 and 1.2.
+   * Inline code and math match the x-height of the surrounding text.
+   */
+  p,
+  .listingblock > .content > pre {
+    font-size: 1rem;
+  }
+
+  #toc.toc2 > ul,
+  .openblock.footnotes p {
+    font-size: 0.875rem;
+  }
+
+  h1 {
+    font-size: calc(1rem * pow(1.2, 5));
+  }
+
+  h2 {
+    font-size: calc(1rem * pow(1.2, 4));
+  }
+
+  h3 {
+    font-size: calc(1rem * pow(1.2, 3));
+  }
+
+  h4,
+  #toc.toc2 #toctitle {
+    font-size: calc(1rem * pow(1.2, 2));
+  }
+
+  h5 {
+    font-size: calc(1rem * pow(1.2, 1));
+  }
+
+  p,
+  ul,
+  ol,
+  dl,
+  pre,
+  #toc li,
+  table.tableblock th,
+  table.tableblock td,
+  #footer-text {
+    line-height: 1.5;
+  }
+
+  /* Asciidoctor's translucent colors, made opaque. */
+  body,
+  #header > h1:first-child,
+  table.tableblock th,
+  table.tableblock td,
+  code,
+  pre,
+  .keyseq,
+  kbd {
+    color: #000;
+  }
+
+  #footer {
+    background: #000;
+  }
+
+  #footer-text {
+    color: #fff;
+  }
+
+  @media print {
+    #footer-text {
+      color: #000;
+    }
+  }
+
+  code,
+  pre {
+    font-family: "DejaVu Mono", monospace;
+    word-spacing: -0.25ch;
+  }
+
+  /* Asciidoctor's selector, to override its 0.9375em. */
+  :not(pre):not([class^="L"]) > code {
+    font-size: 1em;
+    line-height: inherit;
+  }
+
+  /*
+   * Blocks are 1.25rem apart and list items half that, as in Asciidoctor.
+   * Footnotes and TOC entries are spaced as list items, and so are a table and its footnotes.
+   */
   .openblock.footnotes {
     margin-bottom: 1.25em;
   }
 
-  .openblock.footnotes p {
-    font-size: 0.9375rem;
-    line-height: 1.4;
-    margin-bottom: 0.25em;
+  .openblock.footnotes p,
+  table.tableblock:has(+ .openblock.footnotes) {
+    margin-bottom: 0.625rem;
+  }
+
+  #toc li {
+    margin-top: 0.625rem;
+  }
+
+  /* As below other headings. */
+  #toc.toc2 #toctitle {
+    margin-bottom: 0.5em;
+  }
+
+  .listingblock > .content > pre {
+    padding: 0.75em 1em;
+  }
+
+  table.tableblock td.tableblock {
+    vertical-align: middle;
+  }
+
+  kbd {
+    font-family: "Inter", sans-serif;
+    font-weight: 500;
+    font-size: 0.8em;
+    line-height: 1.2;
+    padding: 0.2em;
+    /* The height, so that single-character keys are square. */
+    min-width: calc(1.2em + 2 * 0.2em + 2px);
+    text-align: center;
   }
 </style>
 <script

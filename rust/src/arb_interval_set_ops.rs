@@ -636,6 +636,19 @@ mod tests {
             }
         }
 
+        let ns = vec![-2.0, 0.0, 0.5, 1.0, 2.0, 10.0]
+            .into_iter()
+            .map(|n| TupperIntervalSet::from(dec_interval!(n, n).unwrap()))
+            .collect::<Vec<_>>();
+        for n in &ns {
+            for x in &xs {
+                n.elliptic_pi(x);
+                for y in &xs {
+                    n.elliptic_pi_inc(x, y);
+                }
+            }
+        }
+
         let ns = vec![0.5, 1.0, 1.5, 2.0, 10.0]
             .into_iter()
             .map(|n| TupperIntervalSet::from(dec_interval!(n, n).unwrap()))

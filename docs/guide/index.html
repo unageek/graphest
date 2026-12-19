@@ -6,7 +6,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="generator" content="Asciidoctor 2.0.26">
 <title>Graphest User Guide</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Open+Sans:300,300italic,400,400italic,600,600italic%7CNoto+Serif:400,400italic,700,700italic%7CDroid+Sans+Mono:400,700">
 <style>
 /*! Asciidoctor default stylesheet | MIT License | https://asciidoctor.org */
 /* Uncomment the following line when using as a custom stylesheet */
@@ -439,19 +438,176 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
   integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG"
   crossorigin="anonymous"
 />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@500&family=Noto+Sans:ital,wght@0,400..600;1,400..600"
+/>
+<!-- The key symbols, which Google Fonts leaves out of Inter's subsets; add any new one to text. -->
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@500&text=←↑→↓⇧⌥"
+/>
 <style type="text/css">
-  .katex {
-    font-size: 1.125em;
+  @font-face {
+    font-family: "DejaVu Mono";
+    src: url("fonts/DejaVuSansMono.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
   }
 
+  /* Noto Sans is loaded in weights 400 to 600 only, so bold text renders at 600. */
+  body {
+    font-weight: 450;
+    font-synthesis-weight: none;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  #toctitle,
+  #toc ul {
+    font-family: "Noto Sans", sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  #toctitle {
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  /*
+   * Text is 1rem, secondary text 0.875rem, and headings 1.2^n rem, with line heights 1.5 and 1.2.
+   * Inline code and math match the x-height of the surrounding text.
+   */
+  p,
+  .listingblock > .content > pre {
+    font-size: 1rem;
+  }
+
+  #toc.toc2 > ul,
+  .openblock.footnotes p {
+    font-size: 0.875rem;
+  }
+
+  h1 {
+    font-size: calc(1rem * pow(1.2, 5));
+  }
+
+  h2 {
+    font-size: calc(1rem * pow(1.2, 4));
+  }
+
+  h3 {
+    font-size: calc(1rem * pow(1.2, 3));
+  }
+
+  h4,
+  #toc.toc2 #toctitle {
+    font-size: calc(1rem * pow(1.2, 2));
+  }
+
+  h5 {
+    font-size: calc(1rem * pow(1.2, 1));
+  }
+
+  p,
+  ul,
+  ol,
+  dl,
+  pre,
+  #toc li,
+  table.tableblock th,
+  table.tableblock td,
+  #footer-text {
+    line-height: 1.5;
+  }
+
+  /* Asciidoctor's translucent colors, made opaque. */
+  body,
+  #header > h1:first-child,
+  table.tableblock th,
+  table.tableblock td,
+  code,
+  pre,
+  .keyseq,
+  kbd {
+    color: #000;
+  }
+
+  #footer {
+    background: #000;
+  }
+
+  #footer-text {
+    color: #fff;
+  }
+
+  @media print {
+    #footer-text {
+      color: #000;
+    }
+  }
+
+  code,
+  pre {
+    font-family: "DejaVu Mono", monospace;
+    word-spacing: -0.25ch;
+  }
+
+  /* Asciidoctor's selector, to override its 0.9375em. */
+  :not(pre):not([class^="L"]) > code {
+    font-size: 1em;
+    line-height: inherit;
+  }
+
+  /*
+   * Blocks are 1.25rem apart and list items half that, as in Asciidoctor.
+   * Footnotes and TOC entries are spaced as list items, and so are a table and its footnotes.
+   */
   .openblock.footnotes {
     margin-bottom: 1.25em;
   }
 
-  .openblock.footnotes p {
-    font-size: 0.9375rem;
-    line-height: 1.4;
-    margin-bottom: 0.25em;
+  .openblock.footnotes p,
+  table.tableblock:has(+ .openblock.footnotes) {
+    margin-bottom: 0.625rem;
+  }
+
+  #toc li {
+    margin-top: 0.625rem;
+  }
+
+  /* As below other headings. */
+  #toc.toc2 #toctitle {
+    margin-bottom: 0.5em;
+  }
+
+  .listingblock > .content > pre {
+    padding: 0.75em 1em;
+  }
+
+  table.tableblock td.tableblock {
+    vertical-align: middle;
+  }
+
+  kbd {
+    font-family: "Inter", sans-serif;
+    font-weight: 500;
+    font-size: 0.8em;
+    line-height: 1.2;
+    padding: 0.2em;
+    /* The height, so that single-character keys are square. */
+    min-width: calc(1.2em + 2 * 0.2em + 2px);
+    text-align: center;
   }
 </style>
 <script
@@ -494,9 +650,13 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
 <ul class="sectlevel1">
+<li><a href="#_basics">Basics</a>
+<ul class="sectlevel2">
 <li><a href="#_graphing_a_circle">Graphing a Circle</a></li>
-<li><a href="#_entering_a_relation">Entering a Relation</a></li>
+<li><a href="#_editing_a_relation">Editing a Relation</a></li>
 <li><a href="#_reading_a_graph">Reading a Graph</a></li>
+</ul>
+</li>
 <li><a href="#_keybindings">Keybindings</a>
 <ul class="sectlevel2">
 <li><a href="#_graph_view">Graph View</a></li>
@@ -506,11 +666,44 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <ul class="sectlevel2">
 <li><a href="#_constants">Constants</a></li>
 <li><a href="#_variables">Variables</a></li>
-<li><a href="#_real_functions">Real Functions</a></li>
-<li><a href="#_complex_functions">Complex Functions</a></li>
-<li><a href="#formulae">Formulas</a></li>
+<li><a href="#_real_functions">Real Functions</a>
+<ul class="sectlevel3">
+<li><a href="#_arithmetic">Arithmetic</a></li>
+<li><a href="#_number_parts">Number Parts</a></li>
+<li><a href="#_powers_and_logarithms">Powers and Logarithms</a></li>
+<li><a href="#_trigonometric_and_hyperbolic_functions">Trigonometric and Hyperbolic Functions</a></li>
+<li><a href="#_divisibility">Divisibility</a></li>
+<li><a href="#_maximum_and_minimum">Maximum and Minimum</a></li>
+<li><a href="#_rounding">Rounding</a></li>
+</ul>
+</li>
+<li><a href="#_complex_functions">Complex Functions</a>
+<ul class="sectlevel3">
+<li><a href="#_arithmetic_2">Arithmetic</a></li>
+<li><a href="#_number_parts_2">Number Parts</a></li>
+<li><a href="#_powers_and_logarithms_2">Powers and Logarithms</a></li>
+<li><a href="#_trigonometric_and_hyperbolic_functions_2">Trigonometric and Hyperbolic Functions</a></li>
+</ul>
+</li>
+<li><a href="#relations">Relations</a>
+<ul class="sectlevel3">
+<li><a href="#_equations_and_inequalities">Equations and Inequalities</a></li>
+<li><a href="#logical-connectives">Logical Connectives</a></li>
+</ul>
+</li>
 <li><a href="#_conditional_expressions">Conditional Expressions</a></li>
-<li><a href="#_special_functions">Special Functions</a></li>
+<li><a href="#_special_functions">Special Functions</a>
+<ul class="sectlevel3">
+<li><a href="#_gamma_and_beta_functions">Gamma and Beta Functions</a></li>
+<li><a href="#_incomplete_gamma_and_beta_functions">Incomplete Gamma and Beta Functions</a></li>
+<li><a href="#_error_functions_and_fresnel_integrals">Error Functions and Fresnel Integrals</a></li>
+<li><a href="#_exponential_logarithmic_sine_and_cosine_integrals">Exponential, Logarithmic, Sine, and Cosine Integrals</a></li>
+<li><a href="#_bessel_and_airy_functions">Bessel and Airy Functions</a></li>
+<li><a href="#_elliptic_integrals">Elliptic Integrals</a></li>
+<li><a href="#_zeta_function_and_polylogarithm">Zeta Function and Polylogarithm</a></li>
+<li><a href="#_other_functions">Other Functions</a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -518,8 +711,10 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div id="content">
 <div class="sect1">
-<h2 id="_graphing_a_circle"><a class="anchor" href="#_graphing_a_circle"></a><a class="link" href="#_graphing_a_circle">Graphing a Circle</a></h2>
+<h2 id="_basics"><a class="anchor" href="#_basics"></a><a class="link" href="#_basics">Basics</a></h2>
 <div class="sectionbody">
+<div class="sect2">
+<h3 id="_graphing_a_circle"><a class="anchor" href="#_graphing_a_circle"></a><a class="link" href="#_graphing_a_circle">Graphing a Circle</a></h3>
 <div class="paragraph">
 <p>You can express a unit circle centered at the origin in many ways:</p>
 </div>
@@ -573,13 +768,11 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </ul>
 </div>
 <div class="paragraph">
-<p>In Graphest, each of the above formulas is called a <em>relation</em>.</p>
+<p>In Graphest, each of these is called a <em>relation</em>.</p>
 </div>
 </div>
-</div>
-<div class="sect1">
-<h2 id="_entering_a_relation"><a class="anchor" href="#_entering_a_relation"></a><a class="link" href="#_entering_a_relation">Entering a Relation</a></h2>
-<div class="sectionbody">
+<div class="sect2">
+<h3 id="_editing_a_relation"><a class="anchor" href="#_editing_a_relation"></a><a class="link" href="#_editing_a_relation">Editing a Relation</a></h3>
 <div class="ulist">
 <ul>
 <li>
@@ -587,7 +780,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div class="ulist">
 <ul>
 <li>
-<p>It can also be a <a href="#logical-connectives">compound formula</a>, such as <code>y = sin(x) ∨ y = cos(x)</code>.</p>
+<p>It can also combine relations with <a href="#logical-connectives">logical connectives</a>, as in <code>y = sin(x) ∨ y = cos(x)</code>.</p>
 </li>
 </ul>
 </div>
@@ -647,10 +840,8 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </ul>
 </div>
 </div>
-</div>
-<div class="sect1">
-<h2 id="_reading_a_graph"><a class="anchor" href="#_reading_a_graph"></a><a class="link" href="#_reading_a_graph">Reading a Graph</a></h2>
-<div class="sectionbody">
+<div class="sect2">
+<h3 id="_reading_a_graph"><a class="anchor" href="#_reading_a_graph"></a><a class="link" href="#_reading_a_graph">Reading a Graph</a></h3>
 <div class="paragraph">
 <p>Each pixel of a graph is painted based on whether it contains a solution of the relation or not.</p>
 </div>
@@ -680,6 +871,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 </div>
 <div class="sect1">
@@ -727,10 +919,10 @@ Pan down</p></td>
 <span class="keyseq"><kbd>⇧</kbd>+<kbd>↓</kbd></span></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Shift</kbd>+<kbd>←</kbd></span><br>
-<span class="keyseq"><kbd>Shift</kbd>+<kbd>↑</kbd></span><br>
-<span class="keyseq"><kbd>Shift</kbd>+<kbd>→</kbd></span><br>
-<span class="keyseq"><kbd>Shift</kbd>+<kbd>↓</kbd></span></p>
+<p><span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>←</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>↑</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>→</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>↓</kbd></span></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Pan left faster<br>
 Pan up faster<br>
@@ -740,11 +932,11 @@ Pan down faster</p></td>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><kbd>=</kbd><br>
-<kbd>-</kbd></p>
+<kbd>−</kbd></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><kbd>=</kbd><br>
-<kbd>-</kbd></p>
+<kbd>−</kbd></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Zoom in<br>
 Zoom out</p></td>
@@ -752,11 +944,11 @@ Zoom out</p></td>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><span class="keyseq"><kbd>⇧</kbd>+<kbd>=</kbd></span><br>
-<span class="keyseq"><kbd>⇧</kbd>+<kbd>-</kbd></span></p>
+<span class="keyseq"><kbd>⇧</kbd>+<kbd>−</kbd></span></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><span class="keyseq"><kbd>Shift</kbd>+<kbd>=</kbd></span><br>
-<span class="keyseq"><kbd>Shift</kbd>+<kbd>-</kbd></span></p>
+<p><span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>=</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>−</kbd></span></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Zoom in faster<br>
 Zoom out faster</p></td>
@@ -846,10 +1038,10 @@ Zoom out faster</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-pi"></a><sup>1</sup> Type <code>π</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>P</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>P</kbd></span> (Windows).</p>
+<p><a id="key-pi"></a><sup>1</sup> Type <code>π</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>P</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>P</kbd></span> (Windows).</p>
 </div>
 <div class="paragraph">
-<p><a id="key-gamma"></a><sup>2</sup> Type <code>γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>G</kbd></span> (Windows).</p>
+<p><a id="key-gamma"></a><sup>2</sup> Type <code>γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>G</kbd></span> (Windows).</p>
 </div>
 </div>
 </div>
@@ -936,7 +1128,7 @@ Zoom out faster</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-theta"></a><sup>1</sup> Type <code>θ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Q</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Q</kbd></span> (Windows).</p>
+<p><a id="key-theta"></a><sup>1</sup> Type <code>θ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Q</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Q</kbd></span> (Windows).</p>
 </div>
 </div>
 </div>
@@ -1385,7 +1577,7 @@ The range is \((−π, π]\).</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-inverse-real"></a><sup>1</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>-</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>-</kbd></span> (Windows).</p>
+<p><a id="key-inverse-real"></a><sup>1</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> (Windows).</p>
 </div>
 </div>
 </div>
@@ -1531,10 +1723,10 @@ Undefined if any of the numbers is irrational.</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-floor"></a><sup>1</sup> Type <code>⌊</code> and <code>⌋</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>⌥</kbd>+<kbd>]</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>Alt</kbd>+<kbd>]</kbd></span> (Windows).</p>
+<p><a id="key-floor"></a><sup>1</sup> Type <code>⌊</code> and <code>⌋</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>⌥</kbd>+<kbd>]</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>]</kbd></span> (Windows).</p>
 </div>
 <div class="paragraph">
-<p><a id="key-ceil"></a><sup>2</sup> Type <code>⌈</code> and <code>⌉</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>]</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>]</kbd></span> (Windows).</p>
+<p><a id="key-ceil"></a><sup>2</sup> Type <code>⌈</code> and <code>⌉</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>]</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>[</kbd></span> and <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>]</kbd></span> (Windows).</p>
 </div>
 </div>
 </div>
@@ -1969,14 +2161,14 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-inverse-complex"></a><sup>1</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>-</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>-</kbd></span> (Windows).</p>
+<p><a id="key-inverse-complex"></a><sup>1</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> (Windows).</p>
 </div>
 </div>
 </div>
 </div>
 </div>
 <div class="sect2">
-<h3 id="formulae"><a class="anchor" href="#formulae"></a><a class="link" href="#formulae">Formulas</a></h3>
+<h3 id="relations"><a class="anchor" href="#relations"></a><a class="link" href="#relations">Relations</a></h3>
 <div class="sect3">
 <h4 id="_equations_and_inequalities"><a class="anchor" href="#_equations_and_inequalities"></a><a class="link" href="#_equations_and_inequalities">Equations and Inequalities</a></h4>
 <table class="tableblock frame-all grid-all stretch">
@@ -2033,10 +2225,10 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-le"></a><sup>1</sup> Type <code>≤</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>,</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>,</kbd></span> (Windows).</p>
+<p><a id="key-le"></a><sup>1</sup> Type <code>≤</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>,</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>,</kbd></span> (Windows).</p>
 </div>
 <div class="paragraph">
-<p><a id="key-ge"></a><sup>2</sup> Type <code>≥</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>.</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>.</kbd></span> (Windows).</p>
+<p><a id="key-ge"></a><sup>2</sup> Type <code>≥</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>.</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>.</kbd></span> (Windows).</p>
 </div>
 </div>
 </div>
@@ -2086,18 +2278,18 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-and"></a><sup>1</sup> Type <code>∧</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>7</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>7</kbd></span> (Windows).</p>
+<p><a id="key-and"></a><sup>1</sup> Type <code>∧</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>7</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>7</kbd></span> (Windows).</p>
 </div>
 <div class="paragraph">
-<p><a id="key-or"></a><sup>2</sup> Type <code>∨</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>\</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>\</kbd></span> (Windows).</p>
+<p><a id="key-or"></a><sup>2</sup> Type <code>∨</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>\</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>\</kbd></span> (Windows).</p>
 </div>
 <div class="paragraph">
-<p><a id="key-not"></a><sup>3</sup> Type <code>¬</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>1</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>1</kbd></span> (Windows).</p>
+<p><a id="key-not"></a><sup>3</sup> Type <code>¬</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>1</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>1</kbd></span> (Windows).</p>
 </div>
 </div>
 </div>
 <div class="paragraph">
-<p>\(P\) and \(Q\) must be formulas.</p>
+<p>\(P\) and \(Q\) must be relations.</p>
 </div>
 </div>
 </div>
@@ -2125,7 +2317,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
   x &amp; \if P, \\
   y &amp; \otherwise
  \end{cases}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(P\) must be a formula.<br>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(P\) must be a relation.<br>
 \(x\) and/or \(y\) can be either real or complex.</p></td>
 </tr>
 </tbody>
@@ -2133,6 +2325,8 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </div>
 <div class="sect2">
 <h3 id="_special_functions"><a class="anchor" href="#_special_functions"></a><a class="link" href="#_special_functions">Special Functions</a></h3>
+<div class="sect3">
+<h4 id="_gamma_and_beta_functions"><a class="anchor" href="#_gamma_and_beta_functions"></a><a class="link" href="#_gamma_and_beta_functions">Gamma and Beta Functions</a></h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 30%;">
@@ -2154,20 +2348,6 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>W(x)</code><br>
-<code>W(k, x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(W(x) = W_0(x)\)<br>
-\(W_k(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Lambert_W_function">Lambert W function</a>.<br>
-\(k\) must be either 0 or −1.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LambertW-Function.html">MW</a>
-<a href="https://functions.wolfram.com/ElementaryFunctions/ProductLog/">WFS</a><br>
-<a href="https://mathworld.wolfram.com/LambertW-Function.html">MW</a>
-<a href="https://functions.wolfram.com/ElementaryFunctions/ProductLog2/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>Gamma(x)</code> or <code>Γ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(x)\)</p></td>
@@ -2177,8 +2357,79 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Gamma(a, x)</code> or <code>Γ(a, x)</code><sup><a href="#key-Gamma">1</a></sup><br>
-<code>gamma(a, x)</code> or <code>γ(a, x)</code><sup><a href="#key-gamma-function">2</a>,<a href="#gamma-note">3</a></sup></p>
+<p><code>logGamma(x)</code> or <code>logΓ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Gamma_function">log-gamma function</a>.<br>
+Undefined for \(x ≤ 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/LogGamma/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>psi(x)</code> or <code>ψ(x)</code><sup><a href="#key-psi">2</a></sup><br>
+<code>psi(n, x)</code> or <code>ψ(n, x)</code><sup><a href="#key-psi">2</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(ψ(x) = ψ^{(0)}(x)\)<br>
+\(ψ^{(n)}(x) = \dfrac{d^n}{dx^n} ψ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Digamma_function">digamma</a> and <a href="https://en.wikipedia.org/wiki/Polygamma_function">polygamma</a> functions.<br>
+\(n\) must be a nonnegative integer.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/DigammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/PolyGamma/">WFS</a><br>
+<a href="https://mathworld.wolfram.com/PolygammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/PolyGamma2/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Beta(a, b)</code> or <code>Β(a, b)</code><sup><a href="#key-Beta">3</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function">beta function</a>.<br>
+\(\mathrm{B}(a, b) = 0\) where \(Γ(a)\) and \(Γ(b)\) are defined but \(Γ(a + b)\) is not.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/BetaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Beta/">WFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-Gamma"></a><sup>1</sup> Type <code>Γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-psi"></a><sup>2</sup> Type <code>ψ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Y</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Y</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-Beta"></a><sup>3</sup> Type <code>Β</code> (Beta) with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_incomplete_gamma_and_beta_functions"><a class="anchor" href="#_incomplete_gamma_and_beta_functions"></a><a class="link" href="#_incomplete_gamma_and_beta_functions">Incomplete Gamma and Beta Functions</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Input</th>
+<th class="tableblock halign-left valign-top">Interpreted as</th>
+<th class="tableblock halign-left valign-top">Notes</th>
+<th class="tableblock halign-left valign-top">Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Gamma(a, x)</code> or <code>Γ(a, x)</code><sup><a href="#key-Gamma-incomplete">1</a></sup><br>
+<code>gamma(a, x)</code> or <code>γ(a, x)</code><sup><a href="#key-gamma-incomplete">2</a>,<a href="#gamma-note">3</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(a, x)\)<br>
 \(γ(a, x)\)</p></td>
@@ -2206,41 +2457,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>logGamma(x)</code> or <code>logΓ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Gamma_function">log-gamma function</a>.<br>
-Undefined for \(x ≤ 0\).</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogGammaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/LogGamma/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>psi(x)</code> or <code>ψ(x)</code><sup><a href="#key-psi">4</a></sup><br>
-<code>psi(n, x)</code> or <code>ψ(n, x)</code><sup><a href="#key-psi">4</a></sup></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(ψ(x) = ψ^{(0)}(x)\)<br>
-\(ψ^{(n)}(x) = \dfrac{d^n}{dx^n} ψ(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Digamma_function">digamma</a> and <a href="https://en.wikipedia.org/wiki/Polygamma_function">polygamma</a> functions.<br>
-\(n\) must be a nonnegative integer.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/DigammaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/PolyGamma/">WFS</a><br>
-<a href="https://mathworld.wolfram.com/PolygammaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/PolyGamma2/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Beta(a, b)</code> or <code>Β(a, b)</code><sup><a href="#key-Beta">5</a></sup></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function">beta function</a>.<br>
-\(\mathrm{B}(a, b) = 0\) where \(Γ(a)\) and \(Γ(b)\) are defined but \(Γ(a + b)\) is not.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/BetaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/Beta/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Beta(x, a, b)</code> or <code>Β(x, a, b)</code><sup><a href="#key-Beta">5</a></sup></p>
+<p><code>Beta(x, a, b)</code> or <code>Β(x, a, b)</code><sup><a href="#key-Beta-incomplete">4</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_x(a, b)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">incomplete beta function</a>.<br>
@@ -2260,6 +2477,46 @@ Undefined for \(a = 0, −1, −2, …\).</p></td>
 \(I_x(a, b) = 0\) for \(x ≠ 1\) where \(Γ(a + b)\) is defined but \(Γ(b)\) is not.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedBetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/BetaRegularized/">WFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-Gamma-incomplete"></a><sup>1</sup> Type <code>Γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-gamma-incomplete"></a><sup>2</sup> Type <code>γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>G</kbd></span> (Windows).</p>
+</div>
+<div class="paragraph">
+<p><a id="gamma-note"></a><sup>3</sup> <code>gamma</code> or <code>γ</code> also denotes the Euler–Mascheroni constant, so <code>γ(x)</code> is interpreted as \(γ\) times \(x\).</p>
+</div>
+<div class="paragraph">
+<p><a id="key-Beta-incomplete"></a><sup>4</sup> Type <code>Β</code> (Beta) with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_error_functions_and_fresnel_integrals"><a class="anchor" href="#_error_functions_and_fresnel_integrals"></a><a class="link" href="#_error_functions_and_fresnel_integrals">Error Functions and Fresnel Integrals</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Input</th>
+<th class="tableblock halign-left valign-top">Interpreted as</th>
+<th class="tableblock halign-left valign-top">Notes</th>
+<th class="tableblock halign-left valign-top">Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
@@ -2290,7 +2547,7 @@ Undefined for \(a = 0, −1, −2, …\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>erf⁻¹(x)</code><sup><a href="#key-inverse-special">6</a></sup></p>
+<p><code>erf⁻¹(x)</code><sup><a href="#key-inverse-special">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erf}^{-1}(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The inverse error function.</p></td>
@@ -2299,76 +2556,12 @@ Undefined for \(a = 0, −1, −2, …\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>erfc⁻¹(x)</code><sup><a href="#key-inverse-special">6</a></sup></p>
+<p><code>erfc⁻¹(x)</code><sup><a href="#key-inverse-special">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erfc}^{-1}(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The inverse complementary error function.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseErfc.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/InverseErfc/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Ei(x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ei}(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Exponential_integral">exponential integral</a>.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialIntegral.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>En(n, x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(E_n(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Exponential_integral#Generalization">generalized exponential integral</a>.<br>
-\(n\) must be a real constant.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/En-Function.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>li(x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{li}(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Logarithmic_integral_function">logarithmic integral</a>.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogarithmicIntegral.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/LogIntegral/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Si(x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Si}(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral">sine integral</a>.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SineIntegral.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/SinIntegral/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Ci(x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ci}(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The cosine integral.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CosineIntegral.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/CosIntegral/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Shi(x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Shi}(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The hyperbolic sine integral.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Shi.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/SinhIntegral/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Chi(x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Chi}(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The hyperbolic cosine integral.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Chi.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/CoshIntegral/">WFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
@@ -2382,6 +2575,128 @@ Undefined for \(a = 0, −1, −2, …\).</p></td>
 <a href="https://functions.wolfram.com/GammaBetaErf/FresnelS/">WFS</a><br>
 <a href="https://mathworld.wolfram.com/FresnelIntegrals.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/FresnelC/">WFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-inverse-special"></a><sup>1</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_exponential_logarithmic_sine_and_cosine_integrals"><a class="anchor" href="#_exponential_logarithmic_sine_and_cosine_integrals"></a><a class="link" href="#_exponential_logarithmic_sine_and_cosine_integrals">Exponential, Logarithmic, Sine, and Cosine Integrals</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Input</th>
+<th class="tableblock halign-left valign-top">Interpreted as</th>
+<th class="tableblock halign-left valign-top">Notes</th>
+<th class="tableblock halign-left valign-top">Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Ei(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ei}(x) = \displaystyle\int_{−∞}^x \dfrac{e^t}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Exponential_integral">exponential integral</a>.<br>
+For \(x &gt; 0\), the integral is the Cauchy principal value.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialIntegral.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>En(n, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Exponential_integral#Generalization">generalized exponential integral</a>.<br>
+\(n\) must be a real constant.<br>
+For \(n = 0, −1, −2, …\), \(E_n(x) = x^{n − 1} Γ(1 − n, x)\), which is also defined for \(x &lt; 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/En-Function.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>li(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{li}(x) = \displaystyle\int_0^x \dfrac{1}{\log t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Logarithmic_integral_function">logarithmic integral</a>.<br>
+For \(x &gt; 1\), the integral is the Cauchy principal value.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogarithmicIntegral.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/LogIntegral/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Si(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Si}(x) = \displaystyle\int_0^x \dfrac{\sin t}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral">sine integral</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SineIntegral.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/SinIntegral/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Ci(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ci}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cos t − 1}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The cosine integral.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CosineIntegral.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/CosIntegral/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Shi(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Shi}(x) = \displaystyle\int_0^x \dfrac{\sinh t}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The hyperbolic sine integral.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Shi.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/SinhIntegral/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Chi(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Chi}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cosh t − 1}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The hyperbolic cosine integral.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Chi.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/CoshIntegral/">WFS</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_bessel_and_airy_functions"><a class="anchor" href="#_bessel_and_airy_functions"></a><a class="link" href="#_bessel_and_airy_functions">Bessel and Airy Functions</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Input</th>
+<th class="tableblock halign-left valign-top">Interpreted as</th>
+<th class="tableblock halign-left valign-top">Notes</th>
+<th class="tableblock halign-left valign-top">Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
@@ -2433,6 +2748,30 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 <a href="https://mathworld.wolfram.com/AiryFunctions.html">MW</a>
 <a href="https://functions.wolfram.com/Bessel-TypeFunctions/AiryBiPrime/">WFS</a></p></td>
 </tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_elliptic_integrals"><a class="anchor" href="#_elliptic_integrals"></a><a class="link" href="#_elliptic_integrals">Elliptic Integrals</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Input</th>
+<th class="tableblock halign-left valign-top">Interpreted as</th>
+<th class="tableblock halign-left valign-top">Notes</th>
+<th class="tableblock halign-left valign-top">Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+</tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>K(m)</code></p>
@@ -2453,9 +2792,20 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Pi(n, m)</code> or <code>Π(n, m)</code><sup><a href="#key-Pi">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Π(n \mid m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_third_kind">complete elliptic integral of the third kind</a>.<br>
+\(n\) must be a real constant.<br>
+For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheThirdKind.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticIntegrals/EllipticPi/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>F(φ, m)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(F(φ, m) = \displaystyle\int_0^φ \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(F(φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind">incomplete elliptic integral of the first kind</a>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheFirstKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticF/">WFS</a></p></td>
@@ -2464,10 +2814,52 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>E(φ, m)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(E(φ, m) = \displaystyle\int_0^φ \sqrt{1 − m \sin^2 θ} \, dθ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(E(φ \mid m) = \displaystyle\int_0^φ \sqrt{1 − m \sin^2 θ} \, dθ\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind">incomplete elliptic integral of the second kind</a>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheSecondKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticE2/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Pi(n, φ, m)</code> or <code>Π(n, φ, m)</code><sup><a href="#key-Pi">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Π(n; φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_third_kind">incomplete elliptic integral of the third kind</a>.<br>
+\(n\) must be a real constant.<br>
+For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheThirdKind.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticIntegrals/EllipticPi3/">WFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-Pi"></a><sup>1</sup> Type <code>Π</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>P</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>P</kbd></span> (Windows).</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_zeta_function_and_polylogarithm"><a class="anchor" href="#_zeta_function_and_polylogarithm"></a><a class="link" href="#_zeta_function_and_polylogarithm">Zeta Function and Polylogarithm</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Input</th>
+<th class="tableblock halign-left valign-top">Interpreted as</th>
+<th class="tableblock halign-left valign-top">Notes</th>
+<th class="tableblock halign-left valign-top">Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
@@ -2484,19 +2876,7 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>sinc(z)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{sinc}(z) = \begin{cases}
-  1                 &amp; \if z = 0, \\
-  \dfrac{\sin z}{z} &amp; \if z ≠ 0
- \end{cases}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Sinc_function">sinc function</a>.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SincFunction.html">MW</a>
-<a href="https://functions.wolfram.com/ElementaryFunctions/Sinc/">WFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>zeta(s)</code> or <code>ζ(s)</code><sup><a href="#key-zeta">7</a></sup></p>
+<p><code>zeta(s)</code> or <code>ζ(s)</code><sup><a href="#key-zeta">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(ζ(s)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Riemann_zeta_function">Riemann zeta function</a>.</p></td>
@@ -2508,27 +2888,63 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-Gamma"></a><sup>1</sup> Type <code>Γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></span> (Windows).</p>
-</div>
-<div class="paragraph">
-<p><a id="key-gamma-function"></a><sup>2</sup> Type <code>γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>G</kbd></span> (Windows).</p>
-</div>
-<div class="paragraph">
-<p><a id="gamma-note"></a><sup>3</sup> <code>gamma</code> or <code>γ</code> also denotes the Euler–Mascheroni constant, so <code>γ(x)</code> is interpreted as \(γ\) times \(x\).</p>
-</div>
-<div class="paragraph">
-<p><a id="key-psi"></a><sup>4</sup> Type <code>ψ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Y</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Y</kbd></span> (Windows).</p>
-</div>
-<div class="paragraph">
-<p><a id="key-Beta"></a><sup>5</sup> Type <code>Β</code> (Beta) with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></span> (Windows).</p>
-</div>
-<div class="paragraph">
-<p><a id="key-inverse-special"></a><sup>6</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>-</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>-</kbd></span> (Windows).</p>
-</div>
-<div class="paragraph">
-<p><a id="key-zeta"></a><sup>7</sup> Type <code>ζ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Z</kbd></span> (macOS) or <span class="keyseq"><kbd>Alt</kbd>+<kbd>Z</kbd></span> (Windows).</p>
+<p><a id="key-zeta"></a><sup>1</sup> Type <code>ζ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Z</kbd></span> (macOS) or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Z</kbd></span> (Windows).</p>
 </div>
 </div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_other_functions"><a class="anchor" href="#_other_functions"></a><a class="link" href="#_other_functions">Other Functions</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Input</th>
+<th class="tableblock halign-left valign-top">Interpreted as</th>
+<th class="tableblock halign-left valign-top">Notes</th>
+<th class="tableblock halign-left valign-top">Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>W(x)</code><br>
+<code>W(k, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(W(x) = W_0(x)\)<br>
+\(W_k(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Lambert_W_function">Lambert W function</a>.<br>
+\(k\) must be either 0 or −1.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LambertW-Function.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ProductLog/">WFS</a><br>
+<a href="https://mathworld.wolfram.com/LambertW-Function.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ProductLog2/">WFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sinc(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{sinc}(z) = \begin{cases}
+  1                 &amp; \if z = 0, \\
+  \dfrac{\sin z}{z} &amp; \if z ≠ 0
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Sinc_function">sinc function</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SincFunction.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sinc/">WFS</a></p></td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 </div>
@@ -2536,7 +2952,7 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-19 02:21:56 +0900
+Last updated 2026-12-19 21:51:52 +0900
 </div>
 </div>
 

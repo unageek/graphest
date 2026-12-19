@@ -787,6 +787,8 @@ mod tests {
         test("Β(a, b)", "(Beta a b)");
         test("E(x, m)", "(EllipticEInc x m)");
         test("F(x, m)", "(EllipticF x m)");
+        test("Pi(n, m)", "(EllipticPi n m)");
+        test("Π(n, m)", "(EllipticPi n m)");
         test("En(n, x)", "(ExpIntegralE n x)");
         test("Gamma(a, x)", "(GammaInc a x)");
         test("Γ(a, x)", "(GammaInc a x)");
@@ -808,6 +810,8 @@ mod tests {
         test("Beta(x, a, b)", "(BetaInc x a b)");
         test("Β(x, a, b)", "(BetaInc x a b)");
         test("I(x, a, b)", "(BetaIncRegularized x a b)");
+        test("Pi(n, x, m)", "(EllipticPiInc n x m)");
+        test("Π(n, x, m)", "(EllipticPiInc n x m)");
         test("if(x = 0, y, z)", "(IfThenElse (Boole (Eq x 0)) y z)");
         test("rankedMax([x, y, z], k)", "(RankedMax (List x y z) k)");
         test("rankedMin([x, y, z], k)", "(RankedMin (List x y z) k)");

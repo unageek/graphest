@@ -1,0 +1,72 @@
+diff --git a/src/acb_elliptic/pi.c b/src/acb_elliptic/pi.c
+index 674a050..d71414e 100644
+--- a/src/acb_elliptic/pi.c
++++ b/src/acb_elliptic/pi.c
+@@ -66,6 +66,57 @@ acb_elliptic_pi_reduced(acb_t r, const acb_t n,
+     acb_clear(rj);
+ }
+ 
++/* For real n > 1 and m < 1, R_J(0, 1 - m, 1, 1 - n) has p < 0, where Carlson's algorithm
++   loses accuracy near 1 - m = (1 - n)^2 and fails on it, as the first duplication step
++   sends p to 0. This computes Pi(n, m) instead from the real part, the Cauchy principal
++   value K(m) - Pi(m/n, m) (DLMF 19.6.5), and the imaginary part of the same branch,
++   -(pi/2) sqrt(n/((n - 1)(n - m))), and sets r to it if it is more accurate. */
++static void
++acb_elliptic_pi_real_n_gt_1(acb_t r, const acb_t n, const acb_t m, slong prec)
++{
++    arb_t a, b;
++    acb_t t, u;
++
++    if (!acb_is_real(n) || !acb_is_real(m))
++        return;
++
++    arb_init(a);
++    arb_init(b);
++    acb_init(t);
++    acb_init(u);
++
++    arb_sub_ui(a, acb_realref(n), 1, prec);
++    arb_sub_ui(b, acb_realref(m), 1, prec);
++
++    if (arb_is_positive(a) && arb_is_negative(b))
++    {
++        /* Im t = -(pi/2) sqrt(n/((n - 1)(n - m))) */
++        arb_sub(b, acb_realref(n), acb_realref(m), prec);
++        arb_mul(b, b, a, prec);
++        arb_div(b, acb_realref(n), b, prec);
++        arb_sqrt(b, b, prec);
++        arb_const_pi(a, prec);
++        arb_mul(b, b, a, prec);
++        arb_mul_2exp_si(b, b, -1);
++        arb_neg(acb_imagref(t), b);
++
++        /* Re t = K(m) - Pi(m/n, m) */
++        acb_div(u, m, n, prec);
++        acb_elliptic_pi(u, u, m, prec);
++        arb_set(b, acb_realref(u));
++        acb_elliptic_k(u, m, prec);
++        arb_sub(acb_realref(t), acb_realref(u), b, prec);
++
++        if (!acb_is_finite(r) || acb_rel_accuracy_bits(t) > acb_rel_accuracy_bits(r))
++            acb_swap(r, t);
++    }
++
++    arb_clear(a);
++    arb_clear(b);
++    acb_clear(t);
++    acb_clear(u);
++}
++
+ void
+ acb_elliptic_pi(acb_t r, const acb_t n, const acb_t m, slong prec)
+ {
+@@ -93,6 +144,9 @@ acb_elliptic_pi(acb_t r, const acb_t n, const acb_t m, slong prec)
+         acb_mul_2exp_si(z, z, -1);
+         acb_elliptic_pi_reduced(r, n, z, m, 1, prec);
+         acb_clear(z);
++
++        if (!acb_is_finite(r) || acb_rel_accuracy_bits(r) < prec / 2)
++            acb_elliptic_pi_real_n_gt_1(r, n, m, prec);
+     }
+ }
+ 

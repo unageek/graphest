@@ -401,6 +401,8 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
         .def("/", Def::binary(Div))
         .def("E", Def::binary(EllipticEInc))
         .def("F", Def::binary(EllipticF))
+        .def("Pi", Def::binary(EllipticPi))
+        .def("Π", Def::binary(EllipticPi))
         .def("=", Def::binary(Eq))
         .def("En", Def::binary(ExpIntegralE))
         .def("Gamma", Def::binary(GammaInc))
@@ -441,6 +443,8 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
         .def("Beta", Def::ternary(BetaInc))
         .def("Β", Def::ternary(BetaInc))
         .def("I", Def::ternary(BetaIncRegularized))
+        .def("Pi", Def::ternary(EllipticPiInc))
+        .def("Π", Def::ternary(EllipticPiInc))
         .def(
             "if",
             Def::Function {

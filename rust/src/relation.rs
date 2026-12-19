@@ -1582,6 +1582,10 @@ mod tests {
         assert!(!f("y = W(1, x)"));
         assert!(!f("y = W(1, 2)"));
         assert!(!f("y = W(x, 1)"));
+        assert!(f("y = Π(1/3, x)"));
+        assert!(f("y = Π(-2, x, y)"));
+        assert!(!f("y = Π(x, 1/2)"));
+        assert!(!f("y = Π(x, 1, 1/2)"));
         assert!(f("y = ψ(0, x)"));
         assert!(f("y = ψ(2^32 - 1, x)"));
         assert!(!f("y = ψ(-1, x)"));

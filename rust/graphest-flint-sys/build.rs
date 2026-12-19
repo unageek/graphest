@@ -11,6 +11,8 @@ const FLINT_GIT_COMMIT: &str = "4e4d9e909742f577d0f9ebff5b9e0ff36459cf76";
 const FLINT_GIT_URL: &str = "https://github.com/flintlib/flint.git";
 // Patches in the `patches` directory, applied to FLINT in this order.
 const FLINT_PATCHES: &[&str] = &[
+    // `acb_elliptic_pi` loses accuracy for n > 1 near 1 - m = (1 - n)², and fails on it.
+    "elliptic_pi_n_gt_1.patch",
     // `arb_hypgeom_gamma_taylor` bounds |ψ| only at the midpoint of a narrow ball.
     "gamma_taylor_propagated_error.patch",
 ];

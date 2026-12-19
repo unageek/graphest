@@ -106,6 +106,7 @@ pub enum ScalarBinaryOp {
     Div,
     EllipticEInc,
     EllipticF,
+    EllipticPi,
     ExpIntegralE,
     GammaInc,
     GammaIncLower,
@@ -142,6 +143,7 @@ pub enum ScalarBinaryOp {
 pub enum ScalarTernaryOp {
     BetaInc,
     BetaIncRegularized,
+    EllipticPiInc,
     IfThenElse,
     MulAdd,
 }
@@ -334,6 +336,9 @@ impl StaticTerm {
             Binary(EllipticF, phi, m) => {
                 self.put(ts, ts.get(*phi).unwrap().elliptic_f(ts.get(*m).unwrap()))
             }
+            Binary(EllipticPi, n, m) => {
+                self.put(ts, ts.get(*n).unwrap().elliptic_pi(ts.get(*m).unwrap()))
+            }
             Binary(ExpIntegralE, n, x) => {
                 self.put(ts, ts.get(*n).unwrap().exp_integral_e(ts.get(*x).unwrap()))
             }
@@ -444,6 +449,12 @@ impl StaticTerm {
                 ts.get(*x)
                     .unwrap()
                     .beta_inc_regularized(ts.get(*a).unwrap(), ts.get(*b).unwrap()),
+            ),
+            Ternary(EllipticPiInc, n, phi, m) => self.put(
+                ts,
+                ts.get(*n)
+                    .unwrap()
+                    .elliptic_pi_inc(ts.get(*phi).unwrap(), ts.get(*m).unwrap()),
             ),
             Ternary(IfThenElse, cond, t, f) => self.put(
                 ts,
