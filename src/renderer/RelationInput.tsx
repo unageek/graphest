@@ -480,7 +480,17 @@ export const RelationInput = (props: RelationInputProps): ReactNode => {
       });
       moveCursorToTheEnd();
     });
-  }, [editor, moveCursorToTheEnd, relation, relationInputByUser]);
+
+    if (relation !== "") {
+      updateRelation();
+    }
+  }, [
+    editor,
+    moveCursorToTheEnd,
+    relation,
+    relationInputByUser,
+    updateRelation,
+  ]);
 
   useImperativeHandle(props.actionsRef, () => ({
     focus: () => {
