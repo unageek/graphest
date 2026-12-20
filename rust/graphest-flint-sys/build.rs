@@ -81,10 +81,12 @@ fn build_flint(env: &Environment) {
     ]));
     let patch_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("patches");
     for patch in FLINT_PATCHES {
+        // Not `git apply`, which silently skips every file if the directory is inside
+        // another Git repository, such as a checkout containing OUT_DIR.
         execute_or_panic(
-            Command::new("git")
+            Command::new("patch")
                 .current_dir(&build_dir)
-                .arg("apply")
+                .args(["--strip=1", "--force", "--input"])
                 .arg(to_unix_path(&patch_dir.join(patch))),
         );
     }

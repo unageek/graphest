@@ -1,6 +1,6 @@
 [package]
 name = "graphest-flint-sys"
-version = "0.2.3"
+version = "0.2.4"
 authors = ["Masashi Mizuno"]
 edition = "2021"
 repository = "https://github.com/unageek/graphest"
