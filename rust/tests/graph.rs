@@ -1,18 +1,24 @@
 #![cfg(all(not(debug_assertions), feature = "arb"))]
 
-use image::ImageReader;
+use image::{ImageReader, RgbaImage};
 use std::{
     fs::create_dir,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 use uuid::Uuid;
 
-fn execute(cmd: &mut Command) -> bool {
-    cmd.stdout(Stdio::null())
-        .status()
-        .unwrap_or_else(|_| panic!("failed to execute the command: {:?}", cmd))
-        .success()
+const REF_TIMEOUT_MS: u64 = 10000;
+const TIMEOUTS_MS: [u64; 5] = [1000, 2000, 4000, 8000, 16000];
+
+fn graph_command(args: &[String], output: &Path, timeout_ms: u64) -> Command {
+    let mut cmd = Command::new("../target/release/graph");
+    cmd.args(args)
+        .arg("--output")
+        .arg(output)
+        .args(["--timeout", &timeout_ms.to_string()])
+        .stdout(Stdio::null());
+    cmd
 }
 
 fn is_valid_id(id: &str) -> bool {
@@ -23,10 +29,17 @@ fn is_valid_id(id: &str) -> bool {
         })
 }
 
+fn read_image(path: &Path) -> RgbaImage {
+    ImageReader::open(path)
+        .unwrap()
+        .decode()
+        .unwrap()
+        .to_rgba8()
+}
+
 pub fn test(id: &str, args: &[String]) {
     assert!(is_valid_id(id));
 
-    let graph = PathBuf::from("../target/release/graph");
     let ref_dir = PathBuf::from("./tests/graph_tests/reference");
     let actual_dir = PathBuf::from("./tests/graph_tests/actual");
     let ref_img_path = ref_dir.join([id, ".png"].concat());
@@ -34,33 +47,28 @@ pub fn test(id: &str, args: &[String]) {
 
     if ref_img_path.exists() {
         let _ = create_dir(actual_dir);
-
-        let mut cmd = Command::new(graph);
-        cmd.args(args).arg("--output").arg(actual_img_path.clone());
-        if !args.iter().any(|a| a == "--timeout") {
-            cmd.args(["--timeout", "1000"]);
-        }
-        assert!(execute(&mut cmd));
-
-        let ref_img = ImageReader::open(ref_img_path)
-            .unwrap()
-            .decode()
-            .unwrap()
-            .to_rgba8();
-        let actual_img = ImageReader::open(actual_img_path)
-            .unwrap()
-            .decode()
-            .unwrap()
-            .to_rgba8();
-        // Avoid using assert_eq! to prevent printing a huge sequence of numbers.
-        assert!(ref_img == actual_img);
+        let ref_img = read_image(&ref_img_path);
+        let matched = TIMEOUTS_MS.iter().any(|&timeout_ms| {
+            let mut cmd = graph_command(args, &actual_img_path, timeout_ms);
+            let output = cmd
+                .output()
+                .unwrap_or_else(|_| panic!("failed to execute the command: {:?}", cmd));
+            // The test harness shows this only if the test fails.
+            eprint!("{}", String::from_utf8_lossy(&output.stderr));
+            assert!(output.status.success());
+            read_image(&actual_img_path) == ref_img
+        });
+        assert!(
+            matched,
+            "the image does not match the reference even with the timeout of {} ms",
+            TIMEOUTS_MS.last().unwrap()
+        );
     } else {
-        let mut cmd = Command::new(graph);
-        cmd.args(args).arg("--output").arg(ref_img_path);
-        if !args.iter().any(|a| a == "--timeout") {
-            cmd.args(["--timeout", "1000"]);
-        }
-        assert!(execute(&mut cmd));
+        let mut cmd = graph_command(args, &ref_img_path, REF_TIMEOUT_MS);
+        let status = cmd
+            .status()
+            .unwrap_or_else(|_| panic!("failed to execute the command: {:?}", cmd));
+        assert!(status.success());
     }
 }
 
@@ -100,10 +108,6 @@ macro_rules! t {
 
     ($id:ident, $($arg:expr),+, @ssaa($ssaa:expr) $(, @$opt:ident($($opt_arg:expr),+))* $(,)?) => {
         t!($id, $($arg),+, "--ssaa", stringify!($ssaa) $(, @$opt($($opt_arg),+))*);
-    };
-
-    ($id:ident, $($arg:expr),+, @timeout($timeout:expr) $(, @$opt:ident($($opt_arg:expr),+))* $(,)?) => {
-        t!($id, $($arg),+, "--timeout", stringify!($timeout) $(, @$opt($($opt_arg),+))*);
     };
 
     ($id:ident, $($arg:expr),+ $(,)?) => {

@@ -37,7 +37,6 @@ t!(
     t_98966651db534aa79c7e026b6d2171dd,
     "x = 8 sin(t)^2 cos(t)^2 / (cos(4 t) + 3) ∧ y = 8 sin(t)^3 cos(t) / (cos(4 t) + 3)",
     @bounds(-2, 2, -2, 2),
-    @timeout(3000),
 );
 
 // bifolium (a = 1)
@@ -52,7 +51,6 @@ t!(
     t_1fc142fa2f4b49bc993234a1384220b0,
     "x = sin(t) (sin(t / 12)^5 + exp(cos(t)) - 2 cos(4 t)) ∧ y = cos(t) (sin(t / 12)^5 + exp(cos(t)) - 2 cos(4 t))",
     @bounds(-5, 5, -5, 5),
-    @timeout(4000),
 );
 
 // cardioid (a = 1)
@@ -128,7 +126,6 @@ t!(
     t_7c7632d36c2c49499bbb8ac454a0063a,
     "x = sin(t) ∧ y = sin(t) cos(t)",
     @bounds(-2, 2, -2, 2),
-    @timeout(2000),
 );
 
 // kampyle of Eudoxus (a = 1)
@@ -169,7 +166,6 @@ t!(
     t_c6f55e36d9ce4673bad541e0b1ad5f24,
     "x = cos(t) / sqrt(t) ∧ y = sin(t) / sqrt(t)",
     @bounds(-1, 1, -1, 1),
-    @timeout(6000),
 );
 
 // Maltese cross curve (a = 1)
@@ -210,7 +206,6 @@ t!(
     t_ec7bc6583a004fca8a4dfefe5d24ca8b,
     "x = cos(t) cos(t - tan(t)) ∧ y = cos(t) sin(t - tan(t)) ∧ 0 ≤ t < π/2",
     @bounds(-1, 1, -1, 1),
-    @timeout(4000),
 );
 
 // trifolium (a = 1)

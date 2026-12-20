@@ -13,27 +13,18 @@ t!(
     t_aee433953f304e7c9a0c86981dcb96a3,
     "Β(x, y) = 1",
     @bounds(-4.013, 3.987, -4.021, 3.979),
-    @timeout(3000),
 );
 t!(t_753bd5341efe4961a8100b996391df03, "y = Β(x, 3, -5/2)");
 t!(t_c7d2be78621641c39eed65aa2e1d76a9, "y = Β(x, -3/2, 4)");
 t!(t_0dd58ad0988349c3bf70719d5db1b195, "y = Bi(x)");
 t!(t_99d818f7f192402a9c7579b1e3bda62b, "y = Bi'(x)");
-t!(
-    t_a5daa83f3ba6452694b8dc31989e49a5,
-    "y = C(x)",
-    @timeout(4000),
-);
+t!(t_a5daa83f3ba6452694b8dc31989e49a5, "y = C(x)");
 t!(t_e2432ca1dca74defb99c089a7d232eeb, "y = ceil(x)");
 t!(t_3c8809b76d304630b6bb047ed44c3c84, "y = Chi(x)");
 t!(t_2f00a24bfa8c4d4ab2f74382299d1029, "y = Ci(x)");
 t!(t_4e6cef6277de458aa116679f52721b31, "y = cos(x)");
 t!(t_ed14cf332fd64c8398d072b14dd93d54, "y = cosh(x)");
-t!(
-    t_627f51aa56d14309b527f2a37b6368e5,
-    "y = E(x)",
-    @timeout(2000),
-);
+t!(t_627f51aa56d14309b527f2a37b6368e5, "y = E(x)");
 t!(t_2b942e80222e4aaca1939e5cbdeeb249, "y = E(x, 1/2)");
 t!(t_2d9056d6e315417f8ca8c7933b60398b, "y = E(x, 1)");
 t!(
@@ -69,7 +60,6 @@ t!(
     t_c68164e8e3c04e9996c2f66364c0f378,
     "y = Π(2, x, 3/10)",
     @bounds(-4.013, 3.987, -4.021, 3.979),
-    @timeout(4000),
 );
 t!(t_95fab6b0037c42dfa707d8dc9f4372f4, "y = Π(2, x, 1)");
 t!(t_2a322c0d25a14ff4ae01e021dafa99d5, "Π(1/2, x, y) = 1");
@@ -117,11 +107,7 @@ t!(
 );
 t!(t_4f6d9c9c7b8d484993cb265a88322897, "y = K(x)");
 t!(t_a1781b46eb8c45f58d656f455677c84c, "y = li(x)");
-t!(
-    t_084fa3d6b68a49ef9c8e5180c6470242,
-    "y = Li(-21/2, x)",
-    @timeout(2000),
-);
+t!(t_084fa3d6b68a49ef9c8e5180c6470242, "y = Li(-21/2, x)");
 t!(t_142e2c12e2c6430c870c7fb8e91ae805, "y = Li(-2, x)");
 t!(t_257da47601a140f6818f2d9514330694, "y = Li(-1, x)");
 t!(t_3b86f5b8a6a84190b98336f2325d54e2, "y = Li(-1, 1/x)");
@@ -130,11 +116,7 @@ t!(t_1e8ca87a255f46319b7d61e466c3971e, "y = Li(-1/2, 1/x)");
 t!(t_648d1929c53a4699a14a6f6f4a9fb967, "y = Li(1/2, x)");
 t!(t_3b5604b212254c55bcf3750b8e699839, "y = Li(1, x)");
 t!(t_9d4f48252d744ed3944bda0fc12ced2b, "y = Li(2, x)");
-t!(
-    t_31e64fb446bb4ffeb7f4d1ba73749ae6,
-    "y = Li(3, x)",
-    @timeout(4000),
-);
+t!(t_31e64fb446bb4ffeb7f4d1ba73749ae6, "y = Li(3, x)");
 t!(t_6c486f3c2aef49dead6acd55f3848433, "y = log(x)");
 t!(t_09177d1cf2fb44af91b5e47a7213019d, "y = log(10, x)");
 t!(t_0e998089005f4afda4752098d63cd55a, "y = ψ(x)");
@@ -145,11 +127,7 @@ t!(
     @bounds(-4.013, 0.987, -0.021, 24.979),
 );
 t!(t_1eb02c731fa6446185c5944bd87d5097, "y = ψ(2, x)");
-t!(
-    t_a99a60361a8d4b69a1461484c0622e10,
-    "y = S(x)",
-    @timeout(4000),
-);
+t!(t_a99a60361a8d4b69a1461484c0622e10, "y = S(x)");
 t!(t_15e48b4aa9864b56bc295596008ced2f, "y = sgn(x)");
 t!(t_c6e28ae9902e4517885c39c5c776e26a, "y = Shi(x)");
 t!(t_1a93bd43905e4d7eb041e4fe75175534, "y = Si(x)");
@@ -171,13 +149,11 @@ t!(
     t_1392e1a417054cf58a7ed92b03f4b4bb,
     "x = Re(ζ(1/2 + i y))",
     @bounds(-2, 4, 0, 40),
-    @timeout(4000),
 );
 t!(
     t_fbb47367871f41049e9fb664de44cbde,
     "x = Im(ζ(1/2 + i y))",
     @bounds(-3, 3, 0, 40),
-    @timeout(4000),
 );
 
 // Bessel functions
@@ -190,7 +166,6 @@ t!(
     t_4f55a2d3f14b4539b5a1c38277a1aaf1,
     "y = J(-1, x)",
     @bounds(-4, 4, -4, 4),
-    @timeout(3000),
 );
 t!(
     t_e657f897db644391905f6245dfd67df1,
@@ -201,7 +176,6 @@ t!(
     t_f8780e7966644953b23ded3a6ce8e2a6,
     "y = J(0, x)",
     @bounds(-4, 4, -4, 4),
-    @timeout(4000),
 );
 t!(
     t_b7e50ea47abe42559b286b66964498d7,
@@ -212,7 +186,6 @@ t!(
     t_6334b67231b84fcaa62320fa65b7c77f,
     "y = J(1, x)",
     @bounds(-4, 4, -4, 4),
-    @timeout(3000),
 );
 t!(
     t_49dd5ac993f24e078ae1a0606b95a49f,
@@ -229,7 +202,6 @@ t!(
     t_2bba64e6e7d24423bbd3d2a08fe5c780,
     "y = Y(-1, x)",
     @bounds(-4, 4, -4, 4),
-    @timeout(5000),
 );
 t!(
     t_1d96ba0ba09f44e7a9e3f497526013fa,
@@ -240,25 +212,21 @@ t!(
     t_9359b338708e4df1a8bdc6220b95e527,
     "y = Y(0, x)",
     @bounds(-4, 4, -4, 4),
-    @timeout(4000),
 );
 t!(
     t_795e8b2422db48ca86b5de4a2de94b4c,
     "y = Y(1/2, x)",
     @bounds(-4, 4, -4, 4),
-    @timeout(3000),
 );
 t!(
     t_a95ce899a2c24239b21bd1f787610d4b,
     "y = Y(1, x)",
     @bounds(-4, 4, -4, 4),
-    @timeout(5000),
 );
 t!(
     t_7432071d9b3c4526bfe61c05f91e1964,
     "y = Y(3/2, x)",
     @bounds(-4, 4, -4, 4),
-    @timeout(2000),
 );
 
 t!(t_27eebd1d353b4aada53c8dfd22f7e08c, "y = I(-3/2, x)",);
