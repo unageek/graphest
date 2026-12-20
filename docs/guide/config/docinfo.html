@@ -52,7 +52,7 @@
 
   /*
    * Text is 1rem, secondary text 0.875rem, and headings 1.2^n rem, with line heights 1.6 and 1.2.
-   * Inline code and math match the x-height of the surrounding text.
+   * Inline code matches the x-height of the surrounding text.
    */
   p,
   .listingblock > .content > pre {
@@ -135,6 +135,10 @@
     line-height: inherit;
   }
 
+  .katex {
+    font-size: 1.125em;
+  }
+
   /*
    * Margins and paddings of 1.25em and 0.625em in Asciidoctor are 1em and 0.5em, so that blocks
    * are 1em apart and list items 0.5em. Footnotes and TOC entries are spaced as list items,
@@ -184,6 +188,12 @@
     margin-bottom: -1em;
   }
 
+  #header,
+  #content,
+  #footnotes {
+    padding-inline: 1em;
+  }
+
   #content {
     margin-top: 1em;
     margin-bottom: 0.5em;
@@ -198,6 +208,18 @@
   }
 
   @media screen and (min-width: 768px) {
+    #header,
+    #content,
+    #footnotes,
+    #footer {
+      padding-inline: 1.5em;
+    }
+
+    #footer-text {
+      max-width: calc(75em - 2 * 1.5em);
+      margin-inline: auto;
+    }
+
     #content {
       margin-bottom: 1em;
     }
