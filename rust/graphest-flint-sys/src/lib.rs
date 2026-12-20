@@ -7,4 +7,7 @@
     clippy::all
 )]
 
+// The build script builds FLINT with GMP and MPFR from this crate.
+use gmp_mpfr_sys as _;
+
 include!(env!("ARB_BINDINGS"));

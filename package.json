@@ -13,7 +13,7 @@
     "clean:app": "rm -rf dist release",
     "clean:rust": "rm -rf target",
     "format": "prettier --write .",
-    "guide": "cd docs/guide && mkdir -p fonts && cp ../../fonts/ttf/DejaVuSansMono.ttf fonts/ && asciidoctor --trace -r ./config/remove_mathjax.rb index.adoc && open index.html",
+    "guide": "bash docs/guide/build.sh",
     "lint": "eslint .",
     "release:mac": "yarn clean && NODE_ENV=production yarn build && electron-builder --config electron-builder.config.js --mac --publish always",
     "release:win": "yarn clean && cross-env NODE_ENV=production yarn build && electron-builder --config electron-builder.config.js --win --publish always",

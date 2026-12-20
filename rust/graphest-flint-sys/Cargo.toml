@@ -13,7 +13,10 @@ default-features = false
 features = ["mpfr"]
 
 [build-dependencies]
-bindgen = "*"
+bindgen = "0.73"
+
+[build-dependencies.graphest-build]
+path = "../graphest-build"
 
 [lib]
 doctest = false

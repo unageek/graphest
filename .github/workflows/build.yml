@@ -8,10 +8,9 @@ on:
   workflow_dispatch:
 
 env:
+  CARGO_BUILD_WARNINGS: deny
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
-  RUSTDOCFLAGS: -Ctarget-cpu=haswell -Dwarnings
-  RUSTFLAGS: -Ctarget-cpu=haswell -Dwarnings
 
 jobs:
   rust:
@@ -25,6 +24,7 @@ jobs:
         with:
           path: |
             ~/.cache/gmp-mpfr-sys
+            ~/.cache/graphest-fftw-sys
             ~/.cache/graphest-flint-sys
           key: ${{ runner.os }}-${{ secrets.CACHE_VERSION }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
@@ -49,8 +49,6 @@ jobs:
 
       - name: Check docs
         run: cargo doc --document-private-items
-        env:
-          RUSTDOCFLAGS: ${{ env.RUSTDOCFLAGS }} -Arustdoc::private_intra_doc_links
 
   app:
     runs-on: ubuntu-latest
@@ -63,7 +61,7 @@ jobs:
           node-version: 24
 
       - name: Install dependencies
-        run: yarn
+        run: yarn install --frozen-lockfile
 
       - name: Build
         run: yarn build:app

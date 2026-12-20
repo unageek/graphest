@@ -5,4 +5,4 @@
     clippy::all
 )]
 
-include!(concat!(env!("OUT_DIR"), "/fftw.rs"));
+include!(env!("FFTW_BINDINGS"));

@@ -1,36 +1,55 @@
-use std::{
-    env, fs, io,
-    path::{Path, PathBuf},
-    process::Command,
+use graphest_build::{
+    bindgen_clang_args, download, execute_or_panic, load_cache, save_cache, target_cpu_cflag,
+    to_unix_path, user_cache_dir,
 };
+use std::{env, fs, path::PathBuf, process::Command};
 
-const FFTW_TAR_URL: &str = "https://www.fftw.org/fftw-3.3.10.tar.gz";
+const FFTW_VERSION: &str = "3.3.10";
+const FFTW_SHA256: &str = "56c932549852cddcfafdab3820b0200c7742675be92179e59e6215b340e26467";
+// Setting CFLAGS replaces FFTW's defaults, from which this drops -mtune=native (tuning for the
+// build machine), and -malign-double and -fno-schedule-insns of GCC (its defaults on x86-64).
+const FFTW_CFLAGS: &str = "-O3 -fomit-frame-pointer -fstrict-aliasing";
 
 struct Environment {
     build_dir: PathBuf,
     cache_dir: Option<PathBuf>,
-    has_avx2: bool,
-    has_neon: bool,
+    cflags: String,
+    configure_options: Vec<&'static str>,
     include_dir: PathBuf,
-    is_windows: bool,
     lib_dir: PathBuf,
     makeflags: String,
     out_dir: PathBuf,
 }
 
 fn main() {
-    let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    let pkg_name = env::var("CARGO_PKG_NAME").unwrap();
-    let pkg_version = env::var("CARGO_PKG_VERSION").unwrap();
     let cpu_features = env::var("CARGO_CFG_TARGET_FEATURE").unwrap();
     let cpu_features = cpu_features.split(',').collect::<Vec<_>>();
+    let mut cflags = FFTW_CFLAGS.to_owned();
+    if let Some(flag) = target_cpu_cflag() {
+        cflags = format!("{cflags} {flag}");
+    }
+    let mut configure_options = vec![];
+    if env::var("CARGO_CFG_WINDOWS").is_ok() {
+        // http://www.fftw.org/install/windows.html
+        configure_options.push("--with-our-malloc");
+    }
+    if cpu_features.contains(&"avx2") {
+        configure_options.push("--enable-avx2");
+    }
+    if cpu_features.contains(&"neon") {
+        configure_options.push("--enable-neon");
+    }
+    let build_key =
+        format!("{FFTW_VERSION}{cflags}{}", configure_options.join(" ")).replace([' ', '='], "");
+    let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(&build_key);
+    let pkg_name = env::var("CARGO_PKG_NAME").unwrap();
+    let pkg_version = env::var("CARGO_PKG_VERSION").unwrap();
     let env = Environment {
         build_dir: out_dir.join("build"),
-        cache_dir: user_cache_dir().map(|c| c.join(pkg_name).join(pkg_version)),
-        has_avx2: cpu_features.contains(&"avx2"),
-        has_neon: cpu_features.contains(&"neon"),
+        cache_dir: user_cache_dir().map(|c| c.join(pkg_name).join(pkg_version).join(&build_key)),
+        cflags,
+        configure_options,
         include_dir: out_dir.join("include"),
-        is_windows: env::var("CARGO_CFG_WINDOWS").is_ok(),
         lib_dir: out_dir.join("lib"),
         makeflags: "-j".to_owned(),
         out_dir: out_dir.clone(),
@@ -38,67 +57,54 @@ fn main() {
     fs::create_dir_all(&env.build_dir)
         .unwrap_or_else(|_| panic!("failed to create the directory: {:?}", env.build_dir));
 
-    load_cache(&env);
-    build(&env);
-    save_cache(&env);
-    run_bindgen(&env);
+    load_cache(env.cache_dir.as_deref(), &env.include_dir, &env.lib_dir);
+    build_fftw(&env);
+    save_cache(env.cache_dir.as_deref(), &env.include_dir, &env.lib_dir);
+    run_fftw_bindgen(&env);
     write_link_info(&env);
 }
 
-fn load_cache(env: &Environment) {
-    if let Some(c) = &env.cache_dir {
-        let _ = copy_dir_all(c.join("include"), env.include_dir.clone());
-        let _ = copy_dir_all(c.join("lib"), env.lib_dir.clone());
-    }
-}
-
-fn build(env: &Environment) {
+fn build_fftw(env: &Environment) {
     if env.lib_dir.join("libfftw3f.a").exists() {
         return;
     }
 
+    // Start from a fresh copy of the source, as an earlier build may have stopped halfway.
     let build_dir = env.build_dir.join("fftw-build");
-    if !build_dir.exists() {
-        execute_or_panic(Command::new("wget").current_dir(&env.build_dir).args([
-            "--output-document",
-            "fftw.tar.gz",
-            "--quiet",
-            FFTW_TAR_URL,
-        ]));
-        execute_or_panic(Command::new("mkdir").args([build_dir.to_str().unwrap()]));
-        execute_or_panic(Command::new("tar").current_dir(&env.build_dir).args([
-            "xf",
-            "fftw.tar.gz",
-            "--directory",
-            build_dir.to_str().unwrap(),
-            "--strip-components=1",
-        ]));
-    }
+    let _ = fs::remove_dir_all(&build_dir);
+    fs::create_dir_all(&build_dir).unwrap();
+    download(
+        &format!("https://www.fftw.org/fftw-{FFTW_VERSION}.tar.gz"),
+        FFTW_SHA256,
+        &env.build_dir.join("fftw.tar.gz"),
+    );
+    execute_or_panic(Command::new("tar").current_dir(&env.build_dir).args([
+        "xf",
+        "fftw.tar.gz",
+        "--directory",
+        "fftw-build",
+        "--strip-components=1",
+    ]));
 
     execute_or_panic(
-        Command::new("sh").current_dir(&build_dir).arg("-c").arg(
-            [
-                "./configure",
-                "--prefix",
-                &if env.is_windows {
-                    env.out_dir.to_str().unwrap().replace('\\', "/")
-                } else {
-                    env.out_dir.to_str().unwrap().into()
-                },
-                // http://www.fftw.org/install/windows.html
-                if env.is_windows {
-                    "--with-our-malloc"
-                } else {
-                    ""
-                },
-                "--disable-doc",
-                "--disable-fortran",
-                "--enable-float",
-                if env.has_avx2 { "--enable-avx2" } else { "" },
-                if env.has_neon { "--enable-neon" } else { "" },
-            ]
-            .join(" "),
-        ),
+        Command::new("sh")
+            .current_dir(&build_dir)
+            .arg("-c")
+            .arg(
+                [
+                    &[
+                        "./configure",
+                        "--disable-doc",
+                        "--disable-fortran",
+                        "--enable-float",
+                        &format!("--prefix={}", to_unix_path(&env.out_dir)),
+                    ][..],
+                    &env.configure_options[..],
+                ]
+                .concat()
+                .join(" "),
+            )
+            .env("CFLAGS", &env.cflags),
     );
     execute_or_panic(
         Command::new("make")
@@ -114,8 +120,12 @@ fn build(env: &Environment) {
     execute_or_panic(Command::new("make").current_dir(&build_dir).arg("install"));
 }
 
-fn run_bindgen(env: &Environment) {
+fn run_fftw_bindgen(env: &Environment) {
     let binding_file = env.out_dir.join("fftw.rs");
+    println!(
+        "cargo:rustc-env=FFTW_BINDINGS={}",
+        binding_file.to_str().unwrap()
+    );
     if binding_file.exists() {
         return;
     }
@@ -123,6 +133,7 @@ fn run_bindgen(env: &Environment) {
     bindgen::Builder::default()
         .header(env.include_dir.join("fftw3.h").to_str().unwrap())
         .allowlist_function("fftwf_.*")
+        .clang_args(bindgen_clang_args())
         .generate()
         .expect("failed to generate bindings")
         .write_to_file(binding_file.clone())
@@ -134,77 +145,10 @@ fn run_bindgen(env: &Environment) {
         });
 }
 
-fn save_cache(env: &Environment) {
-    if let Some(c) = &env.cache_dir {
-        let _ = copy_dir_all(env.include_dir.clone(), c.join("include"));
-        let _ = copy_dir_all(env.lib_dir.clone(), c.join("lib"));
-    }
-}
-
 fn write_link_info(env: &Environment) {
     println!(
         "cargo:rustc-link-search=native={}",
         env.lib_dir.to_str().unwrap()
     );
     println!("cargo:rustc-link-lib=static=fftw3f");
-}
-
-/// Copies all files and directories in `from` into `to`, preserving the directory structure.
-///
-/// The directory `to` is created if it does not exist. Symlinks are ignored.
-fn copy_dir_all<P: AsRef<Path>, Q: AsRef<Path>>(from: P, to: Q) -> io::Result<()> {
-    fs::create_dir_all(&to)?;
-
-    for entry in fs::read_dir(from)? {
-        let entry = entry?;
-        let from = entry.path();
-        let to = to.as_ref().join(entry.file_name());
-        let ty = entry.file_type()?;
-        if ty.is_dir() {
-            copy_dir_all(from, to)?;
-        } else if ty.is_file() {
-            fs::copy(from, to)?;
-        }
-    }
-
-    Ok(())
-}
-
-fn execute_or_panic(cmd: &mut Command) {
-    let status = cmd
-        .status()
-        .unwrap_or_else(|_| panic!("failed to execute the command: {:?}", cmd));
-
-    if !status.success() {
-        if let Some(code) = status.code() {
-            panic!("the process exited with code {}: {:?}", code, cmd);
-        } else {
-            panic!("the process is terminated by a signal: {:?}", cmd);
-        }
-    }
-}
-
-fn user_cache_dir() -> Option<PathBuf> {
-    let host = env::var("HOST").ok()?;
-
-    if host.contains("darwin") {
-        env::var_os("HOME")
-            .filter(|s| !s.is_empty())
-            .map(|s| PathBuf::from(s).join("Library").join("Caches"))
-    } else if host.contains("linux") {
-        env::var_os("XDG_CACHE_HOME")
-            .filter(|s| !s.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| {
-                env::var_os("HOME")
-                    .filter(|s| !s.is_empty())
-                    .map(|s| PathBuf::from(s).join(".cache"))
-            })
-    } else if host.contains("windows") {
-        env::var_os("LOCALAPPDATA")
-            .filter(|s| !s.is_empty())
-            .map(PathBuf::from)
-    } else {
-        None
-    }
 }

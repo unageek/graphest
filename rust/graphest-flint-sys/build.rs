@@ -1,14 +1,12 @@
-use std::{
-    env, fs, io,
-    path::{Path, PathBuf},
-    process::{Command, Output},
+use graphest_build::{
+    bindgen_clang_args, download, execute_or_panic, load_cache, save_cache, target_cpu_cflag,
+    to_unix_path, to_unix_paths, user_cache_dir,
 };
-
-// https://gitlab.com/tspiteri/gmp-mpfr-sys/-/blob/master/build.rs
+use std::{env, fs, path::PathBuf, process::Command};
 
 // The main branch as of 2026-12-13.
 const FLINT_GIT_COMMIT: &str = "4e4d9e909742f577d0f9ebff5b9e0ff36459cf76";
-const FLINT_GIT_URL: &str = "https://github.com/flintlib/flint.git";
+const FLINT_SHA256: &str = "c97499b280329866df451fa832414f00c4d21e5871d6456191c385d1e968e8f2";
 // Patches in the `patches` directory, applied to FLINT in this order.
 const FLINT_PATCHES: &[&str] = &[
     // `acb_elliptic_pi` loses accuracy for n > 1 near 1 - m = (1 - n)², and fails on it.
@@ -23,6 +21,7 @@ const FLINT_CFLAGS: &str = "-O3 -std=c11 -Wno-error";
 struct Environment {
     build_dir: PathBuf,
     cache_dir: Option<PathBuf>,
+    cflags: String,
     gmp_dir: PathBuf,
     include_dir: PathBuf,
     lib_dir: PathBuf,
@@ -31,18 +30,18 @@ struct Environment {
 }
 
 fn main() {
-    let build_key = format!(
-        "{}{}",
-        &FLINT_GIT_COMMIT[..12],
-        FLINT_CFLAGS.replace([' ', '='], "")
-    );
-    // Cargo reuses OUT_DIR when this script changes, so keep the outputs of each build apart.
+    let mut cflags = FLINT_CFLAGS.to_owned();
+    if let Some(flag) = target_cpu_cflag() {
+        cflags = format!("{cflags} {flag}");
+    }
+    let build_key = format!("{}{cflags}", &FLINT_GIT_COMMIT[..12]).replace([' ', '='], "");
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(&build_key);
     let pkg_name = env::var("CARGO_PKG_NAME").unwrap();
     let pkg_version = env::var("CARGO_PKG_VERSION").unwrap();
     let env = Environment {
         build_dir: out_dir.join("build"),
         cache_dir: user_cache_dir().map(|c| c.join(pkg_name).join(pkg_version).join(&build_key)),
+        cflags,
         gmp_dir: PathBuf::from(env::var_os("DEP_GMP_OUT_DIR").unwrap()),
         include_dir: out_dir.join("include"),
         lib_dir: out_dir.join("lib"),
@@ -52,18 +51,11 @@ fn main() {
     fs::create_dir_all(&env.build_dir)
         .unwrap_or_else(|_| panic!("failed to create the directory: {:?}", env.build_dir));
 
-    load_cache(&env);
+    load_cache(env.cache_dir.as_deref(), &env.include_dir, &env.lib_dir);
     build_flint(&env);
-    save_cache(&env);
+    save_cache(env.cache_dir.as_deref(), &env.include_dir, &env.lib_dir);
     run_arb_bindgen(&env);
     write_link_info(&env);
-}
-
-fn load_cache(env: &Environment) {
-    if let Some(c) = &env.cache_dir {
-        let _ = copy_dir_all(c.join("include"), env.include_dir.clone());
-        let _ = copy_dir_all(c.join("lib"), env.lib_dir.clone());
-    }
 }
 
 fn build_flint(env: &Environment) {
@@ -71,30 +63,30 @@ fn build_flint(env: &Environment) {
         return;
     }
 
+    // Start from a fresh copy of the source, as an earlier build may have stopped halfway.
     let build_dir = env.build_dir.join("flint-build");
-    if !build_dir.exists() {
-        // `git clone` cannot check out an arbitrary commit, so fetch it into a new repository,
-        // which is moved into place only if that succeeds.
-        let fetch_dir = env.build_dir.join("flint-fetch");
-        let _ = fs::remove_dir_all(&fetch_dir);
-        fs::create_dir_all(&fetch_dir).unwrap();
-        for args in [
-            &["init", "--quiet"][..],
-            &["fetch", "--depth", "1", FLINT_GIT_URL, FLINT_GIT_COMMIT],
-            &["checkout", "--quiet", "FETCH_HEAD"],
-        ] {
-            execute_or_panic(Command::new("git").current_dir(&fetch_dir).args(args));
-        }
-        let patch_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("patches");
-        for patch in FLINT_PATCHES {
-            execute_or_panic(
-                Command::new("git")
-                    .current_dir(&fetch_dir)
-                    .arg("apply")
-                    .arg(to_unix_path(&patch_dir.join(patch))),
-            );
-        }
-        fs::rename(&fetch_dir, &build_dir).unwrap();
+    let _ = fs::remove_dir_all(&build_dir);
+    fs::create_dir_all(&build_dir).unwrap();
+    download(
+        &format!("https://github.com/flintlib/flint/archive/{FLINT_GIT_COMMIT}.tar.gz"),
+        FLINT_SHA256,
+        &env.build_dir.join("flint.tar.gz"),
+    );
+    execute_or_panic(Command::new("tar").current_dir(&env.build_dir).args([
+        "xf",
+        "flint.tar.gz",
+        "--directory",
+        "flint-build",
+        "--strip-components=1",
+    ]));
+    let patch_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("patches");
+    for patch in FLINT_PATCHES {
+        execute_or_panic(
+            Command::new("git")
+                .current_dir(&build_dir)
+                .arg("apply")
+                .arg(to_unix_path(&patch_dir.join(patch))),
+        );
     }
 
     execute_or_panic(
@@ -122,7 +114,7 @@ fn build_flint(env: &Environment) {
                 ]
                 .join(" "),
             )
-            .env("CFLAGS", FLINT_CFLAGS),
+            .env("CFLAGS", &env.cflags),
     );
     execute_or_panic(
         Command::new("make")
@@ -156,7 +148,7 @@ fn run_arb_bindgen(env: &Environment) {
     }
 
     let include_dir = env.gmp_dir.join("include").to_str().unwrap().to_owned();
-    let mut clang_args = vec![
+    let clang_args = [
         "-DACB_INLINES_C",
         "-DARB_INLINES_C",
         "-DARF_INLINES_C",
@@ -164,15 +156,6 @@ fn run_arb_bindgen(env: &Environment) {
         "-I",
         &include_dir,
     ];
-
-    // https://github.com/rust-lang/rust-bindgen/issues/1760
-    if cfg!(all(
-        target_arch = "x86_64",
-        target_os = "windows",
-        target_env = "gnu"
-    )) {
-        clang_args.push("--target=x86_64-pc-windows-gnu");
-    }
 
     bindgen::Builder::default()
         .header(
@@ -225,7 +208,8 @@ fn run_arb_bindgen(env: &Environment) {
                 .unwrap(),
         )
         .allowlist_function("(acb|arb|arf|mag)_.*")
-        .clang_args(&clang_args)
+        .clang_args(clang_args)
+        .clang_args(bindgen_clang_args())
         .generate()
         .expect("failed to generate bindings")
         .write_to_file(binding_file.clone())
@@ -235,13 +219,6 @@ fn run_arb_bindgen(env: &Environment) {
                 binding_file.to_string_lossy()
             )
         });
-}
-
-fn save_cache(env: &Environment) {
-    if let Some(c) = &env.cache_dir {
-        let _ = copy_dir_all(env.include_dir.clone(), c.join("include"));
-        let _ = copy_dir_all(env.lib_dir.clone(), c.join("lib"));
-    }
 }
 
 fn write_link_info(env: &Environment) {
@@ -256,91 +233,4 @@ fn write_link_info(env: &Environment) {
         env.lib_dir.to_str().unwrap()
     );
     println!("cargo:rustc-link-lib=static=flint");
-}
-
-/// Copies all files and directories in `from` into `to`, preserving the directory structure.
-///
-/// The directory `to` is created if it does not exist. Symlinks are ignored.
-fn copy_dir_all<P: AsRef<Path>, Q: AsRef<Path>>(from: P, to: Q) -> io::Result<()> {
-    fs::create_dir_all(&to)?;
-
-    for entry in fs::read_dir(from)? {
-        let entry = entry?;
-        let from = entry.path();
-        let to = to.as_ref().join(entry.file_name());
-        let ty = entry.file_type()?;
-        if ty.is_dir() {
-            copy_dir_all(from, to)?;
-        } else if ty.is_file() {
-            fs::copy(from, to)?;
-        }
-    }
-
-    Ok(())
-}
-
-fn execute_or_panic(cmd: &mut Command) -> Output {
-    let output = cmd
-        .output()
-        .unwrap_or_else(|_| panic!("failed to execute the command: {:?}", cmd));
-
-    if !output.status.success() {
-        if let Some(code) = output.status.code() {
-            panic!(
-                "the process exited with code {}: {:?}\nstdout:\n{}\nstderr:\n{}",
-                code,
-                cmd,
-                String::from_utf8_lossy(&output.stdout),
-                String::from_utf8_lossy(&output.stderr)
-            );
-        } else {
-            panic!("the process is terminated by a signal: {:?}", cmd);
-        }
-    }
-
-    output
-}
-
-fn to_unix_path(path: &Path) -> String {
-    let s = path.to_str().unwrap();
-    if cfg!(windows) {
-        let output = execute_or_panic(Command::new("cygpath").arg(s));
-        String::from_utf8_lossy(&output.stdout).trim().to_owned()
-    } else {
-        s.to_owned()
-    }
-}
-
-fn to_unix_paths(paths: &str) -> String {
-    if cfg!(windows) {
-        let output = execute_or_panic(Command::new("cygpath").arg("-p").arg(paths));
-        String::from_utf8_lossy(&output.stdout).trim().to_owned()
-    } else {
-        paths.to_owned()
-    }
-}
-
-fn user_cache_dir() -> Option<PathBuf> {
-    let host = env::var("HOST").ok()?;
-
-    if host.contains("darwin") {
-        env::var_os("HOME")
-            .filter(|s| !s.is_empty())
-            .map(|s| PathBuf::from(s).join("Library").join("Caches"))
-    } else if host.contains("linux") {
-        env::var_os("XDG_CACHE_HOME")
-            .filter(|s| !s.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| {
-                env::var_os("HOME")
-                    .filter(|s| !s.is_empty())
-                    .map(|s| PathBuf::from(s).join(".cache"))
-            })
-    } else if host.contains("windows") {
-        env::var_os("LOCALAPPDATA")
-            .filter(|s| !s.is_empty())
-            .map(PathBuf::from)
-    } else {
-        None
-    }
 }

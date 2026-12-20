@@ -1,6 +1,6 @@
 [package]
 name = "graphest-fftw-sys"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Masashi Mizuno"]
 edition = "2021"
 repository = "https://github.com/unageek/graphest"
@@ -8,7 +8,10 @@ license = "MIT"
 publish = false
 
 [build-dependencies]
-bindgen = "*"
+bindgen = "0.73"
+
+[build-dependencies.graphest-build]
+path = "../graphest-build"
 
 [lib]
 doctest = false

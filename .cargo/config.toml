@@ -1,3 +1,11 @@
-[build]
-rustflags = ["-Ctarget-cpu=native"]
-rustdocflags = ["-Ctarget-cpu=native"]
+[target.aarch64-apple-darwin]
+rustflags = ["-Ctarget-cpu=apple-m1"]
+rustdocflags = ["-Ctarget-cpu=apple-m1"]
+
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-Ctarget-cpu=haswell"]
+rustdocflags = ["-Ctarget-cpu=haswell"]
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-Ctarget-cpu=haswell"]
+rustdocflags = ["-Ctarget-cpu=haswell"]

@@ -6,14 +6,15 @@ on:
       - v*
 
 env:
+  CARGO_BUILD_WARNINGS: deny
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
-  RUSTDOCFLAGS: -Ctarget-cpu=haswell -Dwarnings
-  RUSTFLAGS: -Ctarget-cpu=haswell -Dwarnings
 
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write
 
     defaults:
       run:
@@ -46,7 +47,7 @@ jobs:
         run: rustup set default-host x86_64-pc-windows-gnu
 
       - name: Install dependencies
-        run: yarn
+        run: yarn install --frozen-lockfile
 
       - name: Release
         run: yarn release:win

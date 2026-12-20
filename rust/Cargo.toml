@@ -54,6 +54,9 @@ features = ["specialization"]
 version = "1.2"
 default-features = false
 
+[lints.rustdoc]
+private_intra_doc_links = "allow"
+
 [lib]
 doctest = false
 
