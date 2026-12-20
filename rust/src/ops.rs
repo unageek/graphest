@@ -118,6 +118,8 @@ pub enum ScalarBinaryOp {
     ImUndefAt0,
     ImZeta,
     Intersect,
+    InverseGammaIncLowerRegularized,
+    InverseGammaIncRegularized,
     LambertW,
     Lcm,
     Log,
@@ -145,6 +147,7 @@ pub enum ScalarTernaryOp {
     BetaIncRegularized,
     EllipticPiInc,
     IfThenElse,
+    InverseBetaIncRegularized,
     MulAdd,
 }
 
@@ -377,6 +380,18 @@ impl StaticTerm {
             Binary(Intersect, x, y) => {
                 self.put(ts, ts.get(*x).unwrap().intersect(ts.get(*y).unwrap()))
             }
+            Binary(InverseGammaIncLowerRegularized, a, y) => self.put(
+                ts,
+                ts.get(*a)
+                    .unwrap()
+                    .inverse_gamma_inc_lower_regularized(ts.get(*y).unwrap()),
+            ),
+            Binary(InverseGammaIncRegularized, a, y) => self.put(
+                ts,
+                ts.get(*a)
+                    .unwrap()
+                    .inverse_gamma_inc_regularized(ts.get(*y).unwrap()),
+            ),
             Binary(LambertW, k, x) => {
                 self.put(ts, ts.get(*k).unwrap().lambert_w(ts.get(*x).unwrap()))
             }
@@ -465,6 +480,12 @@ impl StaticTerm {
                     ts.get(*t).unwrap_or(&dummy_interval_set),
                     ts.get(*f).unwrap_or(&dummy_interval_set),
                 ),
+            ),
+            Ternary(InverseBetaIncRegularized, y, a, b) => self.put(
+                ts,
+                ts.get(*y)
+                    .unwrap()
+                    .inverse_beta_inc_regularized(ts.get(*a).unwrap(), ts.get(*b).unwrap()),
             ),
             Ternary(MulAdd, x, y, z) => self.put(
                 ts,

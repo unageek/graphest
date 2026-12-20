@@ -2737,7 +2737,20 @@ Undefined for \(x ≤ 0\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Beta(x, a, b)</code> or <code>Β(x, a, b)</code><sup><a href="#key-Beta-incomplete">4</a></sup></p>
+<p><code>Q⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">4</a></sup><br>
+<code>P⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">4</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q^{-1}(a, y)\)<br>
+\(P^{-1}(a, y)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The inverses of \(Q(a, x)\) and \(P(a, x)\) in \(x ≥ 0\).<br>
+\(a\) must be a real constant.<br>
+Undefined for \(a ≤ 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/">MFS</a><br>
+<a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Beta(x, a, b)</code> or <code>Β(x, a, b)</code><sup><a href="#key-Beta-incomplete">5</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_x(a, b)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">incomplete beta function</a>.<br>
@@ -2758,6 +2771,16 @@ Undefined for \(a = 0, −1, −2, …\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedBetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/BetaRegularized/">MFS</a></p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>I⁻¹(y, a, b)</code><sup><a href="#key-inverse-incomplete">4</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_y^{-1}(a, b)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The inverse of \(I_x(a, b)\) in \(0 ≤ x ≤ 1\).<br>
+\(a\) and \(b\) must be real constants.<br>
+Undefined for \(a ≤ 0\) or \(b ≤ 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/">MFS</a></p></td>
+</tr>
 </tbody>
 </table>
 <div class="openblock footnotes">
@@ -2772,7 +2795,10 @@ Undefined for \(a = 0, −1, −2, …\).</p></td>
 <p><a id="gamma-note"></a><sup>3</sup> <code>gamma</code> or <code>γ</code> also denotes the Euler–Mascheroni constant, so <code>γ(x)</code> is interpreted as \(γ\) times \(x\).</p>
 </div>
 <div class="paragraph">
-<p><a id="key-Beta-incomplete"></a><sup>4</sup> Type <code>Β</code> (Beta) with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> on Windows.</p>
+<p><a id="key-inverse-incomplete"></a><sup>4</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> on Windows.</p>
+</div>
+<div class="paragraph">
+<p><a id="key-Beta-incomplete"></a><sup>5</sup> Type <code>Β</code> (Beta) with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> on Windows.</p>
 </div>
 </div>
 </div>
@@ -3232,7 +3258,7 @@ For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-20 14:22:53 +0900
+Last updated 2026-12-20 22:08:41 +0900
 </div>
 </div>
 

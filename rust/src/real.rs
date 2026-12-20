@@ -386,6 +386,9 @@ impl Real {
     impl_op!(im_zeta(re_x, im_x));
     impl_op!(inverse_erf(x));
     impl_op!(inverse_erfc(x));
+    impl_op!(inverse_beta_inc_regularized(y, a, b));
+    impl_op!(inverse_gamma_inc_lower_regularized(a, y));
+    impl_op!(inverse_gamma_inc_regularized(a, y));
     impl_op!(
         intersect(x, y),
         x.intersect(&y),

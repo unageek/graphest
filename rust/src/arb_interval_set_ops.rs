@@ -594,6 +594,8 @@ mod tests {
             TupperIntervalSet::gamma_inc_lower,
             TupperIntervalSet::gamma_inc_lower_regularized,
             TupperIntervalSet::gamma_inc_regularized,
+            TupperIntervalSet::inverse_gamma_inc_lower_regularized,
+            TupperIntervalSet::inverse_gamma_inc_regularized,
         ];
         let ns = vec![-2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0]
             .into_iter()
@@ -612,6 +614,7 @@ mod tests {
                 for x in &xs {
                     x.beta_inc(a, b);
                     x.beta_inc_regularized(a, b);
+                    x.inverse_beta_inc_regularized(a, b);
                 }
             }
         }
@@ -679,6 +682,8 @@ mod tests {
             TupperIntervalSet::gamma_inc_lower,
             TupperIntervalSet::gamma_inc_lower_regularized,
             TupperIntervalSet::gamma_inc_regularized,
+            TupperIntervalSet::inverse_gamma_inc_lower_regularized,
+            TupperIntervalSet::inverse_gamma_inc_regularized,
         ];
         for f in &fs {
             for c in &cs {
@@ -693,6 +698,7 @@ mod tests {
                 for x in &xs {
                     x.beta_inc(a, b);
                     x.beta_inc_regularized(a, b);
+                    x.inverse_beta_inc_regularized(a, b);
                 }
             }
         }

@@ -119,6 +119,141 @@ impl TupperIntervalSet {
             gamma_inc_regularized_domain
         )
     );
+
+    impl_arb_op!(
+        inverse_beta_inc_regularized(y, a, b),
+        {
+            // I_x(a, b) is the distribution function of G_a/(G_a + G_b), where G_a and G_b are
+            // independent gamma variates with shapes a and b, which is stochastically increasing
+            // in a and decreasing in b. So I⁻¹(y, a, b) is increasing in y and a, and decreasing
+            // in b. It tends to 0 as a → 0⁺ and to 1 as b → 0⁺ for 0 < y < 1.
+            let y = y.intersection(ZERO_TO_ONE);
+            let a = a.intersection(ZERO_TO_INF);
+            let b = b.intersection(ZERO_TO_INF);
+            monotone_on_box(
+                |(t, a, b)| {
+                    if t == 0.0 {
+                        ZERO
+                    } else if t == 1.0 {
+                        ONE
+                    } else if a == 0.0 {
+                        ZERO
+                    } else if b == 0.0 {
+                        ONE
+                    } else {
+                        arb_inverse_beta_inc_regularized(a, b, t)
+                    }
+                },
+                (y.inf(), a.inf(), b.sup()),
+                (y.sup(), a.sup(), b.inf()),
+            )
+        },
+        gt!(a, 0.0) & gt!(b, 0.0) & ge!(y, 0.0) & le!(y, 1.0)
+    );
+
+    impl_arb_op!(
+        inverse_gamma_inc_lower_regularized(a, y),
+        {
+            // P(a, x) is increasing in x and decreasing in a (see
+            // `gamma_inc_lower_regularized_value`). So P⁻¹(a, y) is increasing in a and y.
+            // It tends to +∞ as y → 1⁻, and to 0 as a → 0⁺ for 0 ≤ y < 1.
+            let a = a.intersection(ZERO_TO_INF);
+            let y = y.intersection(ZERO_TO_ONE);
+            monotone_on_box(
+                |(a, t)| {
+                    if t == 1.0 {
+                        MAX_TO_INF
+                    } else if a == 0.0 {
+                        ZERO
+                    } else {
+                        arb_inverse_gamma_inc_lower_regularized(a, t)
+                    }
+                },
+                (a.inf(), y.inf()),
+                (a.sup(), y.sup()),
+            )
+        },
+        gt!(a, 0.0) & ge!(y, 0.0) & lt!(y, 1.0)
+    );
+
+    impl_arb_op!(
+        inverse_gamma_inc_regularized(a, y),
+        {
+            // Q⁻¹(a, y) = P⁻¹(a, 1 - y) is increasing in a and decreasing in y. It tends to +∞
+            // as y → 0⁺, and to 0 as a → 0⁺ for 0 < y ≤ 1.
+            let a = a.intersection(ZERO_TO_INF);
+            let y = y.intersection(ZERO_TO_ONE);
+            monotone_on_box(
+                |(a, t)| {
+                    if t == 0.0 {
+                        MAX_TO_INF
+                    } else if a == 0.0 {
+                        ZERO
+                    } else {
+                        arb_inverse_gamma_inc_regularized(a, t)
+                    }
+                },
+                (a.inf(), y.sup()),
+                (a.sup(), y.inf()),
+            )
+        },
+        gt!(a, 0.0) & gt!(y, 0.0) & le!(y, 1.0)
+    );
+}
+
+/// Returns an enclosure of f over a box on which f is monotone in each variable, given a function
+/// that returns, for a corner of the box, an enclosure of f at it, or of the limit of f at it
+/// if f is undefined there, and the corners `lo` and `hi` at which f attains its extrema.
+fn monotone_on_box<T: Copy + PartialEq>(f: impl Fn(T) -> Interval, lo: T, hi: T) -> Interval {
+    let y_lo = f(lo);
+    let y_hi = if hi == lo { y_lo } else { f(hi) };
+    interval!(y_lo.inf(), y_hi.sup()).unwrap()
+}
+
+/// Returns an enclosure of I⁻¹(`y`, `a`, `b`), where `a`, `b` > 0 and 0 < `y` < 1.
+fn arb_inverse_beta_inc_regularized(a: f64, b: f64, y: f64) -> Interval {
+    use crate::arb::Arb;
+    use graphest_flint_sys::arb_hypgeom_beta_lower_inv;
+    let (a, b, y) = (
+        Arb::from_interval(i(a)),
+        Arb::from_interval(i(b)),
+        Arb::from_interval(i(y)),
+    );
+    let mut x = Arb::new();
+    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
+        unsafe {
+            arb_hypgeom_beta_lower_inv(x.as_mut_ptr(), a.as_ptr(), b.as_ptr(), y.as_ptr(), prec);
+        }
+        x.to_interval().intersection(ZERO_TO_ONE)
+    })
+}
+
+/// Returns an enclosure of P⁻¹(`a`, `y`), where `a` > 0 and 0 ≤ `y` < 1.
+fn arb_inverse_gamma_inc_lower_regularized(a: f64, y: f64) -> Interval {
+    use crate::arb::Arb;
+    use graphest_flint_sys::arb_hypgeom_gamma_lower_inv;
+    let (a, y) = (Arb::from_interval(i(a)), Arb::from_interval(i(y)));
+    let mut x = Arb::new();
+    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
+        unsafe {
+            arb_hypgeom_gamma_lower_inv(x.as_mut_ptr(), a.as_ptr(), y.as_ptr(), prec);
+        }
+        x.to_interval().intersection(ZERO_TO_INF)
+    })
+}
+
+/// Returns an enclosure of Q⁻¹(`a`, `y`), where `a` > 0 and 0 < `y` ≤ 1.
+fn arb_inverse_gamma_inc_regularized(a: f64, y: f64) -> Interval {
+    use crate::arb::Arb;
+    use graphest_flint_sys::arb_hypgeom_gamma_upper_inv;
+    let (a, y) = (Arb::from_interval(i(a)), Arb::from_interval(i(y)));
+    let mut x = Arb::new();
+    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
+        unsafe {
+            arb_hypgeom_gamma_upper_inv(x.as_mut_ptr(), a.as_ptr(), y.as_ptr(), prec);
+        }
+        x.to_interval().intersection(ZERO_TO_INF)
+    })
 }
 
 /// The kind of the order n of Eₙ(x) and Liₙ(x), on which their domains and the monotonicity
@@ -1870,6 +2005,149 @@ mod tests {
                 assert!(y.x.contains(v) && (y.x - i(v)).mag() < 1e-15, "{y:?}");
                 assert_eq!(y.d, Dac);
             }
+        }
+    }
+
+    #[test]
+    fn inverse_beta_inc_regularized() {
+        use Decoration::*;
+        let eval = |y: (f64, f64), a: Interval, b: Interval| {
+            let y = TupperIntervalSet::from(dec_interval!(y.0, y.1).unwrap());
+            let a = TupperIntervalSet::from(DecInterval::new(a));
+            let b = TupperIntervalSet::from(DecInterval::new(b));
+            y.inverse_beta_inc_regularized(&a, &b)
+        };
+        // Checks that the result is a single interval with decoration `d` that contains `inner`,
+        // the exact range rounded outward, and exceeds it by at most 4 ulps at each endpoint.
+        let check = |y: (f64, f64), a: f64, b: f64, inner: Interval, d: Decoration| {
+            let x = eval(y, i(a), i(b)).into_iter().exactly_one().unwrap();
+            assert_tight(x.x, inner.inf(), inner.sup());
+            assert_eq!(x.d, d);
+        };
+
+        check(
+            (0.3, 0.3),
+            2.0,
+            3.0,
+            const_interval!(0.2723839420751053, 0.27238394207510536),
+            Dac,
+        );
+        // I⁻¹(0, a, b) = 0 and I⁻¹(1, a, b) = 1.
+        check((0.0, 1.0), 2.0, 3.0, const_interval!(0.0, 1.0), Dac);
+        check(
+            (-1.0, 0.3),
+            2.0,
+            3.0,
+            const_interval!(0.0, 0.27238394207510536),
+            Trv,
+        );
+
+        // An inexact parameter.
+        let third = interval!(1.0 / 3.0, (1.0f64 / 3.0).next_up()).unwrap();
+        let x = eval((0.5, 0.5), third, i(5.0))
+            .into_iter()
+            .exactly_one()
+            .unwrap();
+        assert_tight(x.x, 0.02022328023079763, 0.02022328023079764);
+        assert_eq!(x.d, Dac);
+
+        // I⁻¹(y, a, b) → 0 as a → 0⁺ and → 1 as b → 0⁺.
+        let x = eval((0.5, 0.5), const_interval!(0.0, 2.0), i(3.0))
+            .into_iter()
+            .exactly_one()
+            .unwrap();
+        assert_tight(x.x, 0.0, 0.38572756813238956);
+        assert_eq!(x.d, Trv);
+        let x = eval((0.5, 0.5), i(2.0), const_interval!(0.0, 3.0))
+            .into_iter()
+            .exactly_one()
+            .unwrap();
+        assert_tight(x.x, 0.3857275681323895, 1.0);
+        assert_eq!(x.d, Trv);
+
+        // Undefined.
+        for (y, a, b) in [
+            ((0.5, 0.5), 0.0, 1.0),
+            ((0.5, 0.5), -1.0, 2.0),
+            ((0.5, 0.5), 2.0, 0.0),
+            ((1.5, 2.0), 2.0, 3.0),
+        ] {
+            assert!(eval(y, i(a), i(b)).is_empty());
+        }
+    }
+
+    #[test]
+    fn inverse_gamma_inc_regularized() {
+        use Decoration::*;
+        const INF: f64 = f64::INFINITY;
+        let p = |a: Interval, y: (f64, f64)| {
+            let a = TupperIntervalSet::from(DecInterval::new(a));
+            let y = TupperIntervalSet::from(dec_interval!(y.0, y.1).unwrap());
+            a.inverse_gamma_inc_lower_regularized(&y)
+        };
+        let q = |a: Interval, y: (f64, f64)| {
+            let a = TupperIntervalSet::from(DecInterval::new(a));
+            let y = TupperIntervalSet::from(dec_interval!(y.0, y.1).unwrap());
+            a.inverse_gamma_inc_regularized(&y)
+        };
+        // Checks that `x` is a single interval with decoration `d` that contains `inner`,
+        // the exact range rounded outward, and exceeds it by at most 4 ulps at each endpoint.
+        let check = |x: TupperIntervalSet, inner: Interval, d: Decoration| {
+            let x = x.into_iter().exactly_one().unwrap();
+            assert_tight(x.x, inner.inf(), inner.sup());
+            assert_eq!(x.d, d);
+        };
+
+        check(
+            p(i(2.0), (0.3, 0.3)),
+            const_interval!(1.0973492107034915, 1.0973492107034917),
+            Dac,
+        );
+        check(
+            q(i(2.0), (0.3, 0.3)),
+            const_interval!(2.4392164832802044, 2.439216483280205),
+            Dac,
+        );
+        // P⁻¹ is increasing and Q⁻¹ is decreasing in y, and Q⁻¹(a, y) = P⁻¹(a, 1 - y).
+        for x in [p(i(2.0), (0.25, 0.75)), q(i(2.0), (0.25, 0.75))] {
+            check(
+                x,
+                const_interval!(0.961278763114777, 2.692634528889696),
+                Dac,
+            );
+        }
+        // P⁻¹(a, 0) = Q⁻¹(a, 1) = 0, and P⁻¹(a, y) → +∞ as y → 1⁻ and Q⁻¹(a, y) → +∞ as y → 0⁺.
+        for x in [p(i(2.0), (0.0, 0.5)), q(i(2.0), (0.5, 1.0))] {
+            check(x, const_interval!(0.0, 1.6783469900166608), Dac);
+        }
+        for x in [p(i(2.0), (0.5, 1.0)), q(i(2.0), (0.0, 0.5))] {
+            check(x, const_interval!(1.6783469900166605, INF), Trv);
+        }
+
+        // An inexact parameter.
+        let third = interval!(1.0 / 3.0, (1.0f64 / 3.0).next_up()).unwrap();
+        for x in [p(third, (0.5, 0.5)), q(third, (0.5, 0.5))] {
+            check(
+                x,
+                const_interval!(0.09551526744493126, 0.09551526744493131),
+                Dac,
+            );
+        }
+
+        // P⁻¹(a, y) and Q⁻¹(a, y) → 0 as a → 0⁺.
+        for x in [
+            p(const_interval!(0.0, 2.0), (0.5, 0.5)),
+            q(const_interval!(0.0, 2.0), (0.5, 0.5)),
+        ] {
+            check(x, const_interval!(0.0, 1.6783469900166608), Trv);
+        }
+
+        // Undefined.
+        for (a, y) in [(0.0, (0.5, 0.5)), (-1.0, (0.5, 0.5)), (2.0, (1.0, 2.0))] {
+            assert!(p(i(a), y).is_empty());
+        }
+        for (a, y) in [(0.0, (0.5, 0.5)), (-1.0, (0.5, 0.5)), (2.0, (-1.0, 0.0))] {
+            assert!(q(i(a), y).is_empty());
         }
     }
 }

@@ -160,6 +160,8 @@ pub enum BinaryOp {
     ImUndefAt0,
     ImZeta,
     Intersect,
+    InverseGammaIncLowerRegularized,
+    InverseGammaIncRegularized,
     LambertW,
     Lcm,
     Le,
@@ -192,6 +194,7 @@ pub enum TernaryOp {
     BetaIncRegularized,
     EllipticPiInc,
     IfThenElse,
+    InverseBetaIncRegularized,
     MulAdd,
 }
 
@@ -642,6 +645,12 @@ impl Expr {
             binary!(ImUndefAt0, re_x, im_x) => Some(re_x.eval()?.im_undef_at_0(im_x.eval()?)),
             binary!(ImZeta, re_x, im_x) => Some(re_x.eval()?.im_zeta(im_x.eval()?)),
             binary!(Intersect, x, y) => Some(x.eval()?.intersect(y.eval()?)),
+            binary!(InverseGammaIncLowerRegularized, a, y) => {
+                Some(a.eval()?.inverse_gamma_inc_lower_regularized(y.eval()?))
+            }
+            binary!(InverseGammaIncRegularized, a, y) => {
+                Some(a.eval()?.inverse_gamma_inc_regularized(y.eval()?))
+            }
             binary!(LambertW, k, x) => Some(k.eval()?.lambert_w(x.eval()?)),
             binary!(Lcm, x, y) => Some(x.eval()?.lcm(y.eval()?)),
             // Beware the order of arguments.
@@ -695,6 +704,9 @@ impl Expr {
             }
             ternary!(IfThenElse, cond, t, f) => {
                 Some(cond.eval()?.if_then_else(t.eval()?, f.eval()?))
+            }
+            ternary!(InverseBetaIncRegularized, y, a, b) => {
+                Some(y.eval()?.inverse_beta_inc_regularized(a.eval()?, b.eval()?))
             }
             ternary!(MulAdd, _, _, _) => None,
             nary!(op @ (MaxN | MinN | Plus | Times), xs) => {
@@ -1062,6 +1074,8 @@ impl Expr {
                     | ImUndefAt0
                     | ImZeta
                     | Intersect
+                    | InverseGammaIncLowerRegularized
+                    | InverseGammaIncRegularized
                     | LambertW
                     | Lcm
                     | Log
@@ -1086,7 +1100,7 @@ impl Expr {
             ) if real(x) && real(y) => Real,
             binary!(RankedMax | RankedMin, x, y) if real_vector(x) && real(y) => Real,
             ternary!(
-                BetaInc | BetaIncRegularized | EllipticPiInc | MulAdd,
+                BetaInc | BetaIncRegularized | EllipticPiInc | InverseBetaIncRegularized | MulAdd,
                 x,
                 y,
                 z

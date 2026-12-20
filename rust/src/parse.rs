@@ -796,6 +796,8 @@ mod tests {
         test("γ(a, x)", "(GammaIncLower a x)");
         test("P(a, x)", "(GammaIncLowerRegularized a x)");
         test("Q(a, x)", "(GammaIncRegularized a x)");
+        test("P⁻¹(a, y)", "(InverseGammaIncLowerRegularized a y)");
+        test("Q⁻¹(a, y)", "(InverseGammaIncRegularized a y)");
         test("W(x)", "(LambertW 0 x)");
         test("W(k, x)", "(LambertW k x)");
         test("log(b, x)", "(Log b x)");
@@ -810,6 +812,7 @@ mod tests {
         test("Beta(x, a, b)", "(BetaInc x a b)");
         test("Β(x, a, b)", "(BetaInc x a b)");
         test("I(x, a, b)", "(BetaIncRegularized x a b)");
+        test("I⁻¹(y, a, b)", "(InverseBetaIncRegularized y a b)");
         test("Pi(n, x, m)", "(EllipticPiInc n x m)");
         test("Π(n, x, m)", "(EllipticPiInc n x m)");
         test("if(x = 0, y, z)", "(IfThenElse (Boole (Eq x 0)) y z)");

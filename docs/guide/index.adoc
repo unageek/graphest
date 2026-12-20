@@ -1118,7 +1118,17 @@ https://functions.wolfram.com/GammaBetaErf/GammaRegularized/[MFS] +
 https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/[MFS]
 
-|`Beta(x, a, b)` or ``Β(x, a, b)``^<<key-Beta-incomplete,4>>^
+|``Q⁻¹(a, y)``^<<key-inverse-incomplete,4>>^ +
+``P⁻¹(a, y)``^<<key-inverse-incomplete,4>>^
+|stem:[Q^{-1}(a, y)] +
+stem:[P^{-1}(a, y)]
+|The inverses of stem:[Q(a, x)] and stem:[P(a, x)] in stem:[x ≥ 0]. +
+stem:[a] must be a real constant. +
+Undefined for stem:[a ≤ 0].
+|https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/[MFS] +
+https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/[MFS]
+
+|`Beta(x, a, b)` or ``Β(x, a, b)``^<<key-Beta-incomplete,5>>^
 |stem:[\mathrm{B}_x(a, b)]
 |The https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[incomplete beta function]. +
 stem:[a] and stem:[b] must be real constants. +
@@ -1134,6 +1144,13 @@ stem:[I_x(a, b) = 1] for stem:[x ≠ 0] where stem:[Γ(a + b)] is defined but st
 stem:[I_x(a, b) = 0] for stem:[x ≠ 1] where stem:[Γ(a + b)] is defined but stem:[Γ(b)] is not.
 |https://mathworld.wolfram.com/RegularizedBetaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/BetaRegularized/[MFS]
+
+|``I⁻¹(y, a, b)``^<<key-inverse-incomplete,4>>^
+|stem:[I_y^{-1}(a, b)]
+|The inverse of stem:[I_x(a, b)] in stem:[0 ≤ x ≤ 1]. +
+stem:[a] and stem:[b] must be real constants. +
+Undefined for stem:[a ≤ 0] or stem:[b ≤ 0].
+|https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/[MFS]
 |===
 
 [.footnotes]
@@ -1144,7 +1161,9 @@ https://functions.wolfram.com/GammaBetaErf/BetaRegularized/[MFS]
 
 [[gamma-note]]^3^ `gamma` or `γ` also denotes the Euler–Mascheroni constant, so `γ(x)` is interpreted as stem:[γ] times stem:[x].
 
-[[key-Beta-incomplete]]^4^ Type `Β` (Beta) with kbd:[⌥ + ⇧ + B] on macOS or kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] on Windows.
+[[key-inverse-incomplete]]^4^ Type `⁻¹` with kbd:[⌥ + −] on macOS or kbd:[{nbsp}Alt{nbsp} + −] on Windows.
+
+[[key-Beta-incomplete]]^5^ Type `Β` (Beta) with kbd:[⌥ + ⇧ + B] on macOS or kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] on Windows.
 --
 
 ==== Error Functions and Fresnel Integrals

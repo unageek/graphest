@@ -3727,6 +3727,10 @@ impl<'a> CollectStatic<'a> {
                         ImUndefAt0 => ScalarBinaryOp::ImUndefAt0,
                         ImZeta => ScalarBinaryOp::ImZeta,
                         Intersect => ScalarBinaryOp::Intersect,
+                        InverseGammaIncLowerRegularized => {
+                            ScalarBinaryOp::InverseGammaIncLowerRegularized
+                        }
+                        InverseGammaIncRegularized => ScalarBinaryOp::InverseGammaIncRegularized,
                         LambertW => ScalarBinaryOp::LambertW,
                         Lcm => ScalarBinaryOp::Lcm,
                         Log => ScalarBinaryOp::Log,
@@ -3756,6 +3760,7 @@ impl<'a> CollectStatic<'a> {
                     BetaIncRegularized => ScalarTernaryOp::BetaIncRegularized,
                     EllipticPiInc => ScalarTernaryOp::EllipticPiInc,
                     IfThenElse => ScalarTernaryOp::IfThenElse,
+                    InverseBetaIncRegularized => ScalarTernaryOp::InverseBetaIncRegularized,
                     MulAdd => ScalarTernaryOp::MulAdd,
                 })
                 .map(|op| {
@@ -3907,6 +3912,8 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | GammaIncRegularized
                     | ImSinc
                     | ImZeta
+                    | InverseGammaIncLowerRegularized
+                    | InverseGammaIncRegularized
                     | LambertW
                     | PolyGamma
                     | PolyLog
@@ -3914,7 +3921,12 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | ReZeta,
                 _,
                 _
-            ) | ternary!(BetaInc | BetaIncRegularized | EllipticPiInc, _, _, _)
+            ) | ternary!(
+                BetaInc | BetaIncRegularized | EllipticPiInc | InverseBetaIncRegularized,
+                _,
+                _,
+                _
+            )
         )
     })
 }
@@ -3963,7 +3975,12 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
             }
         }
         binary!(
-            GammaInc | GammaIncLower | GammaIncLowerRegularized | GammaIncRegularized,
+            GammaInc
+                | GammaIncLower
+                | GammaIncLowerRegularized
+                | GammaIncRegularized
+                | InverseGammaIncLowerRegularized
+                | InverseGammaIncRegularized,
             a,
             _
         ) => {
@@ -3993,7 +4010,12 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
                 Some((n, "the order must be a real constant"))
             }
         }
-        ternary!(BetaInc | BetaIncRegularized, _, a, b) => [a, b]
+        ternary!(
+            BetaInc | BetaIncRegularized | InverseBetaIncRegularized,
+            _,
+            a,
+            b
+        ) => [a, b]
             .into_iter()
             .find(|x| !is_real_constant(x))
             .map(|x| (x, "the parameter must be a real constant")),

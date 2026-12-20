@@ -4,9 +4,9 @@ use graphest_build::{
 };
 use std::{env, fs, path::PathBuf, process::Command};
 
-// The main branch as of 2026-12-13.
-const FLINT_GIT_COMMIT: &str = "4e4d9e909742f577d0f9ebff5b9e0ff36459cf76";
-const FLINT_SHA256: &str = "c97499b280329866df451fa832414f00c4d21e5871d6456191c385d1e968e8f2";
+// The main branch as of 2026-12-20.
+const FLINT_GIT_COMMIT: &str = "e04444e3147165ce78dacdf667f31c336102a844";
+const FLINT_SHA256: &str = "348ebbb3cb09d9a24cdc3660a326f1df1c111562f463c0e90647ee414f2dad66";
 // Patches in the `patches` directory, applied to FLINT in this order.
 const FLINT_PATCHES: &[&str] = &[
     // `acb_elliptic_pi` loses accuracy for n > 1 near 1 - m = (1 - n)², and fails on it.
