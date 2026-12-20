@@ -3982,14 +3982,17 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
             Some(n) if n >= 0.0 && n < (1u64 << 32) as f64 && n % 1.0 == 0.0 => None,
             _ => Some((n, "the order must be a nonnegative integer")),
         },
-        binary!(PolyLog, n, _) => match value(n) {
+        binary!(PolyLog, n, _) => {
             // FLINT aborts if n does not fit in `slong`.
-            Some(n) if n.abs() < (1u64 << 63) as f64 && n % 0.5 == 0.0 => None,
-            _ => Some((
-                n,
-                "the order must evaluate exactly to an integer or a half-integer",
-            )),
-        },
+            if is_real_constant(n)
+                && eval(n)
+                    .is_some_and(|c| c.interval().iter().all(|c| c.x.mag() < (1u64 << 63) as f64))
+            {
+                None
+            } else {
+                Some((n, "the order must be a real constant"))
+            }
+        }
         ternary!(BetaInc | BetaIncRegularized, _, a, b) => [a, b]
             .into_iter()
             .find(|x| !is_real_constant(x))

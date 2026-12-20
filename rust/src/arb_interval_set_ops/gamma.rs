@@ -266,7 +266,7 @@ fn beta_by_factors(a: Interval, b: Interval) -> Interval {
 }
 
 /// Returns an enclosure of 1/Γ over `x`.
-fn rgamma_over(x: Interval) -> Interval {
+pub(super) fn rgamma_over(x: Interval) -> Interval {
     // The number of the cells between poles beyond which we give up.
     const MAX_CELLS: f64 = 8.0;
     let a = x.inf();

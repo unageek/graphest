@@ -658,6 +658,55 @@ mod tests {
                 TupperIntervalSet::polylog(n, x, None);
             }
         }
+
+        // Parameters that are inexact real constants, such as 1/3 and sin(1)^2 + cos(1)^2 - 1,
+        // whose enclosures can contain integers, or more than one.
+        let cs = [
+            const_interval!(0.3333333333333333, 0.33333333333333337),
+            const_interval!(-0.33333333333333337, -0.3333333333333333),
+            const_interval!(-1e-16, 1e-16),
+            const_interval!(0.9999999999999999, 1.0000000000000002),
+            const_interval!(-1.0000000000000002, -0.9999999999999999),
+            const_interval!(1.9999999999999998, 2.0000000000000004),
+            const_interval!(-2.5, -0.5),
+            const_interval!(0.5, 1.5),
+        ]
+        .map(|c| TupperIntervalSet::from(DecInterval::new(c)));
+
+        let fs = [
+            TupperIntervalSet::exp_integral_e,
+            TupperIntervalSet::gamma_inc,
+            TupperIntervalSet::gamma_inc_lower,
+            TupperIntervalSet::gamma_inc_lower_regularized,
+            TupperIntervalSet::gamma_inc_regularized,
+        ];
+        for f in &fs {
+            for c in &cs {
+                for x in &xs {
+                    f(c, x);
+                }
+            }
+        }
+
+        for a in &cs {
+            for b in &cs {
+                for x in &xs {
+                    x.beta_inc(a, b);
+                    x.beta_inc_regularized(a, b);
+                }
+            }
+        }
+
+        for n in &cs {
+            for x in &xs {
+                n.elliptic_pi(x);
+                for y in &xs {
+                    n.elliptic_pi_inc(x, y);
+                }
+                n.polylog(x, None);
+                n.polylog(x, Some(Site::new(0)));
+            }
+        }
     }
 
     #[test]

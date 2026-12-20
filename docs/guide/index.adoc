@@ -1290,7 +1290,7 @@ https://functions.wolfram.com/EllipticIntegrals/EllipticPi3/[WFS]
 |`Li(n, x)`
 |stem:[\operatorname{Li}_n(x)]
 |The https://en.wikipedia.org/wiki/Polylogarithm[polylogarithm]. +
-stem:[n] must be an integer or a half-integer.
+stem:[n] must be a real constant.
 |https://mathworld.wolfram.com/Polylogarithm.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[WFS]
 
