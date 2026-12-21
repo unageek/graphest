@@ -28,15 +28,23 @@ impl Polynomial {
         self.0.len() - 1
     }
 
+    /// Returns the last coefficient.
+    pub fn leading_coefficient(&self) -> &Expr {
+        self.0.last().unwrap()
+    }
+
     fn is_one(&self) -> bool {
         matches!(&self.0[..], [a] if is_one(a))
     }
 
-    /// Returns `self`^n, where `self` is a constant.
-    fn constant_pow(&self, n: u32) -> Self {
-        debug_assert_eq!(self.degree(), 0);
-        let a = &self.0[0];
-        Self::constant(if n == 1 || is_one(a) {
+    /// Returns `self`^n if `self` is a monomial a x^d, which is a^n x^(d n).
+    fn monomial_pow(&self, n: u32) -> Option<Self> {
+        let (a, lower) = self.0.split_last().unwrap();
+        if !lower.iter().all(Expr::is_certainly_zero) {
+            return None;
+        }
+        let mut cs = vec![Expr::zero(); lower.len() * n as usize];
+        cs.push(if n == 1 || is_one(a) {
             a.clone()
         } else {
             Expr::binary(
@@ -44,7 +52,23 @@ impl Polynomial {
                 a.clone(),
                 Expr::constant(Rational::from(n).into()),
             )
-        })
+        });
+        Some(Self(cs))
+    }
+
+    /// Returns a_p + a_(p-1) w + … + a_0 w^p in Horner form,
+    /// where `self` is a_0 + a_1 x + … + a_p x^p, which is x^p times the former with w = 1/x.
+    fn reversed_horner_form(self, w: &Expr) -> Expr {
+        let p = self.degree();
+        let terms = self
+            .0
+            .into_iter()
+            .enumerate()
+            .rev()
+            .filter(|(k, a)| *k == p || !a.is_certainly_zero())
+            .map(|(k, a)| ((p - k) as u32, a))
+            .collect();
+        horner_form(w, terms)
     }
 
     /// Returns the number of nodes in the coefficients.
@@ -58,21 +82,6 @@ impl Polynomial {
             self.0.pop();
         }
     }
-
-    /// Returns a_p + a_(p-1) w + … + a_0 w^p in Horner form,
-    /// where `self` is a_0 + a_1 x + … + a_p x^p, which is x^p times the former with w = 1/x.
-    fn reversed_horner_form(self, w: &Expr) -> Expr {
-        let p = self.degree();
-        let terms = self
-            .0
-            .into_iter()
-            .enumerate()
-            .rev()
-            .filter(|(k, a)| *k == p || !matches!(a, constant!(a) if a.to_f64() == Some(0.0)))
-            .map(|(k, a)| ((p - k) as u32, a))
-            .collect();
-        horner_form(w, terms)
-    }
 }
 
 impl Add for &Polynomial {
@@ -83,7 +92,13 @@ impl Add for &Polynomial {
         Polynomial(
             (0..p.len().max(q.len()))
                 .map(|i| match (p.get(i), q.get(i)) {
-                    (Some(a), Some(b)) => Expr::sum(vec![a.clone(), b.clone()]),
+                    (Some(a), Some(b)) => Expr::sum(
+                        [a, b]
+                            .into_iter()
+                            .filter(|a| !a.is_certainly_zero())
+                            .cloned()
+                            .collect(),
+                    ),
                     (Some(a), None) | (None, Some(a)) => a.clone(),
                     (None, None) => unreachable!(),
                 })
@@ -103,11 +118,20 @@ impl Mul for &Polynomial {
             return self.clone();
         }
         let (p, q) = (&self.0, &rhs.0);
+        // The products with a factor that is certainly zero are dropped, which keeps the domain
+        // of the other factor, since it is also multiplied by a coefficient that is not,
+        // unless all coefficients of either polynomial are certainly zero.
+        let drop_zeros =
+            !p.iter().all(Expr::is_certainly_zero) && !q.iter().all(Expr::is_certainly_zero);
         Polynomial(
             (0..p.len() + q.len() - 1)
                 .map(|k| {
                     Expr::sum(
                         (k.saturating_sub(q.len() - 1)..=k.min(p.len() - 1))
+                            .filter(|&i| {
+                                !drop_zeros
+                                    || !p[i].is_certainly_zero() && !q[k - i].is_certainly_zero()
+                            })
                             .map(|i| Expr::product(vec![p[i].clone(), q[k - i].clone()]))
                             .collect(),
                     )
@@ -129,7 +153,7 @@ pub struct RationalFunction {
 
 impl RationalFunction {
     /// The maximum degree of P and Q.
-    const MAX_DEGREE: usize = 16;
+    pub const MAX_DEGREE: usize = 16;
 
     /// The maximum total number of nodes in the coefficients of P and Q.
     const MAX_SIZE: usize = 8192;
@@ -147,11 +171,6 @@ impl RationalFunction {
             p: Polynomial::var(),
             q: Polynomial::one(),
         }
-    }
-
-    /// Returns the larger of the degrees of P and Q.
-    fn degree(&self) -> usize {
-        self.p.degree().max(self.q.degree())
     }
 
     /// Returns p - q, where p and q are the degrees of P and Q, which is the exponent k
@@ -216,12 +235,8 @@ impl RationalFunction {
         if f.degree().saturating_mul(m as usize) > Self::MAX_DEGREE {
             return None;
         }
-        if f.degree() == 0 {
-            return Self {
-                p: f.p.constant_pow(m),
-                q: f.q.constant_pow(m),
-            }
-            .checked();
+        if let (Some(p), Some(q)) = (f.p.monomial_pow(m), f.q.monomial_pow(m)) {
+            return Self { p, q }.checked();
         }
         let mut g = f.clone();
         for _ in 1..m {
@@ -230,10 +245,12 @@ impl RationalFunction {
         Some(g)
     }
 
-    /// Removes the leading coefficients of P and Q for which `is_zero` returns `true`.
-    pub fn trim(&mut self, mut is_zero: impl FnMut(&Expr) -> bool) {
-        self.p.trim(&mut is_zero);
-        self.q.trim(is_zero);
+    /// Returns `self` with `f` applied to the coefficients of P and Q.
+    pub fn map_coefficients(self, mut f: impl FnMut(Expr) -> Expr) -> Self {
+        Self {
+            p: Polynomial(self.p.0.into_iter().map(&mut f).collect()),
+            q: Polynomial(self.q.0.into_iter().map(f).collect()),
+        }
     }
 
     /// Returns x^(p - q) Π(x) / Θ(x), where `x` is the variable, p and q are the degrees of P and Q,
@@ -256,9 +273,20 @@ impl RationalFunction {
         Expr::product(factors)
     }
 
+    /// Removes the leading coefficients of P and Q for which `is_zero` returns `true`.
+    pub fn trim(&mut self, mut is_zero: impl FnMut(&Expr) -> bool) {
+        self.p.trim(&mut is_zero);
+        self.q.trim(is_zero);
+    }
+
     /// Returns `self` if the coefficients are within [`Self::MAX_SIZE`].
     fn checked(self) -> Option<Self> {
         (self.p.size() + self.q.size() <= Self::MAX_SIZE).then_some(self)
+    }
+
+    /// Returns the larger of the degrees of P and Q.
+    fn degree(&self) -> usize {
+        self.p.degree().max(self.q.degree())
     }
 }
 

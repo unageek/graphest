@@ -1146,7 +1146,7 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
         return None;
     }
 
-    let is_zero = |x| expanded(abs(x)).is_some_and(|x| is_certainly_zero(&x));
+    let is_zero = |x| expanded(abs(x)).is_some_and(|x| x.is_certainly_zero());
     if is_zero(Expr::difference(b.clone(), times(i.clone(), a.clone()))) {
         // a x + b y = a (x + i y) = u.
         let w = times(u, Expr::reciprocal(a));
@@ -1218,7 +1218,7 @@ fn isolate_coordinate_variables(e: &mut Expr) {
                     continue;
                 };
                 let a = Expr::difference(al, ar);
-                if !is_certainly_nonzero(&a) {
+                if !a.is_certainly_nonzero() {
                     continue;
                 }
                 let minus_b = Expr::difference(br, bl);

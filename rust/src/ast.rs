@@ -731,6 +731,23 @@ impl Expr {
         }
     }
 
+    /// Returns `true` if `self` is constant and its value is certainly defined and nonzero.
+    pub fn is_certainly_nonzero(&self) -> bool {
+        self.constant
+            && self.eval().is_some_and(|a| {
+                let a = a.interval();
+                a.decoration() >= Decoration::Def && a.iter().all(|a| !a.x.contains(0.0))
+            })
+    }
+
+    /// Returns `true` if `self` is constant and its value is certainly defined and zero.
+    ///
+    /// The value is tested, since an expression can be zero without being simplified to 0,
+    /// such as 0 ln(2), because `simplify` drops x from 0 x only if x is totally defined.
+    pub fn is_certainly_zero(&self) -> bool {
+        self.constant && self.eval().is_some_and(|a| a.to_f64() == Some(0.0))
+    }
+
     /// Returns the number of nodes in `self`.
     pub fn node_count(&self) -> usize {
         1 + match self {

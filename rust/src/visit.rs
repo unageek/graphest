@@ -13,10 +13,10 @@ use crate::{
     polynomial::{horner_form, RationalFunction},
     pown,
     real::Real,
-    rootn, ternary, unary, uninit, var,
+    rootn, ternary, unary, uninit, var, vars,
     vars::{VarIndex, VarSet, VarType},
 };
-use inari::{DecInterval, Decoration};
+use inari::{interval, DecInterval, Decoration, Interval};
 use rug::{Integer, Rational};
 use std::{
     cmp::Ordering,
@@ -25,7 +25,8 @@ use std::{
     iter,
     marker::Sized,
     mem::take,
-    ops::{Add, Deref, Div, Mul, Sub},
+    ops::{Add, Deref, Div, Mul, Neg, Sub},
+    rc::Rc,
     slice,
     sync::LazyLock,
 };
@@ -177,23 +178,6 @@ impl VisitMut for ExpandConstantMultiplesOfSums {
             .collect();
         *e = Expr::sum(terms);
     }
-}
-
-/// Returns `true` if `x` is constant and its value is certainly defined and zero.
-///
-/// The value is tested, since an expression can be zero without being simplified to 0,
-/// such as 0 ln(2), because `simplify` drops x from 0 x only if x is totally defined.
-pub fn is_certainly_zero(x: &Expr) -> bool {
-    x.constant && x.eval().is_some_and(|a| a.to_f64() == Some(0.0))
-}
-
-/// Returns `true` if `x` is constant and its value is certainly defined and nonzero.
-pub fn is_certainly_nonzero(x: &Expr) -> bool {
-    x.constant
-        && x.eval().is_some_and(|a| {
-            let a = a.interval();
-            a.decoration() >= Decoration::Def && a.iter().all(|a| !a.x.contains(0.0))
-        })
 }
 
 /// Returns `true` if `x` is constant and its value is certainly defined and within
@@ -370,21 +354,34 @@ impl ComplexConstant {
         Self::new(Expr::zero(), Expr::zero())
     }
 
-    /// Returns `true` if the value is certainly zero.
-    fn is_certainly_zero(&self) -> bool {
-        is_certainly_zero(&self.re) && is_certainly_zero(&self.im)
+    fn one() -> Self {
+        Self::new(Expr::one(), Expr::zero())
+    }
+
+    /// Returns the complex conjugate.
+    fn conj(&self) -> Self {
+        Self::new(self.re.clone(), Expr::negative(self.im.clone()))
     }
 
     /// Returns `true` if the real or imaginary part is certainly defined and nonzero.
     ///
     /// The value can still be undefined, since the other part can be undefined.
     fn is_certainly_nonzero(&self) -> bool {
-        is_certainly_nonzero(&self.re) || is_certainly_nonzero(&self.im)
+        self.re.is_certainly_nonzero() || self.im.is_certainly_nonzero()
+    }
+
+    /// Returns `true` if the value is certainly zero.
+    fn is_certainly_zero(&self) -> bool {
+        self.re.is_certainly_zero() && self.im.is_certainly_zero()
     }
 
     /// Returns an expression with the value, which is real unless `complex` is `true`.
+    /// The value is written as 0 if it is certainly zero, so that the products with it are dropped
+    /// by [`RationalFunction`].
     fn to_expr(&self, complex: bool) -> Expr {
-        if complex {
+        if self.is_certainly_zero() {
+            Expr::zero()
+        } else if complex {
             Expr::binary(BinaryOp::Complex, self.re.clone(), self.im.clone())
         } else {
             self.re.clone()
@@ -403,14 +400,19 @@ impl Add for ComplexConstant {
     }
 }
 
+impl Neg for ComplexConstant {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        Self::new(Expr::negative(self.re), Expr::negative(self.im))
+    }
+}
+
 impl Sub for ComplexConstant {
     type Output = Self;
 
     fn sub(self, rhs: Self) -> Self {
-        Self::new(
-            Expr::sum(vec![self.re, Expr::negative(rhs.re)]),
-            Expr::sum(vec![self.im, Expr::negative(rhs.im)]),
-        )
+        self + -rhs
     }
 }
 
@@ -437,11 +439,18 @@ impl Div for ComplexConstant {
     fn div(self, rhs: Self) -> Self {
         let Self { re: a, im: b } = self;
         let Self { re: c, im: d } = rhs;
-        if is_certainly_zero(&d) {
-            // Avoids c^2, which does not cancel out with c.
+        if d.is_certainly_zero() {
+            // (a + i b) / c = a / c + i b / c avoids c^2, which does not cancel out with c.
             return Self::new(
                 Expr::product(vec![a, Expr::reciprocal(c.clone())]),
                 Expr::product(vec![b, Expr::reciprocal(c)]),
+            );
+        }
+        if c.is_certainly_zero() {
+            // (a + i b) / (i d) = b / d - i a / d avoids d^2, which does not cancel out with d.
+            return Self::new(
+                Expr::product(vec![b, Expr::reciprocal(d.clone())]),
+                Expr::product(vec![Expr::minus_one(), a, Expr::reciprocal(d)]),
             );
         }
         // (a + i b) / (c + i d) = ((a c + b d) + i (b c - a d)) / (c^2 + d^2).
@@ -592,6 +601,98 @@ impl LinearCombination {
 
         let r = self.constant.clone() - q.clone() * w.constant.clone();
         Some((q, r))
+    }
+}
+
+/// A combination s = α t₁ + β t₂ of two parameters t₁ and t₂, where α and β are constants
+/// such that Im(ᾱ β) ≠ 0, i.e., they are linearly independent over ℝ.
+///
+/// Since t₁ and t₂ are real, γ t₁ + δ t₂ + c, where γ, δ, and c are constants,
+/// is λ s + μ s̄ + c for unique constants λ and μ, and |γ t₁ + δ t₂| → ∞
+/// as |t₁| + |t₂| → ∞ if and only if |λ| ≠ |μ|.
+struct Combination {
+    s: Expr,
+    /// σ = intersect(sgn(s̄)^2, sgn(s̄^2)); see [`RewriteRationalFunctions`].
+    sigma: Expr,
+    params: [Expr; 2],
+    /// The adjugate of the matrix that maps (λ, μ) to (γ, δ).
+    adjugate: [[ComplexConstant; 2]; 2],
+    /// The determinant of the matrix that maps (λ, μ) to (γ, δ).
+    det: ComplexConstant,
+}
+
+impl Combination {
+    /// Returns the combination of the terms of `lc`, which is `lc` with the constant term dropped,
+    /// if they are α t₁ + β t₂ with Im(ᾱ β) certainly nonzero.
+    fn new(lc: &LinearCombination) -> Option<Self> {
+        use {BinaryOp::*, UnaryOp::*};
+        let [(alpha, t1 @ var!(_)), (beta, t2 @ var!(_))] = &lc.terms[..] else {
+            return None;
+        };
+        let alpha_conj_beta = alpha.conj() * beta.clone();
+        if !alpha_conj_beta.im.is_certainly_nonzero() {
+            return None;
+        }
+        // Cramer's rule applied to λ α + μ ᾱ = γ and λ β + μ β̄ = δ.
+        let det = alpha_conj_beta.conj() - alpha_conj_beta;
+        let adjugate = [[beta.conj(), -alpha.conj()], [-beta.clone(), alpha.clone()]];
+        let mut s = Expr::sum(
+            lc.terms
+                .iter()
+                .map(|(c, t)| Expr::product(vec![c.to_expr(!c.im.is_certainly_zero()), t.clone()]))
+                .collect(),
+        );
+        simplify(&mut s);
+        let conj_s = Expr::unary(Conj, s.clone());
+        let sigma = Expr::binary(
+            Intersect,
+            Expr::binary(Pow, Expr::unary(Sign, conj_s.clone()), Expr::two()),
+            Expr::unary(Sign, Expr::binary(Pow, conj_s, Expr::two())),
+        );
+        Some(Self {
+            s,
+            sigma,
+            params: [t1.clone(), t2.clone()],
+            adjugate,
+            det,
+        })
+    }
+
+    /// Returns `(λ, μ, c)` such that `e_lc` = λ s + μ s̄ + c if `e_lc` is of the form γ t₁ + δ t₂ + c.
+    fn decompose(
+        &self,
+        e_lc: &LinearCombination,
+    ) -> Option<(ComplexConstant, ComplexConstant, ComplexConstant)> {
+        if !e_lc.terms.iter().all(|(_, m)| self.params.contains(m)) {
+            return None;
+        }
+        let [gamma, delta] = self.params.each_ref().map(|t| e_lc.coefficient(t));
+        // Dividing last keeps λ and μ exact for coefficients such as π, whose reciprocal is not.
+        let [lambda, mu] = self.adjugate.each_ref().map(|[a, b]| {
+            (a.clone() * gamma.clone() + b.clone() * delta.clone()) / self.det.clone()
+        });
+        Some((lambda, mu, e_lc.constant.clone()))
+    }
+
+    /// Returns λ s + μ s̄ + c as the polynomial (λ + μ σ) u^`b` + c in u = s^(1/`b`).
+    fn polynomial(
+        &self,
+        (lambda, mu, c): (ComplexConstant, ComplexConstant, ComplexConstant),
+        b: i32,
+    ) -> Option<RationalFunction> {
+        let c = c.to_expr(true);
+        let w = match (lambda.is_certainly_zero(), mu.is_certainly_zero()) {
+            (true, true) => return Some(RationalFunction::constant(c)),
+            (false, true) => lambda.to_expr(true),
+            (true, false) => Expr::product(vec![mu.to_expr(true), self.sigma.clone()]),
+            (false, false) => Expr::sum(vec![
+                lambda.to_expr(true),
+                Expr::product(vec![mu.to_expr(true), self.sigma.clone()]),
+            ]),
+        };
+        RationalFunction::constant(w)
+            .checked_mul(&RationalFunction::var().checked_pow(b)?)?
+            .checked_add(&RationalFunction::constant(c))
     }
 }
 
@@ -814,48 +915,84 @@ impl VisitMut for NormalizePowers {
     }
 }
 
-/// Transforms rational functions of a parameter into forms that are tight where the parameter is large.
+/// Transforms rational functions of the parameters so that they are also tight
+/// where the parameters are large, keeping them as they are where the parameters are small.
 ///
-/// An expression e that depends only on a parameter s (either t, m, or n) is transformed into
-/// `if(|s| < 1, e, s^(p - q) Π(s) / Θ(s))`, where:
+/// An expression e that depends only on the parameters t, m, and n is transformed into
+/// `if(|s| < 1, e, L(s))`, where L(s) = s^(p - q) Π(s) / Θ(s), and:
 ///
+/// - s is the parameter if e depends on exactly one, and a [`Combination`] of the parameters
+///   if e depends on exactly two; see [`Self::combinations`].
 /// - P(s) and Q(s) are the numerator and the denominator of e represented as a single fraction
 ///   that is undefined exactly where e is.
 /// - P(s) = a_0(s) + a_1(s) s + … + a_p(s) s^p and Q(s) = b_0(s) + b_1(s) s + … + b_q(s) s^q.
 /// - Π(s) = s^-p P(s) = a_p(s) + a_(p-1)(s) s^-1 + … + a_0(s) s^-p
 ///   and Θ(s) = s^-q Q(s) = b_q(s) + b_(q-1)(s) s^-1 + … + b_0(s) s^-q.
 ///
-/// e is transformed only if:
+/// Π(s) and Θ(s) approach a_p(s) and b_q(s) as |s| → ∞, so L(s) is tight for the parameter blocks
+/// where |s| is large, which are wide since unbounded ranges are subdivided by doubling,
+/// e.g., [c, 2c] and [2c, ∞] if s is a parameter. There, e is already tight unless it contains
+/// a product of the form ∞ · 0, such as s (s^2 + 1)^-1, or a sum whose leading terms cancel out,
+/// such as (s + 1)^-1 - (s + 2)^-1, and L(s) can be looser than e, especially near the zeros
+/// of Q(s). Thus e is transformed only if it contains one of them.
 ///
-/// - a_i(s) and b_i(s) are bounded, e.g., constants, sin(s), and exp(i s).
-/// - No fraction is raised to a negative power in e, e.g., 1/(s/(s - 2)).
-/// - q > 0.
-/// - e contains, as |s| → ∞, a product of the form ∞ · 0, such as s (s^2 + 1)^-1,
-///   or a sum whose leading terms cancel out, such as (s + 1)^-1 - (s + 2)^-1.
+/// Expressions are visited top-down. If a sum or a product is not transformed as a whole,
+/// its operands that depend only on the same parameters are tried together,
+/// and the other operands are visited one by one. If s is a combination, a sum is transformed
+/// as a whole only if its leading terms cancel out, so that its terms can be transformed
+/// with different combinations otherwise.
 ///
-/// In addition:
+/// e is read as a rational function of s as follows:
 ///
 /// - If s is raised to non-integer powers in e, u = s^(1/b) is used in place of s,
 ///   where b is the least common multiple of the denominators of the exponents,
-///   e.g., s^(1/2) / (s + 1) = u / (u^2 + 1).
+///   e.g., s^(1/2) / (s + 1) = u / (u^2 + 1). If s is a combination, the bases of
+///   non-integer powers must be s itself.
+/// - If s is a combination, each subexpression that is affine in the parameters is λ s + μ s̄ + c
+///   for some constants λ, μ, and c, and is read as (λ + μ σ) s + c,
+///   where σ = sgn(s̄)^2 = sgn(s̄^2). Each coefficient of P(s) and Q(s) that is built from
+///   constants and σ is then collected into a polynomial in σ with constant coefficients,
+///   which is also used to test whether the coefficient is zero, e.g., whether the leading terms
+///   of a sum cancel out.
+///   A coefficient that is a product of degree 2 or higher in σ, such as (λ + μ σ)^2,
+///   is intersected with the polynomial instead, unless that makes L(s) too large.
+///   For example, with s = t + i n, t - i n = σ s and t^2 + n^2 = σ s^2.
 /// - If e is a product, its factors that are bounded functions of s, such as exp(i s),
-///   are kept as they are, and the above applies to the product of the other factors.
+///   are kept as they are, and the product of the other factors is read instead.
 /// - The fractions z/w transformed by [`RewriteFractions`] beforehand into intersect(z/w, q + r/w)
-///   are not transformed themselves, but are read as z/w, which does not count as ∞ · 0 by itself,
-///   since q + r/w is tight for large |s|.
+///   are not transformed themselves, but are read as z/w, which counts neither as ∞ · 0
+///   nor as a leading term that cancels out with constants, since q + r/w is tight for large |s|.
 ///
-/// Expressions are visited top-down. If a sum or a product is not transformed as a whole,
-/// its operands that depend only on the same parameter are tried together,
-/// and the other operands are visited one by one.
+/// e is transformed only if:
 ///
-/// Rationale:
+/// - e contains, as |s| → ∞, a product of the form ∞ · 0 or a sum whose leading terms cancel out.
+/// - a_i(s) and b_i(s) are bounded, e.g., constants, sin(s), and exp(i s).
+/// - If s is a combination and b_q(s) contains σ, b_q(s) is a polynomial in σ that is away from 0
+///   for all σ on the unit circle.
+/// - If s is a combination, L(s) is not too large after complex expansion;
+///   see [`Self::MAX_EXPANDED_SIZE`].
+/// - No fraction is raised to a negative power in e, e.g., 1/(s/(s - 2)).
+/// - q > 0.
 ///
-/// - Π(s) and Θ(s) approach a_p(s) and b_q(s) as |s| → ∞, so the latter form is tight
-///   for the parameter blocks [c, ∞] and [-∞, -c]. Without ∞ · 0 or cancellation, e is already tight there,
-///   and the latter form can be looser, especially near the zeros of Q(s).
+/// Rationale for the details:
+///
 /// - Θ(s) vanishes exactly where Q(s) does if s ≠ 0, thus the transformed expression is undefined
 ///   exactly where e is.
-/// - s = u^b holds wherever e is defined, since a non-integer power of s is undefined for s < 0.
+/// - s = u^b holds wherever e is defined, since a non-integer power of s is undefined for s < 0
+///   if s is a parameter. If s is a combination, s^a = u^(a b) holds for the principal powers
+///   everywhere, since Log u = Log(s) / b, whose imaginary part is in (−π/b, π/b],
+///   thus the transformed expression has the same branch cut as e.
+/// - s̄ = σ s holds everywhere, including at s = 0, and sgn has no branch cut. Since σ is
+///   on the unit circle unless s = 0, b_q(s) is away from 0 as |s| → ∞ if it is so for all σ there,
+///   which is tested by evaluating it over arcs of the circle, factor by factor if it is a product
+///   or a power.
+/// - σ is evaluated as intersect(sgn(s̄)^2, sgn(s̄^2)), since sgn(s̄)^2 is tight where arg s
+///   varies little, and sgn(s̄^2) is tighter where it varies much.
+/// - The magnitude of a product such as (λ + μ σ)^2 is tighter than that of the polynomial,
+///   while the polynomial keeps the correlation between the factors, e.g., 1 - σ^2
+///   for (1 + σ)(1 - σ).
+/// - Complex expansion doubles the size at each product of complex numbers, including at each
+///   depth of the Horner forms, since both parts of the product contain both parts of each factor.
 /// - Keeping exp(i s) as it is lets [`ExpandComplexFunctions::abs`] factor out |exp(i s)| = 1.
 ///
 /// Precondition: [`NormalizePowers`] and then [`RewriteFractions`] have been applied
@@ -863,17 +1000,41 @@ impl VisitMut for NormalizePowers {
 struct RewriteRationalFunctions<'a> {
     expander: &'a mut ExpandComplexFunctions,
     bounded: HashMap<Expr, bool>,
+    linear_combinations: HashMap<Expr, Option<Rc<LinearCombination>>>,
+}
+
+/// The variable s of the rational functions that [`RewriteRationalFunctions`] transforms.
+#[derive(Clone, Copy)]
+enum Variable<'a> {
+    Parameter(&'a Expr),
+    Combination(&'a Combination),
+}
+
+impl<'a> Variable<'a> {
+    fn expr(self) -> &'a Expr {
+        match self {
+            Self::Parameter(s) => s,
+            Self::Combination(comb) => &comb.s,
+        }
+    }
 }
 
 impl<'a> RewriteRationalFunctions<'a> {
+    /// The maximum [`ExpandComplexFunctions::expanded_size`] of L(s) if s is a combination.
+    const MAX_EXPANDED_SIZE: usize = 32768;
+
+    /// The parameters t, m, and n.
+    const PARAMS: VarSet = vars!(VarSet::M | VarSet::N | VarSet::T);
+
     fn new(expander: &'a mut ExpandComplexFunctions) -> Self {
         Self {
             expander,
             bounded: HashMap::new(),
+            linear_combinations: HashMap::new(),
         }
     }
 
-    /// Returns whether `e`, which depends on a single parameter, is bounded.
+    /// Returns whether `e`, which depends only on the parameters, is bounded.
     fn is_bounded(&mut self, e: &Expr) -> bool {
         if let Some(&b) = self.bounded.get(e) {
             return b;
@@ -892,59 +1053,142 @@ impl<'a> RewriteRationalFunctions<'a> {
         b
     }
 
-    /// Returns whether `e` is a constant zero.
-    fn is_zero(&mut self, e: &Expr) -> bool {
-        let zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
-        match &self.expander.expanded(e) {
-            binary!(BinaryOp::Complex, re, im) => zero(re) && zero(im),
-            x => zero(x),
+    /// Returns whether `e` is a constant zero, which is tested as a polynomial in σ
+    /// if s is a combination and `e` is one; see [`Self::sigma_polynomial`].
+    fn is_zero(&mut self, e: &Expr, s: Variable) -> bool {
+        if let Variable::Combination(comb) = s {
+            if let Some(cs) = self.sigma_polynomial(e, &comb.sigma) {
+                return cs.iter().all(ComplexConstant::is_certainly_zero);
+            }
         }
+        match &self.expander.expanded(e) {
+            binary!(BinaryOp::Complex, re, im) => re.is_certainly_zero() && im.is_certainly_zero(),
+            x => x.is_certainly_zero(),
+        }
+    }
+
+    /// Returns `e` as a linear combination if `e` is structurally affine in the variables;
+    /// see [`is_structurally_affine`].
+    fn linear_combination(&mut self, e: &Expr) -> Option<Rc<LinearCombination>> {
+        if !is_structurally_affine(e) {
+            return None;
+        }
+        if let Some(lc) = self.linear_combinations.get(e) {
+            return lc.clone();
+        }
+        let lc = LinearCombination::new(&self.expander.expanded(e)).map(Rc::new);
+        self.linear_combinations.insert(e.clone(), lc.clone());
+        lc
     }
 
     /// Returns `e` transformed, or `None` if `e` is not to be transformed.
     fn rewrite(&mut self, e: &Expr) -> Option<Expr> {
-        use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
-        let s = parameter_in_denominator(e)?;
+        if !has_parameters_in_denominator(e) {
+            return None;
+        }
+        if [VarSet::T, VarSet::N, VarSet::M].contains(&e.vars) {
+            let s = e.subexprs().find(|e| matches!(e, var!(_)))?;
+            return self.rewrite_with(e, Variable::Parameter(s));
+        }
+        self.combinations(e)
+            .into_iter()
+            .find_map(|comb| self.rewrite_with(e, Variable::Combination(&comb)))
+    }
+
+    /// Returns `e` transformed with the variable `s`, or `None` if `e` is not to be transformed.
+    fn rewrite_with(&mut self, e: &Expr, s: Variable) -> Option<Expr> {
+        use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
         let (bounded_factors, rest) = self.split_bounded_factors(e);
-        let b = root(&rest).to_i32()?;
-        let (f, loose) = self.rational(&rest, b)?;
+        let b = root(&rest, &mut |x| self.is_variable(x, s)).to_i32()?;
+        let (mut f, loose) = match (&rest, s) {
+            (nary!(Plus, xs), Variable::Combination(_)) => {
+                let (f, _, cancels) = self.combine(Plus, xs, b, s)?;
+                (f, cancels)
+            }
+            _ => self.rational(&rest, b, s)?,
+        };
         if !loose {
             return None;
+        }
+        if let Variable::Combination(comb) = s {
+            f.trim(|a| self.is_zero(a, s));
+            let b_q = f.q.leading_coefficient();
+            if b_q.subexprs().any(|x| *x == comb.sigma) && !self.is_away_from_zero(b_q, &comb.sigma)
+            {
+                return None;
+            }
         }
         if f.q.degree() == 0 {
             // `e` is a polynomial.
             return None;
         }
         let u = match b {
-            1 => s.clone(),
+            1 => s.expr().clone(),
             _ => Expr::binary(
                 Pow,
-                s.clone(),
+                s.expr().clone(),
                 Expr::constant(Rational::from((1, b)).into()),
             ),
         };
-        let large = Expr::product(
-            bounded_factors
+        let l = match s {
+            Variable::Parameter(_) => f.reversed_form(&u),
+            Variable::Combination(comb) => [true, false]
                 .into_iter()
-                .chain([f.reversed_form(&u)])
-                .collect(),
-        );
+                .map(|keep_products| {
+                    f.clone()
+                        .map_coefficients(|a| self.collect_sigma(a, &comb.sigma, keep_products))
+                        .reversed_form(&u)
+                })
+                .find(|l| ExpandComplexFunctions::expanded_size(l) <= Self::MAX_EXPANDED_SIZE)?,
+        };
+        let large = Expr::product(bounded_factors.into_iter().chain([l]).collect());
         // |s| - 1 < 0
         let small = Expr::unary(
             BooleLtZero,
-            Expr::sum(vec![Expr::unary(Abs, s.clone()), Expr::minus_one()]),
+            Expr::sum(vec![Expr::unary(Abs, s.expr().clone()), Expr::minus_one()]),
         );
         Some(Expr::ternary(IfThenElse, small, e.clone(), large))
     }
 
-    /// Splits `e` into the factors that are bounded functions of the parameter, such as exp(i s),
+    /// Returns the [`Combination`]s of the two parameters that `e` depends on,
+    /// which are the sums in `e` that are affine in them with the constant terms dropped,
+    /// e.g., t + i n from t + i n + 1 and t + i (n + 1). Those from the denominators come first,
+    /// so that the denominator can have constant coefficients.
+    fn combinations(&mut self, e: &Expr) -> Vec<Combination> {
+        let mut combs: Vec<Combination> = vec![];
+        let denominators = e.subexprs().filter_map(|x| match x {
+            binary!(BinaryOp::Pow, x, constant!(a))
+                if !x.constant && a.to_f64().is_some_and(|a| a < 0.0) =>
+            {
+                Some(x)
+            }
+            _ => None,
+        });
+        for x in denominators.flat_map(Expr::subexprs).chain(e.subexprs()) {
+            if !matches!(x, nary!(NaryOp::Plus, _)) || x.vars != e.vars {
+                continue;
+            }
+            let Some(comb) = self
+                .linear_combination(x)
+                .and_then(|lc| Combination::new(&lc))
+            else {
+                continue;
+            };
+            if !combs.iter().any(|c| c.s == comb.s) {
+                combs.push(comb);
+            }
+        }
+        combs
+    }
+
+    /// Splits `e` into the factors that are bounded functions of the parameters, such as exp(i s),
     /// and the product of the other factors.
     fn split_bounded_factors(&mut self, e: &Expr) -> (Vec<Expr>, Expr) {
         let mut factors = vec![];
         flatten(NaryOp::Times, std::slice::from_ref(e), &mut factors);
         let (bounded, others): (Vec<Expr>, Vec<Expr>) =
             factors.into_iter().cloned().partition(|x| {
-                // A function of the parameter, not the parameter itself, a power, or a sum.
+                // A function of the parameters, not a parameter itself, a power, or a sum.
                 !matches!(
                     x,
                     var!(_) | binary!(BinaryOp::Pow, _, _) | nary!(NaryOp::Plus, _)
@@ -955,12 +1199,11 @@ impl<'a> RewriteRationalFunctions<'a> {
     }
 
     /// Returns P(u) / Q(u), trimmed with [`Self::is_zero`], that is undefined exactly where `e` is,
-    /// if `e` is a rational function of u = s^(1/`b`) with bounded coefficients,
-    /// where s is the parameter that `e` depends on.
+    /// if `e` is a rational function of u = s^(1/`b`) with bounded coefficients.
     ///
     /// Also returns whether `e` contains, as |s| → ∞, a product of the form ∞ · 0
     /// or a sum whose leading terms cancel out.
-    fn rational(&mut self, e: &Expr, b: i32) -> Option<(RationalFunction, bool)> {
+    fn rational(&mut self, e: &Expr, b: i32, s: Variable) -> Option<(RationalFunction, bool)> {
         use {BinaryOp::*, NaryOp::*};
         let nonzero_integer = |a: Rational| {
             a.is_integer()
@@ -970,56 +1213,230 @@ impl<'a> RewriteRationalFunctions<'a> {
         };
         Some(match e {
             _ if e.constant => (RationalFunction::constant(e.clone()), false),
+            // e = λ s + μ s̄ + c
+            _ if let Variable::Combination(comb) = s
+                && let Some(parts) = self
+                    .linear_combination(e)
+                    .and_then(|e_lc| comb.decompose(&e_lc)) =>
+            {
+                (comb.polynomial(parts, b)?, false)
+            }
             // s = u^b
-            var!(_) => (RationalFunction::var().checked_pow(b)?, false),
+            var!(_) if matches!(s, Variable::Parameter(_)) => {
+                (RationalFunction::var().checked_pow(b)?, false)
+            }
             // s^a = u^(a b)
-            binary!(Pow, var!(_), constant!(a))
-                if let Some(k) = a
-                    .rational()
-                    .and_then(|a| nonzero_integer(Rational::from(a * b))) =>
+            binary!(Pow, x, constant!(a))
+                if self.is_variable(x, s)
+                    && let Some(k) = a
+                        .rational()
+                        .and_then(|a| nonzero_integer(Rational::from(a * b))) =>
             {
                 (RationalFunction::var().checked_pow(k)?, false)
             }
             binary!(Pow, x, constant!(a))
                 if let Some(n) = a.rational().and_then(|a| nonzero_integer(a.clone())) =>
             {
-                let (f, loose) = self.rational(x, b)?;
+                let (f, loose) = self.rational(x, b, s)?;
                 (f.checked_pow(n)?, loose)
             }
             nary!(op @ (Plus | Times), xs) => {
-                let mut xs = xs.iter();
-                let (mut f, mut loose) = self.rational(xs.next()?, b)?;
-                let (mut min_exponent, mut max_exponent) =
-                    (f.asymptotic_exponent(), f.asymptotic_exponent());
-                for x in xs {
-                    let (g, g_loose) = self.rational(x, b)?;
-                    loose |= g_loose;
-                    min_exponent = min_exponent.min(g.asymptotic_exponent());
-                    max_exponent = max_exponent.max(g.asymptotic_exponent());
-                    f = match op {
-                        Plus => f.checked_add(&g)?,
-                        _ => f.checked_mul(&g)?,
-                    };
-                }
-                if *op == Plus {
-                    f.trim(|a| self.is_zero(a));
-                    // The leading terms cancel out.
-                    loose |= f.asymptotic_exponent() < max_exponent;
-                } else {
-                    // ∞ · 0
-                    loose |= min_exponent < 0 && max_exponent > 0;
-                }
+                let (f, loose, _) = self.combine(*op, xs, b, s)?;
                 (f, loose)
             }
             // A result of `RewriteFractions`, intersect(z/w, q + r/w), which is undefined exactly
             // where z/w is, and is tight for large |s|.
-            binary!(Intersect, x, _) => (self.rational(x, b)?.0, false),
+            binary!(Intersect, x, _) => (self.rational(x, b, s)?.0, false),
             _ if self.is_bounded(e) => (RationalFunction::constant(e.clone()), false),
             _ => return None,
         })
     }
 
-    /// Transforms the operands of the sum or the product `e` that depend only on the same parameter
+    /// Returns the sum of `xs` if `op` is [`NaryOp::Plus`], or their product otherwise,
+    /// in the same way as [`Self::rational`], and whether the leading terms of the sum cancel out.
+    fn combine(
+        &mut self,
+        op: NaryOp,
+        xs: &[Expr],
+        b: i32,
+        s: Variable,
+    ) -> Option<(RationalFunction, bool, bool)> {
+        let parts = xs
+            .iter()
+            .map(|x| self.rational(x, b, s))
+            .collect::<Option<Vec<_>>>()?;
+        let exponents = parts
+            .iter()
+            .map(|(f, _)| f.asymptotic_exponent())
+            .collect::<Vec<_>>();
+        let min_exponent = *exponents.iter().min()?;
+        let max_exponent = *exponents.iter().max()?;
+        let non_constant_leading = xs
+            .iter()
+            .zip(&exponents)
+            .filter(|(x, &k)| k == max_exponent && !x.constant)
+            .count();
+        let mut loose = parts.iter().any(|(_, loose)| *loose);
+        let mut fs = parts.into_iter().map(|(f, _)| f);
+        let mut f = fs.next()?;
+        for g in fs {
+            f = match op {
+                NaryOp::Plus => f.checked_add(&g)?,
+                _ => f.checked_mul(&g)?,
+            };
+        }
+        let mut cancels = false;
+        if op == NaryOp::Plus {
+            f.trim(|a| self.is_zero(a, s));
+            // The leading terms cancel out, unless all but one of them are constants,
+            // e.g., in (q + r/w) - q, where q + r/w is tight.
+            cancels = f.asymptotic_exponent() < max_exponent && non_constant_leading > 1;
+            loose |= cancels;
+        } else {
+            // ∞ · 0
+            loose |= min_exponent < 0 && max_exponent > 0;
+        }
+        Some((f, loose, cancels))
+    }
+
+    /// Returns `true` if `a` is a polynomial in σ that is certainly away from 0 for all σ
+    /// on the unit circle, where σ is `sigma`; see [`Self::sigma_polynomial`].
+    ///
+    /// The factors of a product and the base of a positive integer power are tested first,
+    /// since evaluating the expanded polynomial over an arc of the circle can overestimate
+    /// its range much, e.g., for (5/4 - 3σ/4)^6.
+    fn is_away_from_zero(&mut self, a: &Expr, sigma: &Expr) -> bool {
+        use {BinaryOp::*, NaryOp::*};
+        match a {
+            binary!(Pow, x, constant!(n))
+                if n.rational().is_some_and(|n| n.is_integer() && *n > 0)
+                    && self.is_away_from_zero(x, sigma) =>
+            {
+                true
+            }
+            nary!(Times, xs) if xs.iter().all(|x| self.is_away_from_zero(x, sigma)) => true,
+            _ => self
+                .sigma_polynomial(a, sigma)
+                .is_some_and(|cs| is_away_from_zero_on_unit_circle(&cs)),
+        }
+    }
+
+    /// Returns `true` if `x` is s.
+    fn is_variable(&mut self, x: &Expr, s: Variable) -> bool {
+        match s {
+            Variable::Parameter(_) => matches!(x, var!(_)),
+            Variable::Combination(comb) => self
+                .linear_combination(x)
+                .and_then(|x_lc| comb.decompose(&x_lc))
+                .is_some_and(|(lambda, mu, c)| {
+                    (lambda - ComplexConstant::one()).is_certainly_zero()
+                        && mu.is_certainly_zero()
+                        && c.is_certainly_zero()
+                }),
+        }
+    }
+
+    /// Returns `(c_0, …, c_k)` such that `a` = c_0 + c_1 σ + … + c_k σ^k, where σ is `sigma`,
+    /// if `a` is built from constants and σ by sums, products, positive integer powers,
+    /// and intersections, of which the first operands are read.
+    fn sigma_polynomial(&mut self, a: &Expr, sigma: &Expr) -> Option<Vec<ComplexConstant>> {
+        use {BinaryOp::*, NaryOp::*};
+        fn add(p: Vec<ComplexConstant>, q: Vec<ComplexConstant>) -> Vec<ComplexConstant> {
+            let (mut p, q) = if p.len() >= q.len() { (p, q) } else { (q, p) };
+            for (a, b) in p.iter_mut().zip(q) {
+                *a = a.clone() + b;
+            }
+            p
+        }
+        fn mul(p: &[ComplexConstant], q: &[ComplexConstant]) -> Vec<ComplexConstant> {
+            let mut r = vec![ComplexConstant::zero(); p.len() + q.len() - 1];
+            for (i, a) in p.iter().enumerate() {
+                for (j, b) in q.iter().enumerate() {
+                    r[i + j] = r[i + j].clone() + a.clone() * b.clone();
+                }
+            }
+            r
+        }
+        Some(match a {
+            _ if a == sigma => vec![ComplexConstant::zero(), ComplexConstant::one()],
+            _ if a.constant => {
+                let a_lc = self.linear_combination(a)?;
+                if !a_lc.terms.is_empty() {
+                    return None;
+                }
+                vec![a_lc.constant.clone()]
+            }
+            binary!(Intersect, x, _) => self.sigma_polynomial(x, sigma)?,
+            binary!(Pow, x, constant!(n))
+                if let Some(n) = n
+                    .rational()
+                    .filter(|n| n.is_integer() && **n > 0)
+                    .and_then(|n| n.numer().to_usize())
+                    .filter(|&n| n <= RationalFunction::MAX_DEGREE) =>
+            {
+                let x = self.sigma_polynomial(x, sigma)?;
+                let mut p = vec![ComplexConstant::one()];
+                for _ in 0..n {
+                    p = mul(&p, &x);
+                }
+                p
+            }
+            nary!(Plus, xs) => {
+                let mut p = vec![ComplexConstant::zero()];
+                for x in xs {
+                    p = add(p, self.sigma_polynomial(x, sigma)?);
+                }
+                p
+            }
+            nary!(Times, xs) => {
+                let mut p = vec![ComplexConstant::one()];
+                for x in xs {
+                    p = mul(&p, &self.sigma_polynomial(x, sigma)?);
+                }
+                p
+            }
+            _ => return None,
+        })
+    }
+
+    /// Returns `a` collected into c_0 + c_1 σ + … + c_k σ^k with constants c_0, …, c_k,
+    /// where σ is `sigma`, if `a` is a polynomial in σ; see [`Self::sigma_polynomial`].
+    /// If `keep_products` is `true` and `a` is a product of degree 2 or higher in σ,
+    /// it is intersected with the polynomial instead; see [`RewriteRationalFunctions`].
+    fn collect_sigma(&mut self, a: Expr, sigma: &Expr, keep_products: bool) -> Expr {
+        let Some(cs) = self.sigma_polynomial(&a, sigma) else {
+            return a;
+        };
+        let collected = Expr::sum(
+            cs.iter()
+                .enumerate()
+                .filter(|(_, c)| !c.is_certainly_zero())
+                .map(|(k, c)| {
+                    let pow = match k {
+                        0 => return c.to_expr(true),
+                        1 => sigma.clone(),
+                        _ => Expr::binary(
+                            BinaryOp::Pow,
+                            sigma.clone(),
+                            Expr::constant(Rational::from(k as u32).into()),
+                        ),
+                    };
+                    Expr::product(vec![c.to_expr(true), pow])
+                })
+                .collect(),
+        );
+        if keep_products
+            && !matches!(a, nary!(NaryOp::Plus, _))
+            && cs.len() > 2
+            && !collected.is_certainly_zero()
+        {
+            Expr::binary(BinaryOp::Intersect, a, collected)
+        } else {
+            collected
+        }
+    }
+
+    /// Transforms the operands of the sum or the product `e` that depend only on the same parameters
     /// together, and visits the other operands. Returns `None` if no operands are transformed.
     fn rewrite_operands(&mut self, e: &Expr) -> Option<Expr> {
         let nary!(op @ (NaryOp::Plus | NaryOp::Times), xs) = e else {
@@ -1029,8 +1446,14 @@ impl<'a> RewriteRationalFunctions<'a> {
         // so that the structure is kept for the other transformations.
         let mut operands = vec![];
         flatten(*op, xs, &mut operands);
+        let mut sets = vec![];
+        for x in &operands {
+            if !x.vars.is_empty() && Self::PARAMS.contains(x.vars) && !sets.contains(&x.vars) {
+                sets.push(x.vars);
+            }
+        }
         let mut rewritten = vec![];
-        for s in [VarSet::T, VarSet::N, VarSet::M] {
+        for s in sets {
             let group = operands
                 .iter()
                 .filter(|x| x.vars == s)
@@ -1066,7 +1489,7 @@ impl VisitMut for RewriteRationalFunctions<'_> {
     fn visit(&mut self, e: &mut Expr) {
         if let binary!(BinaryOp::Intersect, _, y) = e {
             // A result of `RewriteFractions`: intersect(z/w, q + r/w).
-            // For large values of the parameter, q + r/w is tighter than z/w,
+            // For large values of the parameters, q + r/w is tighter than z/w,
             // so only its subexpressions are visited. Visiting those of z/w as well
             // would transform another copy of w and make nested results grow much faster.
             traverse_expr_mut(self, y);
@@ -1091,32 +1514,80 @@ fn flatten<'a>(op: NaryOp, xs: &'a [Expr], operands: &mut Vec<&'a Expr>) {
     }
 }
 
-/// Returns the parameter that `e` depends on if `e` depends on no other variables
-/// and has a denominator that depends on it.
-fn parameter_in_denominator(e: &Expr) -> Option<&Expr> {
-    if ![VarSet::T, VarSet::N, VarSet::M].contains(&e.vars) {
-        return None;
-    }
-    let has_denominator = e.subexprs().any(|e| {
-        matches!(e, binary!(BinaryOp::Pow, x, constant!(a))
-            if !x.constant && a.to_f64().is_some_and(|a| a < 0.0))
-    });
-    if !has_denominator {
-        return None;
-    }
-    e.subexprs().find(|e| matches!(e, var!(_)))
+/// Returns `true` if `e` depends only on the parameters and has a denominator that depends on them.
+fn has_parameters_in_denominator(e: &Expr) -> bool {
+    !e.vars.is_empty()
+        && RewriteRationalFunctions::PARAMS.contains(e.vars)
+        && e.subexprs().any(|e| {
+            matches!(e, binary!(BinaryOp::Pow, x, constant!(a))
+                if !x.constant && a.to_f64().is_some_and(|a| a < 0.0))
+        })
 }
 
-/// Returns the least common multiple of the denominators of the exponents of the parameter
-/// in the operands of sums, products, and integer powers in `e`.
-fn root(e: &Expr) -> Integer {
+/// Returns `true` if `e` is built from constants and variables by sums, products with at most
+/// one factor that is not constant, and complex conjugation, thus is affine in the variables.
+fn is_structurally_affine(e: &Expr) -> bool {
+    use {NaryOp::*, UnaryOp::*};
+    match e {
+        _ if e.constant => true,
+        var!(_) => true,
+        unary!(Conj, x) => is_structurally_affine(x),
+        nary!(Plus, xs) => xs.iter().all(is_structurally_affine),
+        nary!(Times, xs) => {
+            xs.iter().filter(|x| !x.constant).count() <= 1 && xs.iter().all(is_structurally_affine)
+        }
+        _ => false,
+    }
+}
+
+/// Returns `true` if c_0 + c_1 σ + … + c_k σ^k, where `cs` is (c_0, …, c_k),
+/// is certainly away from 0 for all σ on the unit circle.
+fn is_away_from_zero_on_unit_circle(cs: &[ComplexConstant]) -> bool {
+    const ARCS: u32 = 64;
+    let hull = |x: &Expr| {
+        let x = x.eval()?;
+        let x = x.interval();
+        (x.decoration() >= Decoration::Def).then(|| {
+            x.iter()
+                .fold(Interval::EMPTY, |acc, x| acc.convex_hull(x.x))
+        })
+    };
+    let Some(cs) = cs
+        .iter()
+        .map(|c| Some((hull(&c.re)?, hull(&c.im)?)))
+        .collect::<Option<Vec<_>>>()
+    else {
+        return false;
+    };
+    let Some((&leading, rest)) = cs.split_last() else {
+        return false;
+    };
+    (0..ARCS).all(|k| {
+        let theta = Interval::TAU
+            * interval!(k as f64 / ARCS as f64, (k + 1) as f64 / ARCS as f64).unwrap();
+        let (cos, sin) = (theta.cos(), theta.sin());
+        let (re, im) = rest.iter().rev().fold(leading, |(re, im), &(a, b)| {
+            (re * cos - im * sin + a, re * sin + im * cos + b)
+        });
+        !(re.contains(0.0) && im.contains(0.0))
+    })
+}
+
+/// Returns the least common multiple of the denominators of the exponents of the powers of s
+/// in the operands of sums, products, and integer powers in `e`,
+/// where `is_s` returns `true` for s.
+fn root(e: &Expr, is_s: &mut impl FnMut(&Expr) -> bool) -> Integer {
     use {BinaryOp::*, NaryOp::*};
     match e {
-        binary!(Pow, var!(_), constant!(a)) => {
+        binary!(Pow, x, constant!(a)) if is_s(x) => {
             a.rational().map_or(Integer::from(1), |a| a.denom().clone())
         }
-        binary!(Pow, x, constant!(a)) if a.rational().is_some_and(|a| a.is_integer()) => root(x),
-        nary!(Plus | Times, xs) => xs.iter().fold(Integer::from(1), |acc, x| acc.lcm(&root(x))),
+        binary!(Pow, x, constant!(a)) if a.rational().is_some_and(|a| a.is_integer()) => {
+            root(x, is_s)
+        }
+        nary!(Plus | Times, xs) => xs
+            .iter()
+            .fold(Integer::from(1), |acc, x| acc.lcm(&root(x, is_s))),
         _ => Integer::from(1),
     }
 }
@@ -1501,22 +1972,93 @@ impl ExpandComplexFunctions {
     const MAX_PRODUCT_SIZE: usize = 8192;
 
     /// Returns (n, log) if `a` is an integer n ≠ 0 and z^n is expanded via products,
-    /// where `z` has been expanded and `log` is whether they are intersected with the expansion
-    /// via log(z).
+    /// where z has been expanded into `z_size` nodes, and `log` is whether they are intersected
+    /// with the expansion via log(z).
     ///
     /// The products have no branch cut, unlike log(z), which keeps the signs of the parts
     /// for large |z|, and for n < 0, stays defined near z = 0, where the products underflow.
     /// The latter is omitted for n = -1 and 1 ≤ n ≤ 4 to keep these common powers cheap.
-    fn integer_power(z: &Expr, a: &Real) -> Option<(i32, bool)> {
+    fn integer_power(z_size: usize, a: &Real) -> Option<(i32, bool)> {
         let q = a.rational().filter(|q| q.is_integer())?;
         let n = q.numer().to_i32().filter(|&n| n != 0)?;
         let m = n.unsigned_abs();
-        let small = m as usize * z.node_count() <= Self::MAX_PRODUCT_SIZE;
+        let small = (m as usize).saturating_mul(z_size) <= Self::MAX_PRODUCT_SIZE;
         if m <= Self::MAX_SMALL_EXPONENT {
             Some((n, n < -1 && small))
         } else {
             small.then_some((n, true))
         }
+    }
+
+    /// Returns an estimate of the number of nodes in `e` after expansion.
+    ///
+    /// The estimate follows how many times each operand is duplicated in the expansion.
+    /// In particular, a product of complex numbers contains both parts of each factor
+    /// in both of its parts, thus the estimate doubles at each product of factors
+    /// with nonzero imaginary parts.
+    fn expanded_size(e: &Expr) -> usize {
+        use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+
+        // Returns the estimate and whether the imaginary part is zero.
+        fn size(e: &Expr) -> (usize, bool) {
+            match e {
+                _ if e.ty != ValueType::Complex => (e.node_count(), true),
+                // sgn(x + i y) = f(x, y) - f(-x, y) + i (f(y, x) - f(-y, x)).
+                unary!(Sign, z) => (size(z).0.saturating_mul(4), false),
+                binary!(Complex, x, constant!(a)) if a.to_f64() == Some(0.0) => {
+                    (x.node_count() + 2, true)
+                }
+                binary!(Pow, z, a) => {
+                    let (z, real) = size(z);
+                    let Some((n, log)) = (match a {
+                        constant!(a) => ExpandComplexFunctions::integer_power(z, a),
+                        _ => None,
+                    }) else {
+                        // See `ExpandComplexFunctions::real_pow`.
+                        return (z.saturating_add(size(a).0).saturating_mul(5), false);
+                    };
+                    // See `ExpandComplexFunctions::product_power`.
+                    let (mut z_pow, mut m, mut result) = (z, n.unsigned_abs(), None);
+                    loop {
+                        if m % 2 == 1 {
+                            result = Some(
+                                result.map_or(z_pow, |r| multiply((r, real), (z_pow, real)).0),
+                            );
+                        }
+                        m /= 2;
+                        if m == 0 {
+                            break;
+                        }
+                        // (x + i y)^2 = x^2 - y^2 + 2i x y.
+                        z_pow = z_pow.saturating_mul(2);
+                    }
+                    let mut r = result.unwrap();
+                    if n < 0 {
+                        // 1 / (x + i y) = f(x, y) - i f(y, x).
+                        r = r.saturating_mul(2);
+                    }
+                    if log {
+                        r = r.saturating_add(z.saturating_mul(5));
+                    }
+                    (r, real)
+                }
+                nary!(Times, xs) => xs.iter().map(size).reduce(multiply).unwrap(),
+                _ => (
+                    e.children()
+                        .fold(1, |acc: usize, x| acc.saturating_add(size(x).0)),
+                    false,
+                ),
+            }
+        }
+
+        // (x + i y) (u + i v) = (x u - y v) + i (y u + x v).
+        fn multiply((s, real_s): (usize, bool), (t, real_t): (usize, bool)) -> (usize, bool) {
+            let s = if real_t { s } else { s.saturating_mul(2) };
+            let t = if real_s { t } else { t.saturating_mul(2) };
+            (s.saturating_add(t), real_s && real_t)
+        }
+
+        size(e).0
     }
 
     /// Returns a copy of `e` expanded and simplified.
@@ -1590,20 +2132,29 @@ impl ExpandComplexFunctions {
                     && zs.iter().any(|z| z.constant)
                     && zs.iter().any(|z| !z.constant) =>
             {
-                // |v + c| → intersect(hypot(Re(v + c), Im(v + c)), |v| + [−|c|, |c|]),
-                // where c is the sum of the constant terms. The bound keeps |v + c| away from 0
-                // where |v| is large, as it can be over the large blocks of the parameters.
+                // |v + c| → intersect(hypot(Re(v + c), Im(v + c)),
+                //   intersect(|v| + [−|c|, |c|], |c| + [−|v|, |v|])),
+                // where c is the sum of the constant terms. The bound [||v| − |c||, |v| + |c|]
+                // keeps |v + c| away from 0 where |v| dominates |c|, e.g., over the large blocks
+                // of the parameters, or where |c| dominates |v|, e.g., |1 + 0.9 exp(i t)|.
+                // The bound encloses only the values of |v + c|, not their continuity,
+                // so [−1, 1] is decorated with `Def`, since `Intersect` takes the stronger decoration
+                // of its operands.
                 // The rule applies only if v has neither x nor y, since within the image,
                 // the bound rarely helps but adds cost.
                 let (cs, vs): (Vec<_>, Vec<_>) = zs.iter().cloned().partition(|z| z.constant);
                 self.visit_expr_mut(&mut z);
-                let bound = Expr::sum(vec![
-                    self.abs(Expr::sum(vs)),
-                    Expr::product(vec![
-                        Expr::constant(DecInterval::try_from((-1.0, 1.0)).unwrap().into()),
-                        self.abs(Expr::sum(cs)),
-                    ]),
-                ]);
+                let abs_v = self.abs(Expr::sum(vs));
+                let abs_c = self.abs(Expr::sum(cs));
+                let plus_minus = |x: Expr, y: Expr| {
+                    let unit = DecInterval::set_dec(interval!(-1.0, 1.0).unwrap(), Decoration::Def);
+                    Expr::sum(vec![x, Expr::product(vec![Expr::constant(unit.into()), y])])
+                };
+                let bound = Expr::binary(
+                    Intersect,
+                    plus_minus(abs_v.clone(), abs_c.clone()),
+                    plus_minus(abs_c, abs_v),
+                );
                 let mut exact = Expr::unary(Abs, take(&mut z));
                 self.expand(&mut exact);
                 Expr::binary(Intersect, exact, bound)
@@ -1784,7 +2335,7 @@ impl ExpandComplexFunctions {
                 );
             }
             binary!(Pow, z @ binary!(Complex, _, _), constant!(a))
-                if let Some((n, log)) = Self::integer_power(z, a) =>
+                if let Some((n, log)) = Self::integer_power(z.node_count(), a) =>
             {
                 let z = take(z);
                 let polar =
@@ -2916,12 +3467,12 @@ fn make_power(x: &mut Expr, a: Rational, required: UndefinedDomain) -> Option<Ex
         return None;
     }
     let inherent = UndefinedDomain::of_power(&a);
-    let at_0 = required.at_0 && !inherent.at_0 && !is_certainly_nonzero(x);
+    let at_0 = required.at_0 && !inherent.at_0 && !x.is_certainly_nonzero();
     // With x = 0, x < 0 is included even if x^a is undefined there,
     // so that x^a is enclosed by ∅ rather than {0} for x ∈ [-δ, 0].
     let below_0 =
         required.below_0 && (!inherent.below_0 || at_0) && !is_structurally_nonnegative(x);
-    if a == 0 && !below_0 && is_certainly_nonzero(x) {
+    if a == 0 && !below_0 && x.is_certainly_nonzero() {
         return Some(Expr::one());
     }
     let mut x = take(x);
@@ -5433,8 +5984,11 @@ mod tests {
             "(Times (Exp (Intersect (Times x (Pow (Plus 1 x) -1)) (Plus 1 (Times -1 (Pow (Plus 1 x) -1))))) (Pow (Hypot x y) -1))",
         );
         test("|x / y|", "(Abs (Times x (Pow y -1)))");
-        // |v + c| is bounded by |v| + [−|c|, |c|], where v has no x or y and c is constant.
-        test("|i t + 1|", "(Intersect (Hypot 1 t) (Plus @ (Abs t)))");
+        // |v + c| is bounded by [||v| − |c||, |v| + |c|], where v has no x or y and c is constant.
+        test(
+            "|i t + 1|",
+            "(Intersect (Hypot 1 t) (Intersect (Plus @ (Abs t)) (Plus 1 (Times @ (Abs t)))))",
+        );
         test("|x + i y + 1|", "(Hypot (Plus 1 x) y)");
         test_same("|(x + i y)^3|", "|x + i y|^3");
         test_same("|sqrt(x + i y)|", "sqrt(|x + i y|)");
@@ -5510,6 +6064,9 @@ mod tests {
         assert!(rewritten("t (t + 1)/(t + 2) - t"));
         assert!(rewritten("t ((t + 1)/(t + 2) - 1)"));
         assert!(rewritten("t/(t + 1) - t/(t + 2)"));
+        // The leading terms cancel out only with constants, where q + r/w is tight.
+        assert!(!rewritten("(t^2 + 1)/(t^2 + 2) - 1"));
+        assert!(!rewritten("(t + i n)^2/((t + i n)^2 + 3i) - 1"));
         // No such products or sums.
         assert!(!rewritten("1/(t - 2) + 1/(t + 3)"));
         assert!(!rewritten("1/(t + 1)^8"));
@@ -5521,8 +6078,47 @@ mod tests {
         assert!(!rewritten("t/(cos(t) + 2)"));
         // Not a parameter.
         assert!(!rewritten("x/(x + 1)"));
-        // Multiple parameters.
+        // Combinations s of two parameters.
+        assert!(rewritten("(t + i n)^3/(t + i n + 3i)"));
+        assert!(rewritten("(2t + 2i n)^2/(t + i n + 3i)"));
+        assert!(rewritten("(t + i n/5)^2/(t + (i + 1) n/5 + 3)"));
+        assert!(rewritten("(t + i (n + 1))^3/(t + i (n + 1) + 3i)"));
+        assert!(rewritten("(t + i pi n)^5/((t + i pi n)^6 + 1)"));
+        // λ = 1 and μ = 0 hold exactly for s itself even if its coefficients are not exact when squared,
+        // thus σ does not appear.
+        assert!(!format!(
+            "{}",
+            transform("1/(t + i pi n + 1) - 1/(t + i pi n + 2)").dump_short()
+        )
+        .contains("Sign"));
+        // t - i n = σ s.
+        assert!(rewritten("(t + i n)/((t - i n)^2 + 1)"));
+        assert!(rewritten("~(t + i n)/((t + i n)^2 + 1)"));
+        // t = (1 + σ) s/2, n = (1 - σ) s/(2i), and t^2 + n^2 = σ s^2.
+        assert!(rewritten("t/(t + i n)"));
+        assert!(rewritten("t n/((t + i n)^2 + 1)"));
+        assert!(rewritten("(t + i n)/(t^2 + n^2 + 1)"));
+        // The leading terms cancel out as polynomials in σ.
+        assert!(rewritten("(t + i n)/(t^2 + n^2 + 1) - 1/(t - i n)"));
+        // Real sums are not combinations.
         assert!(!rewritten("t/(t + n)"));
+        assert!(!rewritten("(t + n)/((t + n)^2 + 1)"));
+        // b_q = (5/4 - 3σ/4)^3, which is tested factor by factor.
+        assert!(rewritten("sqrt(t + i n)/((t/2 + 2i n)^3 + 1)"));
+        // b_q = (1 - i)/2 + (1 + i) σ/2 vanishes at σ = i.
+        assert!(!rewritten("(t + i n)^2/(t + n + 1)"));
+        // Non-integer powers, whose bases must be s itself.
+        assert!(rewritten("(t + i n)^(1/2)/(t + i n + 1)"));
+        assert!(rewritten("(t + i n)^(-1/3) (t + i n)^2/(t + i n + 1)"));
+        // s = 2t + 2i n, the terms with parameters of the first affine sum.
+        assert!(rewritten("sqrt(2t + 2i n)/(t + i n + 1)"));
+        assert!(rewritten("sqrt(t + i pi n)/(t + i pi n + 1)"));
+        assert!(!rewritten("sqrt(t + i n + 1)/(t + i n + 2)"));
+        // Other pairs of parameters.
+        assert!(rewritten("(m + i n)^3/(m + i n + 3i)"));
+        assert!(rewritten("(t + i m)^3/(t + i m + 3i)"));
+        // Three parameters.
+        assert!(!rewritten("(t + i m + 2n)^3/(t + i m + 2n + 3i)"));
         // Unbounded coefficients.
         assert!(!rewritten("t sqrt(t + 1)/(t^2 + 1)"));
         assert!(!rewritten("t exp(t)/(t^2 + 1)"));
@@ -5542,6 +6138,12 @@ mod tests {
         assert!(!rewritten("t/(t + 1)^16"));
         assert!(!rewritten("t/(t^9 + 1) + t/(t^9 + 2)"));
         assert!(!rewritten("(t + sin(t))^16/(t^2 + 1)"));
+        // Too large after complex expansion, which doubles the size at each depth of the Horner form
+        // and at each product of complex numbers. Products such as ((1 + σ) s/2)^13 are dropped
+        // and only the polynomials in σ are kept if that makes them small enough.
+        assert!(rewritten("(t + i n)^7/(t + i n + 1)^8"));
+        assert!(rewritten("(t - i n)^13/((t + i n)^14 + 1)"));
+        assert!(!rewritten("t^13/((t + i n)^14 + 1)"));
         // The operands that depend only on the same parameter are transformed together.
         assert_eq!(rewritten_count("exp(i t) n/(n^2 + i)"), 1);
         assert_eq!(rewritten_count("exp(i t) n (n + 1)/(n^3 + i)"), 1);
@@ -5551,6 +6153,11 @@ mod tests {
         assert_eq!(rewritten_count("t/(t^9 + 1) + t/(t^9 + 2)"), 2);
         assert_eq!(rewritten_count("t/(t^2 + 1) + sqrt(t)"), 1);
         assert_eq!(rewritten_count("cos(t/(t^2 + 1)) + 1/t"), 1);
+        // The terms are transformed with different combinations.
+        assert_eq!(
+            rewritten_count("(t + i n)^5/((t + i n)^6 + 1) + (2t + i n)^5/((2t + i n)^6 + 1)"),
+            2
+        );
         // (t^2 + 1)^-1 alone contains neither ∞ · 0 nor cancellation.
         assert_eq!(rewritten_count("(t + i n)/(t^2 + 1)"), 0);
 
@@ -5703,6 +6310,114 @@ mod tests {
                 &DecInterval::new(interval!(10.0, f64::INFINITY).unwrap()).into(),
             ));
             assert!(x.subset(interval!(a, b).unwrap()), "{input}: {x:?}");
+        }
+
+        // The same for affine combinations s of t and n, where n is fixed, over t ∈ [40, ∞],
+        // where |s| ≥ 10, except that the real and imaginary parts are not tight,
+        // since they multiply the parts of s^2 and of a bounded factor.
+        // With n = 0, the points t < 0 are on the branch cut of the non-integer powers of s.
+        let substitute_tn = |e: &mut Expr, t: &Real, n: &Real| {
+            Parametrize::new(&["t", "n"]).visit_expr_mut(e);
+            Substitute::new(vec![Expr::constant(t.clone()), Expr::constant(n.clone())])
+                .visit_expr_mut(e);
+        };
+        let entire = (f64::NEG_INFINITY, f64::INFINITY);
+        for (input, (a, b)) in [
+            ("Re((t + i n/10)^3/(t + i n/10 + 3i))", entire),
+            ("Im((t + i n/10)^3/(t + i n/10 + 3i))", entire),
+            ("|(t + i n/10)^3/(t + i n/10 + 3i)|", (25.0, f64::INFINITY)),
+            ("|(t + i n)/((t + i n)^2 + 1)|", (0.0, 0.11)),
+            ("Re((t + i n/5)^2/(t + (i + 1) n/5 + 3))", entire),
+            ("Im((t + i n/5)^2/(t + (i + 1) n/5 + 3))", entire),
+            (
+                "|(t + i n/5)^2/(t + (i + 1) n/5 + 3)|",
+                (20.0, f64::INFINITY),
+            ),
+            ("|(t + i n)/((t - i n)^2 + 1)|", (0.0, 0.11)),
+            ("|(t + i n)/(t^2 + n^2 + 1) - 1/(t - i n)|", (0.0, 1e-4)),
+            ("Re(sqrt(t + i n/10)/(t + i n/10 + 3i))", entire),
+            ("Im(sqrt(t + i n/10)/(t + i n/10 + 3i))", entire),
+            (
+                "|(t + i n/10)^(5/2)/((t + i n/10)^2 + 3i)|",
+                (5.0, f64::INFINITY),
+            ),
+            (
+                "Re((t + i n/10)^(-1/2) (t + i n/10)^2/(t + i n/10 + 1))",
+                entire,
+            ),
+            (
+                "Im((t + i n/10)^(-1/2) (t + i n/10)^2/(t + i n/10 + 1))",
+                entire,
+            ),
+        ] {
+            let e = expand(input, None);
+            assert!(
+                format!("{}", e.dump_short()).contains("IfThenElse"),
+                "{input}"
+            );
+            let samples = [-1e9, -10.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 10.0, 1e9];
+            for n in [-30.0, 0.0, 7.0] {
+                let values = samples.map(|t| {
+                    let mut y = parse_expr(input, &[Context::builtin()]).unwrap();
+                    PreTransform.visit_expr_mut(&mut y);
+                    substitute_tn(&mut y, &point(t), &point(n));
+                    super::expand_complex_functions(&mut y);
+                    simplify(&mut y);
+                    hull(&eval(y))
+                });
+                // Where the value is undefined, the enclosure is not decorated with `Def`
+                // or stronger, but can be nonempty, since non-integer powers are not exact,
+                // e.g., Θ(u) = 1 + 3i u^-2 at u = (-3i)^(1/2).
+                for (t, y) in samples.into_iter().zip(values) {
+                    let mut x = e.clone();
+                    substitute_tn(&mut x, &point(t), &point(n));
+                    let x = eval(x);
+                    assert!(
+                        if y.is_empty() {
+                            x.decoration() < Decoration::Def
+                        } else {
+                            x.iter().any(|x| !x.x.intersection(y).is_empty())
+                        },
+                        "{input} at (t, n) = ({t}, {n}): {x:?} vs. {y:?}"
+                    );
+                }
+                // The blocks across the branch cut, which is at n = 0.
+                for (a, b) in if n == 0.0 { &blocks[..] } else { &[] } {
+                    let (a, b) = (*a, *b);
+                    let mut x = e.clone();
+                    substitute_tn(
+                        &mut x,
+                        &DecInterval::new(interval!(a, b).unwrap()).into(),
+                        &point(n),
+                    );
+                    let x = eval(x);
+                    for (t, y) in samples
+                        .into_iter()
+                        .zip(values)
+                        .filter(|&(t, _)| a <= t && t <= b)
+                    {
+                        assert!(
+                            if y.is_empty() {
+                                x.decoration() < Decoration::Def
+                            } else {
+                                x.iter().any(|x| x.x.contains(y.mid()))
+                            },
+                            "{input} over [{a}, {b}] at (t, n) = ({t}, {n}): {x:?} vs. {y:?}"
+                        );
+                    }
+                }
+                let mut x = e.clone();
+                substitute_tn(
+                    &mut x,
+                    &DecInterval::new(interval!(40.0, f64::INFINITY).unwrap()).into(),
+                    &point(n),
+                );
+                let x = hull(&eval(x));
+                assert!(
+                    x.subset(interval!(a, b).unwrap()),
+                    "{input} at n = {n}: {x:?}"
+                );
+            }
         }
     }
 
