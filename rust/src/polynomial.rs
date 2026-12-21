@@ -71,11 +71,6 @@ impl Polynomial {
         horner_form(w, terms)
     }
 
-    /// Returns the number of nodes in the coefficients.
-    fn size(&self) -> usize {
-        self.0.iter().map(Expr::node_count).sum()
-    }
-
     /// Removes the leading coefficients for which `is_zero` returns `true`.
     fn trim(&mut self, mut is_zero: impl FnMut(&Expr) -> bool) {
         while self.0.len() > 1 && is_zero(self.0.last().unwrap()) {
@@ -155,9 +150,6 @@ impl RationalFunction {
     /// The maximum degree of P and Q.
     pub const MAX_DEGREE: usize = 16;
 
-    /// The maximum total number of nodes in the coefficients of P and Q.
-    const MAX_SIZE: usize = 8192;
-
     pub fn constant(a: Expr) -> Self {
         Self {
             p: Polynomial::constant(a),
@@ -179,9 +171,9 @@ impl RationalFunction {
         self.p.degree() as i64 - self.q.degree() as i64
     }
 
-    /// Returns `self` + `rhs`, or `None` if the result exceeds the limits.
+    /// Returns `self` + `rhs`, or `None` if the degree of the result exceeds [`Self::MAX_DEGREE`].
     pub fn checked_add(&self, rhs: &Self) -> Option<Self> {
-        if self.q == rhs.q {
+        Some(if self.q == rhs.q {
             Self {
                 p: &self.p + &rhs.p,
                 q: self.q.clone(),
@@ -200,26 +192,24 @@ impl RationalFunction {
                 p: &(&self.p * &rhs.q) + &(&rhs.p * &self.q),
                 q: &self.q * &rhs.q,
             }
-        }
-        .checked()
+        })
     }
 
-    /// Returns `self` `rhs`, or `None` if the result exceeds the limits.
+    /// Returns `self` `rhs`, or `None` if the degree of the result exceeds [`Self::MAX_DEGREE`].
     pub fn checked_mul(&self, rhs: &Self) -> Option<Self> {
         if (self.p.degree() + rhs.p.degree()).max(self.q.degree() + rhs.q.degree())
             > Self::MAX_DEGREE
         {
             return None;
         }
-        Self {
+        Some(Self {
             p: &self.p * &rhs.p,
             q: &self.q * &rhs.q,
-        }
-        .checked()
+        })
     }
 
-    /// Returns `self`^n, or `None` if the result exceeds the limits, n = 0, or n < 0 and Q is not one,
-    /// since the zeros of P(x) or Q(x) would be lost in the latter two cases.
+    /// Returns `self`^n, or `None` if the degree of the result exceeds [`Self::MAX_DEGREE`], n = 0,
+    /// or n < 0 and Q is not one, since the zeros of P(x) or Q(x) would be lost in the latter two cases.
     pub fn checked_pow(&self, n: i32) -> Option<Self> {
         let f = if n > 0 {
             self.clone()
@@ -236,7 +226,7 @@ impl RationalFunction {
             return None;
         }
         if let (Some(p), Some(q)) = (f.p.monomial_pow(m), f.q.monomial_pow(m)) {
-            return Self { p, q }.checked();
+            return Some(Self { p, q });
         }
         let mut g = f.clone();
         for _ in 1..m {
@@ -277,11 +267,6 @@ impl RationalFunction {
     pub fn trim(&mut self, mut is_zero: impl FnMut(&Expr) -> bool) {
         self.p.trim(&mut is_zero);
         self.q.trim(is_zero);
-    }
-
-    /// Returns `self` if the coefficients are within [`Self::MAX_SIZE`].
-    fn checked(self) -> Option<Self> {
-        (self.p.size() + self.q.size() <= Self::MAX_SIZE).then_some(self)
     }
 
     /// Returns the larger of the degrees of P and Q.

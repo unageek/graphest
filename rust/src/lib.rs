@@ -1,5 +1,5 @@
 #![allow(clippy::approx_constant, clippy::float_cmp)]
-#![feature(deref_patterns)]
+#![feature(deref_patterns, deref_pure_trait)]
 
 pub use crate::{
     fftw::FftImage,

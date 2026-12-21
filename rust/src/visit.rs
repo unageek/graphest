@@ -43,13 +43,56 @@ where
         traverse_expr_mut(self, e);
     }
 
+    /// Returns the cache of the results of visiting shared nodes, so that each of them
+    /// is visited only once.
+    ///
+    /// The cache is valid only while the result of visiting a node depends only on the node,
+    /// and a cache hit does not update the state of the visitor, such as a `modified` flag.
+    /// Thus a visitor that is reused must clear the cache when its state is reset
+    /// or changed in a way that affects the results.
+    fn cache(&mut self) -> &mut VisitCache;
+
     /// Visits `e` with [`VisitMut::visit`] and updates its metadata.
     fn visit_expr_mut(&mut self, e: &mut Expr) {
+        let original = if e.is_shared() {
+            if let Some(result) = self.cache().get(e) {
+                *e = result.clone();
+                return;
+            }
+            Some(e.clone())
+        } else {
+            None
+        };
         self.visit(e);
-        // Constants are only ever replaced, never modified, so their metadata are up to date.
-        if !matches!(e, bool_constant!(_) | constant!(_)) {
+        // The metadata of constants do not depend on their children, so they are up to date.
+        if matches!(e, bool_constant!(_) | constant!(_)) {
+            *e = take(e).intern();
+        } else {
             e.update_metadata();
         }
+        if let Some(original) = original {
+            self.cache().insert(original, e.clone());
+        }
+    }
+}
+
+/// The results of visiting shared nodes; see [`VisitMut::cache`].
+#[derive(Clone, Default)]
+pub struct VisitCache(HashMap<usize, (Expr, Expr)>);
+
+impl VisitCache {
+    fn get(&self, e: &Expr) -> Option<&Expr> {
+        self.0.get(&e.node_address()).map(|(_, result)| result)
+    }
+
+    /// Records `result` as the result of visiting `original`, which is kept alive,
+    /// so that its address identifies it.
+    fn insert(&mut self, original: Expr, result: Expr) {
+        self.0.insert(original.node_address(), (original, result));
+    }
+
+    fn clear(&mut self) {
+        self.0.clear();
     }
 }
 
@@ -123,15 +166,23 @@ impl<T: Eq + Hash> Hash for UnsafeRef<T> {
 /// [`ExprKind::Var`]: crate::ast::ExprKind::Var
 pub struct Parametrize<'a> {
     params: &'a [&'a str],
+    cache: VisitCache,
 }
 
 impl<'a> Parametrize<'a> {
     pub fn new(params: &'a [&'a str]) -> Self {
-        Self { params }
+        Self {
+            params,
+            cache: VisitCache::default(),
+        }
     }
 }
 
 impl<'a> VisitMut for Parametrize<'a> {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
 
@@ -149,9 +200,16 @@ impl<'a> VisitMut for Parametrize<'a> {
 /// such as `(Times a… (Plus x…) y)`, are left unchanged.
 ///
 /// Precondition: [`simplify`] has been applied to the expression.
-struct ExpandConstantMultiplesOfSums;
+#[derive(Default)]
+struct ExpandConstantMultiplesOfSums {
+    cache: VisitCache,
+}
 
 impl VisitMut for ExpandConstantMultiplesOfSums {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use NaryOp::*;
         traverse_expr_mut(self, e);
@@ -515,11 +573,11 @@ impl LinearCombination {
 
         let mut e = e.clone();
         simplify(&mut e);
-        ExpandConstantMultiplesOfSums.visit_expr_mut(&mut e);
+        ExpandConstantMultiplesOfSums::default().visit_expr_mut(&mut e);
         simplify(&mut e);
 
-        let terms = match e {
-            nary!(Plus, xs) => xs,
+        let terms = match &e {
+            nary!(Plus, xs) => xs.clone(),
             _ => vec![e],
         };
         let is_zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
@@ -701,15 +759,23 @@ impl Combination {
 /// [`ExprKind::Var`]: crate::ast::ExprKind::Var
 pub struct Substitute {
     args: Vec<Expr>,
+    cache: VisitCache,
 }
 
 impl Substitute {
     pub fn new(args: Vec<Expr>) -> Self {
-        Self { args }
+        Self {
+            args,
+            cache: VisitCache::default(),
+        }
     }
 }
 
 impl VisitMut for Substitute {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
 
@@ -729,6 +795,7 @@ where
 {
     pub modified: bool,
     rule: Rule,
+    cache: VisitCache,
 }
 
 impl<Rule> ReplaceAll<Rule>
@@ -739,6 +806,7 @@ where
         Self {
             modified: false,
             rule,
+            cache: VisitCache::default(),
         }
     }
 }
@@ -747,6 +815,10 @@ impl<Rule> VisitMut for ReplaceAll<Rule>
 where
     Rule: Fn(&Expr) -> Option<Expr>,
 {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
 
@@ -757,13 +829,27 @@ where
     }
 }
 
+/// Removes the source ranges from `e`, which are used only for reporting errors in the input,
+/// so that all nodes can be interned; see [`Expr::intern`].
+pub fn strip_source_ranges(e: &mut Expr) {
+    ReplaceAll::new(|e| (!e.source_range.is_empty()).then(|| e.clone().with_source_range(0..0)))
+        .visit_expr_mut(e);
+}
+
 /// Distributes [`UnaryOp::Not`] over [`NaryOp::AndN`] and [`NaryOp::OrN`],
 /// and then eliminates double negations.
 ///
 /// Precondition: [`PreTransform`] has been applied to the expression.
-pub struct NormalizeNotExprs;
+#[derive(Default)]
+pub struct NormalizeNotExprs {
+    cache: VisitCache,
+}
 
 impl VisitMut for NormalizeNotExprs {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use {NaryOp::*, UnaryOp::*};
 
@@ -810,22 +896,29 @@ impl VisitMut for NormalizeNotExprs {
 ///   with exp(x) if x has variables and with e^x otherwise, where e is [`NullaryOp::E`];
 ///   see also [`Transform`].
 /// - Do some ad-hoc transformations, mainly for demonstrational purposes.
-pub struct PreTransform;
+#[derive(Default)]
+pub struct PreTransform {
+    cache: VisitCache,
+}
 
 impl VisitMut for PreTransform {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, NullaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
         let real_without_vars = |x: &Expr| x.ty == ValueType::Real && x.constant;
-        match e {
+        match &*e {
             unary!(Neg, x) => {
                 // (Neg x) → (Times -1 x)
-                *e = Expr::negative(take(x));
+                *e = Expr::negative(x.clone());
             }
             unary!(Sqrt, x) => {
                 // (Sqrt x) → (Pow x 1/2)
-                *e = Expr::binary(Pow, take(x), Expr::one_half());
+                *e = Expr::binary(Pow, x.clone(), Expr::one_half());
             }
             binary!(op @ (Add | And | Max | Min | Or | Mul), x, y) => {
                 let nary_op = match op {
@@ -838,14 +931,14 @@ impl VisitMut for PreTransform {
                     _ => unreachable!(),
                 };
                 // (op x y) → (nary-op x y)
-                *e = Expr::nary(nary_op, vec![take(x), take(y)]);
+                *e = Expr::nary(nary_op, vec![x.clone(), y.clone()]);
             }
             binary!(Div, unary!(Sin, x), y) if x == y => {
                 // Ad-hoc.
                 // (Div (Sin x) x) → (Sinc (UndefinedFor(At0) x))
                 *e = Expr::unary(
                     Sinc,
-                    Expr::unary(UndefinedFor(UndefinedDomain::AT_0), take(x)),
+                    Expr::unary(UndefinedFor(UndefinedDomain::AT_0), x.clone()),
                 );
             }
             binary!(Div, x, unary!(Sin, y)) if y == x => {
@@ -853,24 +946,24 @@ impl VisitMut for PreTransform {
                 // (Div x (Sin x)) → (Pow (Sinc (UndefinedFor(At0) x)) -1)
                 *e = Expr::reciprocal(Expr::unary(
                     Sinc,
-                    Expr::unary(UndefinedFor(UndefinedDomain::AT_0), take(x)),
+                    Expr::unary(UndefinedFor(UndefinedDomain::AT_0), x.clone()),
                 ));
             }
             binary!(Div, x, y) => {
                 // (Div x y) → (Times x (Pow y -1))
-                *e = Expr::product(vec![take(x), Expr::reciprocal(take(y))]);
+                *e = Expr::product(vec![x.clone(), Expr::reciprocal(y.clone())]);
             }
             binary!(PowRational, nullary!(E), x) if real_without_vars(x) => {
                 // (PowRational E x) → (Pow E x), since e > 0
-                *e = Expr::binary(Pow, Expr::nullary(E), take(x));
+                *e = Expr::binary(Pow, Expr::nullary(E), x.clone());
             }
             binary!(Pow | PowRational, nullary!(E), x) if !real_without_vars(x) => {
                 // (Pow E x) → (Exp x)
-                *e = Expr::unary(Exp, take(x));
+                *e = Expr::unary(Exp, x.clone());
             }
             binary!(Sub, x, y) => {
                 // (Sub x y) → (Plus x (Times -1 y))
-                *e = Expr::difference(take(x), take(y));
+                *e = Expr::difference(x.clone(), y.clone());
             }
             _ => (),
         }
@@ -887,9 +980,16 @@ impl VisitMut for PreTransform {
 ///   unless a = 1; see [`ExpandComplexFunctions`].
 ///
 /// Precondition: [`PreTransform`] has been applied to the expression.
-struct NormalizePowers;
+#[derive(Default)]
+struct NormalizePowers {
+    cache: VisitCache,
+}
 
 impl VisitMut for NormalizePowers {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use BinaryOp::*;
         traverse_expr_mut(self, e);
@@ -919,7 +1019,7 @@ impl VisitMut for NormalizePowers {
 /// where the parameters are large, keeping them as they are where the parameters are small.
 ///
 /// An expression e that depends only on the parameters t, m, and n is transformed into
-/// `if(|s| < 1, e, L(s))`, where L(s) = s^(p - q) Π(s) / Θ(s), and:
+/// `if(|s| < 1, e, intersect(e, L(s)))`, where L(s) = s^(p - q) Π(s) / Θ(s), and:
 ///
 /// - s is the parameter if e depends on exactly one, and a [`Combination`] of the parameters
 ///   if e depends on exactly two; see [`Self::combinations`].
@@ -933,8 +1033,9 @@ impl VisitMut for NormalizePowers {
 /// where |s| is large, which are wide since unbounded ranges are subdivided by doubling,
 /// e.g., [c, 2c] and [2c, ∞] if s is a parameter. There, e is already tight unless it contains
 /// a product of the form ∞ · 0, such as s (s^2 + 1)^-1, or a sum whose leading terms cancel out,
-/// such as (s + 1)^-1 - (s + 2)^-1, and L(s) can be looser than e, especially near the zeros
-/// of Q(s). Thus e is transformed only if it contains one of them.
+/// such as (s + 1)^-1 - (s + 2)^-1. Thus e is transformed only if it contains one of them,
+/// since L(s) adds to the cost of evaluation. L(s) can still be looser than e on some blocks,
+/// e.g., near the zeros of Q(s), thus it is intersected with e.
 ///
 /// Expressions are visited top-down. If a sum or a product is not transformed as a whole,
 /// its operands that depend only on the same parameters are tried together,
@@ -953,9 +1054,8 @@ impl VisitMut for NormalizePowers {
 ///   where σ = sgn(s̄)^2 = sgn(s̄^2). Each coefficient of P(s) and Q(s) that is built from
 ///   constants and σ is then collected into a polynomial in σ with constant coefficients,
 ///   which is also used to test whether the coefficient is zero, e.g., whether the leading terms
-///   of a sum cancel out.
-///   A coefficient that is a product of degree 2 or higher in σ, such as (λ + μ σ)^2,
-///   is intersected with the polynomial instead, unless that makes L(s) too large.
+///   of a sum cancel out. A coefficient that is a product of degree 2 or higher in σ,
+///   such as (λ + μ σ)^2, is intersected with the polynomial instead.
 ///   For example, with s = t + i n, t - i n = σ s and t^2 + n^2 = σ s^2.
 /// - If e is a product, its factors that are bounded functions of s, such as exp(i s),
 ///   are kept as they are, and the product of the other factors is read instead.
@@ -969,8 +1069,6 @@ impl VisitMut for NormalizePowers {
 /// - a_i(s) and b_i(s) are bounded, e.g., constants, sin(s), and exp(i s).
 /// - If s is a combination and b_q(s) contains σ, b_q(s) is a polynomial in σ that is away from 0
 ///   for all σ on the unit circle.
-/// - If s is a combination, L(s) is not too large after complex expansion;
-///   see [`Self::MAX_EXPANDED_SIZE`].
 /// - No fraction is raised to a negative power in e, e.g., 1/(s/(s - 2)).
 /// - q > 0.
 ///
@@ -991,8 +1089,6 @@ impl VisitMut for NormalizePowers {
 /// - The magnitude of a product such as (λ + μ σ)^2 is tighter than that of the polynomial,
 ///   while the polynomial keeps the correlation between the factors, e.g., 1 - σ^2
 ///   for (1 + σ)(1 - σ).
-/// - Complex expansion doubles the size at each product of complex numbers, including at each
-///   depth of the Horner forms, since both parts of the product contain both parts of each factor.
 /// - Keeping exp(i s) as it is lets [`ExpandComplexFunctions::abs`] factor out |exp(i s)| = 1.
 ///
 /// Precondition: [`NormalizePowers`] and then [`RewriteFractions`] have been applied
@@ -1001,6 +1097,11 @@ struct RewriteRationalFunctions<'a> {
     expander: &'a mut ExpandComplexFunctions,
     bounded: HashMap<Expr, bool>,
     linear_combinations: HashMap<Expr, Option<Rc<LinearCombination>>>,
+    /// The results of [`Self::sigma_polynomial`] by the addresses of `a` and `sigma`,
+    /// which are kept, so that their addresses identify them.
+    #[allow(clippy::type_complexity)]
+    sigma_polynomials: HashMap<(usize, usize), (Expr, Expr, Option<Vec<ComplexConstant>>)>,
+    cache: VisitCache,
 }
 
 /// The variable s of the rational functions that [`RewriteRationalFunctions`] transforms.
@@ -1020,9 +1121,6 @@ impl<'a> Variable<'a> {
 }
 
 impl<'a> RewriteRationalFunctions<'a> {
-    /// The maximum [`ExpandComplexFunctions::expanded_size`] of L(s) if s is a combination.
-    const MAX_EXPANDED_SIZE: usize = 32768;
-
     /// The parameters t, m, and n.
     const PARAMS: VarSet = vars!(VarSet::M | VarSet::N | VarSet::T);
 
@@ -1031,6 +1129,8 @@ impl<'a> RewriteRationalFunctions<'a> {
             expander,
             bounded: HashMap::new(),
             linear_combinations: HashMap::new(),
+            sigma_polynomials: HashMap::new(),
+            cache: VisitCache::default(),
         }
     }
 
@@ -1042,7 +1142,7 @@ impl<'a> RewriteRationalFunctions<'a> {
         let mut x = self.expander.expanded(e);
         let entire = Expr::constant(DecInterval::ENTIRE.into());
         ReplaceAll::new(|x| matches!(x, var!(_)).then(|| entire.clone())).visit_expr_mut(&mut x);
-        FoldSymbolicConstants.visit_expr_mut(&mut x);
+        FoldSymbolicConstants::default().visit_expr_mut(&mut x);
         simplify(&mut x);
         let bounded = |x: &Expr| matches!(x, constant!(a) if a.interval().iter().all(|x| x.x.is_common_interval()));
         let b = match &x {
@@ -1122,6 +1222,11 @@ impl<'a> RewriteRationalFunctions<'a> {
             // `e` is a polynomial.
             return None;
         }
+        // |s| - 1 < 0
+        let s_is_small = Expr::unary(
+            BooleLtZero,
+            Expr::sum(vec![Expr::unary(Abs, s.expr().clone()), Expr::minus_one()]),
+        );
         let u = match b {
             1 => s.expr().clone(),
             _ => Expr::binary(
@@ -1132,22 +1237,17 @@ impl<'a> RewriteRationalFunctions<'a> {
         };
         let l = match s {
             Variable::Parameter(_) => f.reversed_form(&u),
-            Variable::Combination(comb) => [true, false]
-                .into_iter()
-                .map(|keep_products| {
-                    f.clone()
-                        .map_coefficients(|a| self.collect_sigma(a, &comb.sigma, keep_products))
-                        .reversed_form(&u)
-                })
-                .find(|l| ExpandComplexFunctions::expanded_size(l) <= Self::MAX_EXPANDED_SIZE)?,
+            Variable::Combination(comb) => f
+                .map_coefficients(|a| self.collect_sigma(a, &comb.sigma))
+                .reversed_form(&u),
         };
-        let large = Expr::product(bounded_factors.into_iter().chain([l]).collect());
-        // |s| - 1 < 0
-        let small = Expr::unary(
-            BooleLtZero,
-            Expr::sum(vec![Expr::unary(Abs, s.expr().clone()), Expr::minus_one()]),
-        );
-        Some(Expr::ternary(IfThenElse, small, e.clone(), large))
+        let l = Expr::product(bounded_factors.into_iter().chain([l]).collect());
+        Some(Expr::ternary(
+            IfThenElse,
+            s_is_small,
+            e.clone(),
+            Expr::binary(Intersect, e.clone(), l),
+        ))
     }
 
     /// Returns the [`Combination`]s of the two parameters that `e` depends on,
@@ -1340,6 +1440,18 @@ impl<'a> RewriteRationalFunctions<'a> {
     /// if `a` is built from constants and σ by sums, products, positive integer powers,
     /// and intersections, of which the first operands are read.
     fn sigma_polynomial(&mut self, a: &Expr, sigma: &Expr) -> Option<Vec<ComplexConstant>> {
+        let key = (a.node_address(), sigma.node_address());
+        if let Some((_, _, p)) = self.sigma_polynomials.get(&key) {
+            return p.clone();
+        }
+        let p = self.sigma_polynomial_of_node(a, sigma);
+        self.sigma_polynomials
+            .insert(key, (a.clone(), sigma.clone(), p.clone()));
+        p
+    }
+
+    /// The same as [`Self::sigma_polynomial`], but without looking up the cache for `a`.
+    fn sigma_polynomial_of_node(&mut self, a: &Expr, sigma: &Expr) -> Option<Vec<ComplexConstant>> {
         use {BinaryOp::*, NaryOp::*};
         fn add(p: Vec<ComplexConstant>, q: Vec<ComplexConstant>) -> Vec<ComplexConstant> {
             let (mut p, q) = if p.len() >= q.len() { (p, q) } else { (q, p) };
@@ -1401,9 +1513,9 @@ impl<'a> RewriteRationalFunctions<'a> {
 
     /// Returns `a` collected into c_0 + c_1 σ + … + c_k σ^k with constants c_0, …, c_k,
     /// where σ is `sigma`, if `a` is a polynomial in σ; see [`Self::sigma_polynomial`].
-    /// If `keep_products` is `true` and `a` is a product of degree 2 or higher in σ,
-    /// it is intersected with the polynomial instead; see [`RewriteRationalFunctions`].
-    fn collect_sigma(&mut self, a: Expr, sigma: &Expr, keep_products: bool) -> Expr {
+    /// If `a` is a product of degree 2 or higher in σ, it is intersected with the polynomial
+    /// instead; see [`RewriteRationalFunctions`].
+    fn collect_sigma(&mut self, a: Expr, sigma: &Expr) -> Expr {
         let Some(cs) = self.sigma_polynomial(&a, sigma) else {
             return a;
         };
@@ -1425,11 +1537,7 @@ impl<'a> RewriteRationalFunctions<'a> {
                 })
                 .collect(),
         );
-        if keep_products
-            && !matches!(a, nary!(NaryOp::Plus, _))
-            && cs.len() > 2
-            && !collected.is_certainly_zero()
-        {
+        if !matches!(a, nary!(NaryOp::Plus, _)) && cs.len() > 2 && !collected.is_certainly_zero() {
             Expr::binary(BinaryOp::Intersect, a, collected)
         } else {
             collected
@@ -1486,12 +1594,15 @@ impl<'a> RewriteRationalFunctions<'a> {
 }
 
 impl VisitMut for RewriteRationalFunctions<'_> {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         if let binary!(BinaryOp::Intersect, _, y) = e {
             // A result of `RewriteFractions`: intersect(z/w, q + r/w).
             // For large values of the parameters, q + r/w is tighter than z/w,
-            // so only its subexpressions are visited. Visiting those of z/w as well
-            // would transform another copy of w and make nested results grow much faster.
+            // so only its subexpressions are visited.
             traverse_expr_mut(self, y);
             y.update_metadata();
             return;
@@ -1608,9 +1719,23 @@ fn root(e: &Expr, is_s: &mut impl FnMut(&Expr) -> bool) -> Integer {
 /// Precondition: [`NormalizePowers`] has been applied to the expression.
 struct RewriteFractions<'a> {
     expander: &'a mut ExpandComplexFunctions,
+    cache: VisitCache,
+}
+
+impl<'a> RewriteFractions<'a> {
+    fn new(expander: &'a mut ExpandComplexFunctions) -> Self {
+        Self {
+            expander,
+            cache: VisitCache::default(),
+        }
+    }
 }
 
 impl VisitMut for RewriteFractions<'_> {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
 
@@ -1699,6 +1824,7 @@ struct ExpandComplexFunctions {
     abs_unary_ops: HashMap<UnaryOp, Expr>, // |f(z)|
     real_pow: Expr,                        // z^a /; a ∈ ℝ
     sqr: Expr,                             // z^2
+    cache: VisitCache,
 }
 
 impl ExpandComplexFunctions {
@@ -1741,6 +1867,7 @@ impl ExpandComplexFunctions {
             abs_unary_ops: HashMap::new(),
             real_pow: Expr::default(),
             sqr: Expr::default(),
+            cache: VisitCache::default(),
         }
     }
 
@@ -1761,10 +1888,13 @@ impl ExpandComplexFunctions {
 
     fn make_def(&mut self, params: &[&str], body: &str) -> Expr {
         let mut e = parse_expr(body, &[Context::builtin(), &self.ctx]).unwrap();
-        PreTransform.visit_expr_mut(&mut e);
-        NormalizeRelationalExprs.visit_expr_mut(&mut e);
-        ExpandBoole.visit_expr_mut(&mut e);
+        strip_source_ranges(&mut e);
+        PreTransform::default().visit_expr_mut(&mut e);
+        NormalizeRelationalExprs::default().visit_expr_mut(&mut e);
+        ExpandBoole::default().visit_expr_mut(&mut e);
         self.visit_expr_mut(&mut e);
+        // Later definitions change the results of visiting the nodes visited here.
+        self.cache.clear();
         simplify(&mut e);
         Parametrize::new(params).visit_expr_mut(&mut e);
         e
@@ -1773,10 +1903,11 @@ impl ExpandComplexFunctions {
 
 impl Default for ExpandComplexFunctions {
     fn default() -> Self {
-        // Building the definitions is costly.
-        static DEFAULT: LazyLock<ExpandComplexFunctions> =
-            LazyLock::new(ExpandComplexFunctions::with_definitions);
-        DEFAULT.clone()
+        thread_local! {
+            // Building the definitions is costly.
+            static DEFAULT: ExpandComplexFunctions = ExpandComplexFunctions::with_definitions();
+        }
+        DEFAULT.with(ExpandComplexFunctions::clone)
     }
 }
 
@@ -1917,10 +2048,14 @@ impl ExpandComplexFunctions {
 }
 
 impl VisitMut for ExpandComplexFunctions {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
-        match e {
+        match &*e {
             unary!(UnaryOp::Abs, z) if z.ty == ValueType::Complex => {
-                *e = self.abs(take(z));
+                *e = self.abs(z.clone());
             }
             _ => {
                 traverse_expr_mut(self, e);
@@ -1938,10 +2073,10 @@ fn instantiate(template: &Expr, args: Vec<Expr>) -> Expr {
 }
 
 /// Returns the reciprocal of `z`, which has been expanded.
-fn expanded_reciprocal(mut z: Expr) -> Expr {
+fn expanded_reciprocal(z: Expr) -> Expr {
     use BinaryOp::*;
     // 1 / (x + i y) = f(x, y) - i f(y, x), where f is `ReRecip`.
-    let (x, y) = take_complex_parts(&mut z);
+    let (x, y) = complex_parts(&z);
     Expr::binary(
         Complex,
         Expr::binary(ReRecip, x.clone(), y.clone()),
@@ -1949,116 +2084,32 @@ fn expanded_reciprocal(mut z: Expr) -> Expr {
     )
 }
 
-/// Takes the real and imaginary parts of `e`, which has been expanded.
-fn take_complex_parts(e: &mut Expr) -> (Expr, Expr) {
+/// Returns the real and imaginary parts of `e`, which has been expanded.
+fn complex_parts(e: &Expr) -> (Expr, Expr) {
     match e {
-        binary!(BinaryOp::Complex, x, y) => (take(x), take(y)),
+        binary!(BinaryOp::Complex, x, y) => (x.clone(), y.clone()),
         _ => {
             assert_eq!(e.ty, ValueType::Real);
-            (take(e), Expr::zero())
+            (e.clone(), Expr::zero())
         }
     }
 }
 
 impl ExpandComplexFunctions {
-    /// The maximum |n| for which z^n is expanded via products regardless of the size of z.
-    const MAX_SMALL_EXPONENT: u32 = 4;
+    /// The maximum n for which z^n is expanded only via products; see [`Self::integer_power`].
+    const MAX_SMALL_EXPONENT: i32 = 4;
 
-    /// The maximum |n| × (the number of nodes in z) for which z^n is expanded via products
-    /// intersected with the expansion via log(z). Otherwise, z^n is expanded only via products
-    /// if |n| ≤ [`Self::MAX_SMALL_EXPONENT`], or only via log(z).
-    ///
-    /// The expanded products have O(|n| log |n|) times as many nodes as z; see [`Self::product_power`].
-    const MAX_PRODUCT_SIZE: usize = 8192;
-
-    /// Returns (n, log) if `a` is an integer n ≠ 0 and z^n is expanded via products,
-    /// where z has been expanded into `z_size` nodes, and `log` is whether they are intersected
-    /// with the expansion via log(z).
+    /// Returns (n, log) if `a` is an integer n ≠ 0, where z^n is expanded via products,
+    /// and `log` is whether they are intersected with the expansion via log(z).
     ///
     /// The products have no branch cut, unlike log(z), which keeps the signs of the parts
     /// for large |z|, and for n < 0, stays defined near z = 0, where the products underflow.
-    /// The latter is omitted for n = -1 and 1 ≤ n ≤ 4 to keep these common powers cheap.
-    fn integer_power(z_size: usize, a: &Real) -> Option<(i32, bool)> {
+    /// The expansion via log(z) is omitted for n = -1 and 1 ≤ n ≤ [`Self::MAX_SMALL_EXPONENT`]
+    /// to keep these common powers cheap.
+    fn integer_power(a: &Real) -> Option<(i32, bool)> {
         let q = a.rational().filter(|q| q.is_integer())?;
         let n = q.numer().to_i32().filter(|&n| n != 0)?;
-        let m = n.unsigned_abs();
-        let small = (m as usize).saturating_mul(z_size) <= Self::MAX_PRODUCT_SIZE;
-        if m <= Self::MAX_SMALL_EXPONENT {
-            Some((n, n < -1 && small))
-        } else {
-            small.then_some((n, true))
-        }
-    }
-
-    /// Returns an estimate of the number of nodes in `e` after expansion.
-    ///
-    /// The estimate follows how many times each operand is duplicated in the expansion.
-    /// In particular, a product of complex numbers contains both parts of each factor
-    /// in both of its parts, thus the estimate doubles at each product of factors
-    /// with nonzero imaginary parts.
-    fn expanded_size(e: &Expr) -> usize {
-        use {BinaryOp::*, NaryOp::*, UnaryOp::*};
-
-        // Returns the estimate and whether the imaginary part is zero.
-        fn size(e: &Expr) -> (usize, bool) {
-            match e {
-                _ if e.ty != ValueType::Complex => (e.node_count(), true),
-                // sgn(x + i y) = f(x, y) - f(-x, y) + i (f(y, x) - f(-y, x)).
-                unary!(Sign, z) => (size(z).0.saturating_mul(4), false),
-                binary!(Complex, x, constant!(a)) if a.to_f64() == Some(0.0) => {
-                    (x.node_count() + 2, true)
-                }
-                binary!(Pow, z, a) => {
-                    let (z, real) = size(z);
-                    let Some((n, log)) = (match a {
-                        constant!(a) => ExpandComplexFunctions::integer_power(z, a),
-                        _ => None,
-                    }) else {
-                        // See `ExpandComplexFunctions::real_pow`.
-                        return (z.saturating_add(size(a).0).saturating_mul(5), false);
-                    };
-                    // See `ExpandComplexFunctions::product_power`.
-                    let (mut z_pow, mut m, mut result) = (z, n.unsigned_abs(), None);
-                    loop {
-                        if m % 2 == 1 {
-                            result = Some(
-                                result.map_or(z_pow, |r| multiply((r, real), (z_pow, real)).0),
-                            );
-                        }
-                        m /= 2;
-                        if m == 0 {
-                            break;
-                        }
-                        // (x + i y)^2 = x^2 - y^2 + 2i x y.
-                        z_pow = z_pow.saturating_mul(2);
-                    }
-                    let mut r = result.unwrap();
-                    if n < 0 {
-                        // 1 / (x + i y) = f(x, y) - i f(y, x).
-                        r = r.saturating_mul(2);
-                    }
-                    if log {
-                        r = r.saturating_add(z.saturating_mul(5));
-                    }
-                    (r, real)
-                }
-                nary!(Times, xs) => xs.iter().map(size).reduce(multiply).unwrap(),
-                _ => (
-                    e.children()
-                        .fold(1, |acc: usize, x| acc.saturating_add(size(x).0)),
-                    false,
-                ),
-            }
-        }
-
-        // (x + i y) (u + i v) = (x u - y v) + i (y u + x v).
-        fn multiply((s, real_s): (usize, bool), (t, real_t): (usize, bool)) -> (usize, bool) {
-            let s = if real_t { s } else { s.saturating_mul(2) };
-            let t = if real_s { t } else { t.saturating_mul(2) };
-            (s.saturating_add(t), real_s && real_t)
-        }
-
-        size(e).0
+        Some((n, n != -1 && !(1..=Self::MAX_SMALL_EXPONENT).contains(&n)))
     }
 
     /// Returns a copy of `e` expanded and simplified.
@@ -2086,46 +2137,49 @@ impl ExpandComplexFunctions {
             return Expr::unary(Abs, z);
         }
         let has_coords = z.vars.intersects(VarSet::X | VarSet::Y);
-        let mut e = match &mut z {
+        let mut e = match &z {
             unary!(Conj, z) => {
                 // |conj(z)| → |z|
-                self.abs(take(z))
+                self.abs(z.clone())
             }
             unary!(Exp, z) => {
                 // |exp(z)| → exp(Re(z))
-                Expr::unary(Exp, self.re(take(z)))
+                Expr::unary(Exp, self.re(z.clone()))
             }
             unary!(Sign, z) => {
                 // |sgn(z)| → sgn(|z|)
-                Expr::unary(Sign, self.abs(take(z)))
+                Expr::unary(Sign, self.abs(z.clone()))
             }
             unary!(op, z) if self.abs_unary_ops.contains_key(op) => {
                 // |f(x + i y)| → g(x, y) for some elementary functions f, such as cos and tan,
                 // where g is defined in `abs_unary_ops`.
                 let op = *op;
-                self.visit_expr_mut(z);
-                let (x, y) = take_complex_parts(z);
+                let mut z = z.clone();
+                self.visit_expr_mut(&mut z);
+                let (x, y) = complex_parts(&z);
                 instantiate(&self.abs_unary_ops[&op], vec![x, y])
             }
             binary!(Intersect, z, w) => {
                 // |intersect(z, w)| → intersect(|z|, |w|)
-                Expr::binary(Intersect, self.abs(take(z)), self.abs(take(w)))
+                Expr::binary(Intersect, self.abs(z.clone()), self.abs(w.clone()))
             }
             binary!(Pow, z, w) if w.ty == ValueType::Real => {
                 // |z^w| /; w ∈ ℝ → |z|^w, which is undefined at z = 0 with w ≤ 0, as z^w is.
                 // Near z = 0, either part of z^w with w < 0 can be 0,
                 // thus |z^w| is enclosed by [0, ∞], whereas |z|^w is tight.
-                self.visit_expr_mut(w);
-                Expr::binary(Pow, self.abs(take(z)), take(w))
+                let mut w = w.clone();
+                self.visit_expr_mut(&mut w);
+                Expr::binary(Pow, self.abs(z.clone()), w)
             }
             binary!(Pow, a, z) if is_positive_constant(a) => {
                 // |a^z| /; a > 0 → a^Re(z)
-                Expr::binary(Pow, take(a), self.re(take(z)))
+                Expr::binary(Pow, a.clone(), self.re(z.clone()))
             }
             ternary!(IfThenElse, c, z, w) => {
                 // |if(c, z, w)| → if(c, |z|, |w|)
-                self.visit_expr_mut(c);
-                Expr::ternary(IfThenElse, take(c), self.abs(take(z)), self.abs(take(w)))
+                let mut c = c.clone();
+                self.visit_expr_mut(&mut c);
+                Expr::ternary(IfThenElse, c, self.abs(z.clone()), self.abs(w.clone()))
             }
             nary!(Plus, zs)
                 if !has_coords
@@ -2162,7 +2216,7 @@ impl ExpandComplexFunctions {
             nary!(Times, zs) => {
                 // |z₁ … zₙ| → |z₁| … |zₙ|, which is never wider than |z₁ … zₙ|
                 // given the same enclosures of the zᵢ, unless some |zᵢ| exceeds f64::MAX.
-                Expr::product(zs.drain(..).map(|z| self.abs(z)).collect())
+                Expr::product(zs.iter().map(|z| self.abs(z.clone())).collect())
             }
             _ => {
                 self.visit_expr_mut(&mut z);
@@ -2182,14 +2236,14 @@ impl ExpandComplexFunctions {
     }
 
     /// Returns z^a expanded via log(z), where `z` has been expanded and `a` is real.
-    fn real_power_via_log(&self, mut z: Expr, a: Expr) -> Expr {
-        let (x, y) = take_complex_parts(&mut z);
+    fn real_power_via_log(&self, z: Expr, a: Expr) -> Expr {
+        let (x, y) = complex_parts(&z);
         instantiate(&self.real_pow, vec![x, y, a])
     }
 
     /// Returns z^2, where `z` has been expanded.
-    fn square(&self, mut z: Expr) -> Expr {
-        let (x, y) = take_complex_parts(&mut z);
+    fn square(&self, z: Expr) -> Expr {
+        let (x, y) = complex_parts(&z);
         instantiate(&self.sqr, vec![x, y])
     }
 
@@ -2200,11 +2254,10 @@ impl ExpandComplexFunctions {
         e
     }
 
-    /// Returns z^n, where `z` has been expanded and n ≥ 1.
+    /// Returns z^n, where `z` has been expanded and n ≥ 1, by repeated squaring.
     ///
-    /// Each squaring or multiplication duplicates the parts of its operands. The bits of n
-    /// are processed from the lowest, so that the large powers of z are duplicated the fewest times
-    /// and the result has O(n log n) times as many nodes as z, instead of O(n^2).
+    /// Each squaring or multiplication adds a few nodes that share the parts of its operands,
+    /// thus the result has O(log n) more nodes than z.
     fn product_power(&mut self, mut z: Expr, mut n: u32) -> Expr {
         let mut result = None;
         loop {
@@ -2232,43 +2285,43 @@ impl ExpandComplexFunctions {
             ValueType::{Complex as ComplexT, *},
         };
 
-        match e {
+        match &*e {
             unary!(Arg, binary!(Complex, x, y)) => {
-                *e = Expr::binary(Atan2, take(y), take(x));
+                *e = Expr::binary(Atan2, y.clone(), x.clone());
             }
             unary!(Arg, x) => {
                 assert_eq!(x.ty, Real);
-                *e = Expr::binary(Atan2, Expr::zero(), take(x));
+                *e = Expr::binary(Atan2, Expr::zero(), x.clone());
             }
             unary!(Conj, binary!(Complex, x, y)) => {
-                *e = Expr::binary(Complex, take(x), Expr::negative(take(y)));
+                *e = Expr::binary(Complex, x.clone(), Expr::negative(y.clone()));
             }
             unary!(Conj, x) => {
                 assert_eq!(x.ty, Real);
-                *e = take(x);
+                *e = x.clone();
             }
             unary!(Im, binary!(Complex, x, y)) => {
                 *e = Expr::sum(vec![
                     // Keep `x` to preserve the domain.
-                    Expr::product(vec![Expr::zero(), take(x)]),
-                    take(y),
+                    Expr::product(vec![Expr::zero(), x.clone()]),
+                    y.clone(),
                 ]);
             }
             unary!(Im, x) => {
                 assert_eq!(x.ty, Real);
                 // Keep `x` to preserve the domain.
-                *e = Expr::product(vec![Expr::zero(), take(x)]);
+                *e = Expr::product(vec![Expr::zero(), x.clone()]);
             }
             unary!(Re, binary!(Complex, x, y)) => {
                 *e = Expr::sum(vec![
-                    take(x),
+                    x.clone(),
                     // Keep `y` to preserve the domain.
-                    Expr::product(vec![Expr::zero(), take(y)]),
+                    Expr::product(vec![Expr::zero(), y.clone()]),
                 ]);
             }
             unary!(Re, x) => {
                 assert_eq!(x.ty, Real);
-                *e = take(x);
+                *e = x.clone();
             }
             unary!(Sign, binary!(Complex, x, y)) => {
                 // sgn(x + i y) = f(x, y) - f(-x, y) + i (f(y, x) - f(-y, x)), where f is `ReSignNonnegative`.
@@ -2280,7 +2333,7 @@ impl ExpandComplexFunctions {
                     ),
                     Expr::difference(
                         Expr::binary(ReSignNonnegative, y.clone(), x.clone()),
-                        Expr::binary(ReSignNonnegative, Expr::negative(take(y)), take(x)),
+                        Expr::binary(ReSignNonnegative, Expr::negative(y.clone()), x.clone()),
                     ),
                 );
             }
@@ -2289,12 +2342,12 @@ impl ExpandComplexFunctions {
                 // sgn(x) = f(x, 0) - f(-x, 0).
                 *e = Expr::difference(
                     Expr::binary(ReSignNonnegative, x.clone(), Expr::zero()),
-                    Expr::binary(ReSignNonnegative, Expr::negative(take(x)), Expr::zero()),
+                    Expr::binary(ReSignNonnegative, Expr::negative(x.clone()), Expr::zero()),
                 );
             }
             unary!(UndefinedFor(UndefinedDomain::NONE), x) => {
                 // UndefinedFor(NONE)(x) → x
-                *e = take(x);
+                *e = x.clone();
             }
             unary!(
                 op @ (Sinc | UndefinedFor(UndefinedDomain::AT_0) | Zeta),
@@ -2315,29 +2368,29 @@ impl ExpandComplexFunctions {
                 *e = Expr::binary(
                     Complex,
                     Expr::binary(re_op, x.clone(), y.clone()),
-                    Expr::binary(im_op, take(x), take(y)),
+                    Expr::binary(im_op, x.clone(), y.clone()),
                 );
             }
             unary!(op, binary!(Complex, x, y)) => {
                 if let Some(template) = self.unary_ops.get(op) {
-                    *e = instantiate(template, vec![take(x), take(y)]);
+                    *e = instantiate(template, vec![x.clone(), y.clone()]);
                 }
             }
             binary!(Eq, z, w) if z.ty == ComplexT || w.ty == ComplexT => {
-                let ((x, y), (u, v)) = (take_complex_parts(z), take_complex_parts(w));
+                let ((x, y), (u, v)) = (complex_parts(z), complex_parts(w));
                 *e = Expr::nary(AndN, vec![Expr::binary(Eq, x, u), Expr::binary(Eq, y, v)]);
             }
             binary!(Intersect, binary!(Complex, x, y), binary!(Complex, u, v)) => {
                 *e = Expr::binary(
                     Complex,
-                    Expr::binary(Intersect, take(x), take(u)),
-                    Expr::binary(Intersect, take(y), take(v)),
+                    Expr::binary(Intersect, x.clone(), u.clone()),
+                    Expr::binary(Intersect, y.clone(), v.clone()),
                 );
             }
             binary!(Pow, z @ binary!(Complex, _, _), constant!(a))
-                if let Some((n, log)) = Self::integer_power(z.node_count(), a) =>
+                if let Some((n, log)) = Self::integer_power(a) =>
             {
-                let z = take(z);
+                let z = z.clone();
                 let polar =
                     log.then(|| self.real_power_via_log(z.clone(), Expr::constant(a.clone())));
                 let mut prod = self.product_power(z, n.unsigned_abs());
@@ -2354,29 +2407,29 @@ impl ExpandComplexFunctions {
                 };
             }
             binary!(Pow, z, u) if e.ty == ComplexT && u.ty == Real => {
-                *e = self.real_power_via_log(take(z), take(u));
+                *e = self.real_power_via_log(z.clone(), u.clone());
             }
             binary!(op, z, w) if e.ty == ComplexT => {
                 if let Some(template) = self.binary_ops.get(op) {
-                    let ((x, y), (u, v)) = (take_complex_parts(z), take_complex_parts(w));
+                    let ((x, y), (u, v)) = (complex_parts(z), complex_parts(w));
                     *e = instantiate(template, vec![x, y, u, v]);
                 }
             }
             ternary!(IfThenElse, cond, t, f) if e.ty == ComplexT => {
-                let ((x, y), (u, v)) = (take_complex_parts(t), take_complex_parts(f));
+                let ((x, y), (u, v)) = (complex_parts(t), complex_parts(f));
                 *e = Expr::binary(
                     Complex,
                     Expr::ternary(IfThenElse, cond.clone(), x, u),
-                    Expr::ternary(IfThenElse, take(cond), y, v),
+                    Expr::ternary(IfThenElse, cond.clone(), y, v),
                 );
             }
             nary!(Plus, zs) if e.ty == ComplexT => {
-                let (xs, ys) = zs.iter_mut().map(take_complex_parts).unzip();
+                let (xs, ys) = zs.iter().map(complex_parts).unzip();
                 *e = Expr::binary(Complex, Expr::sum(xs), Expr::sum(ys));
             }
             nary!(Times, zs) if e.ty == ComplexT => {
                 // The parts of each factor, where the imaginary part is `None` if it is zero.
-                let mut parts = zs.iter_mut().map(|z| match take_complex_parts(z) {
+                let mut parts = zs.iter().map(|z| match complex_parts(z) {
                     (x, y) if matches!(&y, constant!(a) if a.to_f64() == Some(0.0)) => (x, None),
                     (x, y) => (x, Some(y)),
                 });
@@ -2420,9 +2473,16 @@ impl ExpandComplexFunctions {
 ///   by flipping the signs of both sides of the inequalities.
 /// - Transposes all terms to the left-hand sides of equations and inequalities,
 ///   leaving zeros on the right-hand sides.
-pub struct NormalizeRelationalExprs;
+#[derive(Default)]
+pub struct NormalizeRelationalExprs {
+    cache: VisitCache,
+}
 
 impl VisitMut for NormalizeRelationalExprs {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use BinaryOp::*;
         traverse_expr_mut(self, e);
@@ -2447,15 +2507,22 @@ impl VisitMut for NormalizeRelationalExprs {
 }
 
 /// Precondition: [`NormalizeRelationalExprs`] has been applied to the expression.
-pub struct ExpandBoole;
+#[derive(Default)]
+pub struct ExpandBoole {
+    cache: VisitCache,
+}
 
 impl VisitMut for ExpandBoole {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
 
         let mut modified = false;
 
-        if let unary!(Boole, x) = e {
+        if let unary!(Boole, x) = &*e {
             match x {
                 bool_constant!(false) => {
                     *e = Expr::zero();
@@ -2466,7 +2533,7 @@ impl VisitMut for ExpandBoole {
                     modified = true;
                 }
                 unary!(Not, x) => {
-                    *e = Expr::difference(Expr::one(), Expr::unary(Boole, take(x)));
+                    *e = Expr::difference(Expr::one(), Expr::unary(Boole, x.clone()));
                     modified = true;
                 }
                 binary!(op @ (Eq | Le | Lt), x, y) => {
@@ -2477,7 +2544,7 @@ impl VisitMut for ExpandBoole {
                         Lt => BooleLtZero,
                         _ => unreachable!(),
                     };
-                    *e = Expr::unary(op, take(x));
+                    *e = Expr::unary(op, x.clone());
                     modified = true;
                 }
                 nary!(op @ (AndN | OrN), xs) => {
@@ -2488,7 +2555,7 @@ impl VisitMut for ExpandBoole {
                     };
                     *e = Expr::nary(
                         arith_op,
-                        xs.drain(..).map(|x| Expr::unary(Boole, x)).collect(),
+                        xs.iter().map(|x| Expr::unary(Boole, x.clone())).collect(),
                     );
                     modified = true;
                 }
@@ -2517,35 +2584,42 @@ impl VisitMut for ExpandBoole {
 /// It might be better to also apply [`ExpandBoole`] before this one,
 /// since transforming equations in the conditions of `if` expressions
 /// is not likely to improve the quality of the output.
-pub struct ModEqTransform;
+#[derive(Default)]
+pub struct ModEqTransform {
+    cache: VisitCache,
+}
 
 impl VisitMut for ModEqTransform {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*};
         traverse_expr_mut(self, e);
 
-        match e {
-            binary!(Eq, z, _) if matches!(z, binary!(Mod, _, _)) => {
-                *z = Self::center(z);
+        if let binary!(Eq, z, _) = e {
+            match &*z {
+                binary!(Mod, _, _) => {
+                    *z = Self::center(z);
+                }
+                nary!(Times, zs) if zs.iter().all(|z| matches!(z, binary!(Mod, _, _))) => {
+                    *z = Expr::product(zs.iter().map(Self::center).collect());
+                }
+                _ => (),
             }
-            binary!(Eq, z, _) if matches!(&*z, nary!(Times, zs) if zs.iter().all(|z| matches!(z, binary!(Mod, _, _)))) =>
-            {
-                let nary!(Times, zs) = z else { unreachable!() };
-                *z = Expr::product(zs.iter_mut().map(Self::center).collect());
-            }
-            _ => (),
         }
     }
 }
 
 impl ModEqTransform {
     /// Returns `mod_centered(x, y)`, where `z` is `mod(x, y)`.
-    fn center(z: &mut Expr) -> Expr {
+    fn center(z: &Expr) -> Expr {
         use BinaryOp::*;
         let binary!(Mod, x, y) = z else {
             unreachable!()
         };
-        Expr::binary(ModCentered, take(x), take(y))
+        Expr::binary(ModCentered, x.clone(), y.clone())
     }
 }
 
@@ -2556,9 +2630,14 @@ impl ModEqTransform {
 #[derive(Default)]
 struct Flatten {
     modified: bool,
+    cache: VisitCache,
 }
 
 impl VisitMut for Flatten {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use NaryOp::*;
         traverse_expr_mut(self, e);
@@ -2582,9 +2661,9 @@ impl VisitMut for Flatten {
                 }
                 _ => {
                     *xs = xs.drain(..).fold(vec![], |mut acc, x| {
-                        match x {
-                            nary!(opx, mut xs) if opx == *op => {
-                                acc.append(&mut xs);
+                        match &x {
+                            nary!(opx, ys) if opx == op => {
+                                acc.extend(ys.iter().cloned());
                                 self.modified = true;
                             }
                             _ => acc.push(x),
@@ -2601,6 +2680,7 @@ impl VisitMut for Flatten {
 #[derive(Default)]
 struct SortTerms {
     modified: bool,
+    cache: VisitCache,
 }
 
 /// Compares terms in an order that mostly follows the canonical order of Wolfram Language.
@@ -2610,6 +2690,10 @@ struct SortTerms {
 /// and then by y₁ … yₖ, as in [`cmp_products`], and then by c, which is 1 if absent,
 /// so that like terms, which differ only in their coefficients, are adjacent.
 fn cmp_terms(x: &Expr, y: &Expr) -> Ordering {
+    // Shared subexpressions are not compared node by node.
+    if x.ptr_eq(y) {
+        return Ordering::Equal;
+    }
     match (x, y) {
         (constant!(x), constant!(y)) => cmp_constants(x, y),
         (constant!(_), _) => Ordering::Less,
@@ -2648,7 +2732,9 @@ fn cmp_products<'a>(
 /// where the other factors y are regarded as y^1. UndefinedFor(u)(x)^a is placed right after x^a,
 /// so that [`simplify_product`] can collect them.
 fn cmp_factors(x: &Expr, y: &Expr) -> Ordering {
-    static ONE: LazyLock<Expr> = LazyLock::new(Expr::one);
+    thread_local! {
+        static ONE: &'static Expr = Box::leak(Box::new(Expr::one()));
+    }
     // Returns (x, a, u) such that `e` = UndefinedFor(u)(x)^a, regarding x as
     // UndefinedFor(NONE)(x), or `None` if `e` is neither a power nor UndefinedFor,
     // where UndefinedFor(u)(x) is regarded as UndefinedFor(u)(x)^1.
@@ -2660,17 +2746,21 @@ fn cmp_factors(x: &Expr, y: &Expr) -> Ordering {
             }
             _ => match strip_undefined_for(e) {
                 (_, UndefinedDomain::NONE) => None,
-                (x, u) => Some((x, &ONE, u)),
+                (x, u) => Some((x, ONE.with(|one| *one), u)),
             },
         }
+    }
+    if x.ptr_eq(y) {
+        return Ordering::Equal;
     }
     match (x, y) {
         (constant!(x), constant!(y)) => cmp_constants(x, y),
         (constant!(_), _) => Ordering::Less,
         (_, constant!(_)) => Ordering::Greater,
         _ if power(x).is_some() || power(y).is_some() => {
-            let (x1, x2, u) = power(x).unwrap_or((x, &ONE, UndefinedDomain::NONE));
-            let (y1, y2, v) = power(y).unwrap_or((y, &ONE, UndefinedDomain::NONE));
+            let one = ONE.with(|one| *one);
+            let (x1, x2, u) = power(x).unwrap_or((x, one, UndefinedDomain::NONE));
+            let (y1, y2, v) = power(y).unwrap_or((y, one, UndefinedDomain::NONE));
             cmp_terms(x1, y1)
                 .then_with(|| cmp_terms(x2, y2))
                 .then_with(|| u.cmp(&v))
@@ -2723,8 +2813,8 @@ fn monomial(
 /// and u is the product of the other factors; see [`monomial`].
 fn split_coefficient(e: Expr) -> (Expr, Expr) {
     let has_vars = !e.constant;
-    let mut xs = match e {
-        nary!(NaryOp::Times, xs) => xs,
+    let mut xs = match &e {
+        nary!(NaryOp::Times, xs) => xs.clone(),
         _ => vec![e],
     };
     let (a, u) = if has_vars {
@@ -2808,6 +2898,10 @@ fn cmp_operations(x: &Expr, y: &Expr) -> Ordering {
 }
 
 impl VisitMut for SortTerms {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use NaryOp::*;
         traverse_expr_mut(self, e);
@@ -2866,24 +2960,29 @@ where
 #[derive(Default)]
 struct Transform {
     modified: bool,
+    cache: VisitCache,
 }
 
 impl VisitMut for Transform {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
-        self.modified |= match e {
+        self.modified |= match &*e {
             unary!(Abs, _) => simplify_abs(e),
             unary!(Cos | Sin | Tan, _) => simplify_trig_argument(e),
             unary!(Exp, x) if x.ty == ValueType::Real && x.constant && x.exact => {
                 // exp(x) → e^x, so that it matches the powers of e written so
-                *e = Expr::binary(Pow, Expr::nullary(NullaryOp::E), take(x));
+                *e = Expr::binary(Pow, Expr::nullary(NullaryOp::E), x.clone());
                 true
             }
             unary!(UndefinedFor(u), unary!(UndefinedFor(v), x)) => {
                 // UndefinedFor(u)(UndefinedFor(v)(x)) → UndefinedFor(u ∪ v)(x)
-                *e = Expr::unary(UndefinedFor(*u | *v), take(x));
+                *e = Expr::unary(UndefinedFor(*u | *v), x.clone());
                 true
             }
             unary!(Ln, x) if is_structurally_nonpositive(x) => {
@@ -2894,7 +2993,7 @@ impl VisitMut for Transform {
             binary!(Atan2, _, _) => simplify_atan2(e),
             binary!(Intersect, x, y) if x == y => {
                 // intersect(x, x) → x
-                *e = take(x);
+                *e = x.clone();
                 true
             }
             binary!(Log, b, x)
@@ -2924,15 +3023,15 @@ impl VisitMut for Transform {
             }
             binary!(Pow | PowRational, x, constant!(a)) if a.to_f64() == Some(1.0) => {
                 // x^1 → x
-                *e = take(x);
+                *e = x.clone();
                 true
             }
             binary!(Pow, _, _) => simplify_integer_power(e),
             binary!(ReRecip, _, _) => simplify_re_recip(e),
             ternary!(IfThenElse, _, _, _) => simplify_conditional(e),
             nary!(AndN | MaxN | MinN | OrN, _) => simplify_and_or(e),
-            nary!(Plus, xs) => simplify_sum(xs),
-            nary!(Times, xs) => simplify_product(xs),
+            nary!(Plus, _) => simplify_sum(e),
+            nary!(Times, _) => simplify_product(e),
             _ => false,
         };
     }
@@ -2940,11 +3039,11 @@ impl VisitMut for Transform {
 
 fn simplify_abs(e: &mut Expr) -> bool {
     use {NaryOp::*, UnaryOp::*};
-    let unary!(Abs, x) = e else { unreachable!() };
+    let unary!(Abs, x) = &*e else { unreachable!() };
     match x {
         _ if is_structurally_nonnegative(x) => {
             // |x| /; ¬(x < 0) → x
-            *e = take(x);
+            *e = x.clone();
             true
         }
         nary!(Times, xs)
@@ -2956,7 +3055,7 @@ fn simplify_abs(e: &mut Expr) -> bool {
             // where c… are constant and ¬(x < 0) for each of x…
             let mut factors = vec![];
             let mut others = vec![];
-            for x in take(xs) {
+            for x in xs.clone() {
                 if is_structurally_nonnegative(&x) {
                     factors.push(x);
                 } else if x.constant {
@@ -3141,16 +3240,16 @@ fn simplify_re_recip(e: &mut Expr) -> bool {
 /// Simplifies `e`, which is `if(c, t, f)`, if `c` is the constant 0 or 1, or `t` = `f`.
 /// Returns `true` if `e` is modified.
 fn simplify_conditional(e: &mut Expr) -> bool {
-    let ternary!(TernaryOp::IfThenElse, c, t, f) = e else {
+    let ternary!(TernaryOp::IfThenElse, c, t, f) = &*e else {
         unreachable!()
     };
     *e = match c {
         // if(0, t, f) → f
-        constant!(a) if a.to_f64() == Some(0.0) => take(f),
+        constant!(a) if a.to_f64() == Some(0.0) => f.clone(),
         // if(1, t, f) → t
-        constant!(a) if a.to_f64() == Some(1.0) => take(t),
+        constant!(a) if a.to_f64() == Some(1.0) => t.clone(),
         // if(c, t, t) → t
-        _ if t == f => take(t),
+        _ if t == f => t.clone(),
         _ => return false,
     };
     true
@@ -3217,10 +3316,11 @@ fn simplify_and_or(e: &mut Expr) -> bool {
     xs.len() < len
 }
 
-/// Drops zeros, collects like terms, and distributes -1 over the negated sums in the sum of `xs`.
-/// Returns `true` if `xs` is modified.
-fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
+/// Drops zeros, collects like terms, and distributes -1 over the negated sums in `e`,
+/// which is a sum. Returns `true` if `e` is modified.
+fn simplify_sum(e: &mut Expr) -> bool {
     use NaryOp::*;
+    let nary!(Plus, xs) = e else { unreachable!() };
     let len = xs.len();
 
     // Drop zeros.
@@ -3267,8 +3367,8 @@ fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
             continue;
         }
         xs.remove(i);
-        let nary!(Plus, ys) = s else { unreachable!() };
-        xs.extend(ys.into_iter().map(Expr::negative));
+        let nary!(Plus, ys) = &s else { unreachable!() };
+        xs.extend(ys.iter().cloned().map(Expr::negative));
         modified = true;
     }
 
@@ -3277,8 +3377,11 @@ fn simplify_sum(xs: &mut Vec<Expr>) -> bool {
 
 /// Drops ones, drops totally defined factors if there is a zero, collects powers,
 /// and moves totally defined factors into a conditional with a zero branch
-/// in the product of `xs`. Returns `true` if `xs` is modified.
-fn simplify_product(xs: &mut Vec<Expr>) -> bool {
+/// in `e`, which is a product. Returns `true` if `e` is modified.
+fn simplify_product(e: &mut Expr) -> bool {
+    let nary!(NaryOp::Times, xs) = e else {
+        unreachable!()
+    };
     let len = xs.len();
 
     // (Times … 0 … x …) → (Times … 0 …), where x is totally defined.
@@ -3311,7 +3414,7 @@ fn simplify_product(xs: &mut Vec<Expr>) -> bool {
         let mut j = i + 1;
         while j < xs.len() {
             let (l, r) = xs.split_at_mut(j);
-            match collect_powers(&mut l[i], &mut r[0]) {
+            match collect_powers(&l[i], &r[0]) {
                 Some(z) => {
                     xs[i] = z;
                     xs.remove(j);
@@ -3352,7 +3455,7 @@ fn simplify_product(xs: &mut Vec<Expr>) -> bool {
 }
 
 /// Returns x^(a + b) if `x` and `y` are x^a and x^b, respectively; see [`simplify_product`].
-fn collect_powers(x: &mut Expr, y: &mut Expr) -> Option<Expr> {
+fn collect_powers(x: &Expr, y: &Expr) -> Option<Expr> {
     let (x, a, u) = rational_power(x);
     let (y, b, v) = rational_power(y);
     if x != y || !x.exact {
@@ -3399,14 +3502,6 @@ fn strip_undefined_for(e: &Expr) -> (&Expr, UndefinedDomain) {
     }
 }
 
-/// The same as [`strip_undefined_for`], but for a mutable reference.
-fn strip_undefined_for_mut(e: &mut Expr) -> (&mut Expr, UndefinedDomain) {
-    match e {
-        unary!(UnaryOp::UndefinedFor(u), x) => (x, *u),
-        _ => (e, UndefinedDomain::NONE),
-    }
-}
-
 /// Returns `true` if `e` is x^a, where a ∈ ℚ \ ℤ and x is constant or not real.
 ///
 /// Such a power is regarded as a base rather than as a power of x, but for real constant x,
@@ -3424,7 +3519,7 @@ fn is_atomic_fractional_power(e: &Expr) -> bool {
 /// and `None` in place of a if a = 1 is implicit, regarding x as UndefinedFor(NONE)(x),
 /// e.g., (`e`, `None`, `UndefinedDomain::NONE`) if `e` is neither a power nor UndefinedFor.
 /// Some fractional powers are regarded as bases; see [`is_atomic_fractional_power`].
-fn rational_power(e: &mut Expr) -> (&mut Expr, Option<&Rational>, UndefinedDomain) {
+fn rational_power(e: &Expr) -> (&Expr, Option<&Rational>, UndefinedDomain) {
     if is_atomic_fractional_power(e) {
         return (e, None, UndefinedDomain::NONE);
     }
@@ -3432,21 +3527,21 @@ fn rational_power(e: &mut Expr) -> (&mut Expr, Option<&Rational>, UndefinedDomai
 }
 
 /// The same as [`rational_power`], but no power is regarded as a base.
-fn rational_power_raw(e: &mut Expr) -> (&mut Expr, Option<&Rational>, UndefinedDomain) {
+fn rational_power_raw(e: &Expr) -> (&Expr, Option<&Rational>, UndefinedDomain) {
     use BinaryOp::*;
     match e {
         binary!(Pow, x, constant!(a)) if a.rational().is_some() => {
-            let (x, u) = strip_undefined_for_mut(x);
+            let (x, u) = strip_undefined_for(x);
             (x, a.rational(), u)
         }
         _ => {
-            let (x, u) = strip_undefined_for_mut(e);
+            let (x, u) = strip_undefined_for(e);
             (x, None, u)
         }
     }
 }
 
-/// Returns x^a, where `x` is taken and a ∈ ℚ, which is made undefined wherever `required` says,
+/// Returns x^a, where a ∈ ℚ, which is made undefined wherever `required` says,
 /// in addition to where x^a is, i.e., UndefinedFor(u)(x)^a, where u includes:
 ///
 /// - x = 0 if `required.at_0` is `true`, a > 0, and x can be zero.
@@ -3457,11 +3552,11 @@ fn rational_power_raw(e: &mut Expr) -> (&mut Expr, Option<&Rational>, UndefinedD
 /// x^0 is simplified to 1 if x is constant and certainly nonzero,
 /// and certainly nonnegative if `required.below_0` is `true`.
 ///
-/// Returns `None` without taking `x` unless the denominator of a fits in `u32`
+/// Returns `None` unless the denominator of a fits in `u32`
 /// and the numerator is exactly representable in f64, since [`PostTransform`] evaluates
 /// x^(p/q) with integer powers of x^(1/q) and of x, such as (x^(1/q))^p,
 /// which are evaluated with the enclosures of their exponents, which otherwise lose the parity.
-fn make_power(x: &mut Expr, a: Rational, required: UndefinedDomain) -> Option<Expr> {
+fn make_power(x: &Expr, a: Rational, required: UndefinedDomain) -> Option<Expr> {
     use {BinaryOp::*, UnaryOp::*};
     if a.denom().to_u32().is_none() || Real::from(Rational::from(a.numer())).to_f64().is_none() {
         return None;
@@ -3475,7 +3570,7 @@ fn make_power(x: &mut Expr, a: Rational, required: UndefinedDomain) -> Option<Ex
     if a == 0 && !below_0 && x.is_certainly_nonzero() {
         return Some(Expr::one());
     }
-    let mut x = take(x);
+    let mut x = x.clone();
     if below_0 || at_0 {
         x = Expr::unary(UndefinedFor(UndefinedDomain { below_0, at_0 }), x);
     }
@@ -3492,9 +3587,14 @@ struct FoldConstant {
     modified: bool,
     /// The constant subexpressions that have been found to be kept symbolic.
     kept: HashSet<Expr>,
+    cache: VisitCache,
 }
 
 impl VisitMut for FoldConstant {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use NaryOp::*;
         traverse_expr_mut(self, e);
@@ -3576,7 +3676,7 @@ impl FoldConstant {
                 (certainly_true || certainly_false).then(|| Expr::bool_constant(certainly_true))
             }
             _ => {
-                let x = e.eval()?;
+                let x = e.eval()?.clone();
                 // Only fold constants which evaluate to the empty or a single interval
                 // since the branch cut tracking is not possible with the AST.
                 (x.interval().len() <= 1
@@ -3598,9 +3698,16 @@ impl FoldConstant {
 /// [`simplify`] keeps the subexpressions symbolic, so that they remain exact and like terms
 /// that contain them can be collected, since structurally equal expressions that are not exact
 /// can have different values; see [`Real::is_exact`].
-pub struct FoldSymbolicConstants;
+#[derive(Default)]
+pub struct FoldSymbolicConstants {
+    cache: VisitCache,
+}
 
 impl VisitMut for FoldSymbolicConstants {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use NaryOp::*;
         match e {
@@ -3608,7 +3715,7 @@ impl VisitMut for FoldSymbolicConstants {
             // Evaluate the largest subexpression without variables as a whole. If e were
             // evaluated first, e^x would be evaluated as a power of an interval, not as exp(x).
             _ if e.constant
-                && let Some(a) = e.eval()
+                && let Some(a) = e.eval().cloned()
                 && a.interval().len() <= 1 =>
             {
                 *e = Expr::constant(a);
@@ -3625,7 +3732,7 @@ impl VisitMut for FoldSymbolicConstants {
                         .partition(|x| matches!(x, constant!(_)));
                     *xs = match &cs[..] {
                         [] | [_] => cs,
-                        _ => vec![Expr::constant(Expr::nary(*op, cs).eval().unwrap())],
+                        _ => vec![Expr::constant(Expr::nary(*op, cs).eval().unwrap().clone())],
                     };
                     xs.extend(others);
                 }
@@ -3640,9 +3747,16 @@ impl VisitMut for FoldSymbolicConstants {
 /// the result is exactly zero at n = -b / a, which can be a pole or a branch point.
 ///
 /// Precondition: [`simplify`] has been applied to the expression.
-pub struct FactorIntegerParams;
+#[derive(Default)]
+pub struct FactorIntegerParams {
+    cache: VisitCache,
+}
 
 impl VisitMut for FactorIntegerParams {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use NaryOp::*;
         traverse_expr_mut(self, e);
@@ -3699,9 +3813,16 @@ impl VisitMut for FactorIntegerParams {
 /// x^2 + x is enclosed in [-1, 2], whereas x (1 + x) is enclosed in [-2, 2].
 ///
 /// Precondition: [`simplify`] has been applied to the expression.
-pub struct HornerForm;
+#[derive(Default)]
+pub struct HornerForm {
+    cache: VisitCache,
+}
 
 impl VisitMut for HornerForm {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*};
         traverse_expr_mut(self, e);
@@ -3775,7 +3896,7 @@ impl VisitMut for HornerForm {
                 return None;
             }
             let ts = cs.into_iter().map(|(k, cs)| (k, Expr::sum(cs))).collect();
-            let w = make_power(&mut x.clone(), Rational::from((sign, q)), u)?;
+            let w = make_power(x, Rational::from((sign, q)), u)?;
             Some((horner_form(&w, ts), is))
         }
 
@@ -3821,9 +3942,16 @@ impl VisitMut for HornerForm {
 
 /// Replaces arithmetic expressions with [`UnaryOp::Neg`], [`BinaryOp::Sub`], [`UnaryOp::Recip`]
 /// and [`BinaryOp::Div`], whenever appropriate.
-pub struct SubDivTransform;
+#[derive(Default)]
+pub struct SubDivTransform {
+    cache: VisitCache,
+}
 
 impl VisitMut for SubDivTransform {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
@@ -3859,16 +3987,11 @@ impl VisitMut for SubDivTransform {
                 let (num, den) = xs
                     .drain(..)
                     .fold((vec![], vec![]), |(mut num, mut den), e| {
-                        match e {
-                            binary!(Pow, x, y @ constant!(_))
-                                if test_rational(&y, |x| *x < 0.0) =>
-                            {
-                                if let constant!(y) = y {
-                                    let factor = Expr::binary(Pow, x, Expr::constant(-y));
-                                    den.push(factor)
-                                } else {
-                                    panic!()
-                                }
+                        match &e {
+                            binary!(Pow, x, y @ constant!(a)) if test_rational(y, |x| *x < 0.0) => {
+                                let factor =
+                                    Expr::binary(Pow, x.clone(), Expr::constant(-a.clone()));
+                                den.push(factor)
                             }
                             _ => {
                                 num.push(e);
@@ -3896,9 +4019,16 @@ impl VisitMut for SubDivTransform {
 ///   It completely removes [`NaryOp::Plus`] and [`NaryOp::Times`].
 /// - Replace [`NaryOp::AndN`], [`NaryOp::MaxN`], [`NaryOp::MinN`], and [`NaryOp::OrN`]
 ///   with their binary counterparts.
-pub struct PostTransform;
+#[derive(Default)]
+pub struct PostTransform {
+    cache: VisitCache,
+}
 
 impl VisitMut for PostTransform {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
@@ -3989,7 +4119,7 @@ impl VisitMut for PostTransform {
                 // Assuming `e` is flattened.
                 let first = it.next().unwrap();
                 let second = it.next().unwrap();
-                let init = match first {
+                let init = match &first {
                     constant!(a) if a.to_f64() == Some(-1.0) => Expr::unary(Neg, second),
                     _ => Expr::binary(BinaryOp::Mul, first, second),
                 };
@@ -4001,9 +4131,16 @@ impl VisitMut for PostTransform {
 }
 
 /// Combines [`BinaryOp::Mul`] and [`BinaryOp::Add`] or [`BinaryOp::Sub`] into [`TernaryOp::MulAdd`].
-pub struct FuseMulAdd;
+#[derive(Default)]
+pub struct FuseMulAdd {
+    cache: VisitCache,
+}
 
 impl VisitMut for FuseMulAdd {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
@@ -4047,26 +4184,37 @@ impl AssignSite {
             site_map: HashMap::new(),
             visited: HashSet::new(),
         };
-        for e in e.subexprs() {
+        // The number of the occurrences of each node in `e`, which is the number of the paths
+        // from the root to it, up to 2. The parents come before the children in reverse post-order.
+        let nodes = e.subexprs().collect::<Vec<_>>();
+        let mut occurrences = HashMap::from([(e.node_address(), 1u8)]);
+        for x in nodes.iter().rev() {
+            let n = occurrences[&x.node_address()];
+            for y in x.children() {
+                let m = occurrences.entry(y.node_address()).or_default();
+                *m = (*m + n).min(2);
+            }
+        }
+        for e in nodes {
             let e_ref = UnsafeExprRef::from(e);
-            match v.visited.get(&e_ref) {
-                Some(_) => {
-                    if !v.site_map.contains_key(&e_ref)
-                        && Self::expr_can_perform_cut(e)
-                        && v.next_site <= Site::MAX
-                    {
-                        v.site_map.insert(e_ref, Site::new(v.next_site));
-                        v.next_site += 1;
-                    }
+            let repeated = if v.visited.contains(&e_ref) {
+                true
+            } else {
+                match e.ty {
+                    ValueType::Boolean => v.bool_exprs.push(e_ref),
+                    ValueType::Real => v.real_exprs.push(e_ref),
+                    _ => (),
                 }
-                _ => {
-                    match e.ty {
-                        ValueType::Boolean => v.bool_exprs.push(e_ref),
-                        ValueType::Real => v.real_exprs.push(e_ref),
-                        _ => (),
-                    }
-                    v.visited.insert(e_ref);
-                }
+                v.visited.insert(e_ref);
+                occurrences[&e.node_address()] > 1
+            };
+            if repeated
+                && !v.site_map.contains_key(&e_ref)
+                && Self::expr_can_perform_cut(e)
+                && v.next_site <= Site::MAX
+            {
+                v.site_map.insert(e_ref, Site::new(v.next_site));
+                v.next_site += 1;
             }
         }
         v
@@ -4408,9 +4556,9 @@ impl<'a> CollectStatic<'a> {
 ///
 /// Precondition: [`PreTransform`] has been applied to the expression.
 pub fn expand_complex_functions(e: &mut Expr) {
-    NormalizePowers.visit_expr_mut(e);
+    NormalizePowers::default().visit_expr_mut(e);
     let mut v = ExpandComplexFunctions::default();
-    RewriteFractions { expander: &mut v }.visit_expr_mut(e);
+    RewriteFractions::new(&mut v).visit_expr_mut(e);
     RewriteRationalFunctions::new(&mut v).visit_expr_mut(e);
     v.visit_expr_mut(e);
 }
@@ -4490,9 +4638,9 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
     use {BinaryOp::*, TernaryOp::*};
     let eval = |x: &Expr| {
         let mut x = x.clone();
-        PreTransform.visit_expr_mut(&mut x);
+        PreTransform::default().visit_expr_mut(&mut x);
         simplify(&mut x);
-        x.eval()
+        x.eval().cloned()
     };
     let value = |x: &Expr| eval(x).and_then(|x| x.to_f64());
     let is_real_constant = |x: &Expr| {
@@ -4619,6 +4767,8 @@ pub fn simplify(e: &mut Expr) {
         let mut s = SortTerms::default();
         s.visit_expr_mut(e);
         f.modified = false;
+        // Cache hits would not set `modified`.
+        f.cache.clear();
         f.visit_expr_mut(e);
         let mut t = Transform::default();
         t.visit_expr_mut(e);
@@ -4641,9 +4791,14 @@ pub fn simplify(e: &mut Expr) {
 #[derive(Default)]
 struct FlattenAtomicPowers {
     modified: bool,
+    cache: VisitCache,
 }
 
 impl VisitMut for FlattenAtomicPowers {
+    fn cache(&mut self) -> &mut VisitCache {
+        &mut self.cache
+    }
+
     fn visit(&mut self, e: &mut Expr) {
         traverse_expr_mut(self, e);
 
@@ -4685,8 +4840,8 @@ mod tests {
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            NormalizeNotExprs.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            NormalizeNotExprs::default().visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         };
 
@@ -4701,7 +4856,7 @@ mod tests {
     fn pre_transform() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
 
@@ -4746,7 +4901,7 @@ mod tests {
 
         let expand = |input| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             super::expand_complex_functions(&mut e);
             simplify(&mut e);
             format!("{}", e.dump_short())
@@ -4899,15 +5054,12 @@ mod tests {
         test_same("1 / (x + i y)^5", "(x + i y)^(-5)");
         test_same("1 / (x + i y)^2", "(x + i y)^(-2)");
         test_same("((((x + i y)^2)^-1)^3)^-1", "((x + i y)^-2)^-3");
-        // Powers with |n| ≤ 4 are expanded via products regardless of the size of the base,
-        // and via log(z) as well if n < -1 and the base is small.
-        let e = expand("1 / tan(tan(tan(x + i y)))^2");
-        assert!(e.contains("ReRecip") && !e.contains("ReLn"), "{e}");
+        // Powers are expanded via products, and via log(z) as well unless n = -1 or 1 ≤ n ≤ 4.
         let e = expand("1 / (x + i y)^2");
         assert!(e.contains("ReRecip") && e.contains("ReLn"), "{e}");
-        // Higher powers are expanded only via log(z) if the products would be too large.
+        assert!(!expand("(x + i y)^4").contains("Intersect"));
         assert!(expand("(x + i y)^5").contains("Intersect"));
-        assert!(!expand("(x + i y)^100000").contains("Intersect"));
+        assert!(expand("(x + i y)^100000").contains("Intersect"));
         test_different("1 / (x + i y)^(-1/2)", "(x + i y)^(1/2)");
         test_same("1 / sqrt(u)", "u^(-1/2)");
         test_same("(x + i y)^(-1)", "1 / (x + i y)");
@@ -4935,7 +5087,7 @@ mod tests {
         fn expand(input: &str) -> Expr {
             let ctx = Context::new().def("complex", Def::binary(Complex));
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             super::expand_complex_functions(&mut e);
             simplify(&mut e);
             e
@@ -5085,7 +5237,7 @@ mod tests {
     #[test]
     fn fold_constant() {
         let mut e = parse_expr("sin(1 + 1)", &[Context::builtin()]).unwrap();
-        PreTransform.visit_expr_mut(&mut e);
+        PreTransform::default().visit_expr_mut(&mut e);
         let mut v = FoldConstant::default();
         v.visit_expr_mut(&mut e);
         assert_eq!(format!("{}", e.dump_short()), "(Sin 2)");
@@ -5096,9 +5248,9 @@ mod tests {
     fn fold_symbolic_constants() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             simplify(&mut e);
-            FoldSymbolicConstants.visit_expr_mut(&mut e);
+            FoldSymbolicConstants::default().visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
 
@@ -5115,9 +5267,9 @@ mod tests {
 
         // e^x is evaluated as exp(x), which is tighter than with an enclosure of e.
         let mut e = parse_expr("exp(0.123456789)", &[Context::builtin()]).unwrap();
-        PreTransform.visit_expr_mut(&mut e);
+        PreTransform::default().visit_expr_mut(&mut e);
         simplify(&mut e);
-        FoldSymbolicConstants.visit_expr_mut(&mut e);
+        FoldSymbolicConstants::default().visit_expr_mut(&mut e);
         let constant!(a) = &e else {
             panic!();
         };
@@ -5129,9 +5281,9 @@ mod tests {
     fn factor_integer_params() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             simplify(&mut e);
-            FactorIntegerParams.visit_expr_mut(&mut e);
+            FactorIntegerParams::default().visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
 
@@ -5146,18 +5298,18 @@ mod tests {
     fn horner_form() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             simplify(&mut e);
-            HornerForm.visit_expr_mut(&mut e);
+            HornerForm::default().visit_expr_mut(&mut e);
             simplify(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
         fn test_folded(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             simplify(&mut e);
-            FoldSymbolicConstants.visit_expr_mut(&mut e);
-            HornerForm.visit_expr_mut(&mut e);
+            FoldSymbolicConstants::default().visit_expr_mut(&mut e);
+            HornerForm::default().visit_expr_mut(&mut e);
             simplify(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
@@ -5244,8 +5396,8 @@ mod tests {
     fn normalize_relational_exprs() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            NormalizeRelationalExprs.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            NormalizeRelationalExprs::default().visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
 
@@ -5260,8 +5412,8 @@ mod tests {
     fn expand_boole() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(&format!("if({}, x, y)", input), &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            ExpandBoole.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            ExpandBoole::default().visit_expr_mut(&mut e);
             assert_eq!(
                 format!("{}", e.dump_short()),
                 format!("(IfThenElse {} x y)", expected)
@@ -5286,8 +5438,8 @@ mod tests {
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            ModEqTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            ModEqTransform::default().visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         };
 
@@ -5304,7 +5456,7 @@ mod tests {
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             Transform::default().visit_expr_mut(&mut e);
             let input = format!("{}", e.dump_short());
             let mut v = Flatten::default();
@@ -5330,7 +5482,7 @@ mod tests {
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             FoldConstant::default().visit_expr_mut(&mut e);
             Flatten::default().visit_expr_mut(&mut e);
             FoldConstant::default().visit_expr_mut(&mut e);
@@ -5352,7 +5504,7 @@ mod tests {
                 },
             );
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             Flatten::default().visit_expr_mut(&mut e);
             let input = format!("{}", e.dump_short());
             let mut v = SortTerms::default();
@@ -5424,7 +5576,7 @@ mod tests {
     fn simplify_abs() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             simplify(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
@@ -5483,14 +5635,14 @@ mod tests {
     fn simplify_like_terms() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             simplify(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
         fn test_folded(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            FoldSymbolicConstants.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            FoldSymbolicConstants::default().visit_expr_mut(&mut e);
             simplify(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
@@ -5605,8 +5757,8 @@ mod tests {
     fn transform() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            ExpandBoole.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            ExpandBoole::default().visit_expr_mut(&mut e);
             Flatten::default().visit_expr_mut(&mut e);
             FoldConstant::default().visit_expr_mut(&mut e);
             Flatten::default().visit_expr_mut(&mut e);
@@ -5622,8 +5774,8 @@ mod tests {
 
         fn test_folded(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            FoldSymbolicConstants.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            FoldSymbolicConstants::default().visit_expr_mut(&mut e);
             simplify(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
@@ -5737,7 +5889,7 @@ mod tests {
         // Evaluates `input` at the given value of x, substituted after or before simplification.
         let eval = |input: &str, x: Expr, simplified: bool| {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             if simplified {
                 simplify(&mut e);
             }
@@ -5773,11 +5925,11 @@ mod tests {
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             Flatten::default().visit_expr_mut(&mut e);
             FoldConstant::default().visit_expr_mut(&mut e);
             Flatten::default().visit_expr_mut(&mut e);
-            PostTransform.visit_expr_mut(&mut e);
+            PostTransform::default().visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         };
 
@@ -5813,9 +5965,9 @@ mod tests {
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            PostTransform.visit_expr_mut(&mut e);
-            FuseMulAdd.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            PostTransform::default().visit_expr_mut(&mut e);
+            FuseMulAdd::default().visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         };
 
@@ -5829,12 +5981,12 @@ mod tests {
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             simplify(&mut e);
-            SubDivTransform.visit_expr_mut(&mut e);
+            SubDivTransform::default().visit_expr_mut(&mut e);
             simplify(&mut e);
-            PostTransform.visit_expr_mut(&mut e);
-            FuseMulAdd.visit_expr_mut(&mut e);
+            PostTransform::default().visit_expr_mut(&mut e);
+            FuseMulAdd::default().visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         };
 
@@ -5850,10 +6002,10 @@ mod tests {
         let mut v = ExpandComplexFunctions::default();
         let mut rewrite = |input: &str, rewrite_fractions: bool| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            NormalizePowers.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            NormalizePowers::default().visit_expr_mut(&mut e);
             if rewrite_fractions {
-                RewriteFractions { expander: &mut v }.visit_expr_mut(&mut e);
+                RewriteFractions::new(&mut v).visit_expr_mut(&mut e);
             }
             e
         };
@@ -5953,7 +6105,7 @@ mod tests {
         let ctx = Context::new().def("complex", Def::binary(BinaryOp::Complex));
         let expand = |input| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             super::expand_complex_functions(&mut e);
             simplify(&mut e);
             e
@@ -5962,7 +6114,7 @@ mod tests {
             |input, expected| assert_eq!(format!("{}", expand(input).dump_short()), expected);
         let test_same = |input, expected| assert_eq!(expand(input), expand(expected));
         let test_value = |input, expected: &[f64]| {
-            let x = expand(input).eval().unwrap();
+            let x = expand(input).eval().unwrap().clone();
             let x = x.interval();
             assert_eq!(x.len(), expected.len(), "{input}");
             for (x, &y) in x.iter().zip(expected) {
@@ -6024,10 +6176,10 @@ mod tests {
 
         let transform = |input: &str| {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            NormalizePowers.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            NormalizePowers::default().visit_expr_mut(&mut e);
             let mut v = ExpandComplexFunctions::default();
-            RewriteFractions { expander: &mut v }.visit_expr_mut(&mut e);
+            RewriteFractions::new(&mut v).visit_expr_mut(&mut e);
             RewriteRationalFunctions::new(&mut v).visit_expr_mut(&mut e);
             e
         };
@@ -6134,16 +6286,14 @@ mod tests {
             rewritten_count("(t/(t^2 + 1) + i + 1)/(t/(t^2 + 1) + i)"),
             1
         );
-        // Too large.
-        assert!(!rewritten("t/(t + 1)^16"));
+        // High degrees.
+        assert!(rewritten("t/(t + 1)^16"));
+        assert!(rewritten("(t + sin(t))^16/(t^2 + 1)"));
+        assert!(rewritten("t^15/((t + i n)^16 + 1)"));
+        assert!(rewritten("(t + i n + 1)^15/((t - i n + 2)^16 + 1)"));
+        // Too high degrees.
+        assert!(!rewritten("t/(t + 1)^17"));
         assert!(!rewritten("t/(t^9 + 1) + t/(t^9 + 2)"));
-        assert!(!rewritten("(t + sin(t))^16/(t^2 + 1)"));
-        // Too large after complex expansion, which doubles the size at each depth of the Horner form
-        // and at each product of complex numbers. Products such as ((1 + σ) s/2)^13 are dropped
-        // and only the polynomials in σ are kept if that makes them small enough.
-        assert!(rewritten("(t + i n)^7/(t + i n + 1)^8"));
-        assert!(rewritten("(t - i n)^13/((t + i n)^14 + 1)"));
-        assert!(!rewritten("t^13/((t + i n)^14 + 1)"));
         // The operands that depend only on the same parameter are transformed together.
         assert_eq!(rewritten_count("exp(i t) n/(n^2 + i)"), 1);
         assert_eq!(rewritten_count("exp(i t) n (n + 1)/(n^3 + i)"), 1);
@@ -6163,9 +6313,16 @@ mod tests {
 
         // Replaces each subexpression with its value, unlike `FoldConstant`,
         // even if the value consists of multiple intervals.
-        struct Evaluate;
+        #[derive(Default)]
+        struct Evaluate {
+            cache: VisitCache,
+        }
 
         impl VisitMut for Evaluate {
+            fn cache(&mut self) -> &mut VisitCache {
+                &mut self.cache
+            }
+
             fn visit(&mut self, e: &mut Expr) {
                 use {BinaryOp::*, NaryOp::*};
                 traverse_expr_mut(self, e);
@@ -6173,13 +6330,15 @@ mod tests {
                     nary!(op @ (Plus | Times), xs) => {
                         let op = if *op == Plus { Add } else { Mul };
                         xs.iter()
-                            .map(Expr::eval)
+                            .map(|x| x.eval().cloned())
                             .reduce(|x, y| {
-                                Expr::binary(op, Expr::constant(x?), Expr::constant(y?)).eval()
+                                Expr::binary(op, Expr::constant(x?), Expr::constant(y?))
+                                    .eval()
+                                    .cloned()
                             })
                             .flatten()
                     }
-                    _ => e.eval(),
+                    _ => e.eval().cloned(),
                 };
                 if let Some(x) = x {
                     *e = Expr::constant(x);
@@ -6191,7 +6350,7 @@ mod tests {
         // expanded with `expand_complex_functions` and simplified.
         let expand = |input: &str, t: Option<&Real>| {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             if let Some(t) = t {
                 substitute(&mut e, t);
             }
@@ -6204,7 +6363,7 @@ mod tests {
             Substitute::new(vec![Expr::constant(t.clone())]).visit_expr_mut(e);
         }
         fn eval(mut e: Expr) -> crate::interval_set::TupperIntervalSet {
-            Evaluate.visit_expr_mut(&mut e);
+            Evaluate::default().visit_expr_mut(&mut e);
             e.eval()
                 .unwrap_or_else(|| panic!("{}", e.dump_short()))
                 .interval()
@@ -6359,7 +6518,7 @@ mod tests {
             for n in [-30.0, 0.0, 7.0] {
                 let values = samples.map(|t| {
                     let mut y = parse_expr(input, &[Context::builtin()]).unwrap();
-                    PreTransform.visit_expr_mut(&mut y);
+                    PreTransform::default().visit_expr_mut(&mut y);
                     substitute_tn(&mut y, &point(t), &point(n));
                     super::expand_complex_functions(&mut y);
                     simplify(&mut y);
@@ -6425,7 +6584,7 @@ mod tests {
     fn simplify_pow() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             simplify(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
@@ -6550,8 +6709,8 @@ mod tests {
     fn simplify_undefined() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            NormalizeRelationalExprs.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            NormalizeRelationalExprs::default().visit_expr_mut(&mut e);
             simplify(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
@@ -6606,10 +6765,10 @@ mod tests {
     fn post_transform_pow() {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
-            FoldSymbolicConstants.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
+            FoldSymbolicConstants::default().visit_expr_mut(&mut e);
             simplify(&mut e);
-            PostTransform.visit_expr_mut(&mut e);
+            PostTransform::default().visit_expr_mut(&mut e);
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
 

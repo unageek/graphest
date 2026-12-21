@@ -19,7 +19,7 @@ use crate::{
 use inari::{const_dec_interval, const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::Itertools;
 use rug::{Integer, Rational};
-use std::{array::from_fn, collections::HashMap, mem::take, str::FromStr, sync::LazyLock, vec};
+use std::{array::from_fn, collections::HashMap, mem::take, str::FromStr, vec};
 
 /// The type of a [`Relation`], which decides the graphing algorithm to be used.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -347,8 +347,9 @@ impl FromStr for Relation {
                 ),
             ));
         }
-        PreTransform.visit_expr_mut(&mut e);
-        NormalizeNotExprs.visit_expr_mut(&mut e);
+        strip_source_ranges(&mut e);
+        PreTransform::default().visit_expr_mut(&mut e);
+        NormalizeNotExprs::default().visit_expr_mut(&mut e);
         // Before the expansion, which makes the right-hand sides tight for large parameter values.
         isolate_coordinate_variables(&mut e);
         add_magnitude_relation(&mut e);
@@ -364,10 +365,10 @@ impl FromStr for Relation {
         let mut param_ranges = ParamRanges::new();
         param_ranges.refine_with(&e);
         let relation_type = relation_type(&mut e);
-        NormalizeRelationalExprs.visit_expr_mut(&mut e);
-        ExpandBoole.visit_expr_mut(&mut e);
+        NormalizeRelationalExprs::default().visit_expr_mut(&mut e);
+        ExpandBoole::default().visit_expr_mut(&mut e);
         simplify(&mut e);
-        ModEqTransform.visit_expr_mut(&mut e);
+        ModEqTransform::default().visit_expr_mut(&mut e);
         simplify(&mut e);
 
         let m_range = {
@@ -444,16 +445,16 @@ impl FromStr for Relation {
 
         expand_polar_coords(&mut e);
         simplify(&mut e);
-        HornerForm.visit_expr_mut(&mut e);
-        FoldSymbolicConstants.visit_expr_mut(&mut e);
+        HornerForm::default().visit_expr_mut(&mut e);
+        FoldSymbolicConstants::default().visit_expr_mut(&mut e);
         simplify(&mut e);
-        FactorIntegerParams.visit_expr_mut(&mut e);
-        SubDivTransform.visit_expr_mut(&mut e);
+        FactorIntegerParams::default().visit_expr_mut(&mut e);
+        SubDivTransform::default().visit_expr_mut(&mut e);
         simplify(&mut e);
         // `simplify` can create symbolic constants, such as atan2(2, 1) from atan2(2 u, u).
-        FoldSymbolicConstants.visit_expr_mut(&mut e);
-        PostTransform.visit_expr_mut(&mut e);
-        FuseMulAdd.visit_expr_mut(&mut e);
+        FoldSymbolicConstants::default().visit_expr_mut(&mut e);
+        PostTransform::default().visit_expr_mut(&mut e);
+        FuseMulAdd::default().visit_expr_mut(&mut e);
         assert_eq!(e.ty, ValueType::Boolean);
 
         let vars = match relation_type {
@@ -661,6 +662,16 @@ fn expand_polar_coords(e: &mut Expr) {
 ///
 /// Precondition: [`PreTransform`] and then [`simplify`] have been applied to `e`.
 fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
+    function_period_impl(e, variable, &mut HashMap::new())
+}
+
+/// The same as [`function_period`], where `cache` holds the periods of the shared nodes
+/// by their addresses.
+fn function_period_impl(
+    e: &Expr,
+    variable: VarSet,
+    cache: &mut HashMap<usize, Option<Real>>,
+) -> Option<Real> {
     use {BinaryOp::*, NaryOp::*, UnaryOp::*};
 
     fn common_period(xp: Real, yp: Real) -> Option<Real> {
@@ -675,26 +686,30 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
         }
     }
 
-    fn generic_function_period(e: &Expr, variable: VarSet) -> Option<Real> {
+    fn generic_function_period(
+        e: &Expr,
+        variable: VarSet,
+        cache: &mut HashMap<usize, Option<Real>>,
+    ) -> Option<Real> {
         match e {
             bool_constant!(_) | constant!(_) | nullary!(_) => Some(Real::zero()),
             x @ var!(_) if x.vars.contains(variable) => None,
             var!(_) => Some(Real::zero()),
-            unary!(_, x) => function_period(x, variable),
+            unary!(_, x) => function_period_impl(x, variable, cache),
             binary!(_, x, y) => {
-                let xp = function_period(x, variable)?;
-                let yp = function_period(y, variable)?;
+                let xp = function_period_impl(x, variable, cache)?;
+                let yp = function_period_impl(y, variable, cache)?;
                 common_period(xp, yp)
             }
             ternary!(_, x, y, z) => {
-                let xp = function_period(x, variable)?;
-                let yp = function_period(y, variable)?;
-                let zp = function_period(z, variable)?;
+                let xp = function_period_impl(x, variable, cache)?;
+                let yp = function_period_impl(y, variable, cache)?;
+                let zp = function_period_impl(z, variable, cache)?;
                 common_period(common_period(xp, yp)?, zp)
             }
             nary!(_, xs) => xs
                 .iter()
-                .map(|x| function_period(x, variable))
+                .map(|x| function_period_impl(x, variable, cache))
                 .collect::<Vec<_>>()
                 .into_iter()
                 .try_fold(Real::zero(), |x, y| common_period(x, y?)),
@@ -704,7 +719,13 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
         }
     }
 
-    match e {
+    if e.is_shared() {
+        if let Some(p) = cache.get(&e.node_address()) {
+            return p.clone();
+        }
+    }
+
+    let p = match e {
         unary!(op @ (Cos | Sin | Tan), x) if x.vars.contains(variable) => match x {
             var!(_) => {
                 // op(t)
@@ -745,9 +766,9 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                             None
                         }
                     }
-                    _ => generic_function_period(e, variable),
+                    _ => generic_function_period(e, variable, cache),
                 },
-                _ => generic_function_period(e, variable),
+                _ => generic_function_period(e, variable, cache),
             },
             nary!(Times, xs) => match &xs[..] {
                 [constant!(a), var!(_)] if a.to_f64() == Some(0.0) => {
@@ -769,9 +790,9 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                         None
                     }
                 }
-                _ => generic_function_period(e, variable),
+                _ => generic_function_period(e, variable, cache),
             },
-            _ => generic_function_period(e, variable),
+            _ => generic_function_period(e, variable, cache),
         },
         binary!(Mod | ModCentered, x, constant!(y))
             if x.vars.contains(variable) && y.rational_unit().is_some() =>
@@ -800,9 +821,9 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                                 _ => None,
                             }
                         }
-                        _ => generic_function_period(e, variable),
+                        _ => generic_function_period(e, variable, cache),
                     },
-                    _ => generic_function_period(e, variable),
+                    _ => generic_function_period(e, variable, cache),
                 },
                 nary!(Times, xs) => match &xs[..] {
                     [constant!(a), var!(_)] => {
@@ -812,15 +833,18 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                             _ => None,
                         }
                     }
-                    _ => generic_function_period(e, variable),
+                    _ => generic_function_period(e, variable, cache),
                 },
-                _ => generic_function_period(e, variable),
+                _ => generic_function_period(e, variable, cache),
             }
         }
         binary!(Intersect, x, y) => {
             // Both arguments represent the same function,
             // so a period of either is a period of the result.
-            match (function_period(x, variable), function_period(y, variable)) {
+            match (
+                function_period_impl(x, variable, cache),
+                function_period_impl(y, variable, cache),
+            ) {
                 (Some(xp), Some(yp)) => match (xp.rational_unit(), yp.rational_unit()) {
                     (_, Some((r, _))) if r.is_zero() => Some(yp),
                     (Some((q, q_unit)), Some((r, r_unit))) if q_unit == r_unit && r < q => Some(yp),
@@ -829,8 +853,13 @@ fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
                 (xp, yp) => xp.or(yp),
             }
         }
-        _ => generic_function_period(e, variable),
+        _ => generic_function_period(e, variable, cache),
+    };
+
+    if e.is_shared() {
+        cache.insert(e.node_address(), p.clone());
     }
+    p
 }
 
 struct ParamRanges {
@@ -934,7 +963,7 @@ fn normalize_explicit_relation(
         px: vec![],
     };
 
-    if !normalize_explicit_relation_impl(&mut e.clone(), &mut parts, y_var, x_var) {
+    if !normalize_explicit_relation_impl(e, &mut parts, y_var, x_var) {
         return None;
     }
 
@@ -953,7 +982,7 @@ fn normalize_explicit_relation(
 }
 
 fn normalize_explicit_relation_impl(
-    e: &mut Expr,
+    e: &Expr,
     parts: &mut ExplicitRelationParts,
     y_var: VarSet,
     x_var: VarSet,
@@ -979,7 +1008,7 @@ fn normalize_explicit_relation_impl(
                     Lt => ExplicitRelOp::Lt,
                     _ => unreachable!(),
                 };
-                parts.y = Some(Expr::binary(ExplicitRel(parts.op), take(y), take(e)));
+                parts.y = Some(Expr::binary(ExplicitRel(parts.op), y.clone(), e.clone()));
                 true
             }
         }
@@ -995,15 +1024,15 @@ fn normalize_explicit_relation_impl(
                     Lt => ExplicitRelOp::Gt,
                     _ => unreachable!(),
                 };
-                parts.y = Some(Expr::binary(ExplicitRel(parts.op), take(y), take(e)));
+                parts.y = Some(Expr::binary(ExplicitRel(parts.op), y.clone(), e.clone()));
                 true
             }
         }
         nary!(AndN, es) => es
-            .iter_mut()
+            .iter()
             .all(|e| normalize_explicit_relation_impl(e, parts, y_var, x_var)),
         e if x_var.contains(e.vars) => {
-            parts.px.push(take(e));
+            parts.px.push(e.clone());
             true
         }
         _ => false,
@@ -1079,19 +1108,21 @@ fn affine_parts<const N: usize>(e: &Expr, names: [&str; N]) -> Option<([Expr; N]
     }
 }
 
-/// x + i y, pre-transformed and simplified.
-static X_PLUS_I_Y: LazyLock<Expr> = LazyLock::new(|| {
-    let mut e = parse_expr("x + i y", &[Context::builtin()]).unwrap();
-    PreTransform.visit_expr_mut(&mut e);
-    simplify(&mut e);
-    e
-});
+thread_local! {
+    /// x + i y, pre-transformed and simplified.
+    static X_PLUS_I_Y: Expr = {
+        let mut e = parse_expr("x + i y", &[Context::builtin()]).unwrap();
+        PreTransform::default().visit_expr_mut(&mut e);
+        simplify(&mut e);
+        e
+    };
+}
 
 /// Returns `true` if `e` is simplified to x + i y.
 fn is_x_plus_i_y(e: &Expr) -> bool {
     let mut e = e.clone();
     simplify(&mut e);
-    e == *X_PLUS_I_Y
+    X_PLUS_I_Y.with(|z| e == *z)
 }
 
 /// Returns `(w, m)` such that the equation l = r is equivalent to both x + i y = w and x + i y = m,
@@ -1138,7 +1169,7 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     // Re(a) x + Re(b) y = Re(u) and Im(a) x + Im(b) y = Im(u) in x and y,
     // whose coefficient matrix has the determinant Re(a) Im(b) − Im(a) Re(b) = Im(ā b).
     let d = im(times(conj(a.clone()), b.clone()));
-    let d_value = expanded(d.clone())?.eval()?;
+    let d_value = expanded(d.clone())?.eval()?.clone();
     let d_value = d_value.interval();
     let d_positive = d_value.iter().all(|x| x.x.inf() > 0.0);
     let d_negative = d_value.iter().all(|x| x.x.sup() < 0.0);
@@ -1304,8 +1335,8 @@ fn add_magnitude_relation(e: &mut Expr) {
     use {BinaryOp::*, NaryOp::*};
 
     fn into_conjuncts(e: Expr) -> Vec<Expr> {
-        match e {
-            nary!(AndN, xs) => xs.into_iter().flat_map(into_conjuncts).collect(),
+        match &e {
+            nary!(AndN, xs) => xs.iter().cloned().flat_map(into_conjuncts).collect(),
             _ => vec![e],
         }
     }
@@ -1327,7 +1358,7 @@ fn add_magnitude_relation(e: &mut Expr) {
             let Some((w, m)) = solve_for_x_plus_i_y(l, r) else {
                 return;
             };
-            (Some(Expr::binary(Eq, X_PLUS_I_Y.clone(), w)), m)
+            (Some(Expr::binary(Eq, X_PLUS_I_Y.with(Expr::clone), w)), m)
         }
         _ => return,
     };
@@ -1371,7 +1402,7 @@ fn normalize_parametric_relation(e: &mut Expr) -> bool {
         pt: vec![],
     };
 
-    if !normalize_parametric_relation_impl(&mut e.clone(), &mut parts) {
+    if !normalize_parametric_relation_impl(e, &mut parts) {
         return false;
     }
 
@@ -1392,7 +1423,7 @@ fn normalize_parametric_relation(e: &mut Expr) -> bool {
     }
 }
 
-fn normalize_parametric_relation_impl(e: &mut Expr, parts: &mut ParametricRelationParts) -> bool {
+fn normalize_parametric_relation_impl(e: &Expr, parts: &mut ParametricRelationParts) -> bool {
     use {BinaryOp::*, NaryOp::*};
 
     match e {
@@ -1402,8 +1433,8 @@ fn normalize_parametric_relation_impl(e: &mut Expr, parts: &mut ParametricRelati
             parts.xt.is_none() && {
                 parts.xt = Some(Expr::binary(
                     ExplicitRel(ExplicitRelOp::Eq),
-                    take(x),
-                    take(e),
+                    x.clone(),
+                    e.clone(),
                 ));
                 true
             }
@@ -1414,8 +1445,8 @@ fn normalize_parametric_relation_impl(e: &mut Expr, parts: &mut ParametricRelati
             parts.yt.is_none() && {
                 parts.yt = Some(Expr::binary(
                     ExplicitRel(ExplicitRelOp::Eq),
-                    take(y),
-                    take(e),
+                    y.clone(),
+                    e.clone(),
                 ));
                 true
             }
@@ -1423,15 +1454,15 @@ fn normalize_parametric_relation_impl(e: &mut Expr, parts: &mut ParametricRelati
         binary!(ExplicitRel(_), _, _) => {
             // Added by `convert_polar_parametric_relation` or `add_magnitude_relation`.
             parts.rt.is_none() && {
-                parts.rt = Some(take(e));
+                parts.rt = Some(e.clone());
                 true
             }
         }
         nary!(AndN, es) => es
-            .iter_mut()
+            .iter()
             .all(|e| normalize_parametric_relation_impl(e, parts)),
         e if PARAMS.contains(e.vars) => {
-            parts.pt.push(take(e));
+            parts.pt.push(e.clone());
             true
         }
         _ => false,
@@ -1441,7 +1472,7 @@ fn normalize_parametric_relation_impl(e: &mut Expr, parts: &mut ParametricRelati
 fn normalize_implicit_relation(e: &mut Expr) {
     use {BinaryOp::*, NaryOp::*, UnaryOp::*};
 
-    match e {
+    *e = match &*e {
         nary!(AndN, es) if es.iter().all(|x| matches!(x, binary!(_, _, _))) => {
             let mut equations = vec![];
             let mut non_equations = vec![];
@@ -1449,9 +1480,9 @@ fn normalize_implicit_relation(e: &mut Expr) {
                 match e {
                     binary!(Ge | Gt | Le | Lt, _, _)
                     | unary!(Not, binary!(Eq | Ge | Gt | Le | Lt, _, _)) => {
-                        non_equations.push(take(e))
+                        non_equations.push(e.clone())
                     }
-                    _ => equations.push(take(e)),
+                    _ => equations.push(e.clone()),
                 }
             }
             match non_equations.len() {
@@ -1463,16 +1494,20 @@ fn normalize_implicit_relation(e: &mut Expr) {
                     Expr::one(),
                 )),
             }
-            *e = Expr::nary(AndN, equations);
+            Expr::nary(AndN, equations)
         }
-        nary!(OrN, es) => {
-            for e in es {
-                normalize_implicit_relation(e);
-            }
-            e.update_metadata();
-        }
-        _ => (),
-    }
+        nary!(OrN, es) => Expr::nary(
+            OrN,
+            es.iter()
+                .map(|e| {
+                    let mut e = e.clone();
+                    normalize_implicit_relation(&mut e);
+                    e
+                })
+                .collect(),
+        ),
+        _ => return,
+    };
 }
 
 /// Determines the type of the relation. If it is [`RelationType::ExplicitFunctionOfX`],
@@ -1766,7 +1801,7 @@ mod tests {
         // Returns the variable that the equation is solved for and the solution at t = 6.
         fn f(rel: &str) -> Option<(String, f64)> {
             let mut e = parse_expr(rel, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             simplify(&mut e);
             let before = e.clone();
             super::isolate_coordinate_variables(&mut e);
@@ -1807,7 +1842,7 @@ mod tests {
         // after testing that the magnitude is consistent with it.
         fn f(rel: &str) -> Option<(f64, f64)> {
             let mut e = parse_expr(rel, &[Context::builtin()]).unwrap();
-            PreTransform.visit_expr_mut(&mut e);
+            PreTransform::default().visit_expr_mut(&mut e);
             let binary!(BinaryOp::Eq, l, r) = &e else {
                 panic!();
             };

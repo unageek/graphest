@@ -10,7 +10,6 @@ use std::{
     collections::HashMap,
     ops::Range,
     str::{CharIndices, Chars},
-    sync::LazyLock,
 };
 
 /// A definition of a constant or a function in terms of the AST.
@@ -194,8 +193,13 @@ impl Context {
     }
 }
 
-/// The context that is used when parsing relations.
-static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
+thread_local! {
+    /// The context that is used when parsing relations.
+    static BUILTIN_CONTEXT: &'static Context = Box::leak(Box::new(builtin_context()));
+}
+
+/// Returns the context with the builtin definitions; see [`Context::builtin`].
+fn builtin_context() -> Context {
     use {BinaryOp::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
 
     Context::new()
@@ -463,12 +467,12 @@ static BUILTIN_CONTEXT: LazyLock<Context> = LazyLock::new(|| {
             },
         )
         .def("I⁻¹", Def::ternary(InverseBetaIncRegularized))
-});
+}
 
 impl Context {
     /// Returns the context with the builtin definitions.
     pub fn builtin() -> &'static Self {
-        &BUILTIN_CONTEXT
+        BUILTIN_CONTEXT.with(|ctx| *ctx)
     }
 
     /// Precondition: `name` is a function symbol.

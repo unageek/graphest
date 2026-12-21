@@ -2,11 +2,13 @@ use crate::{real::Real, vars::VarSet};
 use inari::{const_dec_interval, DecInterval, Decoration};
 use rug::Rational;
 use std::{
-    collections::hash_map::DefaultHasher,
+    cell::{OnceCell, RefCell},
+    collections::{hash_map::DefaultHasher, HashMap, HashSet},
     fmt,
     hash::{Hash, Hasher},
     mem::take,
-    ops::{BitOr, Range},
+    ops::{BitOr, Deref, DerefMut, DerefPure, Range},
+    rc::{Rc, Weak},
 };
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -215,12 +217,12 @@ pub enum ExprKind {
     Constant(Box<Real>),
     Var(String),
     Nullary(NullaryOp),
-    Unary(UnaryOp, Box<Expr>),
-    Binary(BinaryOp, Box<Expr>, Box<Expr>),
-    Ternary(TernaryOp, Box<Expr>, Box<Expr>, Box<Expr>),
+    Unary(UnaryOp, Expr),
+    Binary(BinaryOp, Expr, Expr),
+    Ternary(TernaryOp, Expr, Expr, Expr),
     Nary(NaryOp, Vec<Expr>),
-    Pown(Box<Expr>, i32),
-    Rootn(Box<Expr>, u32),
+    Pown(Expr, i32),
+    Rootn(Expr, u32),
     Error,
     Uninit,
 }
@@ -247,9 +249,19 @@ impl fmt::Display for ValueType {
     }
 }
 
-/// An AST node for an expression.
+/// An expression, which is a reference to a shared [`ExprNode`].
+///
+/// Cloning an expression only copies the reference, and modifying an expression
+/// copies the node first if it is shared, so expressions behave as values.
+///
+/// The nodes are interned, so that structurally equal expressions are mostly the same node;
+/// see [`Expr::intern`].
+#[derive(Clone)]
+pub struct Expr(Rc<ExprNode>);
+
+/// An AST node for an expression; see [`Expr`].
 #[derive(Clone, Debug)]
-pub struct Expr {
+pub struct ExprNode {
     pub kind: ExprKind,
     pub constant: bool,
     pub exact: bool,
@@ -258,16 +270,18 @@ pub struct Expr {
     pub ty: ValueType,
     pub vars: VarSet,
     internal_hash: u64,
+    /// The value if it has been evaluated; see [`Expr::eval`].
+    value: OnceCell<Option<Box<Real>>>,
 }
 
 /// Makes a pattern that matches an [`Expr`] of kind [`ExprKind::Binary`].
 #[macro_export]
 macro_rules! binary {
     ($op:pat, $x:pat, $y:pat) => {
-        $crate::ast::Expr {
-            kind: $crate::ast::ExprKind::Binary($op, deref!($x), deref!($y)),
+        deref!($crate::ast::ExprNode {
+            kind: $crate::ast::ExprKind::Binary($op, $x, $y),
             ..
-        }
+        })
     };
 }
 
@@ -275,10 +289,10 @@ macro_rules! binary {
 #[macro_export]
 macro_rules! bool_constant {
     ($a:pat) => {
-        $crate::ast::Expr {
+        deref!($crate::ast::ExprNode {
             kind: $crate::ast::ExprKind::BoolConstant($a),
             ..
-        }
+        })
     };
 }
 
@@ -286,10 +300,10 @@ macro_rules! bool_constant {
 #[macro_export]
 macro_rules! constant {
     ($a:pat) => {
-        $crate::ast::Expr {
+        deref!($crate::ast::ExprNode {
             kind: $crate::ast::ExprKind::Constant(deref!($a)),
             ..
-        }
+        })
     };
 }
 
@@ -297,10 +311,10 @@ macro_rules! constant {
 #[macro_export]
 macro_rules! error {
     () => {
-        $crate::ast::Expr {
+        deref!($crate::ast::ExprNode {
             kind: $crate::ast::ExprKind::Error,
             ..
-        }
+        })
     };
 }
 
@@ -308,10 +322,10 @@ macro_rules! error {
 #[macro_export]
 macro_rules! nary {
     ($op:pat, $xs:pat) => {
-        $crate::ast::Expr {
+        deref!($crate::ast::ExprNode {
             kind: $crate::ast::ExprKind::Nary($op, $xs),
             ..
-        }
+        })
     };
 }
 
@@ -319,10 +333,10 @@ macro_rules! nary {
 #[macro_export]
 macro_rules! nullary {
     ($op:pat) => {
-        $crate::ast::Expr {
+        deref!($crate::ast::ExprNode {
             kind: $crate::ast::ExprKind::Nullary($op),
             ..
-        }
+        })
     };
 }
 
@@ -330,10 +344,10 @@ macro_rules! nullary {
 #[macro_export]
 macro_rules! pown {
     ($x:pat, $n:pat) => {
-        $crate::ast::Expr {
-            kind: $crate::ast::ExprKind::Pown(deref!($x), $n),
+        deref!($crate::ast::ExprNode {
+            kind: $crate::ast::ExprKind::Pown($x, $n),
             ..
-        }
+        })
     };
 }
 
@@ -341,10 +355,10 @@ macro_rules! pown {
 #[macro_export]
 macro_rules! rootn {
     ($x:pat, $n:pat) => {
-        $crate::ast::Expr {
-            kind: $crate::ast::ExprKind::Rootn(deref!($x), $n),
+        deref!($crate::ast::ExprNode {
+            kind: $crate::ast::ExprKind::Rootn($x, $n),
             ..
-        }
+        })
     };
 }
 
@@ -352,10 +366,10 @@ macro_rules! rootn {
 #[macro_export]
 macro_rules! ternary {
     ($op:pat, $x:pat, $y:pat, $z:pat) => {
-        $crate::ast::Expr {
-            kind: $crate::ast::ExprKind::Ternary($op, deref!($x), deref!($y), deref!($z)),
+        deref!($crate::ast::ExprNode {
+            kind: $crate::ast::ExprKind::Ternary($op, $x, $y, $z),
             ..
-        }
+        })
     };
 }
 
@@ -363,10 +377,10 @@ macro_rules! ternary {
 #[macro_export]
 macro_rules! unary {
     ($op:pat, $x:pat) => {
-        $crate::ast::Expr {
-            kind: $crate::ast::ExprKind::Unary($op, deref!($x)),
+        deref!($crate::ast::ExprNode {
+            kind: $crate::ast::ExprKind::Unary($op, $x),
             ..
-        }
+        })
     };
 }
 
@@ -374,10 +388,10 @@ macro_rules! unary {
 #[macro_export]
 macro_rules! uninit {
     () => {
-        $crate::ast::Expr {
+        deref!($crate::ast::ExprNode {
             kind: $crate::ast::ExprKind::Uninit,
             ..
-        }
+        })
     };
 }
 
@@ -385,27 +399,27 @@ macro_rules! uninit {
 #[macro_export]
 macro_rules! var {
     ($name:pat) => {
-        $crate::ast::Expr {
+        deref!($crate::ast::ExprNode {
             kind: $crate::ast::ExprKind::Var($name),
             ..
-        }
+        })
     };
 }
 
 impl Expr {
     /// Creates a new expression, whose metadata are computed from those of the subexpressions.
     pub fn new(kind: ExprKind) -> Self {
-        let mut e = Self {
+        let mut e = Self(Rc::new(ExprNode {
             kind,
-            ..Default::default()
-        };
+            ..ExprNode::default()
+        }));
         e.update_metadata();
         e
     }
 
     /// Creates a new expression of kind [`ExprKind::Binary`].
     pub fn binary(op: BinaryOp, x: Expr, y: Expr) -> Self {
-        Self::new(ExprKind::Binary(op, Box::new(x), Box::new(y)))
+        Self::new(ExprKind::Binary(op, x, y))
     }
 
     /// Creates a new expression of kind [`ExprKind::BoolConstant`].
@@ -465,7 +479,7 @@ impl Expr {
 
     /// Creates a new expression of kind [`ExprKind::Pown`].
     pub fn pown(x: Expr, n: i32) -> Self {
-        Self::new(ExprKind::Pown(Box::new(x), n))
+        Self::new(ExprKind::Pown(x, n))
     }
 
     /// Creates the product of `xs`, which is 1 if `xs` is empty and `x` if `xs` is `[x]`.
@@ -484,7 +498,7 @@ impl Expr {
 
     /// Creates a new expression of kind [`ExprKind::Rootn`].
     pub fn rootn(x: Expr, n: u32) -> Self {
-        Self::new(ExprKind::Rootn(Box::new(x), n))
+        Self::new(ExprKind::Rootn(x, n))
     }
 
     /// Creates the sum of `xs`, which is 0 if `xs` is empty and `x` if `xs` is `[x]`.
@@ -503,7 +517,7 @@ impl Expr {
 
     /// Creates a new expression of kind [`ExprKind::Ternary`].
     pub fn ternary(op: TernaryOp, x: Expr, y: Expr, z: Expr) -> Self {
-        Self::new(ExprKind::Ternary(op, Box::new(x), Box::new(y), Box::new(z)))
+        Self::new(ExprKind::Ternary(op, x, y, z))
     }
 
     /// Creates a constant node with value 2.
@@ -513,7 +527,7 @@ impl Expr {
 
     /// Creates a new expression of kind [`ExprKind::Unary`].
     pub fn unary(op: UnaryOp, x: Expr) -> Self {
-        Self::new(ExprKind::Unary(op, Box::new(x)))
+        Self::new(ExprKind::Unary(op, x))
     }
 
     /// Creates a constant node with an undefined value.
@@ -561,174 +575,50 @@ impl Expr {
     ///
     /// Returns [`None`] if the expression is not both real-valued and constant,
     /// or constant evaluation is not implemented for the operation.
-    pub fn eval(&self) -> Option<Real> {
-        // TODO: Evaluate each node from the values of its children rather than recursively;
-        // deeply nested symbolic constants, such as sin(sin(…sin(e)…)), overflow the stack.
-        use {BinaryOp::*, NaryOp::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
-        match self {
-            bool_constant!(_) => None,
-            constant!(x) => Some(x.clone()),
-            var!(_) => None,
-            nullary!(E) => Some(DecInterval::E.into()),
-            nullary!(EulerGamma) => {
-                Some(const_dec_interval!(0.5772156649015328, 0.5772156649015329).into())
-            }
-            unary!(Abs, x) => Some(x.eval()?.abs()),
-            unary!(Acos, x) => Some(x.eval()?.acos()),
-            unary!(Acosh, x) => Some(x.eval()?.acosh()),
-            unary!(AiryAi, x) => Some(x.eval()?.airy_ai()),
-            unary!(AiryAiPrime, x) => Some(x.eval()?.airy_ai_prime()),
-            unary!(AiryBi, x) => Some(x.eval()?.airy_bi()),
-            unary!(AiryBiPrime, x) => Some(x.eval()?.airy_bi_prime()),
-            unary!(Asin, x) => Some(x.eval()?.asin()),
-            unary!(Asinh, x) => Some(x.eval()?.asinh()),
-            unary!(Atan, x) => Some(x.eval()?.atan()),
-            unary!(Atanh, x) => Some(x.eval()?.atanh()),
-            unary!(BooleEqZero, x) => Some(x.eval()?.boole_eq_zero()),
-            unary!(BooleLeZero, x) => Some(x.eval()?.boole_le_zero()),
-            unary!(BooleLtZero, x) => Some(x.eval()?.boole_lt_zero()),
-            unary!(Ceil, x) => Some(x.eval()?.ceil()),
-            unary!(Chi, x) => Some(x.eval()?.chi()),
-            unary!(Ci, x) => Some(x.eval()?.ci()),
-            unary!(Cos, x) => Some(x.eval()?.cos()),
-            unary!(Cosh, x) => Some(x.eval()?.cosh()),
-            unary!(Digamma, x) => Some(x.eval()?.digamma()),
-            unary!(Ei, x) => Some(x.eval()?.ei()),
-            unary!(EllipticE, x) => Some(x.eval()?.elliptic_e()),
-            unary!(EllipticK, x) => Some(x.eval()?.elliptic_k()),
-            unary!(Erf, x) => Some(x.eval()?.erf()),
-            unary!(Erfc, x) => Some(x.eval()?.erfc()),
-            unary!(Erfi, x) => Some(x.eval()?.erfi()),
-            unary!(Exp, x) => Some(x.eval()?.exp()),
-            unary!(Floor, x) => Some(x.eval()?.floor()),
-            unary!(FresnelC, x) => Some(x.eval()?.fresnel_c()),
-            unary!(FresnelS, x) => Some(x.eval()?.fresnel_s()),
-            unary!(Gamma, x) => Some(x.eval()?.gamma()),
-            unary!(InverseErf, x) => Some(x.eval()?.inverse_erf()),
-            unary!(InverseErfc, x) => Some(x.eval()?.inverse_erfc()),
-            unary!(Li, x) => Some(x.eval()?.li()),
-            unary!(Ln, x) => Some(x.eval()?.ln()),
-            unary!(LnGamma, x) => Some(x.eval()?.ln_gamma()),
-            unary!(Shi, x) => Some(x.eval()?.shi()),
-            unary!(Si, x) => Some(x.eval()?.si()),
-            unary!(Sin, x) => Some(x.eval()?.sin()),
-            unary!(Sinc, x) => Some(x.eval()?.sinc()),
-            unary!(Sinh, x) => Some(x.eval()?.sinh()),
-            unary!(Tan, x) => Some(x.eval()?.tan()),
-            unary!(Tanh, x) => Some(x.eval()?.tanh()),
-            unary!(UndefinedFor(u), x) => Some(x.eval()?.undefined_for(*u)),
-            unary!(Zeta, x) => Some(x.eval()?.zeta()),
-            unary!(
-                Arg | Boole | Conj | Im | Neg | Not | Re | Recip | Sign | Sqr | Sqrt,
-                _
-            ) => None,
-            binary!(Add, x, y) => Some(x.eval()? + y.eval()?),
-            binary!(Atan2, y, x) => Some(y.eval()?.atan2(x.eval()?)),
-            binary!(BesselI, n, x) => Some(n.eval()?.bessel_i(x.eval()?)),
-            binary!(BesselJ, n, x) => Some(n.eval()?.bessel_j(x.eval()?)),
-            binary!(BesselK, n, x) => Some(n.eval()?.bessel_k(x.eval()?)),
-            binary!(BesselY, n, x) => Some(n.eval()?.bessel_y(x.eval()?)),
-            binary!(Beta, a, b) => Some(a.eval()?.beta(b.eval()?)),
-            binary!(EllipticEInc, phi, m) => Some(phi.eval()?.elliptic_e_inc(m.eval()?)),
-            binary!(EllipticF, phi, m) => Some(phi.eval()?.elliptic_f(m.eval()?)),
-            binary!(EllipticPi, n, m) => Some(n.eval()?.elliptic_pi(m.eval()?)),
-            binary!(ExpIntegralE, n, x) => Some(n.eval()?.exp_integral_e(x.eval()?)),
-            binary!(GammaInc, a, x) => Some(a.eval()?.gamma_inc(x.eval()?)),
-            binary!(GammaIncLower, a, x) => Some(a.eval()?.gamma_inc_lower(x.eval()?)),
-            binary!(GammaIncLowerRegularized, a, x) => {
-                Some(a.eval()?.gamma_inc_lower_regularized(x.eval()?))
-            }
-            binary!(GammaIncRegularized, a, x) => Some(a.eval()?.gamma_inc_regularized(x.eval()?)),
-            binary!(Gcd, x, y) => Some(x.eval()?.gcd(y.eval()?)),
-            binary!(Hypot, x, y) => Some(x.eval()?.hypot(y.eval()?)),
-            binary!(ImSinc, re_x, im_x) => Some(re_x.eval()?.im_sinc(im_x.eval()?)),
-            binary!(ImUndefAt0, re_x, im_x) => Some(re_x.eval()?.im_undef_at_0(im_x.eval()?)),
-            binary!(ImZeta, re_x, im_x) => Some(re_x.eval()?.im_zeta(im_x.eval()?)),
-            binary!(Intersect, x, y) => Some(x.eval()?.intersect(y.eval()?)),
-            binary!(InverseGammaIncLowerRegularized, a, y) => {
-                Some(a.eval()?.inverse_gamma_inc_lower_regularized(y.eval()?))
-            }
-            binary!(InverseGammaIncRegularized, a, y) => {
-                Some(a.eval()?.inverse_gamma_inc_regularized(y.eval()?))
-            }
-            binary!(LambertW, k, x) => Some(k.eval()?.lambert_w(x.eval()?)),
-            binary!(Lcm, x, y) => Some(x.eval()?.lcm(y.eval()?)),
-            // Beware the order of arguments.
-            binary!(Log, b, x) => Some(x.eval()?.log(b.eval()?)),
-            binary!(Max, x, y) => Some(x.eval()?.max(y.eval()?)),
-            binary!(Min, x, y) => Some(x.eval()?.min(y.eval()?)),
-            binary!(Mod, x, y) => Some(x.eval()?.modulo(y.eval()?)),
-            binary!(ModCentered, x, y) => Some(x.eval()?.modulo_centered(y.eval()?)),
-            binary!(Mul, x, y) => Some(x.eval()? * y.eval()?),
-            binary!(PolyGamma, n, x) => Some(n.eval()?.polygamma(x.eval()?)),
-            binary!(PolyLog, n, x) => Some(n.eval()?.polylog(x.eval()?)),
-            binary!(Pow | PowRational, nullary!(E), x) => Some(x.eval()?.exp()),
-            binary!(Pow, x, y) => Some(x.eval()?.pow(y.eval()?)),
-            binary!(PowRational, x, y) => Some(x.eval()?.pow_rational(y.eval()?)),
-            binary!(RankedMax, nary!(List, xs), n) => {
-                let xs = xs.iter().map(|x| x.eval()).collect::<Option<Vec<_>>>()?;
-                Some(Real::ranked_max(xs, n.eval()?))
-            }
-            binary!(RankedMin, nary!(List, xs), n) => {
-                let xs = xs.iter().map(|x| x.eval()).collect::<Option<Vec<_>>>()?;
-                Some(Real::ranked_min(xs, n.eval()?))
-            }
-            binary!(ReLn, x, y) => Some(x.eval()?.re_ln(y.eval()?)),
-            binary!(ReRecip, x, y) => Some(x.eval()?.re_recip(y.eval()?)),
-            binary!(ReSignNonnegative, x, y) => Some(x.eval()?.re_sign_nonnegative(y.eval()?)),
-            binary!(ReSinc, re_x, im_x) => Some(re_x.eval()?.re_sinc(im_x.eval()?)),
-            binary!(ReUndefAt0, re_x, im_x) => Some(re_x.eval()?.re_undef_at_0(im_x.eval()?)),
-            binary!(ReZeta, re_x, im_x) => Some(re_x.eval()?.re_zeta(im_x.eval()?)),
-            binary!(
-                And | Complex
-                    | Div
-                    | Eq
-                    | ExplicitRel(_)
-                    | Ge
-                    | Gt
-                    | Le
-                    | Lt
-                    | Or
-                    | RankedMax
-                    | RankedMin
-                    | Sub,
-                _,
-                _
-            ) => None,
-            ternary!(BetaInc, x, a, b) => Some(x.eval()?.beta_inc(a.eval()?, b.eval()?)),
-            ternary!(BetaIncRegularized, x, a, b) => {
-                Some(x.eval()?.beta_inc_regularized(a.eval()?, b.eval()?))
-            }
-            ternary!(EllipticPiInc, n, phi, m) => {
-                Some(n.eval()?.elliptic_pi_inc(phi.eval()?, m.eval()?))
-            }
-            ternary!(IfThenElse, cond, t, f) => {
-                Some(cond.eval()?.if_then_else(t.eval()?, f.eval()?))
-            }
-            ternary!(InverseBetaIncRegularized, y, a, b) => {
-                Some(y.eval()?.inverse_beta_inc_regularized(a.eval()?, b.eval()?))
-            }
-            ternary!(MulAdd, _, _, _) => None,
-            nary!(op @ (MaxN | MinN | Plus | Times), xs) => {
-                let f = match op {
-                    MaxN => Real::max,
-                    MinN => Real::min,
-                    Plus => Real::add,
-                    Times => Real::mul,
-                    _ => unreachable!(),
-                };
-                xs.iter()
-                    .map(Expr::eval)
-                    .collect::<Option<Vec<_>>>()?
-                    .into_iter()
-                    .reduce(f)
-            }
-            nary!(AndN | List | OrN, _) => None,
-            pown!(_, _) => None,
-            rootn!(_, _) => None,
-            error!() => None,
-            uninit!() => panic!(),
+    ///
+    /// The values are cached in the nodes. The subexpressions that have not been evaluated
+    /// are evaluated from their children in post-order, rather than recursively,
+    /// so that deeply nested expressions do not overflow the stack.
+    pub fn eval(&self) -> Option<&Real> {
+        if !self.constant {
+            return None;
         }
+        if self.value.get().is_none() {
+            let mut stack = vec![(self, 0)];
+            while let Some((e, i)) = stack.last_mut() {
+                let e = *e;
+                match e.child(*i) {
+                    Some(x) => {
+                        *i += 1;
+                        if x.value.get().is_none() {
+                            stack.push((x, 0));
+                        }
+                    }
+                    None => {
+                        stack.pop();
+                        let _ = e.value.set(e.eval_node().map(Box::new));
+                    }
+                }
+            }
+        }
+        self.value.get().unwrap().as_deref()
+    }
+
+    /// Returns the interned node that is structurally equal to `self` and has the same metadata,
+    /// or `self` after interning it if there is none.
+    ///
+    /// The interned nodes are held by weak references, one table per thread.
+    /// They are never modified, since modifying a node through [`DerefMut`] moves it
+    /// into a new allocation if it is held by a weak reference; see [`Rc::make_mut`].
+    /// The nodes with source ranges are not interned.
+    pub fn intern(self) -> Self {
+        thread_local! {
+            static INTERNER: RefCell<Interner> = RefCell::new(Interner::default());
+        }
+        if Rc::weak_count(&self.0) > 0 || !self.source_range.is_empty() {
+            return self;
+        }
+        INTERNER.with_borrow_mut(|interner| interner.intern(self))
     }
 
     /// Returns `true` if `self` is constant and its value is certainly defined and nonzero.
@@ -748,39 +638,72 @@ impl Expr {
         self.constant && self.eval().is_some_and(|a| a.to_f64() == Some(0.0))
     }
 
-    /// Returns the number of nodes in `self`.
+    /// Returns `true` if the node is shared with other expressions.
+    pub fn is_shared(&self) -> bool {
+        Rc::strong_count(&self.0) > 1
+    }
+
+    /// Returns the address of the node, which identifies the node while it is alive.
+    pub fn node_address(&self) -> usize {
+        Rc::as_ptr(&self.0).addr()
+    }
+
+    /// Returns the number of nodes in `self`, counting each shared node once.
     pub fn node_count(&self) -> usize {
-        1 + match self {
-            unary!(_, x) | pown!(x, _) | rootn!(x, _) => x.node_count(),
-            binary!(_, x, y) => x.node_count() + y.node_count(),
-            ternary!(_, x, y, z) => x.node_count() + y.node_count() + z.node_count(),
-            nary!(_, xs) => xs.iter().map(Expr::node_count).sum(),
-            bool_constant!(_) | constant!(_) | var!(_) | nullary!(_) | error!() => 0,
-            uninit!() => panic!(),
-        }
+        self.subexprs().count()
+    }
+
+    /// Returns `true` if `self` and `other` are the same node.
+    pub fn ptr_eq(&self, other: &Expr) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
     }
 
     /// Returns an iterator over the subexpressions of the expression, including itself,
     /// in post-order, i.e., each one after its own subexpressions.
+    /// Each shared node is yielded only once.
     pub fn subexprs(&self) -> impl Iterator<Item = &Expr> + '_ {
         PostOrder {
             stack: vec![(self, 0)],
+            seen: HashSet::new(),
         }
     }
 
-    /// Updates the fields [`Expr::constant`](field@Expr::constant), [`Expr::exact`],
-    /// [`Expr::totally_defined`], [`Expr::ty`], [`Expr::vars`], and [`Expr::internal_hash`]
-    /// of the expression.
+    /// Updates the fields [`ExprNode::constant`], [`ExprNode::exact`],
+    /// [`ExprNode::totally_defined`], [`ExprNode::ty`], [`ExprNode::vars`], and [`ExprNode::internal_hash`]
+    /// of the expression, and then interns it; see [`Expr::intern`].
     ///
     /// Precondition: the metadata of the subexpressions are up to date.
+    ///
+    /// The node is not modified, thus not copied if it is shared, unless any of them changes.
     pub fn update_metadata(&mut self) {
         debug_assert!(self.children().all(Expr::metadata_is_valid));
-        self.constant = self.is_constant();
-        self.exact = self.is_exact();
-        self.ty = self.value_type();
-        self.totally_defined = self.is_totally_defined(); // Requires `self.ty`.
-        self.vars = self.variables();
-        self.internal_hash = self.kind_hash();
+        let constant = self.is_constant();
+        let exact = self.is_exact();
+        let ty = self.value_type();
+        let vars = self.variables();
+        let internal_hash = self.kind_hash();
+        if (constant, exact, ty, vars, internal_hash)
+            != (
+                self.constant,
+                self.exact,
+                self.ty,
+                self.vars,
+                self.internal_hash,
+            )
+        {
+            let e = &mut **self;
+            e.constant = constant;
+            e.exact = exact;
+            e.ty = ty;
+            e.vars = vars;
+            e.internal_hash = internal_hash;
+        }
+        // Requires `self.ty`.
+        let totally_defined = self.is_totally_defined();
+        if totally_defined != self.totally_defined {
+            self.totally_defined = totally_defined;
+        }
+        *self = take(self).intern();
     }
 
     pub fn with_source_range(mut self, range: Range<usize>) -> Self {
@@ -804,9 +727,178 @@ impl Expr {
         Dump { e: self, kind }
     }
 
+    /// Evaluates `self` from the values of its children, which have been evaluated;
+    /// see [`Expr::eval`].
+    fn eval_node(&self) -> Option<Real> {
+        use {BinaryOp::*, NaryOp::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
+        fn val(e: &Expr) -> Option<Real> {
+            e.value.get().unwrap().as_deref().cloned()
+        }
+        match self {
+            bool_constant!(_) => None,
+            constant!(x) => Some(x.clone()),
+            var!(_) => None,
+            nullary!(E) => Some(DecInterval::E.into()),
+            nullary!(EulerGamma) => {
+                Some(const_dec_interval!(0.5772156649015328, 0.5772156649015329).into())
+            }
+            unary!(Abs, x) => Some(val(x)?.abs()),
+            unary!(Acos, x) => Some(val(x)?.acos()),
+            unary!(Acosh, x) => Some(val(x)?.acosh()),
+            unary!(AiryAi, x) => Some(val(x)?.airy_ai()),
+            unary!(AiryAiPrime, x) => Some(val(x)?.airy_ai_prime()),
+            unary!(AiryBi, x) => Some(val(x)?.airy_bi()),
+            unary!(AiryBiPrime, x) => Some(val(x)?.airy_bi_prime()),
+            unary!(Asin, x) => Some(val(x)?.asin()),
+            unary!(Asinh, x) => Some(val(x)?.asinh()),
+            unary!(Atan, x) => Some(val(x)?.atan()),
+            unary!(Atanh, x) => Some(val(x)?.atanh()),
+            unary!(BooleEqZero, x) => Some(val(x)?.boole_eq_zero()),
+            unary!(BooleLeZero, x) => Some(val(x)?.boole_le_zero()),
+            unary!(BooleLtZero, x) => Some(val(x)?.boole_lt_zero()),
+            unary!(Ceil, x) => Some(val(x)?.ceil()),
+            unary!(Chi, x) => Some(val(x)?.chi()),
+            unary!(Ci, x) => Some(val(x)?.ci()),
+            unary!(Cos, x) => Some(val(x)?.cos()),
+            unary!(Cosh, x) => Some(val(x)?.cosh()),
+            unary!(Digamma, x) => Some(val(x)?.digamma()),
+            unary!(Ei, x) => Some(val(x)?.ei()),
+            unary!(EllipticE, x) => Some(val(x)?.elliptic_e()),
+            unary!(EllipticK, x) => Some(val(x)?.elliptic_k()),
+            unary!(Erf, x) => Some(val(x)?.erf()),
+            unary!(Erfc, x) => Some(val(x)?.erfc()),
+            unary!(Erfi, x) => Some(val(x)?.erfi()),
+            unary!(Exp, x) => Some(val(x)?.exp()),
+            unary!(Floor, x) => Some(val(x)?.floor()),
+            unary!(FresnelC, x) => Some(val(x)?.fresnel_c()),
+            unary!(FresnelS, x) => Some(val(x)?.fresnel_s()),
+            unary!(Gamma, x) => Some(val(x)?.gamma()),
+            unary!(InverseErf, x) => Some(val(x)?.inverse_erf()),
+            unary!(InverseErfc, x) => Some(val(x)?.inverse_erfc()),
+            unary!(Li, x) => Some(val(x)?.li()),
+            unary!(Ln, x) => Some(val(x)?.ln()),
+            unary!(LnGamma, x) => Some(val(x)?.ln_gamma()),
+            unary!(Shi, x) => Some(val(x)?.shi()),
+            unary!(Si, x) => Some(val(x)?.si()),
+            unary!(Sin, x) => Some(val(x)?.sin()),
+            unary!(Sinc, x) => Some(val(x)?.sinc()),
+            unary!(Sinh, x) => Some(val(x)?.sinh()),
+            unary!(Tan, x) => Some(val(x)?.tan()),
+            unary!(Tanh, x) => Some(val(x)?.tanh()),
+            unary!(UndefinedFor(u), x) => Some(val(x)?.undefined_for(*u)),
+            unary!(Zeta, x) => Some(val(x)?.zeta()),
+            unary!(
+                Arg | Boole | Conj | Im | Neg | Not | Re | Recip | Sign | Sqr | Sqrt,
+                _
+            ) => None,
+            binary!(Add, x, y) => Some(val(x)? + val(y)?),
+            binary!(Atan2, y, x) => Some(val(y)?.atan2(val(x)?)),
+            binary!(BesselI, n, x) => Some(val(n)?.bessel_i(val(x)?)),
+            binary!(BesselJ, n, x) => Some(val(n)?.bessel_j(val(x)?)),
+            binary!(BesselK, n, x) => Some(val(n)?.bessel_k(val(x)?)),
+            binary!(BesselY, n, x) => Some(val(n)?.bessel_y(val(x)?)),
+            binary!(Beta, a, b) => Some(val(a)?.beta(val(b)?)),
+            binary!(EllipticEInc, phi, m) => Some(val(phi)?.elliptic_e_inc(val(m)?)),
+            binary!(EllipticF, phi, m) => Some(val(phi)?.elliptic_f(val(m)?)),
+            binary!(EllipticPi, n, m) => Some(val(n)?.elliptic_pi(val(m)?)),
+            binary!(ExpIntegralE, n, x) => Some(val(n)?.exp_integral_e(val(x)?)),
+            binary!(GammaInc, a, x) => Some(val(a)?.gamma_inc(val(x)?)),
+            binary!(GammaIncLower, a, x) => Some(val(a)?.gamma_inc_lower(val(x)?)),
+            binary!(GammaIncLowerRegularized, a, x) => {
+                Some(val(a)?.gamma_inc_lower_regularized(val(x)?))
+            }
+            binary!(GammaIncRegularized, a, x) => Some(val(a)?.gamma_inc_regularized(val(x)?)),
+            binary!(Gcd, x, y) => Some(val(x)?.gcd(val(y)?)),
+            binary!(Hypot, x, y) => Some(val(x)?.hypot(val(y)?)),
+            binary!(ImSinc, re_x, im_x) => Some(val(re_x)?.im_sinc(val(im_x)?)),
+            binary!(ImUndefAt0, re_x, im_x) => Some(val(re_x)?.im_undef_at_0(val(im_x)?)),
+            binary!(ImZeta, re_x, im_x) => Some(val(re_x)?.im_zeta(val(im_x)?)),
+            binary!(Intersect, x, y) => Some(val(x)?.intersect(val(y)?)),
+            binary!(InverseGammaIncLowerRegularized, a, y) => {
+                Some(val(a)?.inverse_gamma_inc_lower_regularized(val(y)?))
+            }
+            binary!(InverseGammaIncRegularized, a, y) => {
+                Some(val(a)?.inverse_gamma_inc_regularized(val(y)?))
+            }
+            binary!(LambertW, k, x) => Some(val(k)?.lambert_w(val(x)?)),
+            binary!(Lcm, x, y) => Some(val(x)?.lcm(val(y)?)),
+            // Beware the order of arguments.
+            binary!(Log, b, x) => Some(val(x)?.log(val(b)?)),
+            binary!(Max, x, y) => Some(val(x)?.max(val(y)?)),
+            binary!(Min, x, y) => Some(val(x)?.min(val(y)?)),
+            binary!(Mod, x, y) => Some(val(x)?.modulo(val(y)?)),
+            binary!(ModCentered, x, y) => Some(val(x)?.modulo_centered(val(y)?)),
+            binary!(Mul, x, y) => Some(val(x)? * val(y)?),
+            binary!(PolyGamma, n, x) => Some(val(n)?.polygamma(val(x)?)),
+            binary!(PolyLog, n, x) => Some(val(n)?.polylog(val(x)?)),
+            binary!(Pow | PowRational, nullary!(E), x) => Some(val(x)?.exp()),
+            binary!(Pow, x, y) => Some(val(x)?.pow(val(y)?)),
+            binary!(PowRational, x, y) => Some(val(x)?.pow_rational(val(y)?)),
+            binary!(RankedMax, nary!(List, xs), n) => {
+                let xs = xs.iter().map(val).collect::<Option<Vec<_>>>()?;
+                Some(Real::ranked_max(xs, val(n)?))
+            }
+            binary!(RankedMin, nary!(List, xs), n) => {
+                let xs = xs.iter().map(val).collect::<Option<Vec<_>>>()?;
+                Some(Real::ranked_min(xs, val(n)?))
+            }
+            binary!(ReLn, x, y) => Some(val(x)?.re_ln(val(y)?)),
+            binary!(ReRecip, x, y) => Some(val(x)?.re_recip(val(y)?)),
+            binary!(ReSignNonnegative, x, y) => Some(val(x)?.re_sign_nonnegative(val(y)?)),
+            binary!(ReSinc, re_x, im_x) => Some(val(re_x)?.re_sinc(val(im_x)?)),
+            binary!(ReUndefAt0, re_x, im_x) => Some(val(re_x)?.re_undef_at_0(val(im_x)?)),
+            binary!(ReZeta, re_x, im_x) => Some(val(re_x)?.re_zeta(val(im_x)?)),
+            binary!(
+                And | Complex
+                    | Div
+                    | Eq
+                    | ExplicitRel(_)
+                    | Ge
+                    | Gt
+                    | Le
+                    | Lt
+                    | Or
+                    | RankedMax
+                    | RankedMin
+                    | Sub,
+                _,
+                _
+            ) => None,
+            ternary!(BetaInc, x, a, b) => Some(val(x)?.beta_inc(val(a)?, val(b)?)),
+            ternary!(BetaIncRegularized, x, a, b) => {
+                Some(val(x)?.beta_inc_regularized(val(a)?, val(b)?))
+            }
+            ternary!(EllipticPiInc, n, phi, m) => Some(val(n)?.elliptic_pi_inc(val(phi)?, val(m)?)),
+            ternary!(IfThenElse, cond, t, f) => Some(val(cond)?.if_then_else(val(t)?, val(f)?)),
+            ternary!(InverseBetaIncRegularized, y, a, b) => {
+                Some(val(y)?.inverse_beta_inc_regularized(val(a)?, val(b)?))
+            }
+            ternary!(MulAdd, _, _, _) => None,
+            nary!(op @ (MaxN | MinN | Plus | Times), xs) => {
+                let f = match op {
+                    MaxN => Real::max,
+                    MinN => Real::min,
+                    Plus => Real::add,
+                    Times => Real::mul,
+                    _ => unreachable!(),
+                };
+                xs.iter()
+                    .map(val)
+                    .collect::<Option<Vec<_>>>()?
+                    .into_iter()
+                    .reduce(f)
+            }
+            nary!(AndN | List | OrN, _) => None,
+            pown!(_, _) => None,
+            rootn!(_, _) => None,
+            error!() => None,
+            uninit!() => panic!(),
+        }
+    }
+
     /// Returns `true` if the expression contains no [`ExprKind::Var`].
     ///
-    /// Precondition: [`Expr::constant`](field@Expr::constant) is correctly assigned
+    /// Precondition: [`ExprNode::constant`] is correctly assigned
     /// for all sub-expressions.
     fn is_constant(&self) -> bool {
         match self {
@@ -817,7 +909,7 @@ impl Expr {
 
     /// Returns `true` if all the constants in the expression are exact; see [`Real::is_exact`].
     ///
-    /// Precondition: [`Expr::exact`] is correctly assigned for all sub-expressions.
+    /// Precondition: [`ExprNode::exact`] is correctly assigned for all sub-expressions.
     fn is_exact(&self) -> bool {
         match self {
             constant!(a) => a.is_exact(),
@@ -825,31 +917,12 @@ impl Expr {
         }
     }
 
-    fn kind_hash(&self) -> u64 {
-        // Use `DefaultHasher::new` so that the value of `internal_hash` will be deterministic.
-        let mut hasher = DefaultHasher::new();
-        self.kind.hash(&mut hasher);
-        hasher.finish()
-    }
-
-    /// Returns `true` if the metadata of the expression are up to date,
-    /// assuming that those of the subexpressions are.
-    fn metadata_is_valid(&self) -> bool {
-        // `totally_defined` requires `self.ty`.
-        self.constant == self.is_constant()
-            && self.exact == self.is_exact()
-            && self.ty == self.value_type()
-            && self.totally_defined == self.is_totally_defined()
-            && self.vars == self.variables()
-            && self.internal_hash == self.kind_hash()
-    }
-
     /// Returns `true` if the expression is real-valued and is defined on the entire domain.
     ///
     /// Preconditions:
     ///
-    /// - [`Expr::totally_defined`] is correctly assigned for all sub-expressions.
-    /// - [`Expr::ty`] is correctly assigned for `self`.
+    /// - [`ExprNode::totally_defined`] is correctly assigned for all sub-expressions.
+    /// - [`ExprNode::ty`] is correctly assigned for `self`.
     fn is_totally_defined(&self) -> bool {
         use {BinaryOp::*, NaryOp::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
 
@@ -928,9 +1001,28 @@ impl Expr {
         }
     }
 
+    fn kind_hash(&self) -> u64 {
+        // Use `DefaultHasher::new` so that the value of `internal_hash` will be deterministic.
+        let mut hasher = DefaultHasher::new();
+        self.kind.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    /// Returns `true` if the metadata of the expression are up to date,
+    /// assuming that those of the subexpressions are.
+    fn metadata_is_valid(&self) -> bool {
+        // `totally_defined` requires `self.ty`.
+        self.constant == self.is_constant()
+            && self.exact == self.is_exact()
+            && self.ty == self.value_type()
+            && self.totally_defined == self.is_totally_defined()
+            && self.vars == self.variables()
+            && self.internal_hash == self.kind_hash()
+    }
+
     /// Returns the value type of the expression.
     ///
-    /// Precondition: [`Expr::ty`] is correctly assigned for `self`.
+    /// Precondition: [`ExprNode::ty`] is correctly assigned for `self`.
     fn value_type(&self) -> ValueType {
         use {
             BinaryOp::{Complex, *},
@@ -1136,7 +1228,7 @@ impl Expr {
 
     /// Returns the set of free variables in the expression.
     ///
-    /// Precondition: [`Expr::vars`] is correctly assigned for `self`.
+    /// Precondition: [`ExprNode::vars`] is correctly assigned for `self`.
     fn variables(&self) -> VarSet {
         match self {
             bool_constant!(_) | constant!(_) => VarSet::EMPTY,
@@ -1154,6 +1246,15 @@ impl Expr {
 
 impl Default for Expr {
     fn default() -> Self {
+        thread_local! {
+            static UNINIT: Expr = Expr(Rc::new(ExprNode::default()));
+        }
+        UNINIT.with(Expr::clone)
+    }
+}
+
+impl Default for ExprNode {
+    fn default() -> Self {
         Self {
             kind: ExprKind::Uninit,
             constant: false,
@@ -1163,13 +1264,44 @@ impl Default for Expr {
             ty: ValueType::Unknown,
             vars: VarSet::EMPTY,
             internal_hash: 0,
+            value: OnceCell::new(),
         }
+    }
+}
+
+impl Deref for Expr {
+    type Target = ExprNode;
+
+    fn deref(&self) -> &ExprNode {
+        &self.0
+    }
+}
+
+impl DerefMut for Expr {
+    fn deref_mut(&mut self) -> &mut ExprNode {
+        let node = Rc::make_mut(&mut self.0);
+        // The node can be modified, after which its value must be evaluated again.
+        node.value.take();
+        node
+    }
+}
+
+// SAFETY: `deref` and `deref_mut` return the same node, or an equal copy of it if `deref_mut`
+// moves the node out of a shared or weakly referenced allocation, which pattern matching cannot
+// distinguish. The documented contract, which is still undecided, also asks `deref_mut`
+// to leave the pointer unchanged, which the copy does not. This is sound since each pattern
+// that needs `deref_mut` dereferences into a fresh temporary, and the copy is equal.
+unsafe impl DerefPure for Expr {}
+
+impl fmt::Debug for Expr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
     }
 }
 
 impl PartialEq for Expr {
     fn eq(&self, rhs: &Self) -> bool {
-        self.kind == rhs.kind
+        self.ptr_eq(rhs) || self.internal_hash == rhs.internal_hash && self.kind == rhs.kind
     }
 }
 
@@ -1178,6 +1310,67 @@ impl Eq for Expr {}
 impl Hash for Expr {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.internal_hash.hash(state);
+    }
+}
+
+/// The interned nodes by their hashes; see [`Expr::intern`].
+#[derive(Default)]
+struct Interner {
+    nodes: HashMap<u64, Vec<Weak<ExprNode>>>,
+    /// The number of the references in `nodes`.
+    len: usize,
+    /// The value of `len` after the last purge of the dead references.
+    len_after_purge: usize,
+}
+
+impl Interner {
+    fn intern(&mut self, e: Expr) -> Expr {
+        let bucket = self.nodes.entry(e.internal_hash).or_default();
+        for node in bucket.iter().filter_map(Weak::upgrade) {
+            if Self::shallow_eq(&node.kind, &e.kind)
+                && (
+                    node.constant,
+                    node.exact,
+                    node.totally_defined,
+                    node.ty,
+                    node.vars,
+                ) == (e.constant, e.exact, e.totally_defined, e.ty, e.vars)
+            {
+                return Expr(node);
+            }
+        }
+        bucket.push(Rc::downgrade(&e.0));
+        self.len += 1;
+        if self.len > 2 * self.len_after_purge.max(1024) {
+            self.nodes.retain(|_, bucket| {
+                bucket.retain(|node| node.strong_count() > 0);
+                !bucket.is_empty()
+            });
+            self.len = self.nodes.values().map(Vec::len).sum();
+            self.len_after_purge = self.len;
+        }
+        e
+    }
+
+    /// Returns `true` if `x` and `y` are equal, where the children are compared as nodes.
+    ///
+    /// Equal children are mostly the same node, since a node is interned whenever
+    /// its metadata are updated; see [`Expr::update_metadata`].
+    fn shallow_eq(x: &ExprKind, y: &ExprKind) -> bool {
+        use ExprKind::*;
+        match (x, y) {
+            (Unary(f, x), Unary(g, y)) => f == g && x.ptr_eq(y),
+            (Binary(f, x1, x2), Binary(g, y1, y2)) => f == g && x1.ptr_eq(y1) && x2.ptr_eq(y2),
+            (Ternary(f, x1, x2, x3), Ternary(g, y1, y2, y3)) => {
+                f == g && x1.ptr_eq(y1) && x2.ptr_eq(y2) && x3.ptr_eq(y3)
+            }
+            (Nary(f, xs), Nary(g, ys)) => {
+                f == g && xs.len() == ys.len() && xs.iter().zip(ys).all(|(x, y)| x.ptr_eq(y))
+            }
+            (Pown(x, m), Pown(y, n)) => m == n && x.ptr_eq(y),
+            (Rootn(x, m), Rootn(y, n)) => m == n && x.ptr_eq(y),
+            _ => x == y,
+        }
     }
 }
 
@@ -1248,6 +1441,8 @@ impl<'a> fmt::Display for Dump<'a> {
 struct PostOrder<'a> {
     /// The expressions on the path from the root, each with the index of the child to visit next.
     stack: Vec<(&'a Expr, usize)>,
+    /// The addresses of the shared nodes that have been visited.
+    seen: HashSet<usize>,
 }
 
 impl<'a> Iterator for PostOrder<'a> {
@@ -1260,7 +1455,9 @@ impl<'a> Iterator for PostOrder<'a> {
             match e.child(*i) {
                 Some(x) => {
                     *i += 1;
-                    self.stack.push((x, 0));
+                    if !x.is_shared() || self.seen.insert(x.node_address()) {
+                        self.stack.push((x, 0));
+                    }
                 }
                 None => return self.stack.pop().map(|(e, _)| e),
             }
