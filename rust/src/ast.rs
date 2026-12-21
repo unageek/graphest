@@ -264,6 +264,7 @@ pub struct Expr(Rc<ExprNode>);
 pub struct ExprNode {
     pub kind: ExprKind,
     pub constant: bool,
+    /// Whether all the constants in the expression are exact; see [`Real::is_exact`].
     pub exact: bool,
     pub source_range: Range<usize>,
     pub totally_defined: bool,

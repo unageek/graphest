@@ -1,4 +1,5 @@
 use crate::{
+    algebra::{ComplexConstant, Polynomial},
     ast::{BinaryOp, Expr, NaryOp, NullaryOp, TernaryOp, UnaryOp, UndefinedDomain, ValueType},
     binary, bool_constant, constant,
     context::{Context, Def, VarProps},
@@ -25,8 +26,7 @@ use std::{
     iter,
     marker::Sized,
     mem::take,
-    ops::{Add, Deref, Div, Mul, Neg, Sub},
-    rc::Rc,
+    ops::{Deref, Mul},
     slice,
     sync::LazyLock,
 };
@@ -194,50 +194,6 @@ impl<'a> VisitMut for Parametrize<'a> {
     }
 }
 
-/// Expands each product of factors without variables and a single sum with variables,
-/// i.e., transforms `(Times a… (Plus x…))` into `(Plus (Times a… x)…)`,
-/// where `a…` have no variables. Products with other factors with variables,
-/// such as `(Times a… (Plus x…) y)`, are left unchanged.
-///
-/// Precondition: [`simplify`] has been applied to the expression.
-#[derive(Default)]
-struct ExpandConstantMultiplesOfSums {
-    cache: VisitCache,
-}
-
-impl VisitMut for ExpandConstantMultiplesOfSums {
-    fn cache(&mut self) -> &mut VisitCache {
-        &mut self.cache
-    }
-
-    fn visit(&mut self, e: &mut Expr) {
-        use NaryOp::*;
-        traverse_expr_mut(self, e);
-
-        let nary!(Times, xs) = e else {
-            return;
-        };
-        let mut is = (0..xs.len()).filter(|&i| !xs[i].constant);
-        let (Some(i), None) = (is.next(), is.next()) else {
-            return;
-        };
-        let nary!(Plus, ys) = &mut xs[i] else {
-            return;
-        };
-        let ys = take(ys);
-        xs.remove(i);
-        let terms = ys
-            .into_iter()
-            .map(|y| {
-                let mut t = Expr::product(xs.iter().cloned().chain([y]).collect());
-                self.visit_expr_mut(&mut t);
-                t
-            })
-            .collect();
-        *e = Expr::sum(terms);
-    }
-}
-
 /// Returns `true` if `x` is constant and its value is certainly defined and within
 /// the normal range of [`f64`], i.e., [`f64::MIN_POSITIVE`] ≤ |x| ≤ [`f64::MAX`].
 fn is_certainly_normal(x: &Expr) -> bool {
@@ -393,275 +349,6 @@ fn is_undefined_by_operand(e: &Expr) -> bool {
     f.eval().is_some_and(|a| a.interval().is_empty())
 }
 
-/// A complex number whose real and imaginary parts are real expressions without variables,
-/// which are kept simplified.
-#[derive(Clone)]
-struct ComplexConstant {
-    re: Expr,
-    im: Expr,
-}
-
-impl ComplexConstant {
-    fn new(mut re: Expr, mut im: Expr) -> Self {
-        simplify(&mut re);
-        simplify(&mut im);
-        Self { re, im }
-    }
-
-    fn zero() -> Self {
-        Self::new(Expr::zero(), Expr::zero())
-    }
-
-    fn one() -> Self {
-        Self::new(Expr::one(), Expr::zero())
-    }
-
-    /// Returns the complex conjugate.
-    fn conj(&self) -> Self {
-        Self::new(self.re.clone(), Expr::negative(self.im.clone()))
-    }
-
-    /// Returns `true` if the real or imaginary part is certainly defined and nonzero.
-    ///
-    /// The value can still be undefined, since the other part can be undefined.
-    fn is_certainly_nonzero(&self) -> bool {
-        self.re.is_certainly_nonzero() || self.im.is_certainly_nonzero()
-    }
-
-    /// Returns `true` if the value is certainly zero.
-    fn is_certainly_zero(&self) -> bool {
-        self.re.is_certainly_zero() && self.im.is_certainly_zero()
-    }
-
-    /// Returns an expression with the value, which is real unless `complex` is `true`.
-    /// The value is written as 0 if it is certainly zero, so that the products with it are dropped
-    /// by [`RationalFunction`].
-    fn to_expr(&self, complex: bool) -> Expr {
-        if self.is_certainly_zero() {
-            Expr::zero()
-        } else if complex {
-            Expr::binary(BinaryOp::Complex, self.re.clone(), self.im.clone())
-        } else {
-            self.re.clone()
-        }
-    }
-}
-
-impl Add for ComplexConstant {
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self {
-        Self::new(
-            Expr::sum(vec![self.re, rhs.re]),
-            Expr::sum(vec![self.im, rhs.im]),
-        )
-    }
-}
-
-impl Neg for ComplexConstant {
-    type Output = Self;
-
-    fn neg(self) -> Self {
-        Self::new(Expr::negative(self.re), Expr::negative(self.im))
-    }
-}
-
-impl Sub for ComplexConstant {
-    type Output = Self;
-
-    fn sub(self, rhs: Self) -> Self {
-        self + -rhs
-    }
-}
-
-impl Mul for ComplexConstant {
-    type Output = Self;
-
-    fn mul(self, rhs: Self) -> Self {
-        let Self { re: a, im: b } = self;
-        let Self { re: c, im: d } = rhs;
-        // (a + i b) (c + i d) = (a c - b d) + i (a d + b c).
-        Self::new(
-            Expr::sum(vec![
-                Expr::product(vec![a.clone(), c.clone()]),
-                Expr::product(vec![Expr::minus_one(), b.clone(), d.clone()]),
-            ]),
-            Expr::sum(vec![Expr::product(vec![a, d]), Expr::product(vec![b, c])]),
-        )
-    }
-}
-
-impl Div for ComplexConstant {
-    type Output = Self;
-
-    fn div(self, rhs: Self) -> Self {
-        let Self { re: a, im: b } = self;
-        let Self { re: c, im: d } = rhs;
-        if d.is_certainly_zero() {
-            // (a + i b) / c = a / c + i b / c avoids c^2, which does not cancel out with c.
-            return Self::new(
-                Expr::product(vec![a, Expr::reciprocal(c.clone())]),
-                Expr::product(vec![b, Expr::reciprocal(c)]),
-            );
-        }
-        if c.is_certainly_zero() {
-            // (a + i b) / (i d) = b / d - i a / d avoids d^2, which does not cancel out with d.
-            return Self::new(
-                Expr::product(vec![b, Expr::reciprocal(d.clone())]),
-                Expr::product(vec![Expr::minus_one(), a, Expr::reciprocal(d)]),
-            );
-        }
-        // (a + i b) / (c + i d) = ((a c + b d) + i (b c - a d)) / (c^2 + d^2).
-        let n = Expr::reciprocal(Expr::sum(vec![
-            Expr::product(vec![c.clone(), c.clone()]),
-            Expr::product(vec![d.clone(), d.clone()]),
-        ]));
-        Self::new(
-            Expr::product(vec![
-                Expr::sum(vec![
-                    Expr::product(vec![a.clone(), c.clone()]),
-                    Expr::product(vec![b.clone(), d.clone()]),
-                ]),
-                n.clone(),
-            ]),
-            Expr::product(vec![
-                Expr::sum(vec![
-                    Expr::product(vec![b, c]),
-                    Expr::product(vec![Expr::minus_one(), a, d]),
-                ]),
-                n,
-            ]),
-        )
-    }
-}
-
-/// A linear combination c + c₁ m₁ + … + cₙ mₙ, where c, c₁, …, cₙ are [`ComplexConstant`]s
-/// and m₁, …, mₙ are structurally distinct real expressions that are products of factors
-/// with variables. They are all exact, since structurally equal expressions that are not exact
-/// can have different values.
-struct LinearCombination {
-    constant: ComplexConstant,
-    terms: Vec<(ComplexConstant, Expr)>,
-}
-
-impl LinearCombination {
-    /// Returns the linear combination equal to `e`, which is an expanded expression,
-    /// or `None` if `e` is not exact.
-    fn new(e: &Expr) -> Option<Self> {
-        use BinaryOp::*;
-
-        if !e.exact {
-            return None;
-        }
-        let mut lc = Self {
-            constant: ComplexConstant::zero(),
-            terms: vec![],
-        };
-        match e {
-            binary!(Complex, x, y) => {
-                lc.add(x, false);
-                lc.add(y, true);
-            }
-            _ => lc.add(e, false),
-        }
-        Some(lc)
-    }
-
-    /// Adds `e`, which is a real expression, times 1 or i if `imaginary` is `true`.
-    fn add(&mut self, e: &Expr, imaginary: bool) {
-        use NaryOp::*;
-
-        let mut e = e.clone();
-        simplify(&mut e);
-        ExpandConstantMultiplesOfSums::default().visit_expr_mut(&mut e);
-        simplify(&mut e);
-
-        let terms = match &e {
-            nary!(Plus, xs) => xs.clone(),
-            _ => vec![e],
-        };
-        let is_zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
-        for term in terms {
-            let (a, m) = if term.constant {
-                (term, None)
-            } else {
-                let (a, mut m) = split_coefficient(term);
-                let mut b = Expr::one();
-                // a if(c, b t, 0) → a b if(c, t, 0)
-                // a if(c, 0, b f) → a b if(c, 0, f)
-                if let ternary!(TernaryOp::IfThenElse, _, t, f) = &mut m {
-                    let branch = if is_zero(t) {
-                        Some(f)
-                    } else if is_zero(f) {
-                        Some(t)
-                    } else {
-                        None
-                    };
-                    if let Some(branch) = branch {
-                        let (c, u) = split_coefficient(branch.clone());
-                        // b 0 = 0 holds only if b is defined.
-                        if c.totally_defined {
-                            (b, *branch) = (c, u);
-                            m.update_metadata();
-                        }
-                    }
-                }
-                (Expr::product(vec![a, b]), Some(m))
-            };
-            let c = if imaginary {
-                ComplexConstant::new(Expr::zero(), a)
-            } else {
-                ComplexConstant::new(a, Expr::zero())
-            };
-            match m {
-                None => self.constant = self.constant.clone() + c,
-                Some(m) => match self.terms.iter_mut().find(|(_, n)| *n == m) {
-                    Some((d, _)) => *d = d.clone() + c,
-                    None => self.terms.push((c, m)),
-                },
-            }
-        }
-    }
-
-    fn coefficient(&self, m: &Expr) -> ComplexConstant {
-        self.terms
-            .iter()
-            .find(|(_, n)| n == m)
-            .map_or_else(ComplexConstant::zero, |(c, _)| c.clone())
-    }
-
-    /// Returns `(q, r)` such that `self` = q `w` + r, where q and r are constants, if they exist.
-    fn divide(&self, w: &Self) -> Option<(ComplexConstant, ComplexConstant)> {
-        // Having the same terms also ensures that `self` and `w` have the same domain.
-        let same_terms = self.terms.len() == w.terms.len()
-            && self
-                .terms
-                .iter()
-                .all(|(_, m)| w.terms.iter().any(|(_, n)| n == m));
-        if !same_terms {
-            return None;
-        }
-
-        let (i, (c, m)) = w
-            .terms
-            .iter()
-            .enumerate()
-            .find(|(_, (c, _))| c.is_certainly_nonzero())?;
-        let q = self.coefficient(m) / c.clone();
-        // m is skipped; the test holds since c is nonzero, but would fail
-        // unless (a / c) c is simplified to a, where a is the coefficient of m in `self`.
-        let proportional = w.terms.iter().enumerate().all(|(j, (c, m))| {
-            j == i || (self.coefficient(m) - q.clone() * c.clone()).is_certainly_zero()
-        });
-        if !proportional {
-            return None;
-        }
-
-        let r = self.constant.clone() - q.clone() * w.constant.clone();
-        Some((q, r))
-    }
-}
-
 /// A combination s = α t₁ + β t₂ of two parameters t₁ and t₂, where α and β are constants
 /// such that Im(ᾱ β) ≠ 0, i.e., they are linearly independent over ℝ.
 ///
@@ -670,33 +357,30 @@ impl LinearCombination {
 /// as |t₁| + |t₂| → ∞ if and only if |λ| ≠ |μ|.
 struct Combination {
     s: Expr,
+    conj_s: Expr,
     /// σ = intersect(sgn(s̄)^2, sgn(s̄^2)); see [`RewriteRationalFunctions`].
     sigma: Expr,
-    params: [Expr; 2],
-    /// The adjugate of the matrix that maps (λ, μ) to (γ, δ).
-    adjugate: [[ComplexConstant; 2]; 2],
-    /// The determinant of the matrix that maps (λ, μ) to (γ, δ).
-    det: ComplexConstant,
+    /// t₁ and t₂ with (β̄ s - β s̄) / d and (α s̄ - ᾱ s) / d, which they are equal to,
+    /// as polynomials in s and s̄, where d = α β̄ - ᾱ β.
+    params: [(Expr, Polynomial); 2],
 }
 
 impl Combination {
-    /// Returns the combination of the terms of `lc`, which is `lc` with the constant term dropped,
+    /// Returns the combination of the terms of `p`, which is `p` with the constant term dropped,
     /// if they are α t₁ + β t₂ with Im(ᾱ β) certainly nonzero.
-    fn new(lc: &LinearCombination) -> Option<Self> {
+    fn new(p: &Polynomial) -> Option<Self> {
         use {BinaryOp::*, UnaryOp::*};
-        let [(alpha, t1 @ var!(_)), (beta, t2 @ var!(_))] = &lc.terms[..] else {
+        let [t1, t2] = p.indeterminates() else {
             return None;
         };
+        let (_, [alpha, beta]) = p.affine_coefficients([t1, t2])?;
         let alpha_conj_beta = alpha.conj() * beta.clone();
         if !alpha_conj_beta.im.is_certainly_nonzero() {
             return None;
         }
-        // Cramer's rule applied to λ α + μ ᾱ = γ and λ β + μ β̄ = δ.
-        let det = alpha_conj_beta.conj() - alpha_conj_beta;
-        let adjugate = [[beta.conj(), -alpha.conj()], [-beta.clone(), alpha.clone()]];
         let mut s = Expr::sum(
-            lc.terms
-                .iter()
+            [(&alpha, t1), (&beta, t2)]
+                .into_iter()
                 .map(|(c, t)| Expr::product(vec![c.to_expr(!c.im.is_certainly_zero()), t.clone()]))
                 .collect(),
         );
@@ -705,31 +389,38 @@ impl Combination {
         let sigma = Expr::binary(
             Intersect,
             Expr::binary(Pow, Expr::unary(Sign, conj_s.clone()), Expr::two()),
-            Expr::unary(Sign, Expr::binary(Pow, conj_s, Expr::two())),
+            Expr::unary(Sign, Expr::binary(Pow, conj_s.clone(), Expr::two())),
         );
+        // Cramer's rule applied to s = α t₁ + β t₂ and s̄ = ᾱ t₁ + β̄ t₂.
+        let d = alpha_conj_beta.conj() - alpha_conj_beta;
+        let s_poly = Polynomial::indeterminate(&s)?;
+        let conj_s_poly = Polynomial::indeterminate(&conj_s)?;
+        let form = |a: ComplexConstant, b: ComplexConstant| {
+            let a_s = Polynomial::constant(a / d.clone()).checked_mul(&s_poly)?;
+            let b_conj_s = Polynomial::constant(b / d.clone()).checked_mul(&conj_s_poly)?;
+            Some(&a_s + &b_conj_s)
+        };
+        let params = [
+            (t1.clone(), form(beta.conj(), -beta.clone())?),
+            (t2.clone(), form(-alpha.conj(), alpha.clone())?),
+        ];
         Some(Self {
             s,
+            conj_s,
             sigma,
-            params: [t1.clone(), t2.clone()],
-            adjugate,
-            det,
+            params,
         })
     }
 
-    /// Returns `(λ, μ, c)` such that `e_lc` = λ s + μ s̄ + c if `e_lc` is of the form γ t₁ + δ t₂ + c.
+    /// Returns `(λ, μ, c)` such that `p` = λ s + μ s̄ + c if `p` is γ t₁ + δ t₂ + c.
     fn decompose(
         &self,
-        e_lc: &LinearCombination,
+        p: &Polynomial,
     ) -> Option<(ComplexConstant, ComplexConstant, ComplexConstant)> {
-        if !e_lc.terms.iter().all(|(_, m)| self.params.contains(m)) {
-            return None;
-        }
-        let [gamma, delta] = self.params.each_ref().map(|t| e_lc.coefficient(t));
-        // Dividing last keeps λ and μ exact for coefficients such as π, whose reciprocal is not.
-        let [lambda, mu] = self.adjugate.each_ref().map(|[a, b]| {
-            (a.clone() * gamma.clone() + b.clone() * delta.clone()) / self.det.clone()
-        });
-        Some((lambda, mu, e_lc.constant.clone()))
+        let [(t1, p1), (t2, p2)] = &self.params;
+        let q = p.substitute(t1, p1)?.substitute(t2, p2)?;
+        let (c, [lambda, mu]) = q.affine_coefficients([&self.s, &self.conj_s])?;
+        Some((lambda, mu, c))
     }
 
     /// Returns λ s + μ s̄ + c as the polynomial (λ + μ σ) u^`b` + c in u = s^(1/`b`).
@@ -791,7 +482,7 @@ impl VisitMut for Substitute {
 
 pub struct ReplaceAll<Rule>
 where
-    Rule: Fn(&Expr) -> Option<Expr>,
+    Rule: FnMut(&Expr) -> Option<Expr>,
 {
     pub modified: bool,
     rule: Rule,
@@ -800,7 +491,7 @@ where
 
 impl<Rule> ReplaceAll<Rule>
 where
-    Rule: Fn(&Expr) -> Option<Expr>,
+    Rule: FnMut(&Expr) -> Option<Expr>,
 {
     pub fn new(rule: Rule) -> Self {
         Self {
@@ -813,7 +504,7 @@ where
 
 impl<Rule> VisitMut for ReplaceAll<Rule>
 where
-    Rule: Fn(&Expr) -> Option<Expr>,
+    Rule: FnMut(&Expr) -> Option<Expr>,
 {
     fn cache(&mut self) -> &mut VisitCache {
         &mut self.cache
@@ -829,11 +520,18 @@ where
     }
 }
 
+/// Replaces each subexpression x of `e` with `rule(x)` if it is `Some`,
+/// where the subexpressions of x have been replaced before x.
+pub fn replace_all(e: &mut Expr, rule: impl FnMut(&Expr) -> Option<Expr>) {
+    ReplaceAll::new(rule).visit_expr_mut(e);
+}
+
 /// Removes the source ranges from `e`, which are used only for reporting errors in the input,
 /// so that all nodes can be interned; see [`Expr::intern`].
 pub fn strip_source_ranges(e: &mut Expr) {
-    ReplaceAll::new(|e| (!e.source_range.is_empty()).then(|| e.clone().with_source_range(0..0)))
-        .visit_expr_mut(e);
+    replace_all(e, |e| {
+        (!e.source_range.is_empty()).then(|| e.clone().with_source_range(0..0))
+    });
 }
 
 /// Distributes [`UnaryOp::Not`] over [`NaryOp::AndN`] and [`NaryOp::OrN`],
@@ -1096,11 +794,9 @@ impl VisitMut for NormalizePowers {
 struct RewriteRationalFunctions<'a> {
     expander: &'a mut ExpandComplexFunctions,
     bounded: HashMap<Expr, bool>,
-    linear_combinations: HashMap<Expr, Option<Rc<LinearCombination>>>,
-    /// The results of [`Self::sigma_polynomial`] by the addresses of `a` and `sigma`,
-    /// which are kept, so that their addresses identify them.
-    #[allow(clippy::type_complexity)]
-    sigma_polynomials: HashMap<(usize, usize), (Expr, Expr, Option<Vec<ComplexConstant>>)>,
+    affine_polynomials: HashMap<Expr, Option<Polynomial>>,
+    /// The caches of [`Self::sigma_polynomial`] by `sigma`.
+    sigma_polynomials: HashMap<Expr, HashMap<Expr, Option<Polynomial>>>,
     cache: VisitCache,
 }
 
@@ -1128,7 +824,7 @@ impl<'a> RewriteRationalFunctions<'a> {
         Self {
             expander,
             bounded: HashMap::new(),
-            linear_combinations: HashMap::new(),
+            affine_polynomials: HashMap::new(),
             sigma_polynomials: HashMap::new(),
             cache: VisitCache::default(),
         }
@@ -1141,7 +837,7 @@ impl<'a> RewriteRationalFunctions<'a> {
         }
         let mut x = self.expander.expanded(e);
         let entire = Expr::constant(DecInterval::ENTIRE.into());
-        ReplaceAll::new(|x| matches!(x, var!(_)).then(|| entire.clone())).visit_expr_mut(&mut x);
+        replace_all(&mut x, |x| matches!(x, var!(_)).then(|| entire.clone()));
         FoldSymbolicConstants::default().visit_expr_mut(&mut x);
         simplify(&mut x);
         let bounded = |x: &Expr| matches!(x, constant!(a) if a.interval().iter().all(|x| x.x.is_common_interval()));
@@ -1157,8 +853,8 @@ impl<'a> RewriteRationalFunctions<'a> {
     /// if s is a combination and `e` is one; see [`Self::sigma_polynomial`].
     fn is_zero(&mut self, e: &Expr, s: Variable) -> bool {
         if let Variable::Combination(comb) = s {
-            if let Some(cs) = self.sigma_polynomial(e, &comb.sigma) {
-                return cs.iter().all(ComplexConstant::is_certainly_zero);
+            if let Some(p) = self.sigma_polynomial(e, &comb.sigma) {
+                return p.is_certainly_zero();
             }
         }
         match &self.expander.expanded(e) {
@@ -1167,18 +863,20 @@ impl<'a> RewriteRationalFunctions<'a> {
         }
     }
 
-    /// Returns `e` as a linear combination if `e` is structurally affine in the variables;
+    /// Returns `e` as a polynomial in the variables if `e` is structurally affine in them;
     /// see [`is_structurally_affine`].
-    fn linear_combination(&mut self, e: &Expr) -> Option<Rc<LinearCombination>> {
+    fn affine_polynomial(&mut self, e: &Expr) -> Option<Polynomial> {
         if !is_structurally_affine(e) {
             return None;
         }
-        if let Some(lc) = self.linear_combinations.get(e) {
-            return lc.clone();
+        if let Some(p) = self.affine_polynomials.get(e) {
+            return p.clone();
         }
-        let lc = LinearCombination::new(&self.expander.expanded(e)).map(Rc::new);
-        self.linear_combinations.insert(e.clone(), lc.clone());
-        lc
+        let p = Polynomial::from_expr(&self.expander.expanded(e), &mut HashMap::new(), &mut |x| {
+            matches!(x, var!(_))
+        });
+        self.affine_polynomials.insert(e.clone(), p.clone());
+        p
     }
 
     /// Returns `e` transformed, or `None` if `e` is not to be transformed.
@@ -1268,10 +966,7 @@ impl<'a> RewriteRationalFunctions<'a> {
             if !matches!(x, nary!(NaryOp::Plus, _)) || x.vars != e.vars {
                 continue;
             }
-            let Some(comb) = self
-                .linear_combination(x)
-                .and_then(|lc| Combination::new(&lc))
-            else {
+            let Some(comb) = self.affine_polynomial(x).and_then(|p| Combination::new(&p)) else {
                 continue;
             };
             if !combs.iter().any(|c| c.s == comb.s) {
@@ -1315,9 +1010,7 @@ impl<'a> RewriteRationalFunctions<'a> {
             _ if e.constant => (RationalFunction::constant(e.clone()), false),
             // e = λ s + μ s̄ + c
             _ if let Variable::Combination(comb) = s
-                && let Some(parts) = self
-                    .linear_combination(e)
-                    .and_then(|e_lc| comb.decompose(&e_lc)) =>
+                && let Some(parts) = self.affine_polynomial(e).and_then(|p| comb.decompose(&p)) =>
             {
                 (comb.polynomial(parts, b)?, false)
             }
@@ -1415,9 +1108,13 @@ impl<'a> RewriteRationalFunctions<'a> {
                 true
             }
             nary!(Times, xs) if xs.iter().all(|x| self.is_away_from_zero(x, sigma)) => true,
-            _ => self
-                .sigma_polynomial(a, sigma)
-                .is_some_and(|cs| is_away_from_zero_on_unit_circle(&cs)),
+            _ => self.sigma_polynomial(a, sigma).is_some_and(|p| {
+                p.coefficients(sigma)
+                    .iter()
+                    .map(Polynomial::as_constant)
+                    .collect::<Option<Vec<_>>>()
+                    .is_some_and(|cs| is_away_from_zero_on_unit_circle(&cs))
+            }),
         }
     }
 
@@ -1426,8 +1123,8 @@ impl<'a> RewriteRationalFunctions<'a> {
         match s {
             Variable::Parameter(_) => matches!(x, var!(_)),
             Variable::Combination(comb) => self
-                .linear_combination(x)
-                .and_then(|x_lc| comb.decompose(&x_lc))
+                .affine_polynomial(x)
+                .and_then(|p| comb.decompose(&p))
                 .is_some_and(|(lambda, mu, c)| {
                     (lambda - ComplexConstant::one()).is_certainly_zero()
                         && mu.is_certainly_zero()
@@ -1436,79 +1133,27 @@ impl<'a> RewriteRationalFunctions<'a> {
         }
     }
 
-    /// Returns `(c_0, …, c_k)` such that `a` = c_0 + c_1 σ + … + c_k σ^k, where σ is `sigma`,
-    /// if `a` is built from constants and σ by sums, products, positive integer powers,
-    /// and intersections, of which the first operands are read.
-    fn sigma_polynomial(&mut self, a: &Expr, sigma: &Expr) -> Option<Vec<ComplexConstant>> {
-        let key = (a.node_address(), sigma.node_address());
-        if let Some((_, _, p)) = self.sigma_polynomials.get(&key) {
-            return p.clone();
-        }
-        let p = self.sigma_polynomial_of_node(a, sigma);
-        self.sigma_polynomials
-            .insert(key, (a.clone(), sigma.clone(), p.clone()));
-        p
-    }
-
-    /// The same as [`Self::sigma_polynomial`], but without looking up the cache for `a`.
-    fn sigma_polynomial_of_node(&mut self, a: &Expr, sigma: &Expr) -> Option<Vec<ComplexConstant>> {
-        use {BinaryOp::*, NaryOp::*};
-        fn add(p: Vec<ComplexConstant>, q: Vec<ComplexConstant>) -> Vec<ComplexConstant> {
-            let (mut p, q) = if p.len() >= q.len() { (p, q) } else { (q, p) };
-            for (a, b) in p.iter_mut().zip(q) {
-                *a = a.clone() + b;
-            }
-            p
-        }
-        fn mul(p: &[ComplexConstant], q: &[ComplexConstant]) -> Vec<ComplexConstant> {
-            let mut r = vec![ComplexConstant::zero(); p.len() + q.len() - 1];
-            for (i, a) in p.iter().enumerate() {
-                for (j, b) in q.iter().enumerate() {
-                    r[i + j] = r[i + j].clone() + a.clone() * b.clone();
-                }
-            }
-            r
-        }
-        Some(match a {
-            _ if a == sigma => vec![ComplexConstant::zero(), ComplexConstant::one()],
-            _ if a.constant => {
-                let a_lc = self.linear_combination(a)?;
-                if !a_lc.terms.is_empty() {
-                    return None;
-                }
-                vec![a_lc.constant.clone()]
-            }
-            binary!(Intersect, x, _) => self.sigma_polynomial(x, sigma)?,
-            binary!(Pow, x, constant!(n))
-                if let Some(n) = n
-                    .rational()
-                    .filter(|n| n.is_integer() && **n > 0)
-                    .and_then(|n| n.numer().to_usize())
-                    .filter(|&n| n <= RationalFunction::MAX_DEGREE) =>
+    /// Returns `a` as a polynomial in σ, where σ is `sigma`, if `a` is built from constants
+    /// and σ by sums, products, positive integer powers, and intersections,
+    /// which are replaced with their first operands.
+    fn sigma_polynomial(&mut self, a: &Expr, sigma: &Expr) -> Option<Polynomial> {
+        use BinaryOp::*;
+        let mut a = a.clone();
+        let expander = &mut *self.expander;
+        replace_all(&mut a, |x| match x {
+            // σ is an intersection itself.
+            _ if x == sigma => None,
+            _ if x.constant
+                && x.ty == ValueType::Complex
+                && !matches!(x, binary!(Complex, _, _)) =>
             {
-                let x = self.sigma_polynomial(x, sigma)?;
-                let mut p = vec![ComplexConstant::one()];
-                for _ in 0..n {
-                    p = mul(&p, &x);
-                }
-                p
+                Some(expander.expanded(x))
             }
-            nary!(Plus, xs) => {
-                let mut p = vec![ComplexConstant::zero()];
-                for x in xs {
-                    p = add(p, self.sigma_polynomial(x, sigma)?);
-                }
-                p
-            }
-            nary!(Times, xs) => {
-                let mut p = vec![ComplexConstant::one()];
-                for x in xs {
-                    p = mul(&p, &self.sigma_polynomial(x, sigma)?);
-                }
-                p
-            }
-            _ => return None,
-        })
+            binary!(Intersect, x, _) => Some(x.clone()),
+            _ => None,
+        });
+        let cache = self.sigma_polynomials.entry(sigma.clone()).or_default();
+        Polynomial::from_expr(&a, cache, &mut |x| x == sigma)
     }
 
     /// Returns `a` collected into c_0 + c_1 σ + … + c_k σ^k with constants c_0, …, c_k,
@@ -1516,28 +1161,14 @@ impl<'a> RewriteRationalFunctions<'a> {
     /// If `a` is a product of degree 2 or higher in σ, it is intersected with the polynomial
     /// instead; see [`RewriteRationalFunctions`].
     fn collect_sigma(&mut self, a: Expr, sigma: &Expr) -> Expr {
-        let Some(cs) = self.sigma_polynomial(&a, sigma) else {
+        let Some(p) = self.sigma_polynomial(&a, sigma) else {
             return a;
         };
-        let collected = Expr::sum(
-            cs.iter()
-                .enumerate()
-                .filter(|(_, c)| !c.is_certainly_zero())
-                .map(|(k, c)| {
-                    let pow = match k {
-                        0 => return c.to_expr(true),
-                        1 => sigma.clone(),
-                        _ => Expr::binary(
-                            BinaryOp::Pow,
-                            sigma.clone(),
-                            Expr::constant(Rational::from(k as u32).into()),
-                        ),
-                    };
-                    Expr::product(vec![c.to_expr(true), pow])
-                })
-                .collect(),
-        );
-        if !matches!(a, nary!(NaryOp::Plus, _)) && cs.len() > 2 && !collected.is_certainly_zero() {
+        let collected = p.to_expr();
+        if !matches!(a, nary!(NaryOp::Plus, _))
+            && p.degree(sigma) >= 2
+            && !collected.is_certainly_zero()
+        {
             Expr::binary(BinaryOp::Intersect, a, collected)
         } else {
             collected
@@ -1714,11 +1345,13 @@ fn root(e: &Expr, is_s: &mut impl FnMut(&Expr) -> bool) -> Integer {
 /// rational number, into which [`NormalizePowers`] transforms `(u^a)^-1`.
 /// Nested products are visited first, so the fraction in `(z / w) y` is found even if z is a product.
 ///
-/// Whether z = q w + r is tested on z and w expanded by [`ExpandComplexFunctions`] and simplified.
+/// Whether z = q w + r is tested on z and w expanded by [`ExpandComplexFunctions`]
+/// and converted to polynomials; see [`Self::polynomial`].
 ///
 /// Precondition: [`NormalizePowers`] has been applied to the expression.
 struct RewriteFractions<'a> {
     expander: &'a mut ExpandComplexFunctions,
+    polynomials: HashMap<Expr, Option<Polynomial>>,
     cache: VisitCache,
 }
 
@@ -1726,6 +1359,7 @@ impl<'a> RewriteFractions<'a> {
     fn new(expander: &'a mut ExpandComplexFunctions) -> Self {
         Self {
             expander,
+            polynomials: HashMap::new(),
             cache: VisitCache::default(),
         }
     }
@@ -1775,7 +1409,7 @@ impl RewriteFractions<'_> {
             if others.len() > 1 {
                 numerators.extend(others.iter().map(|&i| vec![i]));
             }
-            let mut w_lc = None;
+            let mut w_poly = None;
             for zs in numerators {
                 let z = Expr::product(zs.iter().map(|&i| xs[i].clone()).collect());
                 // Skip z with a variable that w does not have,
@@ -1783,15 +1417,13 @@ impl RewriteFractions<'_> {
                 if !w.vars.contains(z.vars) {
                     continue;
                 }
-                let Some(w_lc) =
-                    w_lc.get_or_insert_with(|| LinearCombination::new(&self.expander.expanded(&w)))
-                else {
+                let Some(w_poly) = w_poly.get_or_insert_with(|| self.polynomial(&w)) else {
                     continue;
                 };
-                let Some(z_lc) = LinearCombination::new(&self.expander.expanded(&z)) else {
+                let Some(z_poly) = self.polynomial(&z) else {
                     continue;
                 };
-                let Some((q, r)) = z_lc.divide(w_lc) else {
+                let Some((q, r)) = z_poly.divide(w_poly) else {
                     continue;
                 };
                 let complex = z.ty == ValueType::Complex || w.ty == ValueType::Complex;
@@ -1809,6 +1441,34 @@ impl RewriteFractions<'_> {
             }
         }
         None
+    }
+
+    /// Returns `e` expanded and converted to a polynomial, whose indeterminates are
+    /// the subexpressions other than constants, sums, products, and positive integer powers.
+    fn polynomial(&mut self, e: &Expr) -> Option<Polynomial> {
+        use TernaryOp::*;
+        let mut e = self.expander.expanded(e);
+        let is_zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
+        replace_all(&mut e, |x| {
+            let ternary!(IfThenElse, cond, t, f) = x else {
+                return None;
+            };
+            // if(c, b t, 0) → b if(c, t, 0)
+            // if(c, 0, b f) → b if(c, 0, f)
+            let (b, t, f) = if is_zero(f) {
+                let (b, t) = split_coefficient(t.clone());
+                (b, t, f.clone())
+            } else if is_zero(t) {
+                let (b, f) = split_coefficient(f.clone());
+                (b, t.clone(), f)
+            } else {
+                return None;
+            };
+            // b 0 = 0 holds only if b is defined.
+            b.totally_defined
+                .then(|| Expr::product(vec![b, Expr::ternary(IfThenElse, cond.clone(), t, f)]))
+        });
+        Polynomial::from_expr(&e, &mut self.polynomials, &mut |_| true)
     }
 }
 
@@ -2689,7 +2349,7 @@ struct SortTerms {
 /// where c y₁ … yₖ is the coefficient as in [`monomial`], are ordered by x₁ … xₙ
 /// and then by y₁ … yₖ, as in [`cmp_products`], and then by c, which is 1 if absent,
 /// so that like terms, which differ only in their coefficients, are adjacent.
-fn cmp_terms(x: &Expr, y: &Expr) -> Ordering {
+pub(crate) fn cmp_terms(x: &Expr, y: &Expr) -> Ordering {
     // Shared subexpressions are not compared node by node.
     if x.ptr_eq(y) {
         return Ordering::Equal;

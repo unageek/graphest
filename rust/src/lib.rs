@@ -13,6 +13,7 @@ pub use crate::{
     ternary::Ternary,
 };
 
+mod algebra;
 #[cfg(feature = "arb")]
 mod arb;
 #[cfg(feature = "arb")]
