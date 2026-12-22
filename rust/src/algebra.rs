@@ -53,7 +53,7 @@ impl ComplexConstant {
     /// The value is written as 0 if it is certainly zero, so that the products with it are dropped
     /// by [`RationalFunction`].
     ///
-    /// [`RationalFunction`]: crate::polynomial::RationalFunction
+    /// [`RationalFunction`]: crate::rational_function::RationalFunction
     pub(crate) fn to_expr(&self, complex: bool) -> Expr {
         if self.is_certainly_zero() {
             Expr::zero()

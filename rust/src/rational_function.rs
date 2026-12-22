@@ -5,11 +5,11 @@ use crate::{
 use rug::Rational;
 use std::ops::{Add, Mul};
 
-/// A polynomial in a variable x, given by its coefficients from the constant term.
+/// A polynomial function P(x) = a₀ + a₁ x + … + aₙ x^n of a variable x, where n ≥ 0.
 #[derive(Clone, PartialEq)]
-pub struct Polynomial(Vec<Expr>); // Never empty; the zero polynomial is [0].
+pub struct PolynomialFunction(Vec<Expr>); // [a₀, …, aₙ]
 
-impl Polynomial {
+impl PolynomialFunction {
     fn constant(a: Expr) -> Self {
         Self(vec![a])
     }
@@ -18,17 +18,17 @@ impl Polynomial {
         Self::constant(Expr::one())
     }
 
-    /// Returns the polynomial x.
+    /// Returns the function P(x) = x.
     fn var() -> Self {
         Self(vec![Expr::zero(), Expr::one()])
     }
 
-    /// Returns the index of the last coefficient, which is an upper bound of the degree.
+    /// Returns the index n of the last coefficient, which is an upper bound of the true degree.
     pub fn degree(&self) -> usize {
         self.0.len() - 1
     }
 
-    /// Returns the last coefficient.
+    /// Returns the last coefficient aₙ.
     pub fn leading_coefficient(&self) -> &Expr {
         self.0.last().unwrap()
     }
@@ -37,7 +37,7 @@ impl Polynomial {
         matches!(&self.0[..], [a] if is_one(a))
     }
 
-    /// Returns `self`^n if `self` is a monomial a x^d, which is a^n x^(d n).
+    /// Returns `self`^`n` = a^n x^(d n) if `self` is a monomial a x^d.
     fn monomial_pow(&self, n: u32) -> Option<Self> {
         let (a, lower) = self.0.split_last().unwrap();
         if !lower.iter().all(Expr::is_certainly_zero) {
@@ -56,22 +56,21 @@ impl Polynomial {
         Some(Self(cs))
     }
 
-    /// Returns a_p + a_(p-1) w + … + a_0 w^p in Horner form,
-    /// where `self` is a_0 + a_1 x + … + a_p x^p, which is x^p times the former with w = 1/x.
+    /// Returns w^n P(1/w) = aₙ + aₙ₋₁ w + … + a₀ w^n in Horner form, where w is `w`.
     fn reversed_horner_form(self, w: &Expr) -> Expr {
-        let p = self.degree();
+        let n = self.degree();
         let terms = self
             .0
             .into_iter()
             .enumerate()
             .rev()
-            .filter(|(k, a)| *k == p || !a.is_certainly_zero())
-            .map(|(k, a)| ((p - k) as u32, a))
+            .filter(|(k, a)| *k == n || !a.is_certainly_zero())
+            .map(|(k, a)| ((n - k) as u32, a))
             .collect();
         horner_form(w, terms)
     }
 
-    /// Removes the leading coefficients for which `is_zero` returns `true`.
+    /// Removes aₙ, aₙ₋₁, … as long as `is_zero` returns `true` for them. a₀ is always kept.
     fn trim(&mut self, mut is_zero: impl FnMut(&Expr) -> bool) {
         while self.0.len() > 1 && is_zero(self.0.last().unwrap()) {
             self.0.pop();
@@ -79,12 +78,12 @@ impl Polynomial {
     }
 }
 
-impl Add for &Polynomial {
-    type Output = Polynomial;
+impl Add for &PolynomialFunction {
+    type Output = PolynomialFunction;
 
-    fn add(self, rhs: Self) -> Polynomial {
+    fn add(self, rhs: Self) -> PolynomialFunction {
         let (p, q) = (&self.0, &rhs.0);
-        Polynomial(
+        PolynomialFunction(
             (0..p.len().max(q.len()))
                 .map(|i| match (p.get(i), q.get(i)) {
                     (Some(a), Some(b)) => Expr::sum(
@@ -102,10 +101,10 @@ impl Add for &Polynomial {
     }
 }
 
-impl Mul for &Polynomial {
-    type Output = Polynomial;
+impl Mul for &PolynomialFunction {
+    type Output = PolynomialFunction;
 
-    fn mul(self, rhs: Self) -> Polynomial {
+    fn mul(self, rhs: Self) -> PolynomialFunction {
         if self.is_one() {
             return rhs.clone();
         }
@@ -113,12 +112,13 @@ impl Mul for &Polynomial {
             return self.clone();
         }
         let (p, q) = (&self.0, &rhs.0);
-        // The products with a factor that is certainly zero are dropped, which keeps the domain
-        // of the other factor, since it is also multiplied by a coefficient that is not,
-        // unless all coefficients of either polynomial are certainly zero.
+        // p[i] q[j] is dropped if p[i] or q[j] is certainly zero,
+        // except when all p[i] or all q[j] are certainly zero.
+        // Every coefficient that is not certainly zero thus occurs in the result,
+        // so its domain is kept.
         let drop_zeros =
             !p.iter().all(Expr::is_certainly_zero) && !q.iter().all(Expr::is_certainly_zero);
-        Polynomial(
+        PolynomialFunction(
             (0..p.len() + q.len() - 1)
                 .map(|k| {
                     Expr::sum(
@@ -136,14 +136,14 @@ impl Mul for &Polynomial {
     }
 }
 
-/// A rational function P(x) / Q(x) in a variable x.
+/// A rational function f(x) = P(x) / Q(x) of a variable x.
 ///
 /// The operations keep the zeros of the denominators: Q(x) of the result vanishes
 /// wherever Q(x) of any operand does.
 #[derive(Clone)]
 pub struct RationalFunction {
-    pub p: Polynomial,
-    pub q: Polynomial,
+    pub p: PolynomialFunction,
+    pub q: PolynomialFunction,
 }
 
 impl RationalFunction {
@@ -152,21 +152,23 @@ impl RationalFunction {
 
     pub fn constant(a: Expr) -> Self {
         Self {
-            p: Polynomial::constant(a),
-            q: Polynomial::one(),
+            p: PolynomialFunction::constant(a),
+            q: PolynomialFunction::one(),
         }
     }
 
-    /// Returns the function x.
+    /// Returns the function f(x) = x.
     pub fn var() -> Self {
         Self {
-            p: Polynomial::var(),
-            q: Polynomial::one(),
+            p: PolynomialFunction::var(),
+            q: PolynomialFunction::one(),
         }
     }
 
-    /// Returns p - q, where p and q are the degrees of P and Q, which is the exponent k
-    /// such that P(x) / Q(x) ~ c x^k as |x| → ∞, unless the leading coefficients vanish.
+    /// Returns p - q, where p and q are the degrees of P and Q.
+    ///
+    /// If the coefficients are constants and the leading ones are nonzero,
+    /// f(x) ~ c x^(p - q) as |x| → ∞ for some constant c ≠ 0.
     pub fn asymptotic_exponent(&self) -> i64 {
         self.p.degree() as i64 - self.q.degree() as i64
     }
@@ -208,8 +210,12 @@ impl RationalFunction {
         })
     }
 
-    /// Returns `self`^n, or `None` if the degree of the result exceeds [`Self::MAX_DEGREE`], n = 0,
-    /// or n < 0 and Q is not one, since the zeros of P(x) or Q(x) would be lost in the latter two cases.
+    /// Returns `self`^`n`. The result is `None` in the following cases:
+    ///
+    /// - The degree of the result exceeds [`Self::MAX_DEGREE`].
+    /// - n = 0. f(x)^0 is undefined at the zeros of P(x) and Q(x), but 1 is not.
+    /// - n < 0 and Q(x) is not 1. f(x)^n is undefined at the zeros of Q(x),
+    ///   but (Q(x) / P(x))^-n can be defined there.
     pub fn checked_pow(&self, n: i32) -> Option<Self> {
         let f = if n > 0 {
             self.clone()
@@ -238,13 +244,16 @@ impl RationalFunction {
     /// Returns `self` with `f` applied to the coefficients of P and Q.
     pub fn map_coefficients(self, mut f: impl FnMut(Expr) -> Expr) -> Self {
         Self {
-            p: Polynomial(self.p.0.into_iter().map(&mut f).collect()),
-            q: Polynomial(self.q.0.into_iter().map(f).collect()),
+            p: PolynomialFunction(self.p.0.into_iter().map(&mut f).collect()),
+            q: PolynomialFunction(self.q.0.into_iter().map(f).collect()),
         }
     }
 
-    /// Returns x^(p - q) Π(x) / Θ(x), where `x` is the variable, p and q are the degrees of P and Q,
-    /// and Π(x) = x^-p P(x) and Θ(x) = x^-q Q(x) are written as polynomials in 1/x.
+    /// Returns f(x) as x^(p - q) Π(x) / Θ(x), where:
+    ///
+    /// - x is `x`.
+    /// - p and q are the degrees of P and Q.
+    /// - Π(x) = x^-p P(x) and Θ(x) = x^-q Q(x) are written as polynomials in 1/x.
     pub fn reversed_form(self, x: &Expr) -> Expr {
         use BinaryOp::*;
 
@@ -263,7 +272,7 @@ impl RationalFunction {
         Expr::product(factors)
     }
 
-    /// Removes the leading coefficients of P and Q for which `is_zero` returns `true`.
+    /// Trims P and Q; see [`PolynomialFunction::trim`].
     pub fn trim(&mut self, mut is_zero: impl FnMut(&Expr) -> bool) {
         self.p.trim(&mut is_zero);
         self.q.trim(is_zero);
@@ -275,9 +284,11 @@ impl RationalFunction {
     }
 }
 
-/// Returns x^k_0 (a_0 + x^(k_1 - k_0) (a_1 + … + x^(k_n - k_(n-1)) a_n)),
-/// the Horner form of a_0 x^k_0 + a_1 x^k_1 + … + a_n x^k_n,
-/// where `terms`, which must not be empty, are (k_i, a_i) in strictly ascending order of k_i.
+/// Returns a₀ x^k₀ + a₁ x^k₁ + … + aₙ x^kₙ in the Horner form
+/// x^k₀ (a₀ + x^(k₁ - k₀) (a₁ + … + x^(kₙ - kₙ₋₁) aₙ)),
+/// where `terms` is [(k₀, a₀), …, (kₙ, aₙ)].
+///
+/// Precondition: `terms` is not empty, and k₀ < k₁ < … < kₙ.
 pub fn horner_form(x: &Expr, mut terms: Vec<(u32, Expr)>) -> Expr {
     use BinaryOp::*;
 
@@ -309,8 +320,8 @@ mod tests {
         let x = Expr::var("x");
         let test = |p: Vec<Expr>, q: Vec<Expr>, expected: &str| {
             let f = RationalFunction {
-                p: Polynomial(p),
-                q: Polynomial(q),
+                p: PolynomialFunction(p),
+                q: PolynomialFunction(q),
             };
             assert_eq!(format!("{}", f.reversed_form(&x).dump_short()), expected);
         };

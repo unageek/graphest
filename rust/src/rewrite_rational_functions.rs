@@ -2,7 +2,7 @@ use crate::{
     algebra::{ComplexConstant, Polynomial},
     ast::{BinaryOp, Expr, NaryOp, TernaryOp, UnaryOp, ValueType},
     binary, constant, nary,
-    polynomial::RationalFunction,
+    rational_function::RationalFunction,
     real::Real,
     unary, var, vars,
     vars::VarSet,
@@ -523,7 +523,7 @@ struct SigmaPolynomials {
 }
 
 impl SigmaPolynomials {
-    /// Returns `a` collected into c_0 + c_1 σ + … + c_k σ^k with constants c_0, …, c_k,
+    /// Returns `a` collected into c₀ + c₁ σ + … + cₖ σ^k with constants c₀, …, cₖ,
     /// if `a` is a polynomial in σ; see [`Self::get`].
     /// If `a` is a product of degree 2 or higher in σ, it is intersected with the polynomial
     /// instead, since the magnitude of the product is tighter than that of the polynomial,
@@ -807,7 +807,7 @@ fn has_parameters_in_denominator(e: &Expr) -> bool {
     !e.vars.is_empty() && PARAMS.contains(e.vars) && denominators(e).next().is_some()
 }
 
-/// Returns `true` if c_0 + c_1 σ + … + c_k σ^k, where `cs` is (c_0, …, c_k),
+/// Returns `true` if c₀ + c₁ σ + … + cₖ σ^k, where `cs` is (c₀, …, cₖ),
 /// is certainly away from 0 for all σ on the unit circle.
 fn is_away_from_zero_on_unit_circle(cs: &[ComplexConstant]) -> bool {
     const ARCS: u32 = 64;

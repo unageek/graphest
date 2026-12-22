@@ -31,7 +31,7 @@ mod interval_set;
 mod interval_set_ops;
 mod ops;
 mod parse;
-mod polynomial;
+mod rational_function;
 mod rational_ops;
 mod real;
 mod region;

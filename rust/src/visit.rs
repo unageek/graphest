@@ -11,8 +11,8 @@ use crate::{
         StaticForm, StaticFormKind, StaticTerm, StaticTermKind, StoreIndex,
     },
     parse::parse_expr,
-    polynomial::horner_form,
     pown,
+    rational_function::horner_form,
     real::Real,
     rewrite_rational_functions::RewriteRationalFunctions,
     rootn, ternary, unary, uninit, var,
@@ -2750,12 +2750,12 @@ impl VisitMut for FactorIntegerParams {
     }
 }
 
-/// Transforms `a_0 x^k_0 + a_1 x^k_1 + … + a_n x^k_n`, where `a_i` have no variables,
-/// 0 < k_0 < k_1 < … < k_n are integers, and x is exact, into its Horner form
-/// `x^k_0 (a_0 + x^(k_1 - k_0) (a_1 + … + x^(k_n - k_(n-1)) a_n))`.
-/// More generally, a_0 x^r_0 + … + a_n x^r_n, where r_i ∈ ℚ are nonzero and have the same sign,
+/// Transforms `a₀ x^k₀ + a₁ x^k₁ + … + aₙ x^kₙ`, where `aᵢ` have no variables,
+/// 0 < k₀ < k₁ < … < kₙ are integers, and x is exact, into its Horner form
+/// `x^k₀ (a₀ + x^(k₁ - k₀) (a₁ + … + x^(kₙ - kₙ₋₁) aₙ))`.
+/// More generally, a₀ x^r₀ + … + aₙ x^rₙ, where rᵢ ∈ ℚ are nonzero and have the same sign,
 /// is regarded as a polynomial in w = x^(1/q) or x^(-1/q), where q is the least common
-/// denominator of r_i, so that polynomials in x^-1 or √x are transformed as well.
+/// denominator of rᵢ, so that polynomials in x^-1 or √x are transformed as well.
 /// If q > 1, the sum is undefined for x < 0, as is w. UndefinedFor(u)(x)^r is regarded as
 /// x^r that is also undefined wherever u says, and w is made undefined wherever any term is;
 /// see [`make_power`].
