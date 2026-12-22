@@ -297,7 +297,7 @@ impl Relation {
 
             // This condition is different from `let StaticTermKind::Constant(_) = t.kind`,
             // as constant expressions whose values consist of multiple intervals are not folded;
-            // see `FoldSymbolicConstants`.
+            // see `fold_symbolic_constants`.
             if t.vars.is_empty() {
                 t.put_eval(&self.terms[..], &mut self.ts);
             }
@@ -348,8 +348,8 @@ impl FromStr for Relation {
             ));
         }
         strip_source_ranges(&mut e);
-        PreTransform::default().visit_expr_mut(&mut e);
-        NormalizeNotExprs::default().visit_expr_mut(&mut e);
+        pre_transform(&mut e);
+        normalize_not_exprs(&mut e);
         // Before the expansion, which makes the right-hand sides tight for large parameter values.
         isolate_coordinate_variables(&mut e);
         add_magnitude_relation(&mut e);
@@ -365,10 +365,10 @@ impl FromStr for Relation {
         let mut param_ranges = ParamRanges::new();
         param_ranges.refine_with(&e);
         let relation_type = relation_type(&mut e);
-        NormalizeRelationalExprs::default().visit_expr_mut(&mut e);
-        ExpandBoole::default().visit_expr_mut(&mut e);
+        normalize_relational_exprs(&mut e);
+        expand_boole(&mut e);
         simplify(&mut e);
-        ModEqTransform::default().visit_expr_mut(&mut e);
+        mod_eq_transform(&mut e);
         simplify(&mut e);
 
         let m_range = {
@@ -445,16 +445,16 @@ impl FromStr for Relation {
 
         expand_polar_coords(&mut e);
         simplify(&mut e);
-        HornerForm::default().visit_expr_mut(&mut e);
-        FoldSymbolicConstants::default().visit_expr_mut(&mut e);
+        horner_form(&mut e);
+        fold_symbolic_constants(&mut e);
         simplify(&mut e);
-        FactorIntegerParams::default().visit_expr_mut(&mut e);
-        SubDivTransform::default().visit_expr_mut(&mut e);
+        factor_integer_params(&mut e);
+        sub_div_transform(&mut e);
         simplify(&mut e);
         // `simplify` can create symbolic constants, such as atan2(2, 1) from atan2(2 u, u).
-        FoldSymbolicConstants::default().visit_expr_mut(&mut e);
-        PostTransform::default().visit_expr_mut(&mut e);
-        FuseMulAdd::default().visit_expr_mut(&mut e);
+        fold_symbolic_constants(&mut e);
+        post_transform(&mut e);
+        fuse_mul_add(&mut e);
         assert_eq!(e.ty, ValueType::Boolean);
 
         let vars = match relation_type {
@@ -546,7 +546,7 @@ impl FromStr for Relation {
 /// that contains only x, y and n_θ. When the result contains n_θ,
 /// it actually represents a disjunction of expressions indexed by n_θ.
 ///
-/// Precondition: [`PreTransform`] and then [`simplify`] have been applied to `e`.
+/// Precondition: [`pre_transform`] and then [`simplify`] have been applied to `e`.
 fn expand_polar_coords(e: &mut Expr) {
     use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
     let ctx = Context::builtin();
@@ -594,13 +594,12 @@ fn expand_polar_coords(e: &mut Expr) {
     // e11 = e /. {r → sqrt(x^2 + y^2), θ → 2π n_θ + atan2(y, x)}.
     let e11 = {
         let mut e = e.clone();
-        let mut v = ReplaceAll::new(|e| match e {
+        let modified = replace_all(&mut e, |e| match e {
             var!(x) if x == "r" => Some(hypot.clone()),
             var!(x) if x == "theta" => Some(Expr::sum(vec![two_pi_n_theta.clone(), atan2.clone()])),
             _ => None,
         });
-        v.visit_expr_mut(&mut e);
-        if !v.modified {
+        if !modified {
             // `e` contains neither r nor θ.
             return;
         }
@@ -610,7 +609,7 @@ fn expand_polar_coords(e: &mut Expr) {
     // e12 = e /. {r → sqrt(x^2 + y^2), θ → π + 2π n_θ + atan2(-y, -x)}.
     let e12 = {
         let mut e = e.clone();
-        let mut v = ReplaceAll::new(|e| match e {
+        replace_all(&mut e, |e| match e {
             var!(x) if x == "r" => Some(hypot.clone()),
             var!(x) if x == "theta" => Some(Expr::sum(vec![
                 Expr::pi(),
@@ -619,28 +618,26 @@ fn expand_polar_coords(e: &mut Expr) {
             ])),
             _ => None,
         });
-        v.visit_expr_mut(&mut e);
         e
     };
 
     // e21 = e /. {r → -sqrt(x^2 + y^2), θ → 2π n_θ + atan2(-y, -x)}.
     let e21 = {
         let mut e = e.clone();
-        let mut v = ReplaceAll::new(|e| match e {
+        replace_all(&mut e, |e| match e {
             var!(x) if x == "r" => Some(neg_hypot.clone()),
             var!(x) if x == "theta" => {
                 Some(Expr::sum(vec![two_pi_n_theta.clone(), anti_atan2.clone()]))
             }
             _ => None,
         });
-        v.visit_expr_mut(&mut e);
         e
     };
 
     // e22 = e /. {r → -sqrt(x^2 + y^2), θ → π + 2π n_θ + atan2(y, x)}.
     let e22 = {
         let mut e = e.clone();
-        let mut v = ReplaceAll::new(|e| match e {
+        replace_all(&mut e, |e| match e {
             var!(x) if x == "r" => Some(neg_hypot.clone()),
             var!(x) if x == "theta" => Some(Expr::sum(vec![
                 Expr::pi(),
@@ -649,7 +646,6 @@ fn expand_polar_coords(e: &mut Expr) {
             ])),
             _ => None,
         });
-        v.visit_expr_mut(&mut e);
         e
     };
 
@@ -660,7 +656,7 @@ fn expand_polar_coords(e: &mut Expr) {
 /// i.e., a real number p that satisfies (e /. t → t + p) = e.
 /// If the period is 0, the expression is independent of the variable.
 ///
-/// Precondition: [`PreTransform`] and then [`simplify`] have been applied to `e`.
+/// Precondition: [`pre_transform`] and then [`simplify`] have been applied to `e`.
 fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
     function_period_impl(e, variable, &mut HashMap::new())
 }
@@ -1112,7 +1108,7 @@ thread_local! {
     /// x + i y, pre-transformed and simplified.
     static X_PLUS_I_Y: Expr = {
         let mut e = parse_expr("x + i y", &[Context::builtin()]).unwrap();
-        PreTransform::default().visit_expr_mut(&mut e);
+        pre_transform(&mut e);
         simplify(&mut e);
         e
     };
@@ -1663,7 +1659,8 @@ mod tests {
         assert_eq!(f("y = arg(2/(x - i x))"), "(ExplicitRel(Eq) y (IfThenElse (BooleLtZero (Div -1 x)) @ (IfThenElse (BooleLtZero (Recip x)) @ @)))");
         // The totally defined factors are moved into the conditional wherever they are.
         assert_eq!(f("y = sin(x) sqrt(x + 1) if(x < 0, 0, cos(x))"), "(ExplicitRel(Eq) y (Mul (Sqrt (Add 1 x)) (IfThenElse (BooleLtZero x) 0 (Mul (Cos x) (Sin x)))))");
-        // The rewrites also apply to the forms created by `FactorIntegerParams` and `SubDivTransform`.
+        // The rewrites also apply to the forms created by `factor_integer_params`
+        // and `sub_div_transform`.
         assert_eq!(f("y = atan2(2 n + 2, n + 1) + x"), "(Eq (Sub y (Add x (IfThenElse (BooleLtZero (Neg (Add 1 n))) @ (IfThenElse (BooleLtZero (Add 1 n)) @ @)))) 0)");
         assert_eq!(f("y = x/(x^2 + 1) if(x < 0, 0, sin(x))"), "(ExplicitRel(Eq) y (Div (IfThenElse (BooleLtZero x) 0 (Mul x (Sin x))) (Add 1 (Sqr x))))");
         // x is moved into the innermost conditional.
@@ -1801,7 +1798,7 @@ mod tests {
         // Returns the variable that the equation is solved for and the solution at t = 6.
         fn f(rel: &str) -> Option<(String, f64)> {
             let mut e = parse_expr(rel, &[Context::builtin()]).unwrap();
-            PreTransform::default().visit_expr_mut(&mut e);
+            pre_transform(&mut e);
             simplify(&mut e);
             let before = e.clone();
             super::isolate_coordinate_variables(&mut e);
@@ -1812,11 +1809,10 @@ mod tests {
                 panic!();
             };
             let mut x = x.clone();
-            ReplaceAll::new(|e| match e {
+            replace_all(&mut x, |e| match e {
                 var!(t) if t == "t" => Some(Expr::constant(Rational::from(6).into())),
                 _ => None,
-            })
-            .visit_expr_mut(&mut x);
+            });
             Some((v.clone(), x.eval()?.to_f64()?))
         }
 
@@ -1842,18 +1838,17 @@ mod tests {
         // after testing that the magnitude is consistent with it.
         fn f(rel: &str) -> Option<(f64, f64)> {
             let mut e = parse_expr(rel, &[Context::builtin()]).unwrap();
-            PreTransform::default().visit_expr_mut(&mut e);
+            pre_transform(&mut e);
             let binary!(BinaryOp::Eq, l, r) = &e else {
                 panic!();
             };
             let (mut w, m) = super::solve_for_x_plus_i_y(l, r)?;
             let mut m_sqr = Expr::binary(BinaryOp::Pow, Expr::unary(UnaryOp::Abs, m), Expr::two());
             for e in [&mut w, &mut m_sqr] {
-                ReplaceAll::new(|e| match e {
+                replace_all(e, |e| match e {
                     var!(t) if t == "t" => Some(Expr::constant(Rational::from(6).into())),
                     _ => None,
-                })
-                .visit_expr_mut(e);
+                });
                 expand_complex_functions(e);
                 simplify(e);
             }

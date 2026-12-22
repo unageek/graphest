@@ -36,7 +36,6 @@ mod rational_ops;
 mod real;
 mod region;
 mod relation;
-mod rewrite_rational_functions;
 mod ternary;
 mod traits;
 mod vars;

@@ -3,7 +3,7 @@ use crate::{
     parse::ParseMemo,
     real::Real,
     vars::VarSet,
-    visit::{Substitute, VisitMut},
+    visit::substitute,
 };
 use nom::{Compare, CompareResult, Input, Needed, Offset};
 use std::{
@@ -146,7 +146,7 @@ impl Def {
             Def::Function { arity, body, .. } => {
                 assert!(*arity == args.len());
                 let mut t = body.clone();
-                Substitute::new(args).visit_expr_mut(&mut t);
+                substitute(&mut t, &args);
                 t
             }
             _ => panic!(),

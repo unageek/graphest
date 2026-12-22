@@ -473,7 +473,7 @@ impl Real {
                 let nonnegative = x.iter().all(|x| x.x.inf() >= 0.0);
                 if q != 1 && p.unsigned_abs() >= q && nonnegative {
                     // For x ≥ 0, where x^^(p/q) = x^(p/q), evaluate it as x^n (x^(1/q))^r,
-                    // where p = n q + r and |r| < q, as `PostTransform` does for a leaf x.
+                    // where p = n q + r and |r| < q, as `post_transform` does for a leaf x.
                     let (n, r) = (p.unsigned_abs() / q, p.unsigned_abs() % q);
                     let z = &x.pown(n as i32, None) * &x.rootn(q).pown(r as i32, None);
                     return if p < 0 { z.recip(None) } else { z }.into();
@@ -489,7 +489,7 @@ impl Real {
 
         let y = &rhs.x;
         if rational {
-            // Same as `PostTransform`.
+            // Same as `post_transform`.
             if rhs.rational_pi().is_some_and(|q| *q != 0) {
                 // x^^y = x^y since y is irrational.
                 return x.pow(y, None).into();
@@ -743,7 +743,7 @@ mod tests {
         assert_eq!(*y.interval(), (-&x).rootn(3));
         assert!((-Real::pi()).pow(r(1, 3)).interval().is_empty());
 
-        // For x ≥ 0, evaluated as x^n (x^(1/q))^r, as `PostTransform` does for a leaf x.
+        // For x ≥ 0, evaluated as x^n (x^(1/q))^r, as `post_transform` does for a leaf x.
         let y = Real::pi().pow(r(7, 2));
         assert_eq!(*y.interval(), &x.pown(3, None) * &x.rootn(2));
         let y = Real::pi().pow_rational(r(-7, 3));
@@ -752,7 +752,7 @@ mod tests {
         assert_eq!(r(2, 1).pow(r(i32::MIN, 1)).interval().len(), 1);
         assert_eq!(r(-1, 1).pow(r(i32::MIN, 1)).rational(), Some(&1.into()));
 
-        // x^^y = x^y for irrational y, as `PostTransform` does.
+        // x^^y = x^y for irrational y, as `post_transform` does.
         assert!(r(-2, 1).pow_rational(Real::pi()).interval().is_empty());
         assert!(!r(2, 1).pow_rational(Real::pi()).interval().is_empty());
     }

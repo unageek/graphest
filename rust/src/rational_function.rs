@@ -67,7 +67,7 @@ impl PolynomialFunction {
             .filter(|(k, a)| *k == n || !a.is_certainly_zero())
             .map(|(k, a)| ((n - k) as u32, a))
             .collect();
-        horner_form(w, terms)
+        build_horner_form(w, terms)
     }
 
     /// Removes aₙ, aₙ₋₁, … as long as `is_zero` returns `true` for them. a₀ is always kept.
@@ -289,7 +289,7 @@ impl RationalFunction {
 /// where `terms` is [(k₀, a₀), …, (kₙ, aₙ)].
 ///
 /// Precondition: `terms` is not empty, and k₀ < k₁ < … < kₙ.
-pub fn horner_form(x: &Expr, mut terms: Vec<(u32, Expr)>) -> Expr {
+pub fn build_horner_form(x: &Expr, mut terms: Vec<(u32, Expr)>) -> Expr {
     use BinaryOp::*;
 
     let pow = |k: u32| match k {

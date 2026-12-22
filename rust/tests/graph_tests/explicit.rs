@@ -14,7 +14,7 @@ t!(t_efde3acd852446e689c48f1490506d24, "y ≤ sqrt(x)");
 t!(t_db32206574674f008c1db254e97f2742, "y > sqrt(x)");
 t!(t_c8bcbe5b1ca849a9bf413518c22d4fa4, "y ≥ sqrt(x)");
 
-// Check if `ModEqTransform` is applied.
+// Check if `mod_eq_transform` is applied.
 t!(t_531465e0b09043fd9a61a215df79afab, "mod(x, π) = 0");
 
 // Huge coordinates

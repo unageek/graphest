@@ -554,17 +554,13 @@ fn union(xs: &[Expr], ys: &[Expr]) -> Vec<Expr> {
 mod tests {
     use super::*;
     use crate::{
-        ast::UnaryOp,
-        context::Context,
-        parse::parse_expr,
-        real::Real,
-        visit::{PreTransform, VisitMut},
+        ast::UnaryOp, context::Context, parse::parse_expr, real::Real, visit::pre_transform,
     };
     use rug::Rational;
 
     fn parse(input: &str) -> Expr {
         let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-        PreTransform::default().visit_expr_mut(&mut e);
+        pre_transform(&mut e);
         e
     }
 

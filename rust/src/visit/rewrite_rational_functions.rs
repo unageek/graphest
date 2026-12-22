@@ -7,7 +7,7 @@ use crate::{
     unary, var, vars,
     vars::VarSet,
     visit::{
-        replace_all, simplify, traverse_expr_mut, ExpandComplexFunctions, FoldSymbolicConstants,
+        fold_symbolic_constants, replace_all, simplify, traverse_expr_mut, ExpandComplexFunctions,
         VisitCache, VisitMut,
     },
 };
@@ -24,20 +24,24 @@ const SIGMA: &str = "#σ";
 /// The name of the variable that stands for u; see [`ChangeOfVariables`].
 const U: &str = "#u";
 
-/// Rewrites an expression e that depends only on the parameters t, m, and n so that it can be
-/// evaluated tightly whether or not they are large. e is viewed as a rational function of
-/// a variable s, which is a parameter or a carefully chosen linear combination of two parameters.
-/// Over a wide range where |s| is large, e evaluated as written can be as wide as ∞/∞ or ∞ − ∞,
-/// so its numerator and denominator are divided by their highest powers of s,
+/// Rewrites subexpressions of `e` that depend only on the parameters t, m, and n so that they can be
+/// evaluated tightly whether or not the parameters are large. Such a subexpression f is viewed as
+/// a rational function of a variable s, which is a parameter or a carefully chosen linear combination
+/// of two parameters. Over a wide range where |s| is large, f evaluated as written can be as wide as
+/// ∞/∞ or ∞ − ∞, so its numerator and denominator are divided by their highest powers of s,
 /// which makes both of them bounded.
 ///
-/// Precondition: [`NormalizePowers`] and then [`RewriteFractions`] have been applied
+/// Precondition: [`normalize_powers`] and then [`RewriteFractions`] have been applied
 /// to the expression.
 ///
-/// [`NormalizePowers`]: crate::visit::NormalizePowers
+/// [`normalize_powers`]: crate::visit::normalize_powers()
 /// [`RewriteFractions`]: crate::visit::RewriteFractions
+pub(super) fn rewrite_rational_functions(e: &mut Expr) {
+    RewriteRationalFunctions::default().visit_expr_mut(e);
+}
+
 #[derive(Default)]
-pub(crate) struct RewriteRationalFunctions {
+struct RewriteRationalFunctions {
     is_bounded: IsBounded,
     affine_polynomials: AffinePolynomials,
     sigma_polynomials: SigmaPolynomials,
@@ -74,7 +78,7 @@ impl RewriteRationalFunctions {
         // Nested sums or products are flattened only if some of the operands are transformed,
         // so that the structure is kept for the other transformations.
         let mut operands = vec![];
-        flatten(*op, xs, &mut operands);
+        flatten_operands(*op, xs, &mut operands);
         let mut sets = vec![];
         for x in &operands {
             if !x.vars.is_empty() && PARAMS.contains(x.vars) && !sets.contains(&x.vars) {
@@ -476,7 +480,7 @@ impl IsBounded {
         let mut x = self.expander.expanded(e);
         let entire = Expr::constant(DecInterval::ENTIRE.into());
         replace_all(&mut x, |x| matches!(x, var!(_)).then(|| entire.clone()));
-        FoldSymbolicConstants::default().visit_expr_mut(&mut x);
+        fold_symbolic_constants(&mut x);
         simplify(&mut x);
         let bounded = |x: &Expr| matches!(x, constant!(a) if a.interval().iter().all(|x| x.x.is_common_interval()));
         let b = match &x {
@@ -607,7 +611,7 @@ impl SigmaPolynomials {
     }
 }
 
-/// The real or complex parameter s; see [`RewriteRationalFunctions`].
+/// The real or complex parameter s; see [`rewrite_rational_functions`].
 #[derive(Clone, Copy)]
 enum Parameter<'a> {
     /// One of t, m, and n.
@@ -793,10 +797,10 @@ fn denominators(e: &Expr) -> impl Iterator<Item = &Expr> {
 }
 
 /// Appends the operands of `xs` to `operands`, flattening nested `op`s.
-fn flatten<'a>(op: NaryOp, xs: &'a [Expr], operands: &mut Vec<&'a Expr>) {
+fn flatten_operands<'a>(op: NaryOp, xs: &'a [Expr], operands: &mut Vec<&'a Expr>) {
     for x in xs {
         match x {
-            nary!(op2, ys) if *op2 == op => flatten(op, ys, operands),
+            nary!(op2, ys) if *op2 == op => flatten_operands(op, ys, operands),
             _ => operands.push(x),
         }
     }
@@ -903,7 +907,7 @@ fn split_bounded_factors(
     is_bounded: &mut impl FnMut(&Expr) -> bool,
 ) -> (Vec<Expr>, Expr) {
     let mut factors = vec![];
-    flatten(NaryOp::Times, std::slice::from_ref(e), &mut factors);
+    flatten_operands(NaryOp::Times, std::slice::from_ref(e), &mut factors);
     let (bounded, others): (Vec<Expr>, Vec<Expr>) = factors.into_iter().cloned().partition(|x| {
         // A function of the parameters, not a parameter itself, a power, or a sum.
         !matches!(
@@ -923,8 +927,8 @@ mod tests {
         parse::parse_expr,
         ternary,
         visit::{
-            expand_complex_functions, NormalizePowers, Parametrize, PreTransform, RewriteFractions,
-            Substitute,
+            expand_complex_functions, normalize_powers, parametrize, pre_transform, substitute,
+            RewriteFractions,
         },
     };
 
@@ -934,11 +938,11 @@ mod tests {
 
         let transform = |input: &str| {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform::default().visit_expr_mut(&mut e);
-            NormalizePowers::default().visit_expr_mut(&mut e);
+            pre_transform(&mut e);
+            normalize_powers(&mut e);
             let mut v = ExpandComplexFunctions::default();
             RewriteFractions::new(&mut v).visit_expr_mut(&mut e);
-            RewriteRationalFunctions::default().visit_expr_mut(&mut e);
+            super::rewrite_rational_functions(&mut e);
             e
         };
         // Returns whether the whole of `input` is transformed.
@@ -1084,7 +1088,7 @@ mod tests {
         // (t^2 + 1)^-1 alone contains neither ∞ · 0 nor cancellation.
         assert_eq!(rewritten_count("(t + i n)/(t^2 + 1)"), 0);
 
-        // Replaces each subexpression with its value, unlike `FoldConstant`,
+        // Replaces each subexpression with its value, unlike `fold_constant`,
         // even if the value consists of multiple intervals.
         #[derive(Default)]
         struct Evaluate {
@@ -1123,17 +1127,17 @@ mod tests {
         // expanded with `expand_complex_functions` and simplified.
         let expand = |input: &str, t: Option<&Real>| {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
-            PreTransform::default().visit_expr_mut(&mut e);
+            pre_transform(&mut e);
             if let Some(t) = t {
-                substitute(&mut e, t);
+                substitute_t(&mut e, t);
             }
             expand_complex_functions(&mut e);
             simplify(&mut e);
             e
         };
-        fn substitute(e: &mut Expr, t: &Real) {
-            Parametrize::new(&["t"]).visit_expr_mut(e);
-            Substitute::new(vec![Expr::constant(t.clone())]).visit_expr_mut(e);
+        fn substitute_t(e: &mut Expr, t: &Real) {
+            parametrize(e, &["t"]);
+            substitute(e, &[Expr::constant(t.clone())]);
         }
         fn eval(mut e: Expr) -> crate::interval_set::TupperIntervalSet {
             Evaluate::default().visit_expr_mut(&mut e);
@@ -1145,7 +1149,7 @@ mod tests {
         // Evaluates the transformed expression `e` at t = `t`.
         let eval_at = |e: &Expr, t: &Real| {
             let mut e = e.clone();
-            substitute(&mut e, t);
+            substitute_t(&mut e, t);
             eval(e)
         };
         let hull = |x: &crate::interval_set::TupperIntervalSet| {
@@ -1252,9 +1256,8 @@ mod tests {
         // since they multiply the parts of s^2 and of a bounded factor.
         // With n = 0, the points t < 0 are on the branch cut of the non-integer powers of s.
         let substitute_tn = |e: &mut Expr, t: &Real, n: &Real| {
-            Parametrize::new(&["t", "n"]).visit_expr_mut(e);
-            Substitute::new(vec![Expr::constant(t.clone()), Expr::constant(n.clone())])
-                .visit_expr_mut(e);
+            parametrize(e, &["t", "n"]);
+            substitute(e, &[Expr::constant(t.clone()), Expr::constant(n.clone())]);
         };
         let entire = (f64::NEG_INFINITY, f64::INFINITY);
         for (input, (a, b)) in [
@@ -1294,7 +1297,7 @@ mod tests {
             for n in [-30.0, 0.0, 7.0] {
                 let values = samples.map(|t| {
                     let mut y = parse_expr(input, &[Context::builtin()]).unwrap();
-                    PreTransform::default().visit_expr_mut(&mut y);
+                    pre_transform(&mut y);
                     substitute_tn(&mut y, &point(t), &point(n));
                     expand_complex_functions(&mut y);
                     simplify(&mut y);
