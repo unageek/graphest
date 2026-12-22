@@ -304,13 +304,21 @@ impl<'a, A: FnMut(&Expr) -> Option<Polynomial>> ChangeOfVariables<'a, A> {
     }
 
     /// Returns `e` with u and σ replaced with the expressions in the parameters
-    /// that they stand for.
+    /// that they stand for. u^k is replaced as follows:
+    ///
+    /// - If d = 1, with s^k.
+    /// - If d > 1 and s is real, with (s^(1/d))^k to keep the domain.
+    ///   s^(k/d) is defined for s < 0 if k/d is an integer.
+    /// - If d > 1 and s is complex, with s^(k/d).
+    ///   (s^(1/d))^k has the same value but can be enclosed more loosely,
+    ///   since the real and imaginary parts of s^(1/d) are enclosed independently.
     fn undo(&self, e: &Expr) -> Expr {
+        use BinaryOp::*;
         let s = self.s.expr();
         let u = match self.root_degree {
             1 => s.clone(),
             d => Expr::binary(
-                BinaryOp::Pow,
+                Pow,
                 s.clone(),
                 Expr::constant(Rational::from((1, d)).into()),
             ),
@@ -319,6 +327,15 @@ impl<'a, A: FnMut(&Expr) -> Option<Polynomial>> ChangeOfVariables<'a, A> {
         replace_all(&mut e, |x| match x {
             var!(x) if x == U => Some(u.clone()),
             var!(x) if x == SIGMA => self.s.sigma().cloned(),
+            binary!(Pow, binary!(Pow, x, constant!(a)), constant!(n))
+                if x == s && s.ty == ValueType::Complex =>
+            {
+                // (s^a)^n /; a ∉ ℤ ∧ n ∈ ℤ → s^(a n)
+                let (a, n) = (a.rational()?, n.rational()?);
+                (!a.is_integer() && n.is_integer()).then(|| {
+                    Expr::binary(Pow, s.clone(), Expr::constant(Rational::from(a * n).into()))
+                })
+            }
             _ => None,
         });
         e
@@ -1015,6 +1032,12 @@ mod tests {
         assert!(rewritten("sqrt(2t + 2i n)/(t + i n + 1)"));
         assert!(rewritten("sqrt(t + i pi n)/(t + i pi n + 1)"));
         assert!(!rewritten("sqrt(t + i n + 1)/(t + i n + 2)"));
+        // L(u) is written with powers of s, not with powers of its cube root.
+        assert!(!format!(
+            "{}",
+            transform("(t + i n + 1) (t + i n)^(-4/3)").dump_short()
+        )
+        .contains("(Pow (Pow "));
         // Other pairs of parameters.
         assert!(rewritten("(m + i n)^3/(m + i n + 3i)"));
         assert!(rewritten("(t + i m)^3/(t + i m + 3i)"));
