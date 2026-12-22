@@ -15,7 +15,7 @@ use crate::{
     vars,
     vars::VarSet,
 };
-use inari::Decoration;
+use inari::{const_interval, interval, Decoration, Interval};
 use std::{
     convert::TryFrom,
     time::{Duration, Instant},
@@ -101,12 +101,16 @@ impl Implicit {
             },
         };
 
+        // The midpoints obtained by bisecting the range of t are tested as single points.
+        // They are more likely to satisfy equations exactly if their significands are short.
+        let t_range = widen_for_bisection(g.rel.t_range());
+
         let k = (im_width.max(im_height) as f64).log2().ceil() as i8;
         let mut bs = vec![Block {
             m: IntegerParameter::new(g.rel.m_range()),
             n: IntegerParameter::new(g.rel.n_range()),
             n_theta: IntegerParameter::new(g.rel.n_theta_range()),
-            t: RealParameter::new(g.rel.t_range()),
+            t: RealParameter::new(t_range),
             x: Coordinate::new(0, k),
             y: Coordinate::new(0, k),
             ..Default::default()
@@ -558,5 +562,65 @@ impl BytesAllocated for Implicit {
             + self.bs_to_subdivide.bytes_allocated()
             + self.cache_eval_on_region.bytes_allocated()
             + self.cache_eval_on_point.bytes_allocated()
+    }
+}
+
+/// Returns an interval that contains `x`, chosen so that the midpoints obtained by bisecting it
+/// have short significands.
+///
+/// If `x` is bounded, the width of the interval is a power of 2.
+/// The only exceptions are single points and intervals too wide for that, which are returned as is.
+///
+/// If `x` is unbounded, the interval is [0, ∞], [-∞, 0], or [-∞, ∞].
+/// Blocks are split at 0, ±1, ±2, ±4, … until they are bounded.
+fn widen_for_bisection(x: Interval) -> Interval {
+    if x.is_singleton() {
+        x
+    } else if x.is_common_interval() {
+        let min_exp = x.wid().log2().ceil() as i32;
+        (min_exp..=f64::MAX_EXP)
+            .find_map(|n| {
+                let w = f64::from(n).exp2();
+                let r = 0.5 * w;
+                let a = r * (x.inf() / r).floor();
+                interval!(a, a + w).ok().filter(|y| x.subset(*y))
+            })
+            .unwrap_or(x)
+    } else if x.inf() >= 0.0 {
+        const_interval!(0.0, f64::INFINITY)
+    } else if x.sup() <= 0.0 {
+        const_interval!(f64::NEG_INFINITY, 0.0)
+    } else {
+        Interval::ENTIRE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_widen_for_bisection() {
+        fn test(x: Interval, expected: Interval) {
+            assert_eq!(widen_for_bisection(x), expected);
+        }
+
+        test(const_interval!(0.1, 0.1), const_interval!(0.1, 0.1));
+        test(const_interval!(3.0, 5.5), const_interval!(2.0, 6.0));
+        test(const_interval!(4.0, 8.0), const_interval!(4.0, 8.0));
+        test(const_interval!(-2.3, 5.7), const_interval!(-8.0, 8.0));
+        test(
+            const_interval!(0.1, f64::INFINITY),
+            const_interval!(0.0, f64::INFINITY),
+        );
+        test(
+            const_interval!(f64::NEG_INFINITY, -0.1),
+            const_interval!(f64::NEG_INFINITY, 0.0),
+        );
+        test(const_interval!(-0.1, f64::INFINITY), Interval::ENTIRE);
+        test(
+            const_interval!(f64::MIN, f64::MAX),
+            const_interval!(f64::MIN, f64::MAX),
+        );
     }
 }

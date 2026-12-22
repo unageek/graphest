@@ -631,6 +631,15 @@ impl Expr {
             })
     }
 
+    /// Returns `true` if `self` is constant and its value is certainly defined and positive.
+    pub fn is_certainly_positive(&self) -> bool {
+        self.constant
+            && self.eval().is_some_and(|a| {
+                let a = a.interval();
+                a.decoration() >= Decoration::Def && a.iter().all(|a| a.x.inf() > 0.0)
+            })
+    }
+
     /// Returns `true` if `self` is constant and its value is certainly defined and zero.
     ///
     /// The value is tested, since an expression can be zero without being simplified to 0,

@@ -943,6 +943,7 @@ mod tests {
         test("2/sqrt(2)", "(Times 2 (Pow (Pow 2 0.5) -1))");
         test("sqrt(2)^2", "2");
         test("sqrt(2) sqrt(2)/sqrt(2)", "(Pow 2 0.5)");
+        test("(sqrt(2) sqrt(3))^2/sqrt(2)", "(Times 3 (Pow 2 0.5))");
         // Powers of the same base are collected even if they are not adjacent.
         test("sqrt(2) sqrt(3)/sqrt(2)", "(Pow 3 0.5)");
         test("x^(1/3) x^(1/2) x^(2/3)", "(Pow x 1.5)");
