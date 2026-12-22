@@ -103,8 +103,8 @@ t!(
 // folium of Descartes (a = 1)
 t!(
     t_f85bacb939644c6381c22568c3e8a54f,
-    "x = 3 t / (t^3 + 1) ∧ y = 3 t^2 / (t^3 + 1) ∧ -30 ≤ t ≤ 30",
-    @bounds(-2, 2, -2, 2),
+    "x = 3 t / (t^3 + 1) ∧ y = 3 t^2 / (t^3 + 1)",
+    @bounds(-2.1, 1.9, -1.8, 2.2),
 );
 
 // cissoid of Diocles (a = 1)
@@ -237,6 +237,13 @@ t!(
 t!(
     t_bfe7a22400304fa0bf9d0260f522f047,
     "x = cos(t) + m ∧ y = sin(t) + 2 n ∧ m = n",
+);
+
+// Koebe function z / (1 - z)^2 of z = t + i n/2
+t!(
+    t_5b818fabfa484eb5962ab7ecaa5c9ad3,
+    "x + i y = (t + i n/2) / (1 - (t + i n/2))^2",
+    @bounds(-2.1, 1.9, -1.8, 2.2),
 );
 
 // Huge coordinates
