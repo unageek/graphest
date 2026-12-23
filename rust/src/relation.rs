@@ -1,24 +1,20 @@
 use crate::{
     ast::{BinaryOp, ExplicitRelOp, Expr, NaryOp, TernaryOp, UnaryOp, ValueType},
-    binary, bool_constant, constant,
+    binary, constant,
     context::Context,
-    error,
     eval_cache::{EvalExplicitCache, EvalImplicitCache, EvalParametricCache, MaximalTermCache},
     eval_result::{EvalArgs, EvalExplicitResult, EvalParametricResult, EvalResult},
     geom::{TransformInPlace, Transformation1D},
     interval_set::TupperIntervalSet,
-    nary, nullary,
+    nary,
     ops::{OptionalValueStore, StaticForm, StaticFormKind, StaticTerm, StaticTermKind, StoreIndex},
+    param_range::ParamRanges,
     parse::{format_error, parse_expr},
-    pown, rational_ops,
-    real::{Real, RealUnit},
-    rootn, ternary, unary, uninit, var, vars,
+    unary, var, vars,
     vars::{VarIndex, VarSet, VarType},
     visit::*,
 };
-use inari::{const_dec_interval, const_interval, interval, DecInterval, Decoration, Interval};
-use itertools::Itertools;
-use rug::{Integer, Rational};
+use inari::{const_dec_interval, DecInterval, Decoration, Interval};
 use std::{array::from_fn, collections::HashMap, mem::take, str::FromStr, vec};
 
 /// The type of a [`Relation`], which decides the graphing algorithm to be used.
@@ -351,7 +347,7 @@ impl FromStr for Relation {
         pre_transform(&mut e);
         normalize_not_exprs(&mut e);
         // Before the expansion, which makes the right-hand sides tight for large parameter values.
-        isolate_coordinate_variables(&mut e);
+        isolate_variables(&mut e);
         add_magnitude_relation(&mut e);
         expand_complex_functions(&mut e);
         #[cfg(not(feature = "arb"))]
@@ -360,89 +356,20 @@ impl FromStr for Relation {
         }
         simplify(&mut e);
         // For the equations obtained by the expansion of complex equations.
-        isolate_coordinate_variables(&mut e);
+        isolate_variables(&mut e);
         convert_polar_parametric_relation(&mut e);
-        let mut param_ranges = ParamRanges::new();
-        param_ranges.refine_with(&e);
+        let ParamRanges {
+            m_range,
+            n_range,
+            n_theta_range,
+            t_range,
+        } = ParamRanges::new(&e);
         let relation_type = relation_type(&mut e);
         normalize_relational_exprs(&mut e);
         expand_boole(&mut e);
         simplify(&mut e);
         mod_eq_transform(&mut e);
         simplify(&mut e);
-
-        let m_range = {
-            let period = function_period(&e, VarSet::M);
-            if let Some(period) = &period {
-                if let Some(q) = period.rational() {
-                    if q.is_zero() {
-                        const_interval!(0.0, 0.0)
-                    } else {
-                        interval!(&format!("[0,{}]", Integer::from(q.numer() - 1))).unwrap()
-                    }
-                } else {
-                    Interval::ENTIRE
-                }
-            } else {
-                Interval::ENTIRE
-            }
-        }
-        .intersection(param_ranges.m_range);
-
-        let n_range = {
-            let period = function_period(&e, VarSet::N);
-            if let Some(period) = &period {
-                if let Some(q) = period.rational() {
-                    if q.is_zero() {
-                        const_interval!(0.0, 0.0)
-                    } else {
-                        interval!(&format!("[0,{}]", Integer::from(q.numer() - 1))).unwrap()
-                    }
-                } else {
-                    Interval::ENTIRE
-                }
-            } else {
-                Interval::ENTIRE
-            }
-        }
-        .intersection(param_ranges.n_range);
-
-        let n_theta_range = {
-            let period = function_period(&e, VarSet::N_THETA);
-            if let Some(period) = &period {
-                let (q, unit) = period.rational_unit().unwrap();
-                if q.is_zero() {
-                    const_interval!(0.0, 0.0)
-                } else {
-                    match unit {
-                        RealUnit::One => Interval::ENTIRE,
-                        RealUnit::Pi => interval!(&format!(
-                            "[0,{}]",
-                            Integer::from(Rational::from(q / 2).numer() - 1)
-                        ))
-                        .unwrap(),
-                    }
-                }
-            } else {
-                Interval::ENTIRE
-            }
-        };
-        assert_eq!(n_theta_range.trunc(), n_theta_range);
-
-        let t_range = {
-            let period = function_period(&e, VarSet::T);
-            if let Some(period) = &period {
-                let (q, unit) = period.rational_unit().unwrap();
-                match unit {
-                    RealUnit::One => interval!(&format!("[0,{}]", q)).unwrap(),
-                    RealUnit::Pi => interval!(&format!("[0,{}]", q)).unwrap() * Interval::PI,
-                }
-            } else {
-                Interval::ENTIRE
-            }
-        }
-        .intersection(param_ranges.t_range);
-
         expand_polar_coords(&mut e);
         simplify(&mut e);
         horner_form(&mut e);
@@ -652,293 +579,6 @@ fn expand_polar_coords(e: &mut Expr) {
     *e = Expr::nary(OrN, vec![e11, e12, e21, e22]);
 }
 
-/// Returns the period of a function of a variable t,
-/// i.e., a real number p that satisfies (e /. t → t + p) = e.
-/// If the period is 0, the expression is independent of the variable.
-///
-/// Precondition: [`pre_transform`] and then [`simplify`] have been applied to `e`.
-fn function_period(e: &Expr, variable: VarSet) -> Option<Real> {
-    function_period_impl(e, variable, &mut HashMap::new())
-}
-
-/// The same as [`function_period`], where `cache` holds the periods of the shared nodes
-/// by their addresses.
-fn function_period_impl(
-    e: &Expr,
-    variable: VarSet,
-    cache: &mut HashMap<usize, Option<Real>>,
-) -> Option<Real> {
-    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
-
-    fn common_period(xp: Real, yp: Real) -> Option<Real> {
-        match (xp.rational_unit(), yp.rational_unit()) {
-            (Some((q, _)), _) if q.is_zero() => Some(yp),
-            (_, Some((r, _))) if r.is_zero() => Some(xp),
-            (Some((q, q_unit)), Some((r, r_unit))) if q_unit == r_unit => Some(Real::from((
-                rational_ops::lcm(q.clone(), r.clone()).unwrap(),
-                q_unit,
-            ))),
-            _ => None,
-        }
-    }
-
-    fn generic_function_period(
-        e: &Expr,
-        variable: VarSet,
-        cache: &mut HashMap<usize, Option<Real>>,
-    ) -> Option<Real> {
-        match e {
-            bool_constant!(_) | constant!(_) | nullary!(_) => Some(Real::zero()),
-            x @ var!(_) if x.vars.contains(variable) => None,
-            var!(_) => Some(Real::zero()),
-            unary!(_, x) => function_period_impl(x, variable, cache),
-            binary!(_, x, y) => {
-                let xp = function_period_impl(x, variable, cache)?;
-                let yp = function_period_impl(y, variable, cache)?;
-                common_period(xp, yp)
-            }
-            ternary!(_, x, y, z) => {
-                let xp = function_period_impl(x, variable, cache)?;
-                let yp = function_period_impl(y, variable, cache)?;
-                let zp = function_period_impl(z, variable, cache)?;
-                common_period(common_period(xp, yp)?, zp)
-            }
-            nary!(_, xs) => xs
-                .iter()
-                .map(|x| function_period_impl(x, variable, cache))
-                .collect::<Vec<_>>()
-                .into_iter()
-                .try_fold(Real::zero(), |x, y| common_period(x, y?)),
-            pown!(_, _) | rootn!(_, _) | error!() | uninit!() => {
-                panic!("unexpected kind of expression")
-            }
-        }
-    }
-
-    if e.is_shared() {
-        if let Some(p) = cache.get(&e.node_address()) {
-            return p.clone();
-        }
-    }
-
-    let p = match e {
-        unary!(op @ (Cos | Sin | Tan), x) if x.vars.contains(variable) => match x {
-            var!(_) => {
-                // op(t)
-                match op {
-                    Tan => Some(Real::pi()),
-                    _ => Some(Real::tau()),
-                }
-            }
-            nary!(Plus, xs) => match xs
-                .iter()
-                .filter(|x| x.vars.contains(variable))
-                .exactly_one()
-            {
-                Ok(var!(_)) => {
-                    // op(… + t + …)
-                    match op {
-                        Tan => Some(Real::pi()),
-                        _ => Some(Real::tau()),
-                    }
-                }
-                Ok(nary!(Times, xs)) => match &xs[..] {
-                    [constant!(a), var!(_)] if a.to_f64() == Some(0.0) => {
-                        // op(… + 0 t + …)
-                        Some(Real::zero())
-                    }
-                    [constant!(a), var!(_)] => {
-                        // op(… + a t + …)
-                        if let Some((q, unit)) = a.rational_unit() {
-                            let unit = match unit {
-                                RealUnit::One => RealUnit::Pi,
-                                RealUnit::Pi => RealUnit::One,
-                            };
-                            match op {
-                                Tan => Some(Real::from((q.clone().abs().recip(), unit))),
-                                _ => Some(Real::from((2 * q.clone().abs().recip(), unit))),
-                            }
-                        } else {
-                            None
-                        }
-                    }
-                    _ => generic_function_period(e, variable, cache),
-                },
-                _ => generic_function_period(e, variable, cache),
-            },
-            nary!(Times, xs) => match &xs[..] {
-                [constant!(a), var!(_)] if a.to_f64() == Some(0.0) => {
-                    // op(0 t)
-                    Some(Real::zero())
-                }
-                [constant!(a), var!(_)] => {
-                    // op(a t)
-                    if let Some((q, unit)) = a.rational_unit() {
-                        let unit = match unit {
-                            RealUnit::One => RealUnit::Pi,
-                            RealUnit::Pi => RealUnit::One,
-                        };
-                        match op {
-                            Tan => Some(Real::from((q.clone().abs().recip(), unit))),
-                            _ => Some(Real::from((2 * q.clone().abs().recip(), unit))),
-                        }
-                    } else {
-                        None
-                    }
-                }
-                _ => generic_function_period(e, variable, cache),
-            },
-            _ => generic_function_period(e, variable, cache),
-        },
-        binary!(Mod | ModCentered, x, constant!(y))
-            if x.vars.contains(variable) && y.rational_unit().is_some() =>
-        {
-            let p = y.clone().abs();
-
-            match x {
-                var!(_) => {
-                    // op(t, y)
-                    Some(p)
-                }
-                nary!(Plus, xs) => match xs
-                    .iter()
-                    .filter(|x| x.vars.contains(variable))
-                    .exactly_one()
-                {
-                    Ok(var!(_)) => {
-                        // op(… + t + …, y)
-                        Some(p)
-                    }
-                    Ok(nary!(Times, xs)) => match &xs[..] {
-                        [constant!(a), var!(_)] => {
-                            // op(… + a t + …, y)
-                            match p / a.clone().abs() {
-                                p if p.rational_unit().is_some() => Some(p),
-                                _ => None,
-                            }
-                        }
-                        _ => generic_function_period(e, variable, cache),
-                    },
-                    _ => generic_function_period(e, variable, cache),
-                },
-                nary!(Times, xs) => match &xs[..] {
-                    [constant!(a), var!(_)] => {
-                        // op(a t, y)
-                        match p / a.clone().abs() {
-                            p if p.rational_unit().is_some() => Some(p),
-                            _ => None,
-                        }
-                    }
-                    _ => generic_function_period(e, variable, cache),
-                },
-                _ => generic_function_period(e, variable, cache),
-            }
-        }
-        binary!(Intersect, x, y) => {
-            // Both arguments represent the same function,
-            // so a period of either is a period of the result.
-            match (
-                function_period_impl(x, variable, cache),
-                function_period_impl(y, variable, cache),
-            ) {
-                (Some(xp), Some(yp)) => match (xp.rational_unit(), yp.rational_unit()) {
-                    (_, Some((r, _))) if r.is_zero() => Some(yp),
-                    (Some((q, q_unit)), Some((r, r_unit))) if q_unit == r_unit && r < q => Some(yp),
-                    _ => Some(xp),
-                },
-                (xp, yp) => xp.or(yp),
-            }
-        }
-        _ => generic_function_period(e, variable, cache),
-    };
-
-    if e.is_shared() {
-        cache.insert(e.node_address(), p.clone());
-    }
-    p
-}
-
-struct ParamRanges {
-    m_range: Interval,
-    n_range: Interval,
-    t_range: Interval,
-}
-
-impl ParamRanges {
-    fn new() -> Self {
-        Self {
-            m_range: Interval::ENTIRE,
-            n_range: Interval::ENTIRE,
-            t_range: Interval::ENTIRE,
-        }
-    }
-
-    fn refine_with(&mut self, e: &Expr) {
-        use {BinaryOp::*, NaryOp::*};
-
-        match e {
-            binary!(Ge | Gt, var!(x), a) | binary!(Le | Lt, a, var!(x)) if a.constant => {
-                if let (Some(r), Some(a)) = (get_mut(self, x), a.eval()) {
-                    let inf = a
-                        .interval()
-                        .iter()
-                        .fold(f64::INFINITY, |acc, x| acc.min(x.x.inf()));
-                    *r = r.intersection(interval!(inf, f64::INFINITY).unwrap_or(Interval::EMPTY));
-                }
-            }
-            binary!(Le | Lt, var!(x), a) | binary!(Ge | Gt, a, var!(x)) if a.constant => {
-                if let (Some(r), Some(a)) = (get_mut(self, x), a.eval()) {
-                    let sup = a
-                        .interval()
-                        .iter()
-                        .fold(f64::NEG_INFINITY, |acc, x| acc.max(x.x.sup()));
-                    *r = r
-                        .intersection(interval!(f64::NEG_INFINITY, sup).unwrap_or(Interval::EMPTY));
-                }
-            }
-            binary!(Eq, var!(x), a) | binary!(Eq, a, var!(x)) if a.constant => {
-                if let (Some(r), Some(a)) = (get_mut(self, x), a.eval()) {
-                    *r = r.intersection(
-                        a.interval()
-                            .iter()
-                            .fold(Interval::EMPTY, |acc, x| acc.convex_hull(x.x)),
-                    );
-                }
-            }
-            nary!(AndN, es) => {
-                for e in es {
-                    self.refine_with(e);
-                }
-            }
-            _ => return,
-        }
-
-        self.m_range = self.m_range.trunc();
-        self.n_range = self.n_range.trunc();
-
-        // Empty ranges are not supported.
-        const I_ZERO: Interval = const_interval!(0.0, 0.0);
-        if self.m_range.is_empty() {
-            self.m_range = I_ZERO;
-        }
-        if self.n_range.is_empty() {
-            self.n_range = I_ZERO;
-        }
-        if self.t_range.is_empty() {
-            self.t_range = I_ZERO;
-        }
-
-        fn get_mut<'a>(slf: &'a mut ParamRanges, param_name: &str) -> Option<&'a mut Interval> {
-            match param_name {
-                "m" => Some(&mut slf.m_range),
-                "n" => Some(&mut slf.n_range),
-                "t" => Some(&mut slf.t_range),
-                _ => None,
-            }
-        }
-    }
-}
-
 struct ExplicitRelationParts {
     op: ExplicitRelOp,
     y: Option<Expr>, // y op f(x)
@@ -963,6 +603,13 @@ fn normalize_explicit_relation(
         return None;
     }
 
+    // If y op f(x) is an inequality, only the implicit algorithm can prove an equation in P(x)
+    // by the intermediate value theorem. If y op f(x) is an equation, neither algorithm can,
+    // and the explicit one is faster.
+    if parts.op != ExplicitRelOp::Eq && parts.px.iter().any(contains_equation) {
+        return None;
+    }
+
     if let Some(y) = &mut parts.y {
         if !parts.px.is_empty() {
             let cond = Expr::unary(Boole, Expr::nary(AndN, parts.px));
@@ -974,6 +621,17 @@ fn normalize_explicit_relation(
         Some(parts.op)
     } else {
         None
+    }
+}
+
+/// Returns `true` if `e` is an equation, or a conjunction or disjunction that contains one.
+fn contains_equation(e: &Expr) -> bool {
+    use {BinaryOp::*, NaryOp::*};
+
+    match e {
+        binary!(Eq, _, _) => true,
+        nary!(AndN | OrN, es) => es.iter().any(contains_equation),
+        _ => false,
     }
 }
 
@@ -1055,11 +713,32 @@ fn collect_conjuncts(e: &Expr) -> Vec<&Expr> {
 }
 
 /// Returns `([a₁, …, aₙ], b)` such that `e` = a₁ v₁ + … + aₙ vₙ + b, where v₁, …, vₙ are
-/// the variables named `names`, a₁, …, aₙ have no variables, and `b` depends only on the parameters,
+/// the variables named `names`, a₁, …, aₙ have no variables, and `b` depends only on `b_vars`,
 /// if `e` is of this form.
 ///
+/// The results are cached in `cache`, which is valid only for the same `names` and `b_vars`.
+///
 /// Precondition: `e` has been pre-transformed.
-fn affine_parts<const N: usize>(e: &Expr, names: [&str; N]) -> Option<([Expr; N], Expr)> {
+fn affine_parts<const N: usize>(
+    e: &Expr,
+    names: [&str; N],
+    b_vars: VarSet,
+    cache: &mut HashMap<Expr, Option<([Expr; N], Expr)>>,
+) -> Option<([Expr; N], Expr)> {
+    if let Some(parts) = cache.get(e) {
+        return parts.clone();
+    }
+    let parts = affine_parts_impl(e, names, b_vars, cache);
+    cache.insert(e.clone(), parts.clone());
+    parts
+}
+
+fn affine_parts_impl<const N: usize>(
+    e: &Expr,
+    names: [&str; N],
+    b_vars: VarSet,
+    cache: &mut HashMap<Expr, Option<([Expr; N], Expr)>>,
+) -> Option<([Expr; N], Expr)> {
     use NaryOp::*;
 
     // A part that is 0 is written as 0 rather than as 0 + 0 or c 0,
@@ -1070,7 +749,7 @@ fn affine_parts<const N: usize>(e: &Expr, names: [&str; N]) -> Option<([Expr; N]
     let sum = |xs: Vec<Expr>| Expr::sum(xs.into_iter().filter(|x| !is_zero(x)).collect());
 
     match e {
-        _ if PARAMS.contains(e.vars) => Some((from_fn(|_| Expr::zero()), e.clone())),
+        _ if b_vars.contains(e.vars) => Some((from_fn(|_| Expr::zero()), e.clone())),
         var!(v) if names.contains(&v.as_str()) => Some((
             names.map(|name| if v == name { Expr::one() } else { Expr::zero() }),
             Expr::zero(),
@@ -1078,7 +757,7 @@ fn affine_parts<const N: usize>(e: &Expr, names: [&str; N]) -> Option<([Expr; N]
         nary!(Plus, xs) => {
             let parts = xs
                 .iter()
-                .map(|x| affine_parts(x, names))
+                .map(|x| affine_parts(x, names, b_vars, cache))
                 .collect::<Option<Vec<_>>>()?;
             Some((
                 from_fn(|i| sum(parts.iter().map(|(a, _)| a[i].clone()).collect())),
@@ -1090,7 +769,7 @@ fn affine_parts<const N: usize>(e: &Expr, names: [&str; N]) -> Option<([Expr; N]
             let [v] = vs[..] else {
                 return None;
             };
-            let (a, b) = affine_parts(v, names)?;
+            let (a, b) = affine_parts(v, names, b_vars, cache)?;
             let times = |x: Expr| {
                 if is_zero(&x) {
                     x
@@ -1132,8 +811,9 @@ fn is_x_plus_i_y(e: &Expr) -> bool {
 fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     use {BinaryOp::*, UnaryOp::*};
 
-    let ([al, bl], cl) = affine_parts(l, ["x", "y"])?;
-    let ([ar, br], cr) = affine_parts(r, ["x", "y"])?;
+    let mut cache = HashMap::new();
+    let ([al, bl], cl) = affine_parts(l, ["x", "y"], PARAMS, &mut cache)?;
+    let ([ar, br], cr) = affine_parts(r, ["x", "y"], PARAMS, &mut cache)?;
     let simplified = |mut x| {
         simplify(&mut x);
         x
@@ -1214,34 +894,60 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     ))
 }
 
-/// Rewrites each equation `L = R` in the conjunction `e` to the equivalent equation `v = −b / a`
-/// if L − R = a v + b, where `v` is a coordinate variable (x, y, r, or θ),
-/// `a` is a nonzero real constant, and `b` depends only on the parameters.
+/// Rewrites each equation or inequality `L op R` in the conjunction `e` to an equivalent one
+/// that compares a variable v with −b / a, if L − R = a v + b, where a is a nonzero real constant,
+/// and one of the following conditions is satisfied:
 ///
-/// If a = 0, `L = R` does not depend on v, and thus it cannot be solved for v.
+/// - `L op R` is an equation, v is x, y, r, or θ, and b depends only on the parameters.
+/// - `L op R` is an equation, v is m, n, or t, and b is constant.
+/// - `L op R` is an inequality, v is θ, m, n, or t, and b is constant.
+///
+/// If a = 0, `L op R` does not depend on v, and thus it cannot be solved for v.
 ///
 /// Precondition: `e` has been pre-transformed.
-fn isolate_coordinate_variables(e: &mut Expr) {
+fn isolate_variables(e: &mut Expr) {
     use {BinaryOp::*, NaryOp::*};
 
+    let ctx = Context::builtin();
+
     match e {
-        binary!(Eq, l, r) => {
-            let ctx = Context::builtin();
-            for name in ["x", "y", "r", "theta"] {
+        binary!(op @ (Eq | Ge | Gt | Le | Lt), l, r) => {
+            // 3 x ≥ m can be proven at x = 1 and m = 3, while x ≥ m/3 cannot,
+            // since 1/3 is not a floating-point number.
+            let candidates: &[_] = if *op == Eq {
+                &[
+                    ("x", PARAMS),
+                    ("y", PARAMS),
+                    ("r", PARAMS),
+                    ("theta", PARAMS),
+                    ("m", VarSet::EMPTY),
+                    ("n", VarSet::EMPTY),
+                    ("t", VarSet::EMPTY),
+                ]
+            } else {
+                &[
+                    ("theta", VarSet::EMPTY),
+                    ("m", VarSet::EMPTY),
+                    ("n", VarSet::EMPTY),
+                    ("t", VarSet::EMPTY),
+                ]
+            };
+            for &(name, b_vars) in candidates {
                 let var = ctx.get_constant(name).unwrap();
                 if !(l.vars | r.vars).contains(var.vars)
                     || matches!(
                         (&*l, &*r),
-                        (var!(v), f) | (f, var!(v)) if v == name && PARAMS.contains(f.vars)
+                        (var!(v), f) | (f, var!(v)) if v == name && b_vars.contains(f.vars)
                     )
                 {
-                    // `L = R` does not contain v or is already solved for v.
+                    // `L op R` does not contain v or is already solved for v.
                     continue;
                 }
-                let Some(([al], bl)) = affine_parts(l, [name]) else {
+                let mut cache = HashMap::new();
+                let Some(([al], bl)) = affine_parts(l, [name], b_vars, &mut cache) else {
                     continue;
                 };
-                let Some(([ar], br)) = affine_parts(r, [name]) else {
+                let Some(([ar], br)) = affine_parts(r, [name], b_vars, &mut cache) else {
                     continue;
                 };
                 let a = Expr::difference(al, ar);
@@ -1249,13 +955,19 @@ fn isolate_coordinate_variables(e: &mut Expr) {
                     continue;
                 }
                 let minus_b = Expr::difference(br, bl);
-                *e = Expr::binary(Eq, var, Expr::product(vec![minus_b, Expr::reciprocal(a)]));
+                let c = Expr::product(vec![minus_b, Expr::reciprocal(a.clone())]);
+                *e = match op {
+                    Eq => Expr::binary(Eq, var, c),
+                    _ if a.is_certainly_positive() => Expr::binary(*op, var, c),
+                    _ if Expr::negative(a).is_certainly_positive() => Expr::binary(*op, c, var),
+                    _ => continue,
+                };
                 return;
             }
         }
         nary!(AndN, xs) => {
             for x in xs {
-                isolate_coordinate_variables(x);
+                isolate_variables(x);
             }
             e.update_metadata();
         }
@@ -1528,37 +1240,7 @@ fn relation_type(e: &mut Expr) -> RelationType {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn n_theta_range() {
-        fn f(rel: &str) -> Interval {
-            rel.parse::<Relation>().unwrap().n_theta_range()
-        }
-
-        assert_eq!(f("x y r t = 0"), const_interval!(0.0, 0.0));
-        assert_eq!(f("θ = 0"), Interval::ENTIRE);
-        assert_eq!(f("sin(θ) = 0"), const_interval!(0.0, 0.0));
-        assert_eq!(f("cos(θ) = 0"), const_interval!(0.0, 0.0));
-        assert_eq!(f("tan(θ) = 0"), const_interval!(0.0, 0.0));
-        assert_eq!(f("sin(3/5θ) = 0"), const_interval!(0.0, 4.0));
-        assert_eq!(f("sin(-3/5θ) = 0"), const_interval!(0.0, 4.0));
-        assert_eq!(f("cos(3/5θ) = 0"), const_interval!(0.0, 4.0));
-        assert_eq!(f("cos(2 - 3/5θ) = 0"), const_interval!(0.0, 4.0));
-        assert_eq!(f("tan(3/5θ) = 0"), const_interval!(0.0, 4.0));
-        assert_eq!(f("sin(5/6θ) = 0"), const_interval!(0.0, 5.0));
-        assert_eq!(f("cos(5/6θ) = 0"), const_interval!(0.0, 5.0));
-        assert_eq!(f("tan(5/6θ) = 0"), const_interval!(0.0, 2.0));
-        assert_eq!(f("sin(0 θ) = 0"), const_interval!(0.0, 0.0));
-        assert_eq!(f("tan(0 θ + 1) = 0"), const_interval!(0.0, 0.0));
-        assert_eq!(f("sqrt(sin(θ)) = 0"), const_interval!(0.0, 0.0));
-        assert_eq!(f("sin(θ) + θ = 0"), Interval::ENTIRE);
-        assert_eq!(f("min(sin(θ), θ) = 0"), Interval::ENTIRE);
-        assert_eq!(f("r = sin(θ) = 0"), const_interval!(0.0, 0.0));
-        assert_eq!(f("sin(3θ/5) = 0"), const_interval!(0.0, 4.0));
-        assert_eq!(f("sin(3θ/5 + 2) = 0"), const_interval!(0.0, 4.0));
-        assert_eq!(f("sin(θ/2) + cos(θ/3) = 0"), const_interval!(0.0, 5.0));
-        assert_eq!(f("min(sin(θ/2), cos(θ/3)) = 0"), const_interval!(0.0, 5.0));
-    }
+    use rug::Rational;
 
     #[test]
     #[cfg(not(feature = "arb"))]
@@ -1740,6 +1422,10 @@ mod tests {
         assert_eq!(f("!(x = sin(y))"), Implicit);
         assert_eq!(f("!(!(y = sin(x)) || !(0 < x))"), ExplicitFunctionOfX(Eq));
         assert_eq!(f("y = sin(x) && y = cos(x)"), Implicit);
+        assert_eq!(f("y > 1 && sin(x) = 0"), Implicit);
+        assert_eq!(f("y > 1 && (x = 1/3 || sin(x) = 0)"), Implicit);
+        assert_eq!(f("y > 1 && !(sin(x) = 0)"), ExplicitFunctionOfX(Gt));
+        assert_eq!(f("y > 1 && x = 1/3"), ExplicitFunctionOfY(Eq));
         #[cfg(feature = "arb")]
         assert_eq!(f("sin(x + i y)/(x + i y) + 1 = 0"), Implicit);
         assert_eq!(f("y = sin(x) || y = cos(x)"), Implicit);
@@ -1794,14 +1480,14 @@ mod tests {
     }
 
     #[test]
-    fn isolate_coordinate_variables() {
+    fn isolate_variables() {
         // Returns the variable that the equation is solved for and the solution at t = 6.
         fn f(rel: &str) -> Option<(String, f64)> {
             let mut e = parse_expr(rel, &[Context::builtin()]).unwrap();
             pre_transform(&mut e);
             simplify(&mut e);
             let before = e.clone();
-            super::isolate_coordinate_variables(&mut e);
+            super::isolate_variables(&mut e);
             if e == before {
                 return None;
             }
@@ -1830,6 +1516,22 @@ mod tests {
         assert_eq!(f("x - x + 1 = t"), None);
         assert_eq!(f("x/0 = t"), None);
         assert_eq!(f("(exp(log(2)) - 2) x + 1 = t"), None);
+
+        // Returns the simplified result.
+        fn g(rel: &str) -> String {
+            let mut e = parse_expr(rel, &[Context::builtin()]).unwrap();
+            pre_transform(&mut e);
+            super::isolate_variables(&mut e);
+            simplify(&mut e);
+            format!("{}", e.dump_short())
+        }
+
+        assert_eq!(g("2t - 3 > 0"), "(Gt t 1.5)");
+        assert_eq!(g("3 - 2t ≥ 1"), "(Ge 1 t)");
+        assert_eq!(g("n ≤ 3 - n"), "(Le n 1.5)");
+        assert_eq!(g("2θ < 3"), "(Lt theta 1.5)");
+        assert_eq!(g("2r < 3"), "(Lt (Times 2 r) 3)");
+        assert_eq!(g("2t < n"), "(Lt (Times 2 t) n)");
     }
 
     #[test]
@@ -1871,97 +1573,6 @@ mod tests {
         assert_eq!(f("(1 + i)(x - i y) = t + 2i"), Some((4.0, 2.0)));
         assert_eq!(f("x + y = t + i"), None);
         assert_eq!(f("(1 + i)(x + y) = t"), None);
-    }
-
-    #[test]
-    fn t_range() {
-        fn f(rel: &str) -> Interval {
-            rel.parse::<Relation>().unwrap().t_range()
-        }
-
-        assert_eq!(f("x y r θ = 0"), const_interval!(0.0, 0.0));
-        assert_eq!(f("t = 0"), const_interval!(0.0, 0.0));
-        assert_eq!(
-            f("sin(t) = 0"),
-            interval!(0.0, Interval::TAU.sup()).unwrap()
-        );
-        assert_eq!(
-            f("sin(3/5t) = 0"),
-            interval!(
-                0.0,
-                (const_interval!(5.0, 5.0) / const_interval!(3.0, 3.0) * Interval::TAU).sup()
-            )
-            .unwrap()
-        );
-        assert_eq!(
-            f("mod(2/3 t, 5/7) = 0"),
-            interval!(
-                0.0,
-                (const_interval!(15.0, 15.0) / const_interval!(14.0, 14.0)).sup()
-            )
-            .unwrap()
-        );
-        assert_eq!(
-            f("mod(2/3 π t, 5/7 π) = 0"),
-            interval!(
-                0.0,
-                (const_interval!(15.0, 15.0) / const_interval!(14.0, 14.0)).sup()
-            )
-            .unwrap()
-        );
-        assert_eq!(
-            f("mod(2/3 t, 5/7 π) = 0"),
-            interval!(
-                0.0,
-                (const_interval!(15.0, 15.0) / const_interval!(14.0, 14.0) * Interval::PI).sup()
-            )
-            .unwrap()
-        );
-        assert_eq!(f("mod(2/3 π t, 5/7) = 0"), Interval::ENTIRE);
-        assert_eq!(
-            f("x = sin(-t)"),
-            interval!(0.0, Interval::TAU.sup()).unwrap()
-        );
-        assert_eq!(
-            f("x = cos(2 - 3t)"),
-            interval!(
-                0.0,
-                (const_interval!(2.0, 2.0) / const_interval!(3.0, 3.0) * Interval::PI).sup()
-            )
-            .unwrap()
-        );
-        assert_eq!(
-            f("x = cos(min(1, e) t) && y = sin(min(1, e) t)"),
-            interval!(0.0, Interval::TAU.sup()).unwrap()
-        );
-        assert_eq!(
-            f("x = t && y = t && t >= 0 && t <= 2 e"),
-            interval!(0.0, (const_interval!(2.0, 2.0) * Interval::E).sup()).unwrap()
-        );
-        assert_eq!(f("mod(-t, 1) = 0"), interval!(0.0, 1.0).unwrap());
-        assert_eq!(f("mod(t, -1) = 0"), interval!(0.0, 1.0).unwrap());
-        assert_eq!(f("mod(-t, -1) = 0"), interval!(0.0, 1.0).unwrap());
-        assert_eq!(f("mod(-t, -1) < 1/2"), interval!(0.0, 1.0).unwrap());
-        assert_eq!(f("mod(sin(π t), 1) = 0"), interval!(0.0, 2.0).unwrap());
-        assert_eq!(f("mod(sin(π t), 1) < 1/2"), interval!(0.0, 2.0).unwrap());
-        assert_eq!(f("mod(x sin(π t), 1) = 0"), interval!(0.0, 2.0).unwrap());
-        assert_eq!(f("mod(y + sin(π t), 1) = 0"), interval!(0.0, 2.0).unwrap());
-        assert_eq!(
-            f("mod(y + x sin(π t), 1) = 0"),
-            interval!(0.0, 2.0).unwrap()
-        );
-        assert_eq!(f("cos(sin(π t)) = 0"), interval!(0.0, 2.0).unwrap());
-        assert_eq!(f("cos(x sin(π t)) = 0"), interval!(0.0, 2.0).unwrap());
-        assert_eq!(f("cos(y + sin(π t)) = 0"), interval!(0.0, 2.0).unwrap());
-        assert_eq!(f("cos(y + x sin(π t)) = 0"), interval!(0.0, 2.0).unwrap());
-        assert_eq!(
-            f("x + i y = tan(t + i)"),
-            interval!(0.0, Interval::PI.sup()).unwrap()
-        );
-        assert_eq!(
-            f("x + i y = tanh(1 + i t)"),
-            interval!(0.0, Interval::PI.sup()).unwrap()
-        );
     }
 
     #[test]

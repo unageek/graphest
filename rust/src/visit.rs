@@ -795,6 +795,8 @@ pub fn simplify(e: &mut Expr) {
         modified |= sort_terms(e);
         modified |= fold_constant(e);
         modified |= transform(e);
+        // Powers of the same base must have been collected before `flatten_atomic_powers`.
+        // Otherwise, (√2 √3)^2 (√2)^-1 would become 6 (√2)^-1 instead of 3 √2.
         if !modified && !flatten_atomic_powers(e) {
             break;
         }

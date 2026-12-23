@@ -30,6 +30,7 @@ mod image;
 mod interval_set;
 mod interval_set_ops;
 mod ops;
+mod param_range;
 mod parse;
 mod rational_function;
 mod rational_ops;
