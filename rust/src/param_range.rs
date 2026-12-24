@@ -304,6 +304,9 @@ impl QuasiPeriods {
             binary!(Mod | ModCentered, x, constant!(y)) => {
                 self.get_impl_periodic(x, y.clone().abs())
             }
+            binary!(Pow | PowRational, constant!(a), x) if a.to_f64() == Some(-1.0) => {
+                self.get_impl_periodic(x, Real::from(Rational::from(2)))
+            }
             // `e` has the same value as x. The other operand can be just a bound for x,
             // and a quasi-period of the bound is not always that of x.
             binary!(Intersect, x, _) => self.get(x),
@@ -454,6 +457,8 @@ mod tests {
         assert_eq!(f("y = x + t"), const_interval!(0.0, 0.0));
         assert_eq!(f("y = x + n"), Interval::ENTIRE);
         assert_eq!(f("y = x + sin(3/5 π n)"), const_interval!(0.0, 9.0));
+        assert_eq!(f("y = x + (-1)^n"), const_interval!(0.0, 1.0));
+        assert_eq!(f("y = x + (-1)^^n"), const_interval!(0.0, 1.0));
 
         // See `integer_param_period` for r, p, and S(p).
 
