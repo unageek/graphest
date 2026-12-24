@@ -9,7 +9,7 @@ use std::mem::take;
 
 /// Transforms `a n + b` into `a (n + b / a)`, where `n` is an integer parameter
 /// and `a` and `b` are rational numbers such that b / a ∈ ℤ.
-/// While `a n` is not evaluated exactly unless `a` is a dyadic rational,
+/// While `a n + b` is not always evaluated exactly,
 /// the result is exactly zero at n = -b / a, which can be a pole or a branch point.
 ///
 /// Precondition: [`simplify`] has been applied to the expression.

@@ -568,7 +568,7 @@ impl BytesAllocated for Implicit {
 /// Returns an interval that contains `x`, chosen so that the midpoints obtained by bisecting it
 /// have short significands.
 ///
-/// If `x` is bounded, the width of the interval is a power of 2.
+/// If `x` is bounded, the width of the interval is an integer power of 2.
 /// The only exceptions are single points and intervals too wide for that, which are returned as is.
 ///
 /// If `x` is unbounded, the interval is [0, ∞], [-∞, 0], or [-∞, ∞].

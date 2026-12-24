@@ -376,6 +376,7 @@ impl FromStr for Relation {
         fold_symbolic_constants(&mut e);
         simplify(&mut e);
         factor_integer_params(&mut e);
+        simplify(&mut e);
         sub_div_transform(&mut e);
         simplify(&mut e);
         // `simplify` can create symbolic constants, such as atan2(2, 1) from atan2(2 u, u).
@@ -1328,6 +1329,16 @@ mod tests {
             format!("{}", rel.parse::<Relation>().unwrap().ast().dump_short())
         }
 
+        assert_eq!(f("y = ⌊2/3 n⌋"), "(Eq (Sub y (Floor (Div (Mul 2 n) 3))) 0)");
+        assert_eq!(
+            f("y = ⌊n/3 + 1⌋"),
+            "(Eq (Sub y (Floor (Div (Add 3 n) 3))) 0)"
+        );
+        assert_eq!(
+            f("y = ⌊m/3 + 3/4 n⌋"),
+            "(Eq (Sub y (Floor (MulAdd 0.75 n (Div m 3)))) 0)"
+        );
+
         // The rewrites for evaluation are followed by simplification, e.g., the constants are folded.
         assert_eq!(
             f("y = 3 / (x + 2 i x)"),
@@ -1344,6 +1355,7 @@ mod tests {
         // The rewrites also apply to the forms created by `factor_integer_params`
         // and `sub_div_transform`.
         assert_eq!(f("y = atan2(2 n + 2, n + 1) + x"), "(Eq (Sub y (Add x (IfThenElse (BooleLtZero (Neg (Add 1 n))) @ (IfThenElse (BooleLtZero (Add 1 n)) @ @)))) 0)");
+        assert_eq!(f("y = atan2(2/3 n + 2/3, n + 1) + x"), "(Eq (Sub y (Add x (IfThenElse (BooleLtZero (Neg (Add 1 n))) @ (IfThenElse (BooleLtZero (Add 1 n)) @ @)))) 0)");
         assert_eq!(f("y = x/(x^2 + 1) if(x < 0, 0, sin(x))"), "(ExplicitRel(Eq) y (Div (IfThenElse (BooleLtZero x) 0 (Mul x (Sin x))) (Add 1 (Sqr x))))");
         // x is moved into the innermost conditional.
         assert_eq!(f("y = x if(x < 0, 0, sin(x) if(x < 1, 0, x))"), "(ExplicitRel(Eq) y (IfThenElse (BooleLtZero x) 0 (IfThenElse (BooleLtZero (Add -1 x)) 0 (Mul (Sqr x) (Sin x)))))");
