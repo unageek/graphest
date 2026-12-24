@@ -175,6 +175,7 @@ pub enum StaticTermKind {
     Pown(StoreIndex, i32),
     Rootn(StoreIndex, u32),
     RankedMinMax(RankedMinMaxOp, Vec<StoreIndex>, StoreIndex),
+    Root(Vec<StoreIndex>, StoreIndex),
 }
 
 /// A term in a cache-efficient representation.
@@ -243,7 +244,7 @@ impl StaticTerm {
                     terms[z.get()].put_eval(terms, ts);
                 }
             }
-            RankedMinMax(_, xs, n) => {
+            RankedMinMax(_, xs, n) | Root(xs, n) => {
                 for x in xs {
                     if ts.get(*x).is_none() {
                         terms[x.get()].put_eval(terms, ts);
@@ -506,6 +507,16 @@ impl StaticTerm {
                         RankedMax => TupperIntervalSet::ranked_max(&xs, n, self.site),
                         RankedMin => TupperIntervalSet::ranked_min(&xs, n, self.site),
                     }
+                };
+                self.put(ts, y);
+            }
+            Root(xs, k) => {
+                let y = {
+                    let xs = xs
+                        .iter()
+                        .map(|x| ts.get(*x).unwrap())
+                        .collect::<SmallVec<[_; 8]>>();
+                    TupperIntervalSet::root(&xs, ts.get(*k).unwrap(), self.site)
                 };
                 self.put(ts, y);
             }

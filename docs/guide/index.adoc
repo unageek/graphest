@@ -1409,6 +1409,12 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 |Input |Interpreted as |Notes |Links
 
 4+s|Real Functions
+|`root([a~0~, …, a~n~], k)`
+|
+|The stem:[k]th smallest real root of the polynomial stem:[a_0 + a_1 u + ⋯ + a_n u^n] in stem:[u], where multiple roots are counted with multiplicity. +
+Undefined if the polynomial has fewer than stem:[k] real roots or stem:[a_0 = ⋯ = a_n = 0].
+|https://mathworld.wolfram.com/PolynomialRoots.html[MW]
+
 |`W(x)` +
 `W(k, x)`
 |stem:[W(x) = W_0(x)] +

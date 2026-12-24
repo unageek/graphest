@@ -445,6 +445,7 @@ fn builtin_context() -> Context {
         .def("^^", Def::binary(PowRational))
         .def("rankedMax", Def::binary(RankedMax))
         .def("rankedMin", Def::binary(RankedMin))
+        .def("root", Def::binary(Root))
         .def("-", Def::binary(Sub))
         .def("Beta", Def::ternary(BetaInc))
         .def("Β", Def::ternary(BetaInc))

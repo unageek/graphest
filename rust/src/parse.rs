@@ -818,6 +818,7 @@ mod tests {
         test("if(x = 0, y, z)", "(IfThenElse (Boole (Eq x 0)) y z)");
         test("rankedMax([x, y, z], k)", "(RankedMax (List x y z) k)");
         test("rankedMin([x, y, z], k)", "(RankedMin (List x y z) k)");
+        test("root([x, y, z], k)", "(Root (List x y z) k)");
         test("x ^ y ^ z", "(Pow x (Pow y z))");
         test("-x ^ -y", "(Neg (Pow x (Neg y)))");
         test("x ^^ y ^^ z", "(PowRational x (PowRational y z))");

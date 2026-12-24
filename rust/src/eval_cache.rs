@@ -135,7 +135,7 @@ fn maximal_term_indices(vars: VarSet, terms: &[StaticTerm]) -> Vec<StoreIndex> {
             Ternary(_, k, l, m) => vec![*k, *l, *m],
             Pown(k, _) => vec![*k],
             Rootn(k, _) => vec![*k],
-            RankedMinMax(_, ks, l) => {
+            RankedMinMax(_, ks, l) | Root(ks, l) => {
                 let mut indices = ks.clone();
                 indices.push(*l);
                 indices

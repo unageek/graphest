@@ -530,6 +530,11 @@ impl Real {
     impl_op!(re_sinc(re_x, im_x));
     impl_op!(re_undef_at_0(re_x, im_x));
     impl_op!(re_zeta(re_x, im_x));
+
+    pub fn root(xs: Vec<Real>, k: Real) -> Self {
+        TupperIntervalSet::root(&xs.iter().map(|x| &x.x).collect::<Vec<_>>(), &k.x, None).into()
+    }
+
     impl_op!(shi(x));
     impl_op!(si(x));
 

@@ -187,6 +187,7 @@ pub enum BinaryOp {
     ReSinc,
     ReUndefAt0,
     ReZeta,
+    Root,
     Sub,
 }
 
@@ -858,6 +859,10 @@ impl Expr {
             binary!(ReSinc, re_x, im_x) => Some(val(re_x)?.re_sinc(val(im_x)?)),
             binary!(ReUndefAt0, re_x, im_x) => Some(val(re_x)?.re_undef_at_0(val(im_x)?)),
             binary!(ReZeta, re_x, im_x) => Some(val(re_x)?.re_zeta(val(im_x)?)),
+            binary!(Root, nary!(List, xs), k) => {
+                let xs = xs.iter().map(val).collect::<Option<Vec<_>>>()?;
+                Some(Real::root(xs, val(k)?))
+            }
             binary!(
                 And | Complex
                     | Div
@@ -870,6 +875,7 @@ impl Expr {
                     | Or
                     | RankedMax
                     | RankedMin
+                    | Root
                     | Sub,
                 _,
                 _
@@ -1217,7 +1223,7 @@ impl Expr {
                 x,
                 y
             ) if real(x) && real(y) => Real,
-            binary!(RankedMax | RankedMin, x, y) if real_vector(x) && real(y) => Real,
+            binary!(RankedMax | RankedMin | Root, x, y) if real_vector(x) && real(y) => Real,
             ternary!(
                 BetaInc | BetaIncRegularized | EllipticPiInc | InverseBetaIncRegularized | MulAdd,
                 x,

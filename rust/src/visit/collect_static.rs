@@ -148,7 +148,8 @@ impl AssignSite {
                     | RankedMax
                     | RankedMin
                     | ReRecip
-                    | ReSignNonnegative,
+                    | ReSignNonnegative
+                    | Root,
                 _,
                 _
             ) => true,
@@ -300,6 +301,10 @@ impl<'a> CollectStatic<'a> {
                         self.store_index(n),
                     ))
                 }
+                binary!(Root, nary!(List, xs), k) => Some(StaticTermKind::Root(
+                    xs.iter().map(|x| self.store_index(x)).collect(),
+                    self.store_index(k),
+                )),
                 binary!(op, x, y) => (|| {
                     Some(match op {
                         Add => ScalarBinaryOp::Add,
@@ -348,7 +353,7 @@ impl<'a> CollectStatic<'a> {
                         ReZeta => ScalarBinaryOp::ReZeta,
                         Sub => ScalarBinaryOp::Sub,
                         And | Complex | Eq | ExplicitRel(_) | Ge | Gt | Le | Lt | Or
-                        | RankedMax | RankedMin => return None,
+                        | RankedMax | RankedMin | Root => return None,
                     })
                 })()
                 .map(|op| StaticTermKind::Binary(op, self.store_index(x), self.store_index(y))),

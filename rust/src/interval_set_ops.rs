@@ -15,6 +15,8 @@ use std::{
     ops::{Add, Mul, Neg, Sub},
 };
 
+mod root;
+
 impl Neg for &TupperIntervalSet {
     type Output = TupperIntervalSet;
 
@@ -131,6 +133,35 @@ fn insert_intervals(
             }
         }
     }
+}
+
+type Ranks = SmallVec<[(BranchMap, usize, usize, Decoration); 2]>;
+
+/// Returns `(n.g, na, nb, dec)` for each `n` in the set that contains a valid rank, where
+/// `na..=nb` are the 0-based ranks in `n`, and `true` if some `n` contains no valid rank.
+/// The ranks are 1-based, and the ones up to `len` are valid.
+fn ranks(n: &TupperIntervalSet, len: usize) -> (Ranks, bool) {
+    let mut undefined = false;
+    let ns = n
+        .iter()
+        .filter_map(|n| {
+            let n0 = n.x - I_ONE;
+            let n0_rest = n0.intersection(interval!(0.0, (len - 1) as f64).unwrap());
+            let na = n0_rest.inf().ceil() as usize;
+            let nb = n0_rest.sup().floor() as usize;
+            let dec = if n0.is_singleton() {
+                Decoration::Dac.min(n.d)
+            } else {
+                Decoration::Trv
+            };
+            if na > nb {
+                undefined = true;
+                return None;
+            }
+            Some((n.g, na, nb, dec))
+        })
+        .collect();
+    (ns, undefined)
 }
 
 macro_rules! impl_op_cut {
@@ -1177,29 +1208,7 @@ impl TupperIntervalSet {
         let len = xs.len();
         // Maps a 0-based rank to the index of the element in ascending order.
         let index = |k: usize| if max { len - 1 - k } else { k };
-        let mut undefined = false;
-        // `(n.g, na, nb, dec)` for each `n` that contains a valid rank, where `na..=nb`
-        // are the 0-based ranks in `n`.
-        let ns = n
-            .iter()
-            .filter_map(|n| {
-                // `n` uses 1-based indexing.
-                let n0 = n.x - I_ONE;
-                let n0_rest = n0.intersection(interval!(0.0, (len - 1) as f64).unwrap());
-                let na = n0_rest.inf().ceil() as usize;
-                let nb = n0_rest.sup().floor() as usize;
-                let dec = if n0.is_singleton() {
-                    Decoration::Dac.min(n.d)
-                } else {
-                    Decoration::Trv
-                };
-                if na > nb {
-                    undefined = true;
-                    return None;
-                }
-                Some((n.g, na, nb, dec))
-            })
-            .collect::<SmallVec<[_; 2]>>();
+        let (ns, undefined) = ranks(n, len);
 
         let mut rs = Self::new();
         if undefined {
@@ -3988,7 +3997,11 @@ mod tests {
             }
         }
 
-        let fs = [TupperIntervalSet::ranked_max, TupperIntervalSet::ranked_min];
+        let fs = [
+            TupperIntervalSet::ranked_max,
+            TupperIntervalSet::ranked_min,
+            TupperIntervalSet::root,
+        ];
         let ns = [
             TupperIntervalSet::from(const_dec_interval!(1.0, 1.0)),
             TupperIntervalSet::from(const_dec_interval!(2.0, 2.0)),
