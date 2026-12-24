@@ -656,8 +656,8 @@ https://functions.wolfram.com/ElementaryFunctions/Max/[MFS] +
 https://mathworld.wolfram.com/Minimum.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Min/[MFS]
 
-|`rankedMax([x~1~, …, x~n~], k)` +
-`rankedMin([x~1~, …, x~n~], k)`
+|`largest([x~1~, …, x~n~], k)` +
+`smallest([x~1~, …, x~n~], k)`
 |
 |The stem:[k]th largest and the stem:[k]th smallest elements of the list stem:[\list{x_1, …, x_n}], respectively.
 |

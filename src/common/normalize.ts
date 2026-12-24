@@ -31,6 +31,8 @@ export const NormalizationRules: [RegExp, string][] = [
   [functionName("ln"), "log"],
   [functionName("lnGamma"), "logGamma"],
   [functionName("lnΓ"), "logΓ"],
+  [functionName("rankedMax"), "largest"],
+  [functionName("rankedMin"), "smallest"],
 ];
 
 export function normalizeRelation(rel: string): string {
