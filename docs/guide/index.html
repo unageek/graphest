@@ -794,7 +794,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <ul class="sectlevel3">
 <li><a href="#_arithmetic">Arithmetic</a></li>
 <li><a href="#_number_parts">Number Parts</a></li>
-<li><a href="#_powers_and_logarithms">Powers and Logarithms</a></li>
+<li><a href="#_powers_roots_and_logarithms">Powers, Roots, and Logarithms</a></li>
 <li><a href="#_trigonometric_and_hyperbolic_functions">Trigonometric and Hyperbolic Functions</a></li>
 <li><a href="#_divisibility">Divisibility</a></li>
 <li><a href="#_maximum_and_minimum">Maximum and Minimum</a></li>
@@ -805,7 +805,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <ul class="sectlevel3">
 <li><a href="#_arithmetic_2">Arithmetic</a></li>
 <li><a href="#_number_parts_2">Number Parts</a></li>
-<li><a href="#_powers_and_logarithms_2">Powers and Logarithms</a></li>
+<li><a href="#_powers_roots_and_logarithms_2">Powers, Roots, and Logarithms</a></li>
 <li><a href="#_trigonometric_and_hyperbolic_functions_2">Trigonometric and Hyperbolic Functions</a></li>
 </ul>
 </li>
@@ -1515,7 +1515,7 @@ Show or hide the minor grid</p></td>
 </table>
 </div>
 <div class="sect3">
-<h4 id="_powers_and_logarithms"><a class="anchor" href="#_powers_and_logarithms"></a><a class="link" href="#_powers_and_logarithms">Powers and Logarithms</a></h4>
+<h4 id="_powers_roots_and_logarithms"><a class="anchor" href="#_powers_roots_and_logarithms"></a><a class="link" href="#_powers_roots_and_logarithms">Powers, Roots, and Logarithms</a></h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 30%;">
@@ -1558,6 +1558,15 @@ Show or hide the minor grid</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The cube root of \(x\) can be entered as <code>x^^(1/3)</code>.<br>
 <code>x^^y^^z</code> is equivalent to <code>x^^(y^^z)</code>.</p></td>
 <td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>root([a<sub>0</sub>, …, a<sub>n</sub>], k)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The \(k\)th smallest real root of the polynomial \(a_0 + a_1 u + ⋯ + a_n u^n\) in \(u\), where multiple roots are counted with multiplicity.<br>
+Undefined if the polynomial has fewer than \(k\) real roots or \(a_0 = ⋯ = a_n = 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/PolynomialRoots.html">MW</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
@@ -2157,7 +2166,7 @@ The range is \((−π, π]\).</p></td>
 </table>
 </div>
 <div class="sect3">
-<h4 id="_powers_and_logarithms_2"><a class="anchor" href="#_powers_and_logarithms_2"></a><a class="link" href="#_powers_and_logarithms_2">Powers and Logarithms</a></h4>
+<h4 id="_powers_roots_and_logarithms_2"><a class="anchor" href="#_powers_roots_and_logarithms_2"></a><a class="link" href="#_powers_roots_and_logarithms_2">Powers, Roots, and Logarithms</a></h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 30%;">
@@ -3222,15 +3231,6 @@ For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>root([a<sub>0</sub>, …, a<sub>n</sub>], k)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The \(k\)th smallest real root of the polynomial \(a_0 + a_1 u + ⋯ + a_n u^n\) in \(u\), where multiple roots are counted with multiplicity.<br>
-Undefined if the polynomial has fewer than \(k\) real roots or \(a_0 = ⋯ = a_n = 0\).</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/PolynomialRoots.html">MW</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>W(x)</code><br>
 <code>W(k, x)</code></p>
 </div></div></td>
@@ -3267,7 +3267,7 @@ Undefined if the polynomial has fewer than \(k\) real roots or \(a_0 = ⋯ = a_n
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-24 18:57:49 +0900
+Last updated 2026-12-24 23:36:09 +0900
 </div>
 </div>
 

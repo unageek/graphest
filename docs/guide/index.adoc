@@ -377,7 +377,7 @@ https://functions.wolfram.com/ComplexComponents/Abs/[MFS]
 https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 |===
 
-==== Powers and Logarithms
+==== Powers, Roots, and Logarithms
 
 [cols="3a,3,3,1"]
 |===
@@ -400,6 +400,12 @@ https://functions.wolfram.com/ElementaryFunctions/Power/[MFS]
 |The cube root of stem:[x] can be entered as `x^^(1/3)`. +
 `x\^^y^^z` is equivalent to `x\^^(y^^z)`.
 |
+
+|`root([a~0~, …, a~n~], k)`
+|
+|The stem:[k]th smallest real root of the polynomial stem:[a_0 + a_1 u + ⋯ + a_n u^n] in stem:[u], where multiple roots are counted with multiplicity. +
+Undefined if the polynomial has fewer than stem:[k] real roots or stem:[a_0 = ⋯ = a_n = 0].
+|https://mathworld.wolfram.com/PolynomialRoots.html[MW]
 
 |`exp(x)`
 |stem:[\exp x = e^x]
@@ -764,7 +770,7 @@ https://functions.wolfram.com/ComplexComponents/Conjugate/[MFS]
 https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 |===
 
-==== Powers and Logarithms
+==== Powers, Roots, and Logarithms
 
 [cols="3a,3,3,1"]
 |===
@@ -1409,12 +1415,6 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 |Input |Interpreted as |Notes |Links
 
 4+s|Real Functions
-|`root([a~0~, …, a~n~], k)`
-|
-|The stem:[k]th smallest real root of the polynomial stem:[a_0 + a_1 u + ⋯ + a_n u^n] in stem:[u], where multiple roots are counted with multiplicity. +
-Undefined if the polynomial has fewer than stem:[k] real roots or stem:[a_0 = ⋯ = a_n = 0].
-|https://mathworld.wolfram.com/PolynomialRoots.html[MW]
-
 |`W(x)` +
 `W(k, x)`
 |stem:[W(x) = W_0(x)] +
