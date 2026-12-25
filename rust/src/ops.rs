@@ -62,6 +62,7 @@ pub enum ScalarUnaryOp {
     Ci,
     Cos,
     Cosh,
+    Cot,
     Digamma,
     Ei,
     EllipticE,
@@ -120,6 +121,15 @@ pub enum ScalarBinaryOp {
     Intersect,
     InverseGammaIncLowerRegularized,
     InverseGammaIncRegularized,
+    JacobiCD,
+    JacobiCN,
+    JacobiCS,
+    JacobiDC,
+    JacobiDN,
+    JacobiDS,
+    JacobiSC,
+    JacobiSD,
+    JacobiSN,
     LambertW,
     Lcm,
     Log,
@@ -280,6 +290,7 @@ impl StaticTerm {
             Unary(Ci, x) => self.put(ts, ts.get(*x).unwrap().ci()),
             Unary(Cos, x) => self.put(ts, ts.get(*x).unwrap().cos()),
             Unary(Cosh, x) => self.put(ts, ts.get(*x).unwrap().cosh()),
+            Unary(Cot, x) => self.put(ts, ts.get(*x).unwrap().cot(self.site)),
             Unary(Digamma, x) => self.put(ts, ts.get(*x).unwrap().digamma(self.site)),
             Unary(Ei, x) => self.put(ts, ts.get(*x).unwrap().ei()),
             Unary(EllipticE, x) => self.put(ts, ts.get(*x).unwrap().elliptic_e()),
@@ -393,6 +404,51 @@ impl StaticTerm {
                     .unwrap()
                     .inverse_gamma_inc_regularized(ts.get(*y).unwrap()),
             ),
+            Binary(JacobiCD, u, m) => self.put(
+                ts,
+                ts.get(*u)
+                    .unwrap()
+                    .jacobi_cd(ts.get(*m).unwrap(), self.site),
+            ),
+            Binary(JacobiCN, u, m) => {
+                self.put(ts, ts.get(*u).unwrap().jacobi_cn(ts.get(*m).unwrap()))
+            }
+            Binary(JacobiCS, u, m) => self.put(
+                ts,
+                ts.get(*u)
+                    .unwrap()
+                    .jacobi_cs(ts.get(*m).unwrap(), self.site),
+            ),
+            Binary(JacobiDC, u, m) => self.put(
+                ts,
+                ts.get(*u)
+                    .unwrap()
+                    .jacobi_dc(ts.get(*m).unwrap(), self.site),
+            ),
+            Binary(JacobiDN, u, m) => {
+                self.put(ts, ts.get(*u).unwrap().jacobi_dn(ts.get(*m).unwrap()))
+            }
+            Binary(JacobiDS, u, m) => self.put(
+                ts,
+                ts.get(*u)
+                    .unwrap()
+                    .jacobi_ds(ts.get(*m).unwrap(), self.site),
+            ),
+            Binary(JacobiSC, u, m) => self.put(
+                ts,
+                ts.get(*u)
+                    .unwrap()
+                    .jacobi_sc(ts.get(*m).unwrap(), self.site),
+            ),
+            Binary(JacobiSD, u, m) => self.put(
+                ts,
+                ts.get(*u)
+                    .unwrap()
+                    .jacobi_sd(ts.get(*m).unwrap(), self.site),
+            ),
+            Binary(JacobiSN, u, m) => {
+                self.put(ts, ts.get(*u).unwrap().jacobi_sn(ts.get(*m).unwrap()))
+            }
             Binary(LambertW, k, x) => {
                 self.put(ts, ts.get(*k).unwrap().lambert_w(ts.get(*x).unwrap()))
             }

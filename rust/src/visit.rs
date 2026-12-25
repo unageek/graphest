@@ -637,6 +637,15 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | ImZeta
                     | InverseGammaIncLowerRegularized
                     | InverseGammaIncRegularized
+                    | JacobiCD
+                    | JacobiCN
+                    | JacobiCS
+                    | JacobiDC
+                    | JacobiDN
+                    | JacobiDS
+                    | JacobiSC
+                    | JacobiSD
+                    | JacobiSN
                     | LambertW
                     | PolyGamma
                     | PolyLog

@@ -296,6 +296,12 @@ fn functions() -> Vec<Function> {
             inputs: points(|x| x.abs() < 700.0),
         },
         Function {
+            name: "cot",
+            range: Interval::ENTIRE,
+            eval: unary(arb_cot),
+            inputs: points(|x| x != 0.0),
+        },
+        Function {
             name: "ei",
             range: Interval::ENTIRE,
             eval: unary(arb_hypgeom_ei),

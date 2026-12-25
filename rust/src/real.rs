@@ -332,6 +332,27 @@ impl Real {
     }
 
     impl_op!(cosh(x));
+
+    pub fn cot(self) -> Self {
+        let y_q = match self.q {
+            Some((x, RealUnit::Pi)) => {
+                if x.is_integer() {
+                    // x π is a pole of cot.
+                    return Self::undefined();
+                }
+                // cot(x π) = tan((1/2 - x) π).
+                rational_ops::tan_pi(Rational::from((1, 2)) - x).map(|q| (q, RealUnit::One))
+            }
+            _ => None,
+        };
+        if let Some(y_q) = y_q {
+            y_q.into()
+        } else {
+            let x = self.x;
+            x.cot(None).into()
+        }
+    }
+
     impl_op!(digamma(x), x.digamma(None));
 
     pub fn div(self, rhs: Self) -> Self {
@@ -389,6 +410,15 @@ impl Real {
     impl_op!(inverse_beta_inc_regularized(y, a, b));
     impl_op!(inverse_gamma_inc_lower_regularized(a, y));
     impl_op!(inverse_gamma_inc_regularized(a, y));
+    impl_op!(jacobi_cd(u, m), u.jacobi_cd(&m, None));
+    impl_op!(jacobi_cn(u, m));
+    impl_op!(jacobi_cs(u, m), u.jacobi_cs(&m, None));
+    impl_op!(jacobi_dc(u, m), u.jacobi_dc(&m, None));
+    impl_op!(jacobi_dn(u, m));
+    impl_op!(jacobi_ds(u, m), u.jacobi_ds(&m, None));
+    impl_op!(jacobi_sc(u, m), u.jacobi_sc(&m, None));
+    impl_op!(jacobi_sd(u, m), u.jacobi_sd(&m, None));
+    impl_op!(jacobi_sn(u, m));
     impl_op!(
         intersect(x, y),
         x.intersect(&y),
@@ -700,11 +730,14 @@ mod tests {
         assert_eq!(pi(1, 6).sin().rational().cloned(), r(1, 2));
         assert_eq!(pi(-1, 6).sin().rational().cloned(), r(-1, 2));
         assert_eq!(pi(1, 4).tan().rational().cloned(), r(1, 1));
+        assert_eq!(pi(1, 2).cot().rational().cloned(), r(0, 1));
+        assert_eq!(pi(3, 4).cot().rational().cloned(), r(-1, 1));
 
         for (p, q) in [(1, 2), (-1, 2), (3, 2), (7, 2)] {
             let y = pi(p, q).tan();
             assert!(y.interval_set().is_empty(), "{p}/{q}");
         }
+        assert!(pi(1, 1).cot().interval_set().is_empty());
         assert!(!pi(1, 3).tan().interval_set().is_empty());
         assert!(!pi(1, 1).tan().interval_set().is_empty());
     }

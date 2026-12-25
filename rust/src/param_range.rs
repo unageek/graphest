@@ -300,7 +300,7 @@ impl QuasiPeriods {
                 Some((c, Real::zero()))
             }
             unary!(Cos | Sin, x) => self.get_impl_periodic(x, Real::tau()),
-            unary!(Tan, x) => self.get_impl_periodic(x, Real::pi()),
+            unary!(Cot | Tan, x) => self.get_impl_periodic(x, Real::pi()),
             binary!(Mod | ModCentered, x, constant!(y)) => {
                 self.get_impl_periodic(x, y.clone().abs())
             }

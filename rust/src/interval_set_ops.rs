@@ -404,6 +404,49 @@ impl TupperIntervalSet {
     impl_op!(cosh(x), x.cosh());
 
     #[cfg(not(feature = "arb"))]
+    pub fn cot(&self, site: Option<Site>) -> Self {
+        self.cot_impl(site)
+    }
+
+    impl_op_cut!(cot_impl(x), {
+        let a = x.inf();
+        let b = x.sup();
+        let q_nowrap = (x.interval().unwrap() / Interval::PI).floor();
+        let qa = q_nowrap.inf();
+        let qb = q_nowrap.sup();
+        let n = if a == b { 0.0 } else { qb - qa };
+
+        let cont = qb != f64::INFINITY && b <= (interval!(qb, qb).unwrap() * Interval::PI).inf();
+        // `a` or `b` is a pole only if it is 0, where the one-sided limit is used.
+        let ya = if a == 0.0 { f64::INFINITY } else { cot_ru(a) };
+        let yb = if b == 0.0 {
+            f64::NEG_INFINITY
+        } else {
+            cot_rd(b)
+        };
+        if a == 0.0 && b == 0.0 {
+            (DecInterval::EMPTY, None)
+        } else if n < 1.0 || n == 1.0 && cont {
+            let dec = if x.contains(0.0) {
+                Decoration::Trv
+            } else {
+                x.decoration()
+            };
+            (DecInterval::set_dec(interval!(yb, ya).unwrap(), dec), None)
+        } else if n < 2.0 || n == 2.0 && cont {
+            let dec = Decoration::Trv;
+            let y0 = interval!(f64::NEG_INFINITY, ya).unwrap();
+            let y1 = interval!(yb, f64::INFINITY).unwrap();
+            (
+                DecInterval::set_dec(y0, dec),
+                Some(DecInterval::set_dec(y1, dec)),
+            )
+        } else {
+            (DecInterval::ENTIRE, None)
+        }
+    });
+
+    #[cfg(not(feature = "arb"))]
     pub fn digamma(&self, site: Option<Site>) -> Self {
         self.polygamma_even_impl(digamma_point, site)
     }
@@ -1663,6 +1706,15 @@ impl TupperIntervalSet {
     requires_arb!(inverse_beta_inc_regularized(y, a, b));
     requires_arb!(inverse_gamma_inc_lower_regularized(a, y));
     requires_arb!(inverse_gamma_inc_regularized(a, y));
+    requires_arb!(jacobi_cd(u, m), site);
+    requires_arb!(jacobi_cn(u, m));
+    requires_arb!(jacobi_cs(u, m), site);
+    requires_arb!(jacobi_dc(u, m), site);
+    requires_arb!(jacobi_dn(u, m));
+    requires_arb!(jacobi_ds(u, m), site);
+    requires_arb!(jacobi_sc(u, m), site);
+    requires_arb!(jacobi_sd(u, m), site);
+    requires_arb!(jacobi_sn(u, m));
     requires_arb!(lambert_w(k, x));
     requires_arb!(li(x));
     requires_arb!(ln_gamma(x));
@@ -1778,6 +1830,7 @@ macro_rules! mpfr_fn_ui {
     }};
 }
 
+mpfr_fn!(cot, cot_rd, cot_ru);
 #[cfg(not(feature = "arb"))]
 mpfr_fn!(erf, erf_rd, erf_ru);
 #[cfg(not(feature = "arb"))]
@@ -2552,6 +2605,45 @@ mod tests {
         test!(f, i!(1.5), (vec![i!(2.0)], Com));
 
         test!(f, i!(-0.5, 0.5), (vec![i!(0.0), i!(1.0)], Def));
+    }
+
+    #[test]
+    fn cot() {
+        fn f(x: &TupperIntervalSet) -> TupperIntervalSet {
+            x.cot(None)
+        }
+
+        test!(f, i!(0.0), (vec![], Trv));
+        test!(f, i!(0.0, 1.0), @loose_for_arb (vec![i!(0.6420926159343306, f64::INFINITY)], Trv));
+        test!(f, i!(-1.0, 0.0), @loose_for_arb (vec![i!(f64::NEG_INFINITY, -0.6420926159343306)], Trv));
+        test!(
+            f,
+            i!(-1.0, 1.0),
+            @loose_for_arb (
+                vec![
+                    i!(f64::NEG_INFINITY, -0.6420926159343306),
+                    i!(0.6420926159343306, f64::INFINITY)
+                ],
+                Trv
+            )
+        );
+        test!(
+            f,
+            i!(1.0, 2.0),
+            @loose_for_arb (vec![i!(-0.45765755436028577, 0.6420926159343308)], Com)
+        );
+        test!(
+            f,
+            i!(2.0, 4.0),
+            @loose_for_arb (
+                vec![
+                    i!(f64::NEG_INFINITY, -0.4576575543602857),
+                    i!(0.8636911544506165, f64::INFINITY)
+                ],
+                Trv
+            )
+        );
+        test!(f, i!(0.0, 4.0), (vec![Interval::ENTIRE], Trv));
     }
 
     #[test]
@@ -3919,6 +4011,7 @@ mod tests {
             TupperIntervalSet::boole_le_zero,
             TupperIntervalSet::boole_lt_zero,
             TupperIntervalSet::ceil,
+            TupperIntervalSet::cot,
             TupperIntervalSet::digamma,
             TupperIntervalSet::floor,
             TupperIntervalSet::gamma,

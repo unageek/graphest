@@ -825,7 +825,7 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     let b = simplified(Expr::difference(bl, br));
     let u = simplified(Expr::difference(cr, cl));
 
-    let i = Expr::binary(Complex, Expr::zero(), Expr::one());
+    let i = Expr::i();
     let abs = |x| Expr::unary(Abs, x);
     let conj = |x| Expr::unary(Conj, x);
     let im = |x| Expr::unary(Im, x);

@@ -22,8 +22,13 @@ t!(t_a5daa83f3ba6452694b8dc31989e49a5, "y = C(x)");
 t!(t_e2432ca1dca74defb99c089a7d232eeb, "y = ceil(x)");
 t!(t_3c8809b76d304630b6bb047ed44c3c84, "y = Chi(x)");
 t!(t_2f00a24bfa8c4d4ab2f74382299d1029, "y = Ci(x)");
+t!(t_67059959dbb94e4db6d7d57d99c843e4, "y = cn(x, 2)");
 t!(t_4e6cef6277de458aa116679f52721b31, "y = cos(x)");
 t!(t_ed14cf332fd64c8398d072b14dd93d54, "y = cosh(x)");
+t!(t_7668bb86efc0485682512ba03201a81b, "cot(x) = 0");
+t!(t_87374034bfb340f9a39ef8c270f652e2, "dc(x, 2) = 0");
+t!(t_b01c59324d564e17a4bf0c674264ef94, "y = dn(x, -1)");
+t!(t_975dc4c793f844abaa428cfb9cefe43f, "y = dn(2, x)");
 t!(t_627f51aa56d14309b527f2a37b6368e5, "y = E(x)");
 t!(t_2b942e80222e4aaca1939e5cbdeeb249, "y = E(x, 1/2)");
 t!(t_2d9056d6e315417f8ca8c7933b60398b, "y = E(x, 1)");
@@ -154,6 +159,7 @@ t!(
     "Im(sinc(x + i y)) = 1/2"
 );
 t!(t_5ac006668e084891a8394362499446ea, "y = sinh(x)");
+t!(t_b3e68e7b1e114515bbc50f8688f21987, "y = sn(x, 1/2)");
 t!(t_58ee894ce5fb4164ac0e3c422ac7948f, "y = sqrt(x)");
 t!(t_51f6423ada6a45eba368eb03b57e10ee, "y = tan(x)");
 t!(t_c88349f5b4a74502b82b56c56ffd9ea7, "y = tanh(x)");

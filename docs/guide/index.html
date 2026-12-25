@@ -824,6 +824,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_exponential_logarithmic_sine_and_cosine_integrals">Exponential, Logarithmic, Sine, and Cosine Integrals</a></li>
 <li><a href="#_bessel_and_airy_functions">Bessel and Airy Functions</a></li>
 <li><a href="#_elliptic_integrals">Elliptic Integrals</a></li>
+<li><a href="#_jacobi_elliptic_functions">Jacobi Elliptic Functions</a></li>
 <li><a href="#_zeta_function_and_polylogarithm">Zeta Function and Polylogarithm</a></li>
 <li><a href="#_miscellaneous">Miscellaneous</a></li>
 </ul>
@@ -1700,7 +1701,7 @@ Undefined if \(a_0 = ⋯ = a_n = 0\).</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\csc x = 1/\sin x\)<br>
 \(\sec x = 1/\cos x\)<br>
-\(\cot x = 1/\tan x\)</p></td>
+\(\cot x = \cos x/\sin x\)</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Cosecant.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Csc/">MFS</a><br>
@@ -2296,7 +2297,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\csc z = 1/\sin z\)<br>
 \(\sec z = 1/\cos z\)<br>
-\(\cot z = 1/\tan z\)</p></td>
+\(\cot z = \cos z/\sin z\)</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Cosecant.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Csc/">MFS</a><br>
@@ -2390,7 +2391,7 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{csch} z = 1/\sinh z\)<br>
 \(\operatorname{sech} z = 1/\cosh z\)<br>
-\(\coth z = 1/\tanh z\)</p></td>
+\(\coth z = i \cot(i z)\)</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HyperbolicCosecant.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Csch/">MFS</a><br>
@@ -3158,6 +3159,98 @@ For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_jacobi_elliptic_functions"><a class="anchor" href="#_jacobi_elliptic_functions"></a><a class="link" href="#_jacobi_elliptic_functions">Jacobi Elliptic Functions</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Input</th>
+<th class="tableblock halign-left valign-top">Interpreted as</th>
+<th class="tableblock halign-left valign-top">Notes</th>
+<th class="tableblock halign-left valign-top">Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sn(u, m)</code><br>
+<code>cn(u, m)</code><br>
+<code>dn(u, m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{sn}(u \mid m)\)<br>
+\(\operatorname{cn}(u \mid m)\)<br>
+\(\operatorname{dn}(u \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Jacobi_elliptic_functions">Jacobi elliptic functions</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiSN/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiCN/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiDN/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>ns(u, m)</code><br>
+<code>cs(u, m)</code><br>
+<code>ds(u, m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{ns}(u \mid m) = 1/\operatorname{sn}(u \mid m)\)<br>
+\(\operatorname{cs}(u \mid m) = \operatorname{cn}(u \mid m)/\operatorname{sn}(u \mid m)\)<br>
+\(\operatorname{ds}(u \mid m) = \operatorname{dn}(u \mid m)/\operatorname{sn}(u \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The Jacobi elliptic functions.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiNS/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiCS/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiDS/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>nc(u, m)</code><br>
+<code>sc(u, m)</code><br>
+<code>dc(u, m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{nc}(u \mid m) = 1/\operatorname{cn}(u \mid m)\)<br>
+\(\operatorname{sc}(u \mid m) = \operatorname{sn}(u \mid m)/\operatorname{cn}(u \mid m)\)<br>
+\(\operatorname{dc}(u \mid m) = \operatorname{dn}(u \mid m)/\operatorname{cn}(u \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The Jacobi elliptic functions.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiNC/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiSC/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiDC/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>nd(u, m)</code><br>
+<code>sd(u, m)</code><br>
+<code>cd(u, m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{nd}(u \mid m) = 1/\operatorname{dn}(u \mid m)\)<br>
+\(\operatorname{sd}(u \mid m) = \operatorname{sn}(u \mid m)/\operatorname{dn}(u \mid m)\)<br>
+\(\operatorname{cd}(u \mid m) = \operatorname{cn}(u \mid m)/\operatorname{dn}(u \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The Jacobi elliptic functions.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiND/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiSD/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiCD/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
 <h4 id="_zeta_function_and_polylogarithm"><a class="anchor" href="#_zeta_function_and_polylogarithm"></a><a class="link" href="#_zeta_function_and_polylogarithm">Zeta Function and Polylogarithm</a></h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -3269,7 +3362,7 @@ For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-25 14:38:45 +0900
+Last updated 2026-12-26 00:45:02 +0900
 </div>
 </div>
 

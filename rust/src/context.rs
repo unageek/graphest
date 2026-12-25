@@ -21,6 +21,8 @@ pub enum Def {
     Function {
         arity: usize,
         body: Expr,
+        /// The body used instead of `body` if any of the arguments is complex.
+        complex_body: Option<Expr>,
         left_associative: bool,
     },
 }
@@ -78,6 +80,7 @@ impl Def {
         Self::Function {
             arity: 1,
             body: Expr::unary(op, Expr::var("#0")),
+            complex_body: None,
             left_associative: false,
         }
     }
@@ -87,6 +90,7 @@ impl Def {
         Self::Function {
             arity: 2,
             body: Expr::binary(op, Expr::var("#0"), Expr::var("#1")),
+            complex_body: None,
             left_associative: false,
         }
     }
@@ -96,6 +100,21 @@ impl Def {
         Self::Function {
             arity: 3,
             body: Expr::ternary(op, Expr::var("#0"), Expr::var("#1"), Expr::var("#2")),
+            complex_body: None,
+            left_associative: false,
+        }
+    }
+
+    /// Creates a definition of the function 1/f(x, y), where f is the binary function `op`.
+    fn recip_of_binary(op: BinaryOp) -> Self {
+        Self::Function {
+            arity: 2,
+            body: Expr::binary(
+                BinaryOp::Div,
+                Expr::one(),
+                Expr::binary(op, Expr::var("#0"), Expr::var("#1")),
+            ),
+            complex_body: None,
             left_associative: false,
         }
     }
@@ -105,6 +124,7 @@ impl Def {
         Self::Function {
             arity: 1,
             body: Expr::binary(BinaryOp::Div, Expr::one(), Expr::unary(op, Expr::var("#0"))),
+            complex_body: None,
             left_associative: false,
         }
     }
@@ -117,6 +137,7 @@ impl Def {
                 op,
                 Expr::binary(BinaryOp::Div, Expr::one(), Expr::var("#0")),
             ),
+            complex_body: None,
             left_associative: false,
         }
     }
@@ -143,9 +164,18 @@ impl Def {
     /// Panics if `self` is not a function or the number of arguments does not match the arity.
     fn apply(&self, args: Vec<Expr>) -> Expr {
         match self {
-            Def::Function { arity, body, .. } => {
+            Def::Function {
+                arity,
+                body,
+                complex_body,
+                ..
+            } => {
                 assert!(*arity == args.len());
-                let mut t = body.clone();
+                let mut t = complex_body
+                    .as_ref()
+                    .filter(|_| args.iter().any(|x| x.ty == ValueType::Complex))
+                    .unwrap_or(body)
+                    .clone();
                 substitute(&mut t, &args);
                 t
             }
@@ -210,12 +240,7 @@ fn builtin_context() -> Context {
         .def("γ", Def::nullary(EulerGamma))
         .def("pi", Def::constant(Real::pi()))
         .def("π", Def::constant(Real::pi()))
-        .def(
-            "i",
-            Def::Constant {
-                body: Expr::binary(Complex, Expr::zero(), Expr::one()),
-            },
-        )
+        .def("i", Def::Constant { body: Expr::i() })
         .def(
             "m",
             Def::var(
@@ -388,9 +413,23 @@ fn builtin_context() -> Context {
         .def("csch", Def::recip_of_unary(Sinh))
         .def("sqrt", Def::unary(Sqrt))
         .def("tan", Def::unary(Tan))
-        .def("cot", Def::recip_of_unary(Tan))
+        .def("cot", Def::unary(Cot))
         .def("tanh", Def::unary(Tanh))
-        .def("coth", Def::recip_of_unary(Tanh))
+        .def(
+            "coth",
+            // For complex z, i cot(i z), which is defined at the zeros of coth(z)
+            // unlike 1/tanh(z). None of the zeros is real.
+            Def::Function {
+                arity: 1,
+                body: Expr::binary(Div, Expr::one(), Expr::unary(Tanh, Expr::var("#0"))),
+                complex_body: Some(Expr::binary(
+                    Mul,
+                    Expr::i(),
+                    Expr::unary(Cot, Expr::binary(Mul, Expr::i(), Expr::var("#0"))),
+                )),
+                left_associative: false,
+            },
+        )
         .def("zeta", Def::unary(Zeta))
         .def("ζ", Def::unary(Zeta))
         .def("+", Def::binary(Add))
@@ -420,11 +459,24 @@ fn builtin_context() -> Context {
         .def(">", Def::binary(Gt))
         .def("P⁻¹", Def::binary(InverseGammaIncLowerRegularized))
         .def("Q⁻¹", Def::binary(InverseGammaIncRegularized))
+        .def("cd", Def::binary(JacobiCD))
+        .def("cn", Def::binary(JacobiCN))
+        .def("nc", Def::recip_of_binary(JacobiCN))
+        .def("cs", Def::binary(JacobiCS))
+        .def("dc", Def::binary(JacobiDC))
+        .def("dn", Def::binary(JacobiDN))
+        .def("nd", Def::recip_of_binary(JacobiDN))
+        .def("ds", Def::binary(JacobiDS))
+        .def("sc", Def::binary(JacobiSC))
+        .def("sd", Def::binary(JacobiSD))
+        .def("sn", Def::binary(JacobiSN))
+        .def("ns", Def::recip_of_binary(JacobiSN))
         .def(
             "W",
             Def::Function {
                 arity: 1,
                 body: { Expr::binary(LambertW, Expr::zero(), Expr::var("#0")) },
+                complex_body: None,
                 left_associative: false,
             },
         )
@@ -464,6 +516,7 @@ fn builtin_context() -> Context {
                         Expr::var("#2"),
                     )
                 },
+                complex_body: None,
                 left_associative: false,
             },
         )

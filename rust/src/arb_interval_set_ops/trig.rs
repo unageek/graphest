@@ -64,6 +64,18 @@ impl TupperIntervalSet {
         }
     });
 
+    pub fn cot(&self, site: Option<Site>) -> Self {
+        self.map_if_continuous(
+            |x| {
+                // x ⊆ (kπ, (k + 1)π) for some integer k.
+                (x / Interval::PI).floor().is_singleton() && !x.contains(0.0)
+            },
+            // cot is decreasing on (kπ, (k + 1)π).
+            |x| monotone_over(x, false, |t| arb_cot(i(t))),
+        )
+        .unwrap_or_else(|| self.cot_impl(site))
+    }
+
     impl_arb_op!(sin(x), {
         let y = arb_sin(x);
         let y = if y.wid() < USE_ENDPOINTS_FOR_SIN_COS_BELOW && !x.is_singleton() {
@@ -110,17 +122,8 @@ impl TupperIntervalSet {
                 let q = qa.rem_euclid(2.0);
                 q == 0.0 && n < 1.0 || q == 1.0 && n < 2.0
             },
-            |x| {
-                let y = arb_tan(x);
-                // Arb's enclosure can be unbounded if an endpoint of `x` is close to a pole.
-                let y = if y.is_common_interval() { y } else { x.tan() };
-                if x.mag() <= Interval::FRAC_PI_2.inf() {
-                    // tan(x) has the same sign as x on (-π/2, π/2).
-                    y.intersection(sign_range(x))
-                } else {
-                    y
-                }
-            },
+            // tan is increasing on ((k - 1/2)π, (k + 1/2)π).
+            |x| monotone_over(x, true, |t| arb_tan(i(t))),
         )
         .unwrap_or_else(|| self.tan_impl(site))
     }
@@ -212,6 +215,8 @@ fn cos_from_endpoints(x: Interval) -> Interval {
         M_ONE_TO_ONE
     }
 }
+
+arb_fn!(arb_cot(x), arb_cot(x, x, ARB_PREC), Interval::ENTIRE);
 
 arb_fn!(arb_sin(x), arb_sin(x, x, ARB_PREC), M_ONE_TO_ONE);
 
@@ -654,14 +659,7 @@ mod tests {
                 -0.9999999999998751,
                 -0.9999999999994998,
             ),
-            // Arb's enclosure is unbounded.
-            (
-                tan,
-                -11.00557428756428,
-                -10.99557428756428,
-                99.99666664441511,
-                320093487876740.06,
-            ),
+            (tan, 1.5, 1.57, 14.101419947171719, 1255.7655915007897),
         ];
         for (f, a, b, inf, sup) in cases {
             let y = f(&TupperIntervalSet::from(DecInterval::new(

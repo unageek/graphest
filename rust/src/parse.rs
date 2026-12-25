@@ -773,9 +773,13 @@ mod tests {
         test("csch(x)", "(Div 1 (Sinh x))");
         test("sqrt(x)", "(Sqrt x)");
         test("tan(x)", "(Tan x)");
-        test("cot(x)", "(Div 1 (Tan x))");
+        test("cot(x)", "(Cot x)");
         test("tanh(x)", "(Tanh x)");
         test("coth(x)", "(Div 1 (Tanh x))");
+        test(
+            "coth(i x)",
+            "(Mul (Complex 0 1) (Cot (Mul (Complex 0 1) (Mul (Complex 0 1) x))))",
+        );
         test("zeta(x)", "(Zeta x)");
         test("ζ(x)", "(Zeta x)");
         test("atan2(y, x)", "(Atan2 y x)");
@@ -798,6 +802,18 @@ mod tests {
         test("Q(a, x)", "(GammaIncRegularized a x)");
         test("P⁻¹(a, y)", "(InverseGammaIncLowerRegularized a y)");
         test("Q⁻¹(a, y)", "(InverseGammaIncRegularized a y)");
+        test("cd(x, m)", "(JacobiCD x m)");
+        test("cn(x, m)", "(JacobiCN x m)");
+        test("nc(x, m)", "(Div 1 (JacobiCN x m))");
+        test("cs(x, m)", "(JacobiCS x m)");
+        test("dc(x, m)", "(JacobiDC x m)");
+        test("dn(x, m)", "(JacobiDN x m)");
+        test("nd(x, m)", "(Div 1 (JacobiDN x m))");
+        test("ds(x, m)", "(JacobiDS x m)");
+        test("sc(x, m)", "(JacobiSC x m)");
+        test("sd(x, m)", "(JacobiSD x m)");
+        test("sn(x, m)", "(JacobiSN x m)");
+        test("ns(x, m)", "(Div 1 (JacobiSN x m))");
         test("W(x)", "(LambertW 0 x)");
         test("W(k, x)", "(LambertW k x)");
         test("log(b, x)", "(Log b x)");

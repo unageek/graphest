@@ -168,6 +168,20 @@ impl ExpandComplexFunctions {
             ),
         );
 
+        // cot(x + i y) = (sin(2x) - i sinh(2y)) / (cosh(2y) - cos(2x))
+        //              = (sin(2x) - i sinh(2y)) / (2 (sin(x)^2 + sinh(y)^2))
+        // Evaluated in the same way as tan.
+        let cot_den = |x: &str, y: &str| {
+            format!("intersect(1 - cos(2{x}) / cosh(2{y}), 2 (sin({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2)))")
+        };
+        v.def_unary(
+            Cot,
+            &format!(
+                "complex(sin(2x) / cosh(2y), -tanh(2y)) / {}",
+                cot_den("x", "y")
+            ),
+        );
+
         // tanh(x + i y) = (sinh(2x) + i sin(2y)) / (cosh(2x) + cos(2y))
         //               = (sinh(2x) + i sin(2y)) / (2 (sinh(x)^2 + cos(y)^2))
         // Evaluated in the same way as tan.
@@ -184,11 +198,13 @@ impl ExpandComplexFunctions {
         // The numerator and the denominator are evaluated in the same way as the denominator of tan.
         // At the poles, the numerators of both parts of tan vanish along with the denominator,
         // thus |tan| computed from them is enclosed by [0, ∞], whereas this is tight.
-        let abs_tan = |x: &str, y: &str| {
-            let den = tan_den(x, y);
-            format!("sqrt(intersect(1 - cos(2{x}) / cosh(2{y}), 2 (sin({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2))) / {den})")
-        };
+        let abs_tan = |x: &str, y: &str| format!("sqrt({} / {})", cot_den(x, y), tan_den(x, y));
         v.def_abs_unary(Tan, &abs_tan("x", "y"));
+        // |cot(x + i y)| = 1/|tan(x + i y)|.
+        v.def_abs_unary(
+            Cot,
+            &format!("sqrt({} / {})", tan_den("x", "y"), cot_den("x", "y")),
+        );
         // |tanh(x + i y)| = |tan(y + i x)|.
         v.def_abs_unary(Tanh, &abs_tan("y", "x"));
 
@@ -931,6 +947,12 @@ mod tests {
         };
 
         test(
+            "cot(0.3 + 0.7 i)",
+            0.4259643163574611,
+            -1.4365984236484848,
+            1e-14,
+        );
+        test(
             "tan(0.3 + 0.7 i)",
             0.18971709151908686,
             0.63983593026318,
@@ -957,6 +979,7 @@ mod tests {
 
         test_real("|cos(0.3 + 0.7 i)|", 1.219884027336783, 1e-14);
         test_real("|cosh(0.3 + 0.7 i)|", 0.8232351915286751, 1e-14);
+        test_real("|cot(0.3 + 0.7 i)|", 1.4984193770901358, 1e-14);
         test_real("|sin(0.3 + 0.7 i)|", 0.8141138896012836, 1e-14);
         test_real("|sinh(0.3 + 0.7 i)|", 0.7125651111800334, 1e-14);
         test_real("|tan(0.3 + 0.7 i)|", 0.6673699067760027, 1e-14);
@@ -968,7 +991,9 @@ mod tests {
         test_undefined("|tan(π/2 + 0 i)|");
         test_undefined("|tanh(0 + π/2 i)|");
         // The domains of both parts are preserved.
-        for f in ["cos", "cosh", "exp", "sin", "sinh", "sgn", "tan", "tanh"] {
+        for f in [
+            "cos", "cosh", "cot", "exp", "sin", "sinh", "sgn", "tan", "tanh",
+        ] {
             test_undefined(&format!("|{f}(complex(sqrt(-1), 1))|"));
             test_undefined(&format!("|{f}(complex(1, sqrt(-1)))|"));
         }

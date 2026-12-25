@@ -216,6 +216,7 @@ mod gamma;
 mod gamma_inc;
 mod hyperbolic;
 mod integrals;
+mod jacobi;
 mod trig;
 mod zeta;
 
@@ -567,6 +568,9 @@ mod tests {
             TupperIntervalSet::elliptic_f,
             TupperIntervalSet::im_sinc,
             TupperIntervalSet::im_zeta,
+            TupperIntervalSet::jacobi_cn,
+            TupperIntervalSet::jacobi_dn,
+            TupperIntervalSet::jacobi_sn,
             TupperIntervalSet::re_sinc,
             TupperIntervalSet::re_zeta,
         ];
@@ -581,6 +585,12 @@ mod tests {
         for a in &xs {
             for b in &xs {
                 a.beta(b, None);
+                a.jacobi_cd(b, None);
+                a.jacobi_cs(b, None);
+                a.jacobi_dc(b, None);
+                a.jacobi_ds(b, None);
+                a.jacobi_sc(b, None);
+                a.jacobi_sd(b, None);
             }
         }
 

@@ -485,7 +485,7 @@ https://functions.wolfram.com/ElementaryFunctions/Tan/[MFS]
 `cot(x)`
 |stem:[\csc x = 1/\sin x] +
 stem:[\sec x = 1/\cos x] +
-stem:[\cot x = 1/\tan x]
+stem:[\cot x = \cos x/\sin x]
 |
 |https://mathworld.wolfram.com/Cosecant.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Csc/[MFS] +
@@ -846,7 +846,7 @@ https://functions.wolfram.com/ElementaryFunctions/Tan/[MFS]
 `cot(z)`
 |stem:[\csc z = 1/\sin z] +
 stem:[\sec z = 1/\cos z] +
-stem:[\cot z = 1/\tan z]
+stem:[\cot z = \cos z/\sin z]
 |
 |https://mathworld.wolfram.com/Cosecant.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Csc/[MFS] +
@@ -912,7 +912,7 @@ https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
 `coth(z)`
 |stem:[\operatorname{csch} z = 1/\sinh z] +
 stem:[\operatorname{sech} z = 1/\cosh z] +
-stem:[\coth z = 1/\tanh z]
+stem:[\coth z = i \cot(i z)]
 |
 |https://mathworld.wolfram.com/HyperbolicCosecant.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Csch/[MFS] +
@@ -1382,6 +1382,70 @@ https://functions.wolfram.com/EllipticIntegrals/EllipticPi3/[MFS]
 --
 [[key-Pi]]^1^ Type `Π` with kbd:[⌥ + ⇧ + P] on macOS or kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + P] on Windows.
 --
+
+==== Jacobi Elliptic Functions
+
+[cols="3a,3,3,1"]
+|===
+|Input |Interpreted as |Notes |Links
+
+4+s|Real Functions
+|`sn(u, m)` +
+`cn(u, m)` +
+`dn(u, m)`
+|stem:[\operatorname{sn}(u \mid m)] +
+stem:[\operatorname{cn}(u \mid m)] +
+stem:[\operatorname{dn}(u \mid m)]
+|The https://en.wikipedia.org/wiki/Jacobi_elliptic_functions[Jacobi elliptic functions].
+|https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiSN/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiCN/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiDN/[MFS]
+
+|`ns(u, m)` +
+`cs(u, m)` +
+`ds(u, m)`
+|stem:[\operatorname{ns}(u \mid m) = 1/\operatorname{sn}(u \mid m)] +
+stem:[\operatorname{cs}(u \mid m) = \operatorname{cn}(u \mid m)/\operatorname{sn}(u \mid m)] +
+stem:[\operatorname{ds}(u \mid m) = \operatorname{dn}(u \mid m)/\operatorname{sn}(u \mid m)]
+|The Jacobi elliptic functions.
+|https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiNS/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiCS/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiDS/[MFS]
+
+|`nc(u, m)` +
+`sc(u, m)` +
+`dc(u, m)`
+|stem:[\operatorname{nc}(u \mid m) = 1/\operatorname{cn}(u \mid m)] +
+stem:[\operatorname{sc}(u \mid m) = \operatorname{sn}(u \mid m)/\operatorname{cn}(u \mid m)] +
+stem:[\operatorname{dc}(u \mid m) = \operatorname{dn}(u \mid m)/\operatorname{cn}(u \mid m)]
+|The Jacobi elliptic functions.
+|https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiNC/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiSC/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiDC/[MFS]
+
+|`nd(u, m)` +
+`sd(u, m)` +
+`cd(u, m)`
+|stem:[\operatorname{nd}(u \mid m) = 1/\operatorname{dn}(u \mid m)] +
+stem:[\operatorname{sd}(u \mid m) = \operatorname{sn}(u \mid m)/\operatorname{dn}(u \mid m)] +
+stem:[\operatorname{cd}(u \mid m) = \operatorname{cn}(u \mid m)/\operatorname{dn}(u \mid m)]
+|The Jacobi elliptic functions.
+|https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiND/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiSD/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiCD/[MFS]
+|===
 
 ==== Zeta Function and Polylogarithm
 

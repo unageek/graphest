@@ -127,6 +127,7 @@ impl AssignSite {
                     | BooleLeZero
                     | BooleLtZero
                     | Ceil
+                    | Cot
                     | Digamma
                     | Floor
                     | Gamma
@@ -139,6 +140,12 @@ impl AssignSite {
                     | Beta
                     | Div
                     | Gcd
+                    | JacobiCD
+                    | JacobiCS
+                    | JacobiDC
+                    | JacobiDS
+                    | JacobiSC
+                    | JacobiSD
                     | Lcm
                     | Log
                     | Mod
@@ -255,6 +262,7 @@ impl<'a> CollectStatic<'a> {
                         Ci => ScalarUnaryOp::Ci,
                         Cos => ScalarUnaryOp::Cos,
                         Cosh => ScalarUnaryOp::Cosh,
+                        Cot => ScalarUnaryOp::Cot,
                         Digamma => ScalarUnaryOp::Digamma,
                         Ei => ScalarUnaryOp::Ei,
                         EllipticE => ScalarUnaryOp::EllipticE,
@@ -333,6 +341,15 @@ impl<'a> CollectStatic<'a> {
                             ScalarBinaryOp::InverseGammaIncLowerRegularized
                         }
                         InverseGammaIncRegularized => ScalarBinaryOp::InverseGammaIncRegularized,
+                        JacobiCD => ScalarBinaryOp::JacobiCD,
+                        JacobiCN => ScalarBinaryOp::JacobiCN,
+                        JacobiCS => ScalarBinaryOp::JacobiCS,
+                        JacobiDC => ScalarBinaryOp::JacobiDC,
+                        JacobiDN => ScalarBinaryOp::JacobiDN,
+                        JacobiDS => ScalarBinaryOp::JacobiDS,
+                        JacobiSC => ScalarBinaryOp::JacobiSC,
+                        JacobiSD => ScalarBinaryOp::JacobiSD,
+                        JacobiSN => ScalarBinaryOp::JacobiSN,
                         LambertW => ScalarBinaryOp::LambertW,
                         Lcm => ScalarBinaryOp::Lcm,
                         Log => ScalarBinaryOp::Log,

@@ -96,6 +96,7 @@ pub enum UnaryOp {
     Conj,
     Cos,
     Cosh,
+    Cot,
     Digamma,
     Ei,
     EllipticE,
@@ -164,6 +165,15 @@ pub enum BinaryOp {
     Intersect,
     InverseGammaIncLowerRegularized,
     InverseGammaIncRegularized,
+    JacobiCD,
+    JacobiCN,
+    JacobiCS,
+    JacobiDC,
+    JacobiDN,
+    JacobiDS,
+    JacobiSC,
+    JacobiSD,
+    JacobiSN,
     LambertW,
     Lcm,
     Le,
@@ -442,6 +452,11 @@ impl Expr {
     /// Creates a new expression of kind [`ExprKind::Error`].
     pub fn error() -> Self {
         Self::new(ExprKind::Error)
+    }
+
+    /// Creates the imaginary unit i, which is written as (Complex 0 1).
+    pub fn i() -> Self {
+        Self::binary(BinaryOp::Complex, Self::zero(), Self::one())
     }
 
     /// Creates a constant node with value -1.
@@ -772,6 +787,7 @@ impl Expr {
             unary!(Ci, x) => Some(val(x)?.ci()),
             unary!(Cos, x) => Some(val(x)?.cos()),
             unary!(Cosh, x) => Some(val(x)?.cosh()),
+            unary!(Cot, x) => Some(val(x)?.cot()),
             unary!(Digamma, x) => Some(val(x)?.digamma()),
             unary!(Ei, x) => Some(val(x)?.ei()),
             unary!(EllipticE, x) => Some(val(x)?.elliptic_e()),
@@ -831,6 +847,15 @@ impl Expr {
             binary!(InverseGammaIncRegularized, a, y) => {
                 Some(val(a)?.inverse_gamma_inc_regularized(val(y)?))
             }
+            binary!(JacobiCD, u, m) => Some(val(u)?.jacobi_cd(val(m)?)),
+            binary!(JacobiCN, u, m) => Some(val(u)?.jacobi_cn(val(m)?)),
+            binary!(JacobiCS, u, m) => Some(val(u)?.jacobi_cs(val(m)?)),
+            binary!(JacobiDC, u, m) => Some(val(u)?.jacobi_dc(val(m)?)),
+            binary!(JacobiDN, u, m) => Some(val(u)?.jacobi_dn(val(m)?)),
+            binary!(JacobiDS, u, m) => Some(val(u)?.jacobi_ds(val(m)?)),
+            binary!(JacobiSC, u, m) => Some(val(u)?.jacobi_sc(val(m)?)),
+            binary!(JacobiSD, u, m) => Some(val(u)?.jacobi_sd(val(m)?)),
+            binary!(JacobiSN, u, m) => Some(val(u)?.jacobi_sn(val(m)?)),
             binary!(LambertW, k, x) => Some(val(k)?.lambert_w(val(x)?)),
             binary!(Lcm, x, y) => Some(val(x)?.lcm(val(y)?)),
             // Beware the order of arguments.
@@ -982,6 +1007,9 @@ impl Expr {
                 Add | Hypot
                     | ImSinc
                     | Intersect
+                    | JacobiCN
+                    | JacobiDN
+                    | JacobiSN
                     | Max
                     | Min
                     | Mul
@@ -1086,6 +1114,7 @@ impl Expr {
                     | Conj
                     | Cos
                     | Cosh
+                    | Cot
                     | Exp
                     | Ln
                     | Neg
@@ -1142,6 +1171,7 @@ impl Expr {
                     | Conj
                     | Cos
                     | Cosh
+                    | Cot
                     | Digamma
                     | Ei
                     | EllipticE
@@ -1201,6 +1231,15 @@ impl Expr {
                     | Intersect
                     | InverseGammaIncLowerRegularized
                     | InverseGammaIncRegularized
+                    | JacobiCD
+                    | JacobiCN
+                    | JacobiCS
+                    | JacobiDC
+                    | JacobiDN
+                    | JacobiDS
+                    | JacobiSC
+                    | JacobiSD
+                    | JacobiSN
                     | LambertW
                     | Lcm
                     | Log
