@@ -475,7 +475,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sin/[MFS]
 https://functions.wolfram.com/ElementaryFunctions/Cos/[MFS]
 
 |`tan(x)`
-|stem:[\tan x]
+|stem:[\tan x = \sin x/\cos x]
 |
 |https://mathworld.wolfram.com/Tangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tan/[MFS]
@@ -549,7 +549,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sinh/[MFS]
 https://functions.wolfram.com/ElementaryFunctions/Cosh/[MFS]
 
 |`tanh(x)`
-|stem:[\tanh x]
+|stem:[\tanh x = \sinh x/\cosh x]
 |
 |https://mathworld.wolfram.com/HyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
@@ -559,7 +559,7 @@ https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
 `coth(x)`
 |stem:[\operatorname{csch} x = 1/\sinh x] +
 stem:[\operatorname{sech} x = 1/\cosh x] +
-stem:[\coth x = 1/\tanh x]
+stem:[\coth x = \cosh x/\sinh x]
 |
 |https://mathworld.wolfram.com/HyperbolicCosecant.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Csch/[MFS] +
@@ -836,7 +836,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sin/[MFS]
 https://functions.wolfram.com/ElementaryFunctions/Cos/[MFS]
 
 |`tan(z)`
-|stem:[\tan z]
+|stem:[\tan z = \sin z/\cos z]
 |
 |https://mathworld.wolfram.com/Tangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tan/[MFS]
@@ -902,7 +902,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sinh/[MFS]
 https://functions.wolfram.com/ElementaryFunctions/Cosh/[MFS]
 
 |`tanh(z)`
-|stem:[\tanh z]
+|stem:[\tanh z = \sinh z/\cosh z]
 |
 |https://mathworld.wolfram.com/HyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
@@ -912,7 +912,7 @@ https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
 `coth(z)`
 |stem:[\operatorname{csch} z = 1/\sinh z] +
 stem:[\operatorname{sech} z = 1/\cosh z] +
-stem:[\coth z = i \cot(i z)]
+stem:[\coth z = \cosh z/\sinh z]
 |
 |https://mathworld.wolfram.com/HyperbolicCosecant.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Csch/[MFS] +
