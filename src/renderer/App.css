@@ -138,6 +138,23 @@ a:not([draggable]) {
   content: ")\2060";
 }
 
+.relation-input:focus span.highlighted-function-name {
+  background-color: color-mix(in srgb, var(--highlight) 33.3%, transparent);
+  border-radius: 0.5ch / 50%;
+}
+
+/* Join the highlights of a function name and the left parenthesis next to it. */
+.relation-input:focus
+  span.highlighted-function-name:has(+ span.highlighted-left-bracket) {
+  border-radius: 0.5ch 0 0 0.5ch / 50% 0 0 50%;
+}
+
+.relation-input:focus
+  span.highlighted-function-name
+  + span.highlighted-left-bracket::before {
+  border-radius: 0;
+}
+
 .relation-input span.multiplication-container {
   /* Create a new stacking content. */
   position: relative;

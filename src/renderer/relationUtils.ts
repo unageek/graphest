@@ -1,4 +1,5 @@
 import { Range } from "../common/range";
+import { isFunctionApplication } from "./functions";
 
 export enum TokenKind {
   /** `&&` or `∧`. */
@@ -166,6 +167,7 @@ export function getDecorations(
   absoluteValueBars: [Token, Token][],
   selection: Range | null,
 ): {
+  highlightedFunctionNames: Token[];
   highlightedLeftBrackets: Token[];
   highlightedRightBrackets: Token[];
   multiplications: Token[];
@@ -244,7 +246,11 @@ export function getDecorations(
     }
   }
 
+  const functionName =
+    highlightedBrackets && getFunctionName(tokens, ...highlightedBrackets);
+
   return {
+    highlightedFunctionNames: functionName ? [functionName] : [],
     highlightedLeftBrackets: highlightedBrackets
       ? [highlightedBrackets[0]]
       : [],
@@ -254,6 +260,40 @@ export function getDecorations(
     multiplications,
     syntaxErrors,
   };
+}
+
+/**
+ * Returns the name of the function applied to the arguments enclosed in the brackets,
+ * or `undefined` if they are not the arguments of a function application.
+ */
+function getFunctionName(
+  tokens: Token[],
+  left: Token,
+  right: Token,
+): Token | undefined {
+  if (left.kind !== TokenKind.LParen) return undefined;
+
+  const leftIndex = tokens.indexOf(left);
+  let i = leftIndex - 1;
+  while (tokens[i]?.kind === TokenKind.Space) {
+    i--;
+  }
+  const name = tokens[i];
+  if (name?.kind !== TokenKind.Identifier) return undefined;
+
+  let argumentCount = 1;
+  let depth = 0;
+  for (const token of tokens.slice(leftIndex + 1, tokens.indexOf(right))) {
+    if (token.isLeftBracket()) {
+      depth++;
+    } else if (token.isRightBracket()) {
+      depth--;
+    } else if (depth === 0 && token.kind === TokenKind.Comma) {
+      argumentCount++;
+    }
+  }
+
+  return isFunctionApplication(name.source, argumentCount) ? name : undefined;
 }
 
 export function getLeftBracket(rightBracket: string): string {

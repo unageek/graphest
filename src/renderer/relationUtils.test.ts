@@ -23,6 +23,29 @@ test("getDecorations highlights the innermost brackets", () => {
   expect(highlighted("x = 1 || y = 1", 7)).toStrictEqual([]);
 });
 
+test("getDecorations highlights the function name with the parentheses", () => {
+  const highlighted = (rel: string, cursor: number) => {
+    const tokens = [...tokenize(rel)];
+    const decs = getDecorations(
+      tokens,
+      findAbsoluteValueBars(tokens),
+      new Range(cursor, cursor),
+    );
+    return decs.highlightedFunctionNames.map((t) => t.source);
+  };
+
+  expect(highlighted("sin(x)", 4)).toStrictEqual(["sin"]);
+  expect(highlighted("sin (x)", 5)).toStrictEqual(["sin"]);
+  expect(highlighted("sin()", 4)).toStrictEqual(["sin"]);
+  expect(highlighted("sin(|x|)", 5)).toStrictEqual([]);
+  expect(highlighted("sin(x, y)", 4)).toStrictEqual([]);
+  expect(highlighted("x(x − 1)", 2)).toStrictEqual([]);
+  expect(highlighted("γ(x)", 2)).toStrictEqual([]);
+  expect(highlighted("γ(x, y)", 2)).toStrictEqual(["γ"]);
+  expect(highlighted("max(x, y, 1)", 4)).toStrictEqual(["max"]);
+  expect(highlighted("atan2(y, max(x, 1))", 6)).toStrictEqual(["atan2"]);
+});
+
 test("tokenize", () => {
   const tokens = [...tokenize("y = sin(x)")];
   const expected: Token[] = [

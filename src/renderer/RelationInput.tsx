@@ -58,6 +58,7 @@ type CustomElement = {
 };
 
 type Decoration = {
+  highlightedFunctionName: boolean;
   highlightedLeftBracket: boolean;
   highlightedRightBracket: boolean;
   multiplication: boolean;
@@ -282,6 +283,9 @@ const renderLeaf = (props: RenderLeafProps) => {
   let { children } = props;
 
   const classNames = [];
+  if (leaf.highlightedFunctionName) {
+    classNames.push("highlighted-function-name");
+  }
   if (leaf.highlightedLeftBracket) {
     classNames.push("highlighted-left-bracket");
   }
@@ -337,6 +341,7 @@ export const RelationInput = (props: RelationInputProps): ReactNode => {
       children: [
         {
           text: props.relation,
+          highlightedFunctionName: false,
           highlightedLeftBracket: false,
           highlightedRightBracket: false,
           multiplication: false,
@@ -369,6 +374,13 @@ export const RelationInput = (props: RelationInputProps): ReactNode => {
             S.Range.end(selection).offset,
           ),
       );
+      for (const { range: r } of decs.highlightedFunctionNames) {
+        ranges.push({
+          anchor: { path, offset: r.start },
+          focus: { path, offset: r.end },
+          highlightedFunctionName: true,
+        });
+      }
       for (const { range: r } of decs.highlightedLeftBrackets) {
         ranges.push({
           anchor: { path, offset: r.start },
