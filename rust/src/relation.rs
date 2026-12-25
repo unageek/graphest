@@ -1571,7 +1571,10 @@ mod tests {
             };
             let (x, y) = (x.eval()?.to_f64()?, y.eval()?.to_f64()?);
             let m_sqr = m_sqr.eval().unwrap();
-            assert!(m_sqr.interval_set().iter().any(|a| a.x.contains(x * x + y * y)));
+            assert!(m_sqr
+                .interval_set()
+                .iter()
+                .any(|a| a.x.contains(x * x + y * y)));
             Some((x, y))
         }
 

@@ -725,8 +725,11 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
         binary!(PolyLog, n, _) => {
             // FLINT aborts if n does not fit in `slong`.
             if is_real_constant(n)
-                && eval(n)
-                    .is_some_and(|c| c.interval_set().iter().all(|c| c.x.mag() < (1u64 << 63) as f64))
+                && eval(n).is_some_and(|c| {
+                    c.interval_set()
+                        .iter()
+                        .all(|c| c.x.mag() < (1u64 << 63) as f64)
+                })
             {
                 None
             } else {
