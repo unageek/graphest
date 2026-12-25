@@ -847,7 +847,7 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     // whose coefficient matrix has the determinant Re(a) Im(b) − Im(a) Re(b) = Im(ā b).
     let d = im(times(conj(a.clone()), b.clone()));
     let d_value = expanded(d.clone())?.eval()?.clone();
-    let d_value = d_value.interval();
+    let d_value = d_value.interval_set();
     let d_positive = d_value.iter().all(|x| x.x.inf() > 0.0);
     let d_negative = d_value.iter().all(|x| x.x.sup() < 0.0);
     if d_value.decoration() < Decoration::Def || !d_positive && !d_negative {
@@ -1571,7 +1571,7 @@ mod tests {
             };
             let (x, y) = (x.eval()?.to_f64()?, y.eval()?.to_f64()?);
             let m_sqr = m_sqr.eval().unwrap();
-            assert!(m_sqr.interval().iter().any(|a| a.x.contains(x * x + y * y)));
+            assert!(m_sqr.interval_set().iter().any(|a| a.x.contains(x * x + y * y)));
             Some((x, y))
         }
 

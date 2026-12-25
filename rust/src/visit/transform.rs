@@ -542,7 +542,7 @@ fn collect_powers(x: &Expr, y: &Expr) -> Option<Expr> {
 fn is_certainly_normal(x: &Expr) -> bool {
     x.constant
         && x.eval().is_some_and(|a| {
-            let a = a.interval();
+            let a = a.interval_set();
             a.decoration() >= Decoration::Def
                 && a.iter()
                     .all(|a| a.x.mig() >= f64::MIN_POSITIVE && a.x.mag() <= f64::MAX)
@@ -704,7 +704,7 @@ mod tests {
             substitute(&mut e, &[x]);
             simplify(&mut e);
             let y = e.eval().unwrap();
-            y.interval()
+            y.interval_set()
                 .iter()
                 .fold(Interval::EMPTY, |acc, y| acc.convex_hull(y.x))
         };

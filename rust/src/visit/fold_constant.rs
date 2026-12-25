@@ -79,19 +79,19 @@ impl FoldConstant {
                 let certainly_true = match op {
                     Eq => a.to_f64() == Some(0.0),
                     Le => {
-                        a.interval().decoration() >= Decoration::Def
-                            && a.interval().iter().all(|a| a.x.sup() <= 0.0)
+                        a.interval_set().decoration() >= Decoration::Def
+                            && a.interval_set().iter().all(|a| a.x.sup() <= 0.0)
                     }
                     Lt => {
-                        a.interval().decoration() >= Decoration::Def
-                            && a.interval().iter().all(|a| a.x.sup() < 0.0)
+                        a.interval_set().decoration() >= Decoration::Def
+                            && a.interval_set().iter().all(|a| a.x.sup() < 0.0)
                     }
                     _ => unreachable!(),
                 };
                 let certainly_false = match op {
-                    Eq => !a.interval().iter().any(|a| a.x.contains(0.0)),
-                    Le => !a.interval().iter().any(|a| a.x.inf() <= 0.0),
-                    Lt => !a.interval().iter().any(|a| a.x.inf() < 0.0),
+                    Eq => !a.interval_set().iter().any(|a| a.x.contains(0.0)),
+                    Le => !a.interval_set().iter().any(|a| a.x.inf() <= 0.0),
+                    Lt => !a.interval_set().iter().any(|a| a.x.inf() < 0.0),
                     _ => unreachable!(),
                 };
                 assert!(!(certainly_true && certainly_false));
@@ -101,7 +101,7 @@ impl FoldConstant {
                 let x = e.eval()?;
                 // Only fold constants which evaluate to the empty or a single interval
                 // since the branch cut tracking is not possible with the AST.
-                (x.interval().len() <= 1
+                (x.interval_set().len() <= 1
                     && (x.is_exact()
                         || e.children()
                             .any(|x| matches!(x, constant!(a) if !a.is_exact()))))
@@ -119,7 +119,7 @@ fn is_undefined_by_operand(e: &Expr) -> bool {
         || !e.children().all(|x| x.ty == ValueType::Real)
         || !e
             .children()
-            .any(|x| matches!(x, constant!(a) if a.interval().is_empty()))
+            .any(|x| matches!(x, constant!(a) if a.interval_set().is_empty()))
     {
         return false;
     }
@@ -137,7 +137,7 @@ fn is_undefined_by_operand(e: &Expr) -> bool {
         nary!(op, xs) => Expr::nary(*op, xs.iter().map(probe).collect()),
         _ => return false,
     };
-    f.eval().is_some_and(|a| a.interval().is_empty())
+    f.eval().is_some_and(|a| a.interval_set().is_empty())
 }
 
 #[cfg(test)]

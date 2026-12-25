@@ -335,7 +335,7 @@ impl ExpandComplexFunctions {
         let is_positive_constant = |e: &Expr| {
             matches!(e, constant!(_) | nullary!(_))
                 && e.eval()
-                    .is_some_and(|a| a.interval().iter().all(|a| a.x.inf() > 0.0))
+                    .is_some_and(|a| a.interval_set().iter().all(|a| a.x.inf() > 0.0))
         };
         if z.ty != ValueType::Complex {
             self.visit_expr_mut(&mut z);
@@ -888,7 +888,7 @@ mod tests {
 
         fn bounds(e: &Expr) -> Interval {
             let x = e.eval().unwrap();
-            let x = x.interval();
+            let x = x.interval_set();
             assert!(x.decoration() >= Decoration::Def);
             x.iter()
                 .fold(Interval::EMPTY, |acc, x| acc.convex_hull(x.x))
@@ -927,7 +927,7 @@ mod tests {
 
         let test_undefined = |input: &str| {
             let e = expand(input);
-            assert!(e.eval().unwrap().interval().is_empty(), "{input}");
+            assert!(e.eval().unwrap().interval_set().is_empty(), "{input}");
         };
 
         test(
@@ -1059,7 +1059,7 @@ mod tests {
         let test_same = |input, expected| assert_eq!(expand(input), expand(expected));
         let test_value = |input, expected: &[f64]| {
             let x = expand(input).eval().unwrap().clone();
-            let x = x.interval();
+            let x = x.interval_set();
             assert_eq!(x.len(), expected.len(), "{input}");
             for (x, &y) in x.iter().zip(expected) {
                 assert!(x.x.contains(y) && x.x.wid() < 1e-15, "{input}: {:?}", x.x);

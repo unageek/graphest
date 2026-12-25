@@ -226,9 +226,9 @@ impl<'a> CollectStatic<'a> {
         for (i, e) in self.real_exprs.iter().copied().enumerate() {
             let k = match &*e {
                 bool_constant!(_) => None,
-                constant!(x) => Some(StaticTermKind::Constant(Box::new(x.interval().clone()))),
+                constant!(x) => Some(StaticTermKind::Constant(Box::new(x.interval_set().clone()))),
                 nullary!(_) => Some(StaticTermKind::Constant(Box::new(
-                    e.eval().unwrap().interval().clone(),
+                    e.eval().unwrap().interval_set().clone(),
                 ))),
                 var!(_) => self
                     .var_index

@@ -68,7 +68,7 @@ impl Real {
     }
 
     /// Returns an enclosure of the value.
-    pub fn interval(&self) -> &TupperIntervalSet {
+    pub fn interval_set(&self) -> &TupperIntervalSet {
         &self.x
     }
 
@@ -663,7 +663,7 @@ mod tests {
         let y = x.floor();
         // Without the treatment explained in `interval_set`,
         // the decoration would be `Decoration::Com`, which is wrong.
-        assert_eq!(y.interval().decoration(), Decoration::Dac);
+        assert_eq!(y.interval_set().decoration(), Decoration::Dac);
     }
 
     #[test]
@@ -681,7 +681,7 @@ mod tests {
     fn from_rational() {
         let x = Real::from(Rational::from((3, 2)));
         assert_eq!(
-            *x.interval(),
+            *x.interval_set(),
             TupperIntervalSet::from(DecInterval::set_dec(
                 const_interval!(1.5, 1.5),
                 Decoration::Dac
@@ -703,10 +703,10 @@ mod tests {
 
         for (p, q) in [(1, 2), (-1, 2), (3, 2), (7, 2)] {
             let y = pi(p, q).tan();
-            assert!(y.interval().is_empty(), "{p}/{q}");
+            assert!(y.interval_set().is_empty(), "{p}/{q}");
         }
-        assert!(!pi(1, 3).tan().interval().is_empty());
-        assert!(!pi(1, 1).tan().interval().is_empty());
+        assert!(!pi(1, 3).tan().interval_set().is_empty());
+        assert!(!pi(1, 1).tan().interval_set().is_empty());
     }
 
     #[test]
@@ -720,8 +720,8 @@ mod tests {
         assert_eq!(r(-1, 2).asin().rational_pi().cloned(), pi(-1, 6));
         assert_eq!(r(1, 1).atan().rational_pi().cloned(), pi(1, 4));
 
-        assert!(r(2, 1).acos().interval().is_empty());
-        assert!(r(-2, 1).asin().interval().is_empty());
+        assert!(r(2, 1).acos().interval_set().is_empty());
+        assert!(r(-2, 1).asin().interval_set().is_empty());
         assert!(r(1, 3).acos().rational_pi().is_none());
         assert!(r(1, 2).atan().rational_pi().is_none());
     }
@@ -737,28 +737,31 @@ mod tests {
         );
         assert_eq!(r(1, 8).pow_rational(r(-2, 3)).rational(), Some(&4.into()));
         assert_eq!(r(8, 1).pow(r(1, 3)).rational(), Some(&2.into()));
-        assert!(r(-8, 1).pow(r(1, 3)).interval().is_empty());
-        assert!(r(-4, 1).pow_rational(r(1, 2)).interval().is_empty());
+        assert!(r(-8, 1).pow(r(1, 3)).interval_set().is_empty());
+        assert!(r(-4, 1).pow_rational(r(1, 2)).interval_set().is_empty());
 
         // Evaluated in the same way as `PowRational`.
         let x = TupperIntervalSet::from(DecInterval::set_dec(Interval::PI, Decoration::Dac));
         let y = Real::pi().pow_rational(r(-2, 3));
-        assert_eq!(*y.interval(), x.rootn(3).pown(-2, None));
+        assert_eq!(*y.interval_set(), x.rootn(3).pown(-2, None));
         let y = (-Real::pi()).pow_rational(r(1, 3));
-        assert_eq!(*y.interval(), (-&x).rootn(3));
-        assert!((-Real::pi()).pow(r(1, 3)).interval().is_empty());
+        assert_eq!(*y.interval_set(), (-&x).rootn(3));
+        assert!((-Real::pi()).pow(r(1, 3)).interval_set().is_empty());
 
         // For x ≥ 0, evaluated as x^n (x^(1/q))^r, as `post_transform` does for a leaf x.
         let y = Real::pi().pow(r(7, 2));
-        assert_eq!(*y.interval(), &x.pown(3, None) * &x.rootn(2));
+        assert_eq!(*y.interval_set(), &x.pown(3, None) * &x.rootn(2));
         let y = Real::pi().pow_rational(r(-7, 3));
-        assert_eq!(*y.interval(), (&x.pown(2, None) * &x.rootn(3)).recip(None));
+        assert_eq!(
+            *y.interval_set(),
+            (&x.pown(2, None) * &x.rootn(3)).recip(None)
+        );
 
-        assert_eq!(r(2, 1).pow(r(i32::MIN, 1)).interval().len(), 1);
+        assert_eq!(r(2, 1).pow(r(i32::MIN, 1)).interval_set().len(), 1);
         assert_eq!(r(-1, 1).pow(r(i32::MIN, 1)).rational(), Some(&1.into()));
 
         // x^^y = x^y for irrational y, as `post_transform` does.
-        assert!(r(-2, 1).pow_rational(Real::pi()).interval().is_empty());
-        assert!(!r(2, 1).pow_rational(Real::pi()).interval().is_empty());
+        assert!(r(-2, 1).pow_rational(Real::pi()).interval_set().is_empty());
+        assert!(!r(2, 1).pow_rational(Real::pi()).interval_set().is_empty());
     }
 }

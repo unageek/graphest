@@ -159,7 +159,7 @@ fn cmp_constants(x: &Real, y: &Real) -> Ordering {
         _ => (),
     }
     let hull = |x: &Real| {
-        let x = x.interval();
+        let x = x.interval_set();
         let inf = x.iter().fold(f64::INFINITY, |inf, x| inf.min(x.x.inf()));
         let sup = x
             .iter()
@@ -306,7 +306,7 @@ mod tests {
         let third = Rational::from((1, 3));
         let a: Real = third.clone().into();
         let b: Real = (third + Rational::from((1, Integer::from(10).pow(30u32)))).into();
-        assert_eq!(a.interval(), b.interval());
+        assert_eq!(a.interval_set(), b.interval_set());
         assert_eq!(super::cmp_constants(&a, &b), Ordering::Less);
         // Rational numbers come before rational multiples of π.
         assert_eq!(

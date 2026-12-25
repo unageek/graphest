@@ -209,7 +209,7 @@ fn extract_bounds(e: &Expr, param: VarSet) -> (Option<Interval>, Option<Interval
 
 /// Returns the tightest interval that encloses `x`.
 fn interval(x: &Real) -> Interval {
-    x.interval()
+    x.interval_set()
         .iter()
         .fold(Interval::EMPTY, |acc, x| acc.convex_hull(x.x))
 }

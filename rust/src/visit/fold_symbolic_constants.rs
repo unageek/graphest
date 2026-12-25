@@ -39,7 +39,7 @@ impl VisitMut for FoldSymbolicConstants {
             // evaluated first, e^x would be evaluated as a power of an interval, not as exp(x).
             _ if e.constant
                 && let Some(a) = e.eval().cloned()
-                && a.interval().len() <= 1 =>
+                && a.interval_set().len() <= 1 =>
             {
                 *e = Expr::constant(a);
             }
@@ -105,6 +105,6 @@ mod tests {
             panic!();
         };
         let expected = Real::from(Rational::from((123456789, 1000000000))).exp();
-        assert_eq!(a.interval(), expected.interval());
+        assert_eq!(a.interval_set(), expected.interval_set());
     }
 }

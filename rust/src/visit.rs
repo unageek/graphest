@@ -401,7 +401,7 @@ fn structural_sign(x: &Expr) -> RangeSign {
     use {BinaryOp::*, NaryOp::*, UnaryOp::*};
     if x.constant {
         if let Some(a) = x.eval() {
-            let a = a.interval();
+            let a = a.interval_set();
             return RangeSign {
                 nonnegative: a.iter().all(|a| a.x.inf() >= 0.0),
                 nonpositive: a.iter().all(|a| a.x.sup() <= 0.0),
@@ -669,7 +669,7 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
     let value = |x: &Expr| eval(x).and_then(|x| x.to_f64());
     let is_real_constant = |x: &Expr| {
         eval(x).is_some_and(|x| {
-            let x = x.interval();
+            let x = x.interval_set();
             x.len() == 1
                 && x.decoration() >= Decoration::Def
                 && x.iter().all(|x| x.x.is_common_interval())
@@ -726,7 +726,7 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
             // FLINT aborts if n does not fit in `slong`.
             if is_real_constant(n)
                 && eval(n)
-                    .is_some_and(|c| c.interval().iter().all(|c| c.x.mag() < (1u64 << 63) as f64))
+                    .is_some_and(|c| c.interval_set().iter().all(|c| c.x.mag() < (1u64 << 63) as f64))
             {
                 None
             } else {

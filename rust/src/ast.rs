@@ -627,7 +627,7 @@ impl Expr {
     pub fn is_certainly_nonzero(&self) -> bool {
         self.constant
             && self.eval().is_some_and(|a| {
-                let a = a.interval();
+                let a = a.interval_set();
                 a.decoration() >= Decoration::Def && a.iter().all(|a| !a.x.contains(0.0))
             })
     }
@@ -636,7 +636,7 @@ impl Expr {
     pub fn is_certainly_positive(&self) -> bool {
         self.constant
             && self.eval().is_some_and(|a| {
-                let a = a.interval();
+                let a = a.interval_set();
                 a.decoration() >= Decoration::Def && a.iter().all(|a| a.x.inf() > 0.0)
             })
     }
@@ -944,7 +944,7 @@ impl Expr {
 
         // NOTE: Mathematica's `FunctionDomain` would be useful when the same definition is used.
         match self {
-            constant!(a) if a.interval().decoration() >= Decoration::Def => true,
+            constant!(a) if a.interval_set().decoration() >= Decoration::Def => true,
             var!(_) => self.totally_defined,
             nullary!(E | EulerGamma) => true,
             unary!(
@@ -993,8 +993,8 @@ impl Expr {
             ) => x.totally_defined && y.totally_defined,
             // x^y is defined wherever y is if x > 0.
             binary!(Pow | PowRational, constant!(a), y)
-                if a.interval().decoration() >= Decoration::Def
-                    && a.interval().iter().all(|a| a.x.inf() > 0.0) =>
+                if a.interval_set().decoration() >= Decoration::Def
+                    && a.interval_set().iter().all(|a| a.x.inf() > 0.0) =>
             {
                 y.totally_defined
             }
@@ -1419,7 +1419,7 @@ impl<'a> fmt::Display for Dump<'a> {
                         DumpKind::Short => write!(f, "@"),
                         DumpKind::Full => {
                             write!(f, "@{{")?;
-                            for x in a.interval() {
+                            for x in a.interval_set() {
                                 write!(f, "{:x},", x.dec_interval())?
                             }
                             write!(f, "}}")

@@ -482,7 +482,7 @@ impl IsBounded {
         replace_all(&mut x, |x| matches!(x, var!(_)).then(|| entire.clone()));
         fold_symbolic_constants(&mut x);
         simplify(&mut x);
-        let bounded = |x: &Expr| matches!(x, constant!(a) if a.interval().iter().all(|x| x.x.is_common_interval()));
+        let bounded = |x: &Expr| matches!(x, constant!(a) if a.interval_set().iter().all(|x| x.x.is_common_interval()));
         let b = match &x {
             binary!(BinaryOp::Complex, re, im) => bounded(re) && bounded(im),
             _ => bounded(&x),
@@ -817,7 +817,7 @@ fn is_away_from_zero_on_unit_circle(cs: &[ComplexConstant]) -> bool {
     const ARCS: u32 = 64;
     let hull = |x: &Expr| {
         let x = x.eval()?;
-        let x = x.interval();
+        let x = x.interval_set();
         (x.decoration() >= Decoration::Def).then(|| {
             x.iter()
                 .fold(Interval::EMPTY, |acc, x| acc.convex_hull(x.x))
@@ -1143,7 +1143,7 @@ mod tests {
             Evaluate::default().visit_expr_mut(&mut e);
             e.eval()
                 .unwrap_or_else(|| panic!("{}", e.dump_short()))
-                .interval()
+                .interval_set()
                 .clone()
         }
         // Evaluates the transformed expression `e` at t = `t`.
