@@ -403,8 +403,9 @@ https://functions.wolfram.com/ElementaryFunctions/Power/[MFS]
 
 |`root([a~0~, …, a~n~], k)`
 |
-|The stem:[k]th smallest real root of the polynomial stem:[a_0 + a_1 u + ⋯ + a_n u^n] in stem:[u], where multiple roots are counted with multiplicity. +
-Undefined if the polynomial has fewer than stem:[k] real roots or stem:[a_0 = ⋯ = a_n = 0].
+|The stem:[k]th smallest real root of the polynomial stem:[P(x) = a_0 + a_1 x + ⋯ + a_n x^n], where multiple roots are counted with multiplicity. +
+Defined for stem:[k = 1, …, m], where stem:[m ≤ n] is the number of real roots. +
+Undefined if stem:[a_0 = ⋯ = a_n = 0].
 |https://mathworld.wolfram.com/PolynomialRoots.html[MW]
 
 |`exp(x)`
@@ -659,7 +660,8 @@ https://functions.wolfram.com/ElementaryFunctions/Min/[MFS]
 |`largest([x~1~, …, x~n~], k)` +
 `smallest([x~1~, …, x~n~], k)`
 |
-|The stem:[k]th largest and the stem:[k]th smallest elements of the list stem:[\list{x_1, …, x_n}], respectively.
+|The stem:[k]th largest and the stem:[k]th smallest elements of the list stem:[\list{x_1, …, x_n}], respectively. +
+Defined for stem:[k = 1, …, n].
 |
 |===
 

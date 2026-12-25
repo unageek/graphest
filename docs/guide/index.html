@@ -1564,8 +1564,9 @@ Show or hide the minor grid</p></td>
 <p><code>root([a<sub>0</sub>, …, a<sub>n</sub>], k)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The \(k\)th smallest real root of the polynomial \(a_0 + a_1 u + ⋯ + a_n u^n\) in \(u\), where multiple roots are counted with multiplicity.<br>
-Undefined if the polynomial has fewer than \(k\) real roots or \(a_0 = ⋯ = a_n = 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The \(k\)th smallest real root of the polynomial \(P(x) = a_0 + a_1 x + ⋯ + a_n x^n\), where multiple roots are counted with multiplicity.<br>
+Defined for \(k = 1, …, m\), where \(m ≤ n\) is the number of real roots.<br>
+Undefined if \(a_0 = ⋯ = a_n = 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/PolynomialRoots.html">MW</a></p></td>
 </tr>
 <tr>
@@ -1964,7 +1965,8 @@ Undefined if any of the numbers is irrational.</p></td>
 <code>smallest([x<sub>1</sub>, …, x<sub>n</sub>], k)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The \(k\)th largest and the \(k\)th smallest elements of the list \(\list{x_1, …, x_n}\), respectively.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The \(k\)th largest and the \(k\)th smallest elements of the list \(\list{x_1, …, x_n}\), respectively.<br>
+Defined for \(k = 1, …, n\).</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>
@@ -3267,7 +3269,7 @@ For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-24 23:48:11 +0900
+Last updated 2026-12-25 14:38:45 +0900
 </div>
 </div>
 
