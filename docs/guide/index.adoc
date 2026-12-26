@@ -475,7 +475,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sin/[MFS]
 https://functions.wolfram.com/ElementaryFunctions/Cos/[MFS]
 
 |`tan(x)`
-|stem:[\tan x = \sin x/\cos x]
+|stem:[\tan x = \sin x/\!\cos x]
 |
 |https://mathworld.wolfram.com/Tangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tan/[MFS]
@@ -483,9 +483,9 @@ https://functions.wolfram.com/ElementaryFunctions/Tan/[MFS]
 |`csc(x)` +
 `sec(x)` +
 `cot(x)`
-|stem:[\csc x = 1/\sin x] +
-stem:[\sec x = 1/\cos x] +
-stem:[\cot x = \cos x/\sin x]
+|stem:[\csc x = 1/\!\sin x] +
+stem:[\sec x = 1/\!\cos x] +
+stem:[\cot x = \cos x/\!\sin x]
 |
 |https://mathworld.wolfram.com/Cosecant.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Csc/[MFS] +
@@ -549,7 +549,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sinh/[MFS]
 https://functions.wolfram.com/ElementaryFunctions/Cosh/[MFS]
 
 |`tanh(x)`
-|stem:[\tanh x = \sinh x/\cosh x]
+|stem:[\tanh x = \sinh x/\!\cosh x]
 |
 |https://mathworld.wolfram.com/HyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
@@ -557,9 +557,9 @@ https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
 |`csch(x)` +
 `sech(x)` +
 `coth(x)`
-|stem:[\operatorname{csch} x = 1/\sinh x] +
-stem:[\operatorname{sech} x = 1/\cosh x] +
-stem:[\coth x = \cosh x/\sinh x]
+|stem:[\operatorname{csch} x = 1/\!\sinh x] +
+stem:[\operatorname{sech} x = 1/\!\cosh x] +
+stem:[\coth x = \cosh x/\!\sinh x]
 |
 |https://mathworld.wolfram.com/HyperbolicCosecant.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Csch/[MFS] +
@@ -836,7 +836,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sin/[MFS]
 https://functions.wolfram.com/ElementaryFunctions/Cos/[MFS]
 
 |`tan(z)`
-|stem:[\tan z = \sin z/\cos z]
+|stem:[\tan z = \sin z/\!\cos z]
 |
 |https://mathworld.wolfram.com/Tangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tan/[MFS]
@@ -844,9 +844,9 @@ https://functions.wolfram.com/ElementaryFunctions/Tan/[MFS]
 |`csc(z)` +
 `sec(z)` +
 `cot(z)`
-|stem:[\csc z = 1/\sin z] +
-stem:[\sec z = 1/\cos z] +
-stem:[\cot z = \cos z/\sin z]
+|stem:[\csc z = 1/\!\sin z] +
+stem:[\sec z = 1/\!\cos z] +
+stem:[\cot z = \cos z/\!\sin z]
 |
 |https://mathworld.wolfram.com/Cosecant.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Csc/[MFS] +
@@ -902,7 +902,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sinh/[MFS]
 https://functions.wolfram.com/ElementaryFunctions/Cosh/[MFS]
 
 |`tanh(z)`
-|stem:[\tanh z = \sinh z/\cosh z]
+|stem:[\tanh z = \sinh z/\!\cosh z]
 |
 |https://mathworld.wolfram.com/HyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
@@ -910,9 +910,9 @@ https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
 |`csch(z)` +
 `sech(z)` +
 `coth(z)`
-|stem:[\operatorname{csch} z = 1/\sinh z] +
-stem:[\operatorname{sech} z = 1/\cosh z] +
-stem:[\coth z = \cosh z/\sinh z]
+|stem:[\operatorname{csch} z = 1/\!\sinh z] +
+stem:[\operatorname{sech} z = 1/\!\cosh z] +
+stem:[\coth z = \cosh z/\!\sinh z]
 |
 |https://mathworld.wolfram.com/HyperbolicCosecant.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Csch/[MFS] +
@@ -1370,7 +1370,7 @@ https://functions.wolfram.com/EllipticIntegrals/EllipticF/[MFS]
 https://functions.wolfram.com/EllipticIntegrals/EllipticE2/[MFS]
 
 |`Pi(n, φ, m)` or ``Π(n, φ, m)``^<<key-Pi,1>>^
-|stem:[Π(n; φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ]
+|stem:[Π(n;\mkern2mu φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ]
 |The https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_third_kind[incomplete elliptic integral of the third kind]. +
 stem:[n] must be a real constant. +
 For stem:[n > 1], the integral is the Cauchy principal value.
@@ -1407,9 +1407,9 @@ https://functions.wolfram.com/EllipticFunctions/JacobiDN/[MFS]
 |`ns(u, m)` +
 `cs(u, m)` +
 `ds(u, m)`
-|stem:[\operatorname{ns}(u \mid m) = 1/\operatorname{sn}(u \mid m)] +
-stem:[\operatorname{cs}(u \mid m) = \operatorname{cn}(u \mid m)/\operatorname{sn}(u \mid m)] +
-stem:[\operatorname{ds}(u \mid m) = \operatorname{dn}(u \mid m)/\operatorname{sn}(u \mid m)]
+|stem:[\operatorname{ns}(u \mid m) = 1/\!\operatorname{sn}(u \mid m)] +
+stem:[\operatorname{cs}(u \mid m) = \operatorname{cn}(u \mid m)/\!\operatorname{sn}(u \mid m)] +
+stem:[\operatorname{ds}(u \mid m) = \operatorname{dn}(u \mid m)/\!\operatorname{sn}(u \mid m)]
 |The Jacobi elliptic functions.
 |https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
 https://functions.wolfram.com/EllipticFunctions/JacobiNS/[MFS] +
@@ -1421,9 +1421,9 @@ https://functions.wolfram.com/EllipticFunctions/JacobiDS/[MFS]
 |`nc(u, m)` +
 `sc(u, m)` +
 `dc(u, m)`
-|stem:[\operatorname{nc}(u \mid m) = 1/\operatorname{cn}(u \mid m)] +
-stem:[\operatorname{sc}(u \mid m) = \operatorname{sn}(u \mid m)/\operatorname{cn}(u \mid m)] +
-stem:[\operatorname{dc}(u \mid m) = \operatorname{dn}(u \mid m)/\operatorname{cn}(u \mid m)]
+|stem:[\operatorname{nc}(u \mid m) = 1/\!\operatorname{cn}(u \mid m)] +
+stem:[\operatorname{sc}(u \mid m) = \operatorname{sn}(u \mid m)/\!\operatorname{cn}(u \mid m)] +
+stem:[\operatorname{dc}(u \mid m) = \operatorname{dn}(u \mid m)/\!\operatorname{cn}(u \mid m)]
 |The Jacobi elliptic functions.
 |https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
 https://functions.wolfram.com/EllipticFunctions/JacobiNC/[MFS] +
@@ -1435,9 +1435,9 @@ https://functions.wolfram.com/EllipticFunctions/JacobiDC/[MFS]
 |`nd(u, m)` +
 `sd(u, m)` +
 `cd(u, m)`
-|stem:[\operatorname{nd}(u \mid m) = 1/\operatorname{dn}(u \mid m)] +
-stem:[\operatorname{sd}(u \mid m) = \operatorname{sn}(u \mid m)/\operatorname{dn}(u \mid m)] +
-stem:[\operatorname{cd}(u \mid m) = \operatorname{cn}(u \mid m)/\operatorname{dn}(u \mid m)]
+|stem:[\operatorname{nd}(u \mid m) = 1/\!\operatorname{dn}(u \mid m)] +
+stem:[\operatorname{sd}(u \mid m) = \operatorname{sn}(u \mid m)/\!\operatorname{dn}(u \mid m)] +
+stem:[\operatorname{cd}(u \mid m) = \operatorname{cn}(u \mid m)/\!\operatorname{dn}(u \mid m)]
 |The Jacobi elliptic functions.
 |https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
 https://functions.wolfram.com/EllipticFunctions/JacobiND/[MFS] +
