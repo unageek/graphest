@@ -208,6 +208,12 @@ pub enum BinaryOp {
     Intersect,
     InverseGammaIncLowerRegularized,
     InverseGammaIncRegularized,
+    InverseJacobiCD,
+    InverseJacobiCN,
+    InverseJacobiDN,
+    InverseJacobiSC,
+    InverseJacobiSD,
+    InverseJacobiSN,
     JacobiCD,
     JacobiCN,
     JacobiCS,
@@ -888,6 +894,12 @@ impl Expr {
             binary!(InverseGammaIncRegularized, a, y) => {
                 Some(val(a)?.inverse_gamma_inc_regularized(val(y)?))
             }
+            binary!(InverseJacobiCD, x, m) => Some(val(x)?.inverse_jacobi_cd(val(m)?)),
+            binary!(InverseJacobiCN, x, m) => Some(val(x)?.inverse_jacobi_cn(val(m)?)),
+            binary!(InverseJacobiDN, x, m) => Some(val(x)?.inverse_jacobi_dn(val(m)?)),
+            binary!(InverseJacobiSC, x, m) => Some(val(x)?.inverse_jacobi_sc(val(m)?)),
+            binary!(InverseJacobiSD, x, m) => Some(val(x)?.inverse_jacobi_sd(val(m)?)),
+            binary!(InverseJacobiSN, x, m) => Some(val(x)?.inverse_jacobi_sn(val(m)?)),
             binary!(JacobiCD, u, m) => Some(val(u)?.jacobi_cd(val(m)?)),
             binary!(JacobiCN, u, m) => Some(val(u)?.jacobi_cn(val(m)?)),
             binary!(JacobiCS, u, m) => Some(val(u)?.jacobi_cs(val(m)?)),
@@ -1272,6 +1284,12 @@ impl Expr {
                     | Intersect
                     | InverseGammaIncLowerRegularized
                     | InverseGammaIncRegularized
+                    | InverseJacobiCD
+                    | InverseJacobiCN
+                    | InverseJacobiDN
+                    | InverseJacobiSC
+                    | InverseJacobiSD
+                    | InverseJacobiSN
                     | JacobiCD
                     | JacobiCN
                     | JacobiCS

@@ -3,6 +3,101 @@ use crate::arb::{Acb, Arb};
 use smallvec::SmallVec;
 
 impl TupperIntervalSet {
+    // pq⁻¹(x, m) is the solution u of pq(u, m) = x that is the closest to 0, or the positive one
+    // in the case of a tie. cd⁻¹(1, 1) and dn⁻¹(1, 0) are left undefined, since cd(u, 1) = 1 and
+    // dn(u, 0) = 1 for any u.
+    //
+    // The integrals below are those in DLMF §22.15(ii), which are given for 0 ≤ m ≤ 1, or the same
+    // ones with the limits swapped. They hold for any m for which the radicand is positive between
+    // the limits.
+
+    impl_arb_op!(
+        inverse_jacobi_cd(x, m),
+        {
+            let mut y = Interval::EMPTY;
+            if m.inf() < 1.0 {
+                // cd⁻¹(x, m) = ∫_x^1 dt/√((1 - t²)(1 - m t²)) for m < 1.
+                let x = x.intersection(M_ONE_TO_ONE);
+                let m = m.intersection(N_INF_TO_ONE);
+                y = y.convex_hull(inverse_jacobi(x, m, Letter::C, Letter::D, false, true));
+            }
+            if m.sup() > 1.0 {
+                // cd⁻¹(x, m) = ∫_1^x dt/√((t² - 1)(m t² - 1)) for m > 1 and x ≥ 1.
+                // For m > 1 and x ≤ -1, the integral is over [1, +∞) ∪ (-∞, x].
+                let m = m.intersection(ONE_TO_INF);
+                for x in [x.intersection(N_INF_TO_M_ONE), x.intersection(ONE_TO_INF)] {
+                    y = y.convex_hull(inverse_jacobi(x, m, Letter::C, Letter::D, true, false));
+                }
+            }
+            y
+        },
+        le!(x.abs(), 1.0) & lt!(m, 1.0) | ge!(x.abs(), 1.0) & gt!(m, 1.0)
+    );
+
+    impl_arb_op!(
+        inverse_jacobi_cn(x, m),
+        {
+            // cn⁻¹(x, m) = ∫_x^1 dt/√((1 - t²)(1 - m (1 - t²)))
+            let x_min = if m.inf() < 1.0 { -1.0 } else { 0.0 };
+            let x = x.intersection(interval!(x_min, 1.0).unwrap());
+            inverse_jacobi(x, m, Letter::C, Letter::N, false, true)
+        },
+        le!(x.abs(), 1.0) & (lt!(m, 1.0) | gt!(x, 0.0) & le!(m * (ONE - x.sqr()), 1.0))
+    );
+
+    impl_arb_op!(
+        inverse_jacobi_dn(x, m),
+        {
+            let mut y = Interval::EMPTY;
+            if m.inf() < 0.0 {
+                // dn⁻¹(x, m) = ∫_1^x dt/√((t² - 1)(1 - m - t²)) for m < 0.
+                let x = x.intersection(ONE_TO_INF);
+                let m = m.intersection(N_INF_TO_ZERO);
+                y = y.convex_hull(inverse_jacobi(x, m, Letter::D, Letter::N, true, true));
+            }
+            if m.sup() > 0.0 {
+                // dn⁻¹(x, m) = ∫_x^1 dt/√((1 - t²)(t² - 1 + m)) for m > 0.
+                let x_min = if m.sup() > 1.0 { -1.0 } else { 0.0 };
+                let x = x.intersection(interval!(x_min, 1.0).unwrap());
+                let m = m.intersection(ZERO_TO_INF);
+                y = y.convex_hull(inverse_jacobi(x, m, Letter::D, Letter::N, false, false));
+            }
+            y
+        },
+        {
+            let t = x.sqr() + m;
+            lt!(m, 0.0) & ge!(x, 1.0) & le!(t, 1.0)
+                | gt!(m, 0.0) & le!(x.abs(), 1.0) & (gt!(x, 0.0) & ge!(t, 1.0) | gt!(m, 1.0))
+        }
+    );
+
+    impl_arb_op!(
+        inverse_jacobi_sc(x, m),
+        // sc⁻¹(x, m) = ∫_0^x dt/√((1 + t²)(1 + (1 - m) t²))
+        odd_from_nonneg(x, |x| {
+            inverse_jacobi(x, m, Letter::S, Letter::C, true, true)
+        }),
+        le!((m - ONE) * x.sqr(), 1.0)
+    );
+
+    impl_arb_op!(
+        inverse_jacobi_sd(x, m),
+        // sd⁻¹(x, m) = ∫_0^x dt/√((1 - (1 - m) t²)(1 + m t²))
+        odd_from_nonneg(x, |x| {
+            inverse_jacobi(x, m, Letter::S, Letter::D, true, false)
+        }),
+        le!((ONE - m) * x.sqr(), 1.0)
+    );
+
+    impl_arb_op!(
+        inverse_jacobi_sn(x, m),
+        // sn⁻¹(x, m) = ∫_0^x dt/√((1 - t²)(1 - m t²))
+        odd_from_nonneg(x, |x| {
+            inverse_jacobi(x, m, Letter::S, Letter::N, true, true)
+        }),
+        lt!(x.abs(), 1.0) & le!(m * x.sqr(), 1.0) | le!(x.abs(), 1.0) & lt!(m, 1.0)
+    );
+
     pub fn jacobi_cd(&self, m: &Self, site: Option<Site>) -> Self {
         jacobi(self, m, Letter::C, Letter::D, site)
     }
@@ -67,7 +162,7 @@ impl Amplitude {
 
 /// A letter in the name pq of a Jacobi elliptic function, where pq = pn/qn and nn = 1
 /// (DLMF 22.2.10).
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Letter {
     C,
     D,
@@ -138,6 +233,139 @@ fn elliptic_f(phi: f64, m: &Acb) -> Arb {
         acb_elliptic_f(y.as_mut_ptr(), phi.as_ptr(), m.as_ptr(), 0, ARB_PREC);
     }
     y.real()
+}
+
+/// Returns an enclosure of pq⁻¹(x, m) over the part of `x` × `m` where it is defined, given
+/// whether it is increasing in x and in m on that part. It is decreasing otherwise.
+fn inverse_jacobi(
+    x: Interval,
+    m: Interval,
+    p: Letter,
+    q: Letter,
+    increasing_in_x: bool,
+    increasing_in_m: bool,
+) -> Interval {
+    if x.is_empty() {
+        return Interval::EMPTY;
+    }
+    let ends = |x: Interval, increasing| {
+        if increasing {
+            [x.inf(), x.sup()]
+        } else {
+            [x.sup(), x.inf()]
+        }
+    };
+    let [x_lo, x_hi] = ends(x, increasing_in_x);
+    let [m_lo, m_hi] = ends(m, increasing_in_m);
+    // If p = d, then ds² = x² ns² ≥ x². This is not used for x < 0, for which the lower bounds must
+    // also hold at u = K, where ds² = 0.
+    let min_ds2 = if p == Letter::D {
+        x.max(ZERO).sqr()
+    } else {
+        ZERO
+    };
+    // For real u and m, cs², ds² ≥ 0 and ns² ≥ 1, where ds² - cs² = 1 - m and ns² - ds² = m.
+    let min_squares = [
+        (Letter::C, (m - ONE).inf().max(0.0)),
+        (Letter::D, (ONE - m).max(min_ds2).inf()),
+        (Letter::N, m.inf().max(1.0)),
+    ];
+    monotone_on_box(
+        |(x, m)| inverse_jacobi_corner(x, m, p, q, min_squares),
+        (x_lo, m_lo),
+        (x_hi, m_hi),
+    )
+}
+
+/// Returns an enclosure of pq⁻¹(`x`, `m`), or of its limit if (`x`, `m`) is on the boundary of the
+/// domain. If (`x`, `m`) is outside the domain, the supremum of the result is an upper bound of
+/// pq⁻¹ over the box with the corner (`x`, `m`), on which cs², ds² and ns² are not less than
+/// `min_squares`.
+fn inverse_jacobi_corner(
+    x: f64,
+    m: f64,
+    p: Letter,
+    q: Letter,
+    min_squares: [(Letter, f64); 3],
+) -> Interval {
+    use {graphest_flint_sys::*, Letter::*};
+    // K denotes the least u > 0 at which cs(u, m) or ds(u, m) is 0.
+    if x < 0.0 {
+        // If p ≠ s and pq(·, m) takes negative values, then pq(2K - u, m) = -pq(u, m), and
+        // pq(K, m) is 0 or ∞.
+        let pq_k = if q == D && m > 1.0 {
+            f64::INFINITY
+        } else {
+            0.0
+        };
+        let [k, u] = [pq_k, -x].map(|x| inverse_jacobi_corner(x, m, p, q, min_squares));
+        return i(2.0) * k - u;
+    }
+    let pq_0 = if p == S { 0.0 } else { 1.0 };
+    if x == pq_0 || m.is_infinite() && matches!((p, q), (C, D) | (D, N)) {
+        return ZERO;
+    }
+
+    let arb = |x: f64| {
+        let mut y = Arb::new();
+        unsafe { arb_set_d(y.as_mut_ptr(), x) };
+        y
+    };
+    let is_pos_inf =
+        |x: &Arb| unsafe { arb_is_positive(x.as_ptr()) != 0 && arb_is_finite(x.as_ptr()) == 0 };
+    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
+        let op = |f: unsafe extern "C" fn(_, _, _, _), a: &Arb, b: &Arb| {
+            let mut y = Arb::new();
+            unsafe { f(y.as_mut_ptr(), a.as_ptr(), b.as_ptr(), prec) };
+            y
+        };
+        // Returns rs² - ts² (DLMF 19.25.28 and 19.25.29).
+        let diff = |r: Letter, t: Letter| match (r, t) {
+            (C, D) => op(arb_sub, &arb(m), &arb(1.0)),
+            (C, N) => arb(-1.0),
+            (D, C) => op(arb_sub, &arb(1.0), &arb(m)),
+            (D, N) => arb(-m),
+            (N, C) => arb(1.0),
+            (N, D) => arb(m),
+            _ => arb(0.0),
+        };
+        // ts² is the smaller of ps² and qs² if p ≠ s, so that adding the difference between them
+        // to it causes no cancellation.
+        let x2 = op(arb_mul, &arb(x), &arb(x));
+        let (t, ts2) = if p == S {
+            (q, op(arb_div, &arb(1.0), &x2))
+        } else {
+            let qs2 = op(arb_div, &diff(p, q), &op(arb_sub, &x2, &arb(1.0)));
+            if x < 1.0 {
+                (p, op(arb_mul, &x2, &qs2))
+            } else {
+                (q, qs2)
+            }
+        };
+        let [cs2, ds2, ns2] = min_squares.map(|(r, min)| {
+            let rs2 = op(arb_add, &ts2, &diff(r, t));
+            op(arb_max, &rs2, &arb(min))
+        });
+        if [&cs2, &ds2, &ns2].into_iter().any(is_pos_inf) {
+            return ZERO;
+        }
+        // u = R_F(cs²(u, m), ds²(u, m), ns²(u, m)) for 0 ≤ u ≤ K (DLMF 19.25.31), which holds for
+        // any real m.
+        let [cs2, ds2, ns2] = [cs2, ds2, ns2].map(Acb::from);
+        let mut u = Acb::new();
+        unsafe {
+            acb_elliptic_rf(
+                u.as_mut_ptr(),
+                cs2.as_ptr(),
+                ds2.as_ptr(),
+                ns2.as_ptr(),
+                0,
+                prec,
+            );
+        }
+        u.real().to_interval()
+    })
+    .intersection(ZERO_TO_INF)
 }
 
 /// Evaluates pq(u, m) for u in `us` and m in `ms`.
@@ -484,6 +712,240 @@ mod tests {
     }
 
     #[test]
+    fn inverse_jacobi_cd() {
+        let f = TupperIntervalSet::inverse_jacobi_cd;
+        test_tight(f, i(0.5), i(0.75), "[1.614286537696090429854096]");
+        test_tight(f, i(-0.5), i(0.75), "[2.698744757303196041023254]");
+        test_tight(f, i(0.5), i(-3.0), "[0.6062983076274895600342234]");
+        test_tight(f, i(1.5), i(4.0), "[0.4703319880498214085735621]");
+        test_tight(f, i(-1.5), i(4.0), "[1.215418366762774634297642]");
+        test_tight(f, i(-0.75), i(-1e300), "[6.927527511592295626786347e-148]");
+        test_tight(
+            f,
+            const_interval!(-0.5, 0.5),
+            const_interval!(0.25, 0.75),
+            "[1.156321727760690225129851, 2.698744757303196041023254]",
+        );
+        test_tight(
+            f,
+            const_interval!(1.5, 2.5),
+            const_interval!(2.0, 4.0),
+            "[0.4703319880498214085735621, 1.015921184649740833482246]",
+        );
+        test_tight(
+            f,
+            const_interval!(-2.5, -1.5),
+            const_interval!(2.0, 4.0),
+            "[1.050063206049000360398470, 1.850070522270169418989700]",
+        );
+        test_tight(
+            f,
+            const_interval!(f64::NEG_INFINITY, -1.5),
+            const_interval!(2.0, f64::INFINITY),
+            "[0, 1.850070522270169418989700]",
+        );
+    }
+
+    #[test]
+    fn inverse_jacobi_cn() {
+        let f = TupperIntervalSet::inverse_jacobi_cn;
+        test_tight(f, i(0.5), i(0.75), "[1.212596615254979120068447]");
+        test_tight(f, i(-0.5), i(0.75), "[3.100434679744307350808903]");
+        test_tight(f, i(-0.5), i(-3.0), "[1.349372378651598020511627]");
+        test_tight(f, i(0.9375), i(4.0), "[0.3938390797020273849230876]");
+        test_tight(f, i(1e-310), i(1.0), "[714.4945260087141104100618]");
+        test_tight(
+            f,
+            const_interval!(-0.5, 0.5),
+            const_interval!(0.25, 0.75),
+            "[1.089550670051885409256560, 3.100434679744307350808903]",
+        );
+        test_tight(
+            f,
+            const_interval!(-1.0, -0.5),
+            const_interval!(f64::NEG_INFINITY, 0.5),
+            "[0, 3.708149354602743836867701]",
+        );
+    }
+
+    #[test]
+    fn inverse_jacobi_dn() {
+        let f = TupperIntervalSet::inverse_jacobi_dn;
+        test_tight(f, i(0.75), i(0.75), "[0.9599228218595895548553281]");
+        test_tight(f, i(1.5), i(-3.0), "[0.5982964128200268402916735]");
+        test_tight(f, i(0.5), i(4.0), "[0.5447753350259427046282802]");
+        test_tight(f, i(-0.5), i(4.0), "[1.140975019786653338242923]");
+        test_tight(f, i(1e-310), i(1.0), "[714.4945260087141104100618]");
+        test_tight(f, i(1e100), i(-1e250), "[2.309516564799645228385278e-123]");
+        test_tight(
+            f,
+            const_interval!(0.75, 0.875),
+            const_interval!(0.5, 0.75),
+            "[0.6205783295030692608007103, 1.353288294703743673023747]",
+        );
+        test_tight(
+            f,
+            const_interval!(1.25, 1.5),
+            const_interval!(-3.0, -2.0),
+            "[0.4130344156830816291305499, 0.7717783888421814020842185]",
+        );
+    }
+
+    #[test]
+    fn inverse_jacobi_sc() {
+        let f = TupperIntervalSet::inverse_jacobi_sc;
+        test_tight(f, i(0.5), i(0.75), "[0.4764792530963712394051477]");
+        test_tight(f, i(-0.5), i(0.75), "[-0.4764792530963712394051477]");
+        test_tight(f, i(0.5), i(4.0), "[0.5781608638803451125649254]");
+        test_tight(f, i(f64::MAX), i(0.75), "[2.156515647499643235438675]");
+        test_tight(f, i(f64::MAX), i(1.0), "[710.4758600739439420416406]");
+        test_tight(
+            f,
+            const_interval!(-0.5, 1.5),
+            const_interval!(0.25, 0.75),
+            "[-0.4764792530963712394051477, 1.117498676956174295417880]",
+        );
+    }
+
+    #[test]
+    fn inverse_jacobi_sd() {
+        let f = TupperIntervalSet::inverse_jacobi_sd;
+        test_tight(f, i(0.5), i(0.75), "[0.4906473147145036447123336]");
+        test_tight(f, i(-0.5), i(0.75), "[-0.4906473147145036447123336]");
+        test_tight(f, i(0.5), i(-2.0), "[0.6850858166334359739655114]");
+        test_tight(f, i(f64::MAX), i(4.0), "[0.8428751774062980214356018]");
+        test_tight(f, i(0.5), i(f64::MAX), "[1.171553422455404880545097e-154]");
+        test_tight(
+            f,
+            const_interval!(-0.5, 1.5),
+            const_interval!(0.75, 2.0),
+            "[-0.4906473147145036447123336, 1.383121385535618559873609]",
+        );
+    }
+
+    #[test]
+    fn inverse_jacobi_sn() {
+        let f = TupperIntervalSet::inverse_jacobi_sn;
+        test_tight(f, i(0.5), i(0.75), "[0.5422291098035528055845790]");
+        test_tight(f, i(-0.5), i(0.75), "[-0.5422291098035528055845790]");
+        test_tight(f, i(1.0), i(0.75), "[2.156515647499643235438675]");
+        test_tight(f, i(0.5), i(4.0), "[0.8428751774062980214356018]");
+        test_tight(
+            f,
+            i(1.0 - f64::EPSILON / 2.0),
+            i(1.0 - f64::EPSILON / 2.0),
+            "[18.60847881117785296322419]",
+        );
+        test_tight(f, i(0.5), i(-f64::MAX), "[2.647417793912317675785029e-152]");
+        test_tight(
+            f,
+            const_interval!(-0.5, 0.75),
+            const_interval!(0.25, 1.5),
+            "[-0.5651787055895250543076291, 1.108866191457314732556404]",
+        );
+    }
+
+    #[test]
+    fn inverse_jacobi_across_boundary_of_domain() {
+        for (f, x, m, y) in [
+            (
+                TupperIntervalSet::inverse_jacobi_cd as F,
+                const_interval!(0.5, 0.75),
+                const_interval!(0.0, 1.0),
+                "[0.7227342478134156111783774, +inf]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_cd,
+                const_interval!(1.5, 2.0),
+                const_interval!(0.5, 2.0),
+                "[0.7719870320219503914751391, +inf]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_cn,
+                const_interval!(0.25, 0.9375),
+                i(4.0),
+                "[0.3938390797020273849230876, 0.8428751774062980214356018]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_cn,
+                const_interval!(0.0, 0.5),
+                const_interval!(0.5, 1.0),
+                "[1.142429058045777255501396, +inf]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_cn,
+                const_interval!(-1.0, 1.0),
+                const_interval!(2.0, 3.0),
+                "[0, 1.311028777146059905232420]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_dn,
+                const_interval!(0.25, 0.75),
+                i(0.75),
+                "[0.9599228218595895548553281, 2.156515647499643235438675]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_dn,
+                const_interval!(-1.0, 1.0),
+                i(0.5),
+                "[0, 1.854074677301371918433850]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_dn,
+                const_interval!(0.5, 1.0),
+                const_interval!(0.0, 1.0),
+                "[0, 2.156515647499643235438675]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_dn,
+                const_interval!(0.9, 1.1),
+                const_interval!(-0.5, 0.5),
+                "[0, 1.654616667522526914545504]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_sc,
+                const_interval!(0.5, 1.0),
+                i(4.0),
+                "[0.5781608638803451125649254, 0.8428751774062980214356018]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_sd,
+                const_interval!(1.0, 3.0),
+                i(0.75),
+                "[0.9439190322446641153702282, 2.156515647499643235438675]",
+            ),
+            (
+                TupperIntervalSet::inverse_jacobi_sn,
+                const_interval!(0.25, 1.0),
+                i(4.0),
+                "[0.2647143135259529088706764, 0.8428751774062980214356018]",
+            ),
+        ] {
+            let z = f(
+                &TupperIntervalSet::from(DecInterval::new(x)),
+                &TupperIntervalSet::from(DecInterval::new(m)),
+            );
+            let z = z.into_iter().exactly_one().unwrap();
+            let y = interval!(y).unwrap();
+            assert_tight(z.x, y.inf(), y.sup());
+            assert_eq!(z.d, Decoration::Trv);
+        }
+
+        for (f, x, m) in [
+            (TupperIntervalSet::inverse_jacobi_cd as F, 1.0, 1.0),
+            (TupperIntervalSet::inverse_jacobi_cn, 0.0, 1.0),
+            (TupperIntervalSet::inverse_jacobi_dn, 1.0, 0.0),
+            (TupperIntervalSet::inverse_jacobi_sn, 1.0, 1.0),
+        ] {
+            let z = f(
+                &TupperIntervalSet::from(DecInterval::new(i(x))),
+                &TupperIntervalSet::from(DecInterval::new(i(m))),
+            );
+            assert!(z.is_empty());
+        }
+    }
+
+    #[test]
     fn jacobi_cd() {
         let f: F = |u, m| u.jacobi_cd(m, None);
         let m = 1.0 - 2.0f64.powi(-10);
@@ -518,6 +980,12 @@ mod tests {
                 "[-inf, -11.07612621438833989121116]",
                 "[11.60802138378048907967444, +inf]",
             ],
+        );
+        test_pole(
+            TupperIntervalSet::jacobi_cd,
+            i(1.0),
+            const_interval!(2.0, f64::INFINITY),
+            ["[-inf, -1]", "[1, +inf]"],
         );
     }
 

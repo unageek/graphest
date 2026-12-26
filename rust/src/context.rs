@@ -129,6 +129,20 @@ impl Def {
         }
     }
 
+    /// Creates a definition of the function f(1/x, y), where f is the binary function `op`.
+    fn binary_of_recip(op: BinaryOp) -> Self {
+        Self::Function {
+            arity: 2,
+            body: Expr::binary(
+                op,
+                Expr::binary(BinaryOp::Div, Expr::one(), Expr::var("#0")),
+                Expr::var("#1"),
+            ),
+            complex_body: None,
+            left_associative: false,
+        }
+    }
+
     /// Creates a definition of the function f(1/x), where f is the unary function `op`.
     fn unary_of_recip(op: UnaryOp) -> Self {
         Self::Function {
@@ -466,6 +480,18 @@ fn builtin_context() -> Context {
         .def(">", Def::binary(Gt))
         .def("P⁻¹", Def::binary(InverseGammaIncLowerRegularized))
         .def("Q⁻¹", Def::binary(InverseGammaIncRegularized))
+        .def("cd⁻¹", Def::binary(InverseJacobiCD))
+        .def("dc⁻¹", Def::binary_of_recip(InverseJacobiCD))
+        .def("cn⁻¹", Def::binary(InverseJacobiCN))
+        .def("nc⁻¹", Def::binary_of_recip(InverseJacobiCN))
+        .def("dn⁻¹", Def::binary(InverseJacobiDN))
+        .def("nd⁻¹", Def::binary_of_recip(InverseJacobiDN))
+        .def("sc⁻¹", Def::binary(InverseJacobiSC))
+        .def("cs⁻¹", Def::binary_of_recip(InverseJacobiSC))
+        .def("sd⁻¹", Def::binary(InverseJacobiSD))
+        .def("ds⁻¹", Def::binary_of_recip(InverseJacobiSD))
+        .def("sn⁻¹", Def::binary(InverseJacobiSN))
+        .def("ns⁻¹", Def::binary_of_recip(InverseJacobiSN))
         .def("cd", Def::binary(JacobiCD))
         .def("cn", Def::binary(JacobiCN))
         .def("nc", Def::recip_of_binary(JacobiCN))

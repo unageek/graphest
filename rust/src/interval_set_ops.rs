@@ -1498,6 +1498,12 @@ impl TupperIntervalSet {
     requires_arb!(inverse_beta_inc_regularized(y, a, b));
     requires_arb!(inverse_gamma_inc_lower_regularized(a, y));
     requires_arb!(inverse_gamma_inc_regularized(a, y));
+    requires_arb!(inverse_jacobi_cd(x, m));
+    requires_arb!(inverse_jacobi_cn(x, m));
+    requires_arb!(inverse_jacobi_dn(x, m));
+    requires_arb!(inverse_jacobi_sc(x, m));
+    requires_arb!(inverse_jacobi_sd(x, m));
+    requires_arb!(inverse_jacobi_sn(x, m));
     requires_arb!(jacobi_cd(u, m), site);
     requires_arb!(jacobi_cn(u, m));
     requires_arb!(jacobi_cs(u, m), site);

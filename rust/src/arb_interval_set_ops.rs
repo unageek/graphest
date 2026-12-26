@@ -198,6 +198,7 @@ const MAX_REL_WID_FOR_BALL: f64 = 0.5;
 const MAX_TO_INF: Interval = const_interval!(f64::MAX, f64::INFINITY);
 const M_ONE_TO_ONE: Interval = const_interval!(-1.0, 1.0);
 const N_INF_TO_MIN: Interval = const_interval!(f64::NEG_INFINITY, f64::MIN);
+const N_INF_TO_M_ONE: Interval = const_interval!(f64::NEG_INFINITY, -1.0);
 const N_INF_TO_ONE: Interval = const_interval!(f64::NEG_INFINITY, 1.0);
 const N_INF_TO_ZERO: Interval = const_interval!(f64::NEG_INFINITY, 0.0);
 const ONE: Interval = const_interval!(1.0, 1.0);
@@ -363,6 +364,15 @@ fn is_accurate(y: Interval) -> bool {
     let overflows = y.inf() >= f64::MAX || y.sup() <= -f64::MAX;
     let underflows = y.mag() <= f64::MIN_POSITIVE;
     overflows || underflows || y.wid() <= REL_TOL * y.mig()
+}
+
+/// Returns an enclosure of f over a box on which f is monotone in each variable, given a function
+/// that returns, for a corner of the box, an enclosure of f at it, or of the limit of f at it
+/// if f is undefined there, and the corners `lo` and `hi` at which f attains its extrema.
+fn monotone_on_box<T: Copy + PartialEq>(f: impl Fn(T) -> Interval, lo: T, hi: T) -> Interval {
+    let y_lo = f(lo);
+    let y_hi = if hi == lo { y_lo } else { f(hi) };
+    interval!(y_lo.inf(), y_hi.sup()).unwrap()
 }
 
 /// Returns an enclosure of f over `x`, where f is increasing on `x` if `increasing` is `true`
@@ -570,6 +580,12 @@ mod tests {
             TupperIntervalSet::elliptic_f,
             TupperIntervalSet::im_sinc,
             TupperIntervalSet::im_zeta,
+            TupperIntervalSet::inverse_jacobi_cd,
+            TupperIntervalSet::inverse_jacobi_cn,
+            TupperIntervalSet::inverse_jacobi_dn,
+            TupperIntervalSet::inverse_jacobi_sc,
+            TupperIntervalSet::inverse_jacobi_sd,
+            TupperIntervalSet::inverse_jacobi_sn,
             TupperIntervalSet::jacobi_cn,
             TupperIntervalSet::jacobi_dn,
             TupperIntervalSet::jacobi_sn,

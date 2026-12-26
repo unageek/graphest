@@ -637,6 +637,12 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | Im2(BinaryComplexOp::Sinc | BinaryComplexOp::Zeta)
                     | InverseGammaIncLowerRegularized
                     | InverseGammaIncRegularized
+                    | InverseJacobiCD
+                    | InverseJacobiCN
+                    | InverseJacobiDN
+                    | InverseJacobiSC
+                    | InverseJacobiSD
+                    | InverseJacobiSN
                     | JacobiCD
                     | JacobiCN
                     | JacobiCS

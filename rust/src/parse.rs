@@ -799,6 +799,18 @@ mod tests {
         test("Q(a, x)", "(GammaIncRegularized a x)");
         test("P⁻¹(a, y)", "(InverseGammaIncLowerRegularized a y)");
         test("Q⁻¹(a, y)", "(InverseGammaIncRegularized a y)");
+        test("cd⁻¹(x, m)", "(InverseJacobiCD x m)");
+        test("dc⁻¹(x, m)", "(InverseJacobiCD (Div 1 x) m)");
+        test("cn⁻¹(x, m)", "(InverseJacobiCN x m)");
+        test("nc⁻¹(x, m)", "(InverseJacobiCN (Div 1 x) m)");
+        test("dn⁻¹(x, m)", "(InverseJacobiDN x m)");
+        test("nd⁻¹(x, m)", "(InverseJacobiDN (Div 1 x) m)");
+        test("sc⁻¹(x, m)", "(InverseJacobiSC x m)");
+        test("cs⁻¹(x, m)", "(InverseJacobiSC (Div 1 x) m)");
+        test("sd⁻¹(x, m)", "(InverseJacobiSD x m)");
+        test("ds⁻¹(x, m)", "(InverseJacobiSD (Div 1 x) m)");
+        test("sn⁻¹(x, m)", "(InverseJacobiSN x m)");
+        test("ns⁻¹(x, m)", "(InverseJacobiSN (Div 1 x) m)");
         test("cd(x, m)", "(JacobiCD x m)");
         test("cn(x, m)", "(JacobiCN x m)");
         test("nc(x, m)", "(Div 1 (JacobiCN x m))");

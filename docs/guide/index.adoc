@@ -1445,7 +1445,57 @@ https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
 https://functions.wolfram.com/EllipticFunctions/JacobiSD/[MFS] +
 https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
 https://functions.wolfram.com/EllipticFunctions/JacobiCD/[MFS]
+
+|``sn⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``cn⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``dn⁻¹(v, m)``^<<key-inverse-jacobi,1>>^
+|stem:[\operatorname{sn}^{-1}(v \mid m)] +
+stem:[\operatorname{cn}^{-1}(v \mid m)] +
+stem:[\operatorname{dn}^{-1}(v \mid m)]
+|The inverse Jacobi elliptic functions. +
+Of the values of the inverse, the one closest to stem:[0] is taken, or the positive one in the case of a tie.
+|https://functions.wolfram.com/EllipticFunctions/InverseJacobiSN/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiCN/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiDN/[MFS]
+
+|``ns⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``cs⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``ds⁻¹(v, m)``^<<key-inverse-jacobi,1>>^
+|stem:[\operatorname{ns}^{-1}(v \mid m) = \operatorname{sn}^{-1}(1/v \mid m)] +
+stem:[\operatorname{cs}^{-1}(v \mid m) = \operatorname{sc}^{-1}(1/v \mid m)] +
+stem:[\operatorname{ds}^{-1}(v \mid m) = \operatorname{sd}^{-1}(1/v \mid m)]
+|The inverse Jacobi elliptic functions.
+|https://functions.wolfram.com/EllipticFunctions/InverseJacobiNS/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiCS/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiDS/[MFS]
+
+|``nc⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``sc⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``dc⁻¹(v, m)``^<<key-inverse-jacobi,1>>^
+|stem:[\operatorname{nc}^{-1}(v \mid m) = \operatorname{cn}^{-1}(1/v \mid m)] +
+stem:[\operatorname{sc}^{-1}(v \mid m)] +
+stem:[\operatorname{dc}^{-1}(v \mid m) = \operatorname{cd}^{-1}(1/v \mid m)]
+|The inverse Jacobi elliptic functions.
+|https://functions.wolfram.com/EllipticFunctions/InverseJacobiNC/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiSC/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiDC/[MFS]
+
+|``nd⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``sd⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``cd⁻¹(v, m)``^<<key-inverse-jacobi,1>>^
+|stem:[\operatorname{nd}^{-1}(v \mid m) = \operatorname{dn}^{-1}(1/v \mid m)] +
+stem:[\operatorname{sd}^{-1}(v \mid m)] +
+stem:[\operatorname{cd}^{-1}(v \mid m)]
+|The inverse Jacobi elliptic functions.
+|https://functions.wolfram.com/EllipticFunctions/InverseJacobiND/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiSD/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiCD/[MFS]
 |===
+
+[.footnotes]
+--
+[[key-inverse-jacobi]]^1^ Type `⁻¹` with kbd:[⌥ + −] on macOS or kbd:[{nbsp}Alt{nbsp} + −] on Windows.
+--
 
 ==== Zeta Function and Polylogarithm
 

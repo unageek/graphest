@@ -201,15 +201,6 @@ impl TupperIntervalSet {
     );
 }
 
-/// Returns an enclosure of f over a box on which f is monotone in each variable, given a function
-/// that returns, for a corner of the box, an enclosure of f at it, or of the limit of f at it
-/// if f is undefined there, and the corners `lo` and `hi` at which f attains its extrema.
-fn monotone_on_box<T: Copy + PartialEq>(f: impl Fn(T) -> Interval, lo: T, hi: T) -> Interval {
-    let y_lo = f(lo);
-    let y_hi = if hi == lo { y_lo } else { f(hi) };
-    interval!(y_lo.inf(), y_hi.sup()).unwrap()
-}
-
 /// Returns an enclosure of I⁻¹(`y`, `a`, `b`), where `a`, `b` > 0 and 0 < `y` < 1.
 fn arb_inverse_beta_inc_regularized(a: f64, b: f64, y: f64) -> Interval {
     use crate::arb::Arb;

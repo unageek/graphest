@@ -346,6 +346,12 @@ impl<'a> CollectStatic<'a> {
                             ScalarBinaryOp::InverseGammaIncLowerRegularized
                         }
                         InverseGammaIncRegularized => ScalarBinaryOp::InverseGammaIncRegularized,
+                        InverseJacobiCD => ScalarBinaryOp::InverseJacobiCD,
+                        InverseJacobiCN => ScalarBinaryOp::InverseJacobiCN,
+                        InverseJacobiDN => ScalarBinaryOp::InverseJacobiDN,
+                        InverseJacobiSC => ScalarBinaryOp::InverseJacobiSC,
+                        InverseJacobiSD => ScalarBinaryOp::InverseJacobiSD,
+                        InverseJacobiSN => ScalarBinaryOp::InverseJacobiSN,
                         JacobiCD => ScalarBinaryOp::JacobiCD,
                         JacobiCN => ScalarBinaryOp::JacobiCN,
                         JacobiCS => ScalarBinaryOp::JacobiCS,

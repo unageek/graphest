@@ -119,6 +119,12 @@ pub enum ScalarBinaryOp {
     Intersect,
     InverseGammaIncLowerRegularized,
     InverseGammaIncRegularized,
+    InverseJacobiCD,
+    InverseJacobiCN,
+    InverseJacobiDN,
+    InverseJacobiSC,
+    InverseJacobiSD,
+    InverseJacobiSN,
     JacobiCD,
     JacobiCN,
     JacobiCS,
@@ -395,6 +401,30 @@ impl StaticTerm {
                 ts.get(*a)
                     .unwrap()
                     .inverse_gamma_inc_regularized(ts.get(*y).unwrap()),
+            ),
+            Binary(InverseJacobiCD, x, m) => self.put(
+                ts,
+                ts.get(*x).unwrap().inverse_jacobi_cd(ts.get(*m).unwrap()),
+            ),
+            Binary(InverseJacobiCN, x, m) => self.put(
+                ts,
+                ts.get(*x).unwrap().inverse_jacobi_cn(ts.get(*m).unwrap()),
+            ),
+            Binary(InverseJacobiDN, x, m) => self.put(
+                ts,
+                ts.get(*x).unwrap().inverse_jacobi_dn(ts.get(*m).unwrap()),
+            ),
+            Binary(InverseJacobiSC, x, m) => self.put(
+                ts,
+                ts.get(*x).unwrap().inverse_jacobi_sc(ts.get(*m).unwrap()),
+            ),
+            Binary(InverseJacobiSD, x, m) => self.put(
+                ts,
+                ts.get(*x).unwrap().inverse_jacobi_sd(ts.get(*m).unwrap()),
+            ),
+            Binary(InverseJacobiSN, x, m) => self.put(
+                ts,
+                ts.get(*x).unwrap().inverse_jacobi_sn(ts.get(*m).unwrap()),
             ),
             Binary(JacobiCD, u, m) => self.put(
                 ts,

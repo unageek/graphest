@@ -420,6 +420,12 @@ impl Real {
     impl_op!(inverse_beta_inc_regularized(y, a, b));
     impl_op!(inverse_gamma_inc_lower_regularized(a, y));
     impl_op!(inverse_gamma_inc_regularized(a, y));
+    impl_op!(inverse_jacobi_cd(x, m));
+    impl_op!(inverse_jacobi_cn(x, m));
+    impl_op!(inverse_jacobi_dn(x, m));
+    impl_op!(inverse_jacobi_sc(x, m));
+    impl_op!(inverse_jacobi_sd(x, m));
+    impl_op!(inverse_jacobi_sn(x, m));
     impl_op!(jacobi_cd(u, m), u.jacobi_cd(&m, None));
     impl_op!(jacobi_cn(u, m));
     impl_op!(jacobi_cs(u, m), u.jacobi_cs(&m, None));
