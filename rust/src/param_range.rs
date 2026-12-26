@@ -1,8 +1,8 @@
 use crate::{
-    ast::{BinaryOp, Expr, NaryOp, UnaryOp},
+    ast::{BinaryOp, Expr, NaryOp, TernaryComplexOp, TernaryOp, UnaryOp},
     binary, constant, error, nary, pown, rational_ops,
     real::{Real, RealUnit},
-    rootn, unary, uninit, var,
+    rootn, ternary, unary, uninit, var,
     vars::VarSet,
     visit::{expand_boole, normalize_relational_exprs, simplify},
 };
@@ -257,6 +257,18 @@ impl QuasiPeriods {
         }
     }
 
+    /// Returns the result for a function of several operands from the results for the operands.
+    fn combine(operands: impl IntoIterator<Item = Option<(Rate, Real)>>) -> Option<(Rate, Real)> {
+        let p = operands.into_iter().try_fold(Real::zero(), |p, x| {
+            let (a, q) = x?;
+            if !a.is_zero() {
+                return None;
+            }
+            Self::common_period(p, q)
+        })?;
+        Some((Rate::zero(), p))
+    }
+
     /// Returns a common period of two functions with the periods `p` and `q`.
     fn common_period(p: Real, q: Real) -> Option<Real> {
         match (p.rational_unit()?, q.rational_unit()?) {
@@ -288,7 +300,7 @@ impl QuasiPeriods {
     }
 
     fn get_impl(&mut self, e: &Expr) -> Option<(Rate, Real)> {
-        use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+        use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
 
         match e {
             var!(_) => {
@@ -310,6 +322,16 @@ impl QuasiPeriods {
             // `e` has the same value as x. The other operand can be just a bound for x,
             // and a quasi-period of the bound is not always that of x.
             binary!(Intersect, x, _) => self.get(x),
+            ternary!(
+                Im3(TernaryComplexOp::Coth | TernaryComplexOp::Tanh)
+                    | Re3(TernaryComplexOp::Coth | TernaryComplexOp::Tanh),
+                s,
+                unary!(Cos, y),
+                _
+            ) => {
+                // These functions have the period π in y, although cos(y) and sin(y) have 2π.
+                Self::combine([self.get(s), self.get_impl_periodic(y, Real::pi())])
+            }
             nary!(Plus, xs) => xs
                 .iter()
                 .try_fold((Rate::zero(), Real::zero()), |(a, p), x| {
@@ -339,14 +361,7 @@ impl QuasiPeriods {
 
     /// Returns the result for `e`, assuming only that it is a function of its operands.
     fn get_impl_generic(&mut self, e: &Expr) -> Option<(Rate, Real)> {
-        let p = e.children().try_fold(Real::zero(), |p, x| {
-            let (a, q) = self.get(x)?;
-            if !a.is_zero() {
-                return None;
-            }
-            Self::common_period(p, q)
-        })?;
-        Some((Rate::zero(), p))
+        Self::combine(e.children().map(|x| self.get(x)))
     }
 
     /// Returns the result for f(`x`), where f is a function with the period `period`.
@@ -655,6 +670,18 @@ mod tests {
         assert_eq!(f("cos(x sin(π t)) = 0"), interval!(0.0, 2.0).unwrap());
         assert_eq!(f("cos(y + sin(π t)) = 0"), interval!(0.0, 2.0).unwrap());
         assert_eq!(f("cos(y + x sin(π t)) = 0"), interval!(0.0, 2.0).unwrap());
+        assert_eq!(
+            f("x + i y = coth(1 + i t)"),
+            interval!(0.0, Interval::PI.sup()).unwrap()
+        );
+        assert_eq!(
+            f("x = Re(csch(1 + i t))"),
+            interval!(0.0, Interval::TAU.sup()).unwrap()
+        );
+        assert_eq!(
+            f("x = Re(sec(t + i))"),
+            interval!(0.0, Interval::TAU.sup()).unwrap()
+        );
         assert_eq!(
             f("x + i y = tan(t + i)"),
             interval!(0.0, Interval::PI.sup()).unwrap()

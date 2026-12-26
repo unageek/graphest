@@ -42,17 +42,8 @@ impl TupperIntervalSet {
     );
 
     pub fn atan2(&self, rhs: &Self, site: Option<Site>) -> Self {
-        self.map2_if_continuous(
-            rhs,
-            // `y` × `x` is bounded and away from the branch cut (-∞, 0] × {0}.
-            |y, x| {
-                y.is_common_interval()
-                    && x.is_common_interval()
-                    && (x.inf() > 0.0 || !y.contains(0.0))
-            },
-            atan2_corners,
-        )
-        .unwrap_or_else(|| self.atan2_impl(rhs, site))
+        self.map2_if_continuous(rhs, atan2_is_continuous, atan2_corners)
+            .unwrap_or_else(|| self.atan2_impl(rhs, site))
     }
 
     impl_arb_op!(cos(x), {
@@ -153,8 +144,17 @@ arb_fn!(
     const_interval!(-3.1415926535897936, 3.1415926535897936) // [-π, π]
 );
 
-/// Returns an enclosure of atan2(`y`, `x`), where `y` × `x` must be bounded
-/// and must not contain a point on (-∞, 0] × {0}.
+/// Returns an enclosure of atan2(`y`, `x`), which is cheaper than [`Interval::atan2`].
+pub(crate) fn atan2(y: Interval, x: Interval) -> Interval {
+    if atan2_is_continuous(y, x) {
+        arb_atan2(y, x)
+    } else {
+        // Arb's ball for `y` can extend across the branch cut even if `y` does not.
+        y.atan2(x)
+    }
+}
+
+/// Returns an enclosure of atan2(`y`, `x`), where `atan2_is_continuous(y, x)` must be `true`.
 fn atan2_corners(y: Interval, x: Interval) -> Interval {
     // atan2 has no critical points and is monotone along each edge of `y` × `x`,
     // so it attains the extrema at the corners.
@@ -187,6 +187,11 @@ fn atan2_corners(y: Interval, x: Interval) -> Interval {
     interval!(y_min.inf(), y_max.sup())
         .unwrap()
         .intersection(atan2_quadrant_range(y, x))
+}
+
+/// Returns whether `y` × `x` is bounded and disjoint from the branch cut {0} × (-∞, 0] of atan2.
+fn atan2_is_continuous(y: Interval, x: Interval) -> bool {
+    y.is_common_interval() && x.is_common_interval() && (x.inf() > 0.0 || !y.contains(0.0))
 }
 
 arb_fn!(arb_cos(x), arb_cos(x, x, ARB_PREC), M_ONE_TO_ONE);

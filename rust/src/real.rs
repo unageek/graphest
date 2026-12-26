@@ -1,4 +1,8 @@
-use crate::{ast::UndefinedDomain, interval_set::TupperIntervalSet, rational_ops};
+use crate::{
+    ast::{BinaryComplexOp, TernaryComplexOp, UndefinedDomain},
+    interval_set::TupperIntervalSet,
+    rational_ops,
+};
 use inari::{const_interval, DecInterval, Decoration, Interval};
 use rug::Rational;
 use std::ops::{Add, Div, Mul, Neg, Sub};
@@ -402,9 +406,15 @@ impl Real {
         rational_ops::hypot(x, y)
     );
     impl_op!(if_then_else(cond, t, f));
-    impl_op!(im_sinc(re_x, im_x));
-    impl_op!(im_undef_at_0(re_x, im_x));
-    impl_op!(im_zeta(re_x, im_x));
+
+    pub fn im2(self, y: Self, f: BinaryComplexOp) -> Self {
+        self.x.im2(&y.x, f, None).into()
+    }
+
+    pub fn im3(self, p: Self, q: Self, f: TernaryComplexOp) -> Self {
+        self.x.im3(&p.x, &q.x, f, None).into()
+    }
+
     impl_op!(inverse_erf(x));
     impl_op!(inverse_erfc(x));
     impl_op!(inverse_beta_inc_regularized(y, a, b));
@@ -549,7 +559,16 @@ impl Real {
             .into()
     }
 
+    pub fn re2(self, y: Self, f: BinaryComplexOp) -> Self {
+        self.x.re2(&y.x, f, None).into()
+    }
+
+    pub fn re3(self, p: Self, q: Self, f: TernaryComplexOp) -> Self {
+        self.x.re3(&p.x, &q.x, f, None).into()
+    }
+
     impl_op!(re_ln(x, y), x.re_ln(&y), rational_ops::re_ln(x, y), None);
+
     impl_op!(
         re_recip(x, y),
         x.re_recip(&y, None),
@@ -557,9 +576,6 @@ impl Real {
         None
     );
     impl_op!(re_sign_nonnegative(x, y), x.re_sign_nonnegative(&y, None));
-    impl_op!(re_sinc(re_x, im_x));
-    impl_op!(re_undef_at_0(re_x, im_x));
-    impl_op!(re_zeta(re_x, im_x));
 
     pub fn root(xs: Vec<Real>, k: Real) -> Self {
         TupperIntervalSet::root(&xs.iter().map(|x| &x.x).collect::<Vec<_>>(), &k.x, None).into()

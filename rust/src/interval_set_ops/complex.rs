@@ -1,0 +1,1721 @@
+//! The real and imaginary parts of complex functions.
+
+use super::*;
+#[cfg(feature = "arb")]
+use crate::arb_interval_set_ops::{asinh, atan2, ln};
+use crate::ast::{BinaryComplexOp, TernaryComplexOp};
+
+impl TupperIntervalSet {
+    /// Evaluates Im(f(x + i y)), where x is `self`.
+    pub fn im2(&self, y: &Self, f: BinaryComplexOp, site: Option<Site>) -> Self {
+        use BinaryComplexOp::*;
+        match f {
+            Acosh => self.im_branch(y, &ACOSH, site),
+            Acoth => self.im_branch(y, &ACOTH, site),
+            Acsch => self.im_branch(y, &ACSCH, site),
+            Asech => self.im_branch(y, &ASECH, site),
+            Asinh => self.im_branch(y, &ASINH, site),
+            Atanh => self.im_branch(y, &ATANH, site),
+            Sinc => self.im_sinc(y),
+            Sqrt => self.im_branch(y, &SQRT, site),
+            UndefinedAt0 => self.map2(y, None, |x, y| (undefined_at_0(y, x), None)),
+            Zeta => self.im_zeta(y),
+        }
+    }
+
+    /// Evaluates Im(f(x + i y)), where sinh(x) is `self`, p = cos(y), and q = sin(y).
+    pub fn im3(&self, p: &Self, q: &Self, f: TernaryComplexOp, site: Option<Site>) -> Self {
+        use TernaryComplexOp::*;
+        match f {
+            // coth(z) = tanh(z - i π/2).
+            Coth => self.im_tanh(q, &-p, site),
+            // csch(z) = -i sech(z - i π/2).
+            Csch => -&self.re_sech(q, site),
+            Sech => self.im_sech(p, q, site),
+            Tanh => self.im_tanh(p, q, site),
+        }
+    }
+
+    /// Evaluates Re(f(x + i y)), where x is `self`.
+    pub fn re2(&self, y: &Self, f: BinaryComplexOp, site: Option<Site>) -> Self {
+        use BinaryComplexOp::*;
+        match f {
+            Acosh => self.re_branch(y, &ACOSH, site),
+            Acoth => self.re_branch(y, &ACOTH, site),
+            Acsch => self.re_branch(y, &ACSCH, site),
+            Asech => self.re_branch(y, &ASECH, site),
+            Asinh => self.re_branch(y, &ASINH, site),
+            Atanh => self.re_branch(y, &ATANH, site),
+            Sinc => self.re_sinc(y),
+            Sqrt => self.re_branch(y, &SQRT, site),
+            UndefinedAt0 => self.map2(y, None, |x, y| (undefined_at_0(x, y), None)),
+            Zeta => self.re_zeta(y),
+        }
+    }
+
+    /// Evaluates Re(f(x + i y)), where sinh(x) is `self`, p = cos(y), and q = sin(y).
+    pub fn re3(&self, p: &Self, q: &Self, f: TernaryComplexOp, site: Option<Site>) -> Self {
+        use TernaryComplexOp::*;
+        match f {
+            Coth => self.re_tanh(q, site),
+            Csch => self.im_sech(q, &-p, site),
+            Sech => self.re_sech(p, site),
+            Tanh => self.re_tanh(p, site),
+        }
+    }
+
+    /// Evaluates Re(ln(x + i y)) = ln √(x^2 + y^2), where x is `self`.
+    pub fn re_ln(&self, y: &Self) -> Self {
+        self.map2(y, None, |x, y| {
+            let dec = decoration_except_at(&[0.0], x, y);
+            let z = ln_hypot(x.interval().unwrap(), y.interval().unwrap());
+            (DecInterval::set_dec(z, dec), None)
+        })
+    }
+
+    /// Evaluates f(x, y) = Re(1 / (x + i y)) = x / (x^2 + y^2), where x is `self`.
+    ///
+    /// Im(1 / (x + i y)) can be obtained as -f(y, x).
+    pub fn re_recip(&self, y: &Self, site: Option<Site>) -> Self {
+        self.map2(y, site, |x, y| split_at_pole(x, y, re_recip))
+    }
+
+    /// Evaluates f(x, y) = | Re(sgn(x + i y)) = x / √(x^2 + y^2)  if x > 0,
+    ///                     | 0                                    otherwise,
+    /// where x is `self`.
+    pub fn re_sign_nonnegative(&self, y: &Self, site: Option<Site>) -> Self {
+        self.map2(y, site, re_sign_nonnegative)
+    }
+
+    /// Evaluates Im(f(x + i y)), where x is `self`.
+    fn im_branch(&self, y: &Self, f: &PrincipalBranch, site: Option<Site>) -> Self {
+        match f.axis {
+            Axis::Imaginary => y.map2(self, None, |y, x| (f.even_part(y, x), None)),
+            Axis::Real => self.map2(y, site, |x, y| f.odd_part(x, y)),
+        }
+    }
+
+    /// Evaluates Im(sech(x + i y)) = -q s / (p^2 + s^2), where s = sinh(x) is `self`,
+    /// p = cos(y) and q = sin(y).
+    ///
+    /// |q| and |s| / (p^2 + s^2) are both decreasing in |p|, thus the bounds of the product
+    /// are tight unless q changes its sign.
+    fn im_sech(&self, p: &Self, q: &Self, site: Option<Site>) -> Self {
+        &-q * &self.re_recip(p, site)
+    }
+
+    /// Evaluates Im(tanh(x + i y)) = p q / (p^2 + s^2), where s = sinh(x) is `self`,
+    /// p = cos(y) and q = sin(y).
+    fn im_tanh(&self, p: &Self, q: &Self, site: Option<Site>) -> Self {
+        let mut rs = Self::new();
+        for s in self {
+            for p in p {
+                if let Some(g) = s.g.union(p.g) {
+                    for q in q {
+                        if let Some(g) = g.union(q.g) {
+                            let r = im_tanh(s.dec_interval(), p.dec_interval(), q.dec_interval());
+                            insert_intervals(&mut rs, r, g, site);
+                        }
+                    }
+                }
+            }
+        }
+        rs.normalize(false);
+        rs
+    }
+
+    /// Applies `f` to each pair of intervals from `self` and `y` on compatible branches.
+    fn map2(
+        &self,
+        y: &Self,
+        site: Option<Site>,
+        f: impl Fn(DecInterval, DecInterval) -> (DecInterval, Option<DecInterval>),
+    ) -> Self {
+        let mut rs = Self::new();
+        for x in self {
+            for y in y {
+                if let Some(g) = x.g.union(y.g) {
+                    insert_intervals(&mut rs, f(x.dec_interval(), y.dec_interval()), g, site);
+                }
+            }
+        }
+        rs.normalize(false);
+        rs
+    }
+
+    /// Evaluates Re(f(x + i y)), where x is `self`.
+    fn re_branch(&self, y: &Self, f: &PrincipalBranch, site: Option<Site>) -> Self {
+        match f.axis {
+            Axis::Imaginary => y.map2(self, site, |y, x| f.odd_part(y, x)),
+            Axis::Real => self.map2(y, None, |x, y| (f.even_part(x, y), None)),
+        }
+    }
+
+    /// Evaluates Re(sech(x + i y)) = p √(1 + s^2) / (p^2 + s^2), where s = sinh(x) is `self`
+    /// and p = cos(y).
+    fn re_sech(&self, p: &Self, site: Option<Site>) -> Self {
+        self.map2(p, site, |s, p| split_at_pole(p, s, re_sech))
+    }
+
+    /// Evaluates Re(tanh(x + i y)) = s √(1 + s^2) / (p^2 + s^2), where s = sinh(x) is `self`
+    /// and p = cos(y).
+    fn re_tanh(&self, p: &Self, site: Option<Site>) -> Self {
+        self.map2(p, site, |s, p| split_at_pole(s, p, re_tanh))
+    }
+}
+
+enum Axis {
+    Imaginary,
+    Real,
+}
+
+/// A function f(u, v) for u ≥ 0 and v ≥ 0, which is decreasing in v, increasing in u for u ≤ m(v)
+/// and decreasing in u for u ≥ m(v).
+struct PeakedFunction<F, M, P> {
+    /// Returns an enclosure of f(u, v) for finite u and v.
+    value: F,
+    /// An enclosure of the limit of f(u, v) as u → +∞ or v → +∞.
+    limit: Interval,
+    /// The value of m(0) if f(u, v) → +∞ as (u, v) → (m(0), 0).
+    pole: Option<f64>,
+    /// Returns an enclosure of m(v), or [`Interval::EMPTY`] if f(u, v) is increasing in u.
+    argmax: M,
+    /// Returns an enclosure of f(m(v), v).
+    max: P,
+}
+
+impl<F, M, P> PeakedFunction<F, M, P>
+where
+    F: Fn(Interval, Interval) -> Interval,
+    M: Fn(Interval) -> Interval,
+    P: Fn(Interval) -> Interval,
+{
+    /// Returns an enclosure of { f(u, v) | u ∈ `u`, v ∈ `v` },
+    /// where `u` and `v` must be nonempty and nonnegative.
+    fn range(&self, u: Interval, v: Interval) -> Interval {
+        let (a, b, c, d) = (u.inf(), u.sup(), v.inf(), v.sup());
+        let value = |u: f64, v: f64| {
+            if u == f64::INFINITY || v == f64::INFINITY {
+                self.limit
+            } else if v == 0.0 && self.pole == Some(u) {
+                MAX_TO_INF
+            } else {
+                (self.value)(interval!(u, u).unwrap(), interval!(v, v).unwrap())
+            }
+        };
+        let argmax = |v: f64| (self.argmax)(interval!(v, v).unwrap());
+
+        let inf = if d == f64::INFINITY {
+            self.limit
+        } else {
+            let m = argmax(d);
+            if b <= m.inf() {
+                value(a, d)
+            } else if a >= m.sup() {
+                value(b, d)
+            } else {
+                value(a, d).convex_hull(value(b, d))
+            }
+        }
+        .inf();
+        let m = argmax(c);
+        let sup = if b <= m.inf() {
+            value(b, c)
+        } else if a >= m.sup() {
+            value(a, c)
+        } else if c == 0.0 && self.pole.is_some() {
+            MAX_TO_INF
+        } else {
+            (self.max)(interval!(c, c).unwrap())
+        }
+        .sup();
+        interval!(inf, sup).unwrap()
+    }
+}
+
+/// The principal branch f of a multivalued function, whose branch cuts are on `axis`.
+///
+/// Let t and s be real numbers, and let z = t + i s if `axis` is real and z = s + i t otherwise.
+/// Re(f(z)) if `axis` is real and Im(f(z)) otherwise is called the even part of f. It is even in s
+/// and continuous across the branch cuts. The other part is called the odd part of f.
+/// It is odd in s unless z is on the branch cuts.
+struct PrincipalBranch {
+    axis: Axis,
+    /// Returns an enclosure of the even part at (t, s), where s ≥ 0.
+    even: fn(Interval, Interval) -> Interval,
+    /// Returns an enclosure of the limit of the odd part at (t, s') as s' → s⁺, where s ≥ 0.
+    odd: fn(Interval, Interval) -> Interval,
+    /// The interiors of these ranges of t are the branch cuts, except for the points
+    /// in `undefined_at`.
+    cuts: &'static [Interval],
+    /// For t in this range, f is continuous at s = 0 from s < 0.
+    continuous_from_neg: Interval,
+    /// For t in this range, which is the rest of ℝ, f is continuous at s = 0 from s > 0.
+    continuous_from_pos: Interval,
+    /// The values of t for which f is undefined at s = 0.
+    undefined_at: &'static [f64],
+}
+
+impl PrincipalBranch {
+    /// Returns an enclosure of the even part over `t` × `s`.
+    fn even_part(&self, t: DecInterval, s: DecInterval) -> DecInterval {
+        let dec = decoration_except_at(self.undefined_at, t, s);
+        let t = t.interval().unwrap();
+        let s = s.interval().unwrap().abs();
+        if s == I_ZERO && self.is_undefined_on(t) {
+            DecInterval::EMPTY
+        } else {
+            DecInterval::set_dec((self.even)(t, s), dec)
+        }
+    }
+
+    /// Returns whether f is undefined on `t` × {0}.
+    fn is_undefined_on(&self, t: Interval) -> bool {
+        t.is_singleton() && self.undefined_at.contains(&t.inf())
+    }
+
+    /// Returns an enclosure of the odd part over `t` × `s`, split at s = 0,
+    /// or at a point where f is undefined if `s` = {0} and `t` contains such a point inside.
+    fn odd_part(&self, t: DecInterval, s: DecInterval) -> (DecInterval, Option<DecInterval>) {
+        let (c, d) = (s.inf(), s.sup());
+        let on_cut = |range: Interval| {
+            s.contains(0.0)
+                && self.cuts.iter().any(|cut| {
+                    let cut = cut.intersection(range);
+                    t.inf() < cut.sup() && t.sup() > cut.inf()
+                })
+        };
+        let on_neg = on_cut(self.continuous_from_neg);
+        let on_pos = on_cut(self.continuous_from_pos);
+        let dec = if on_neg && d > 0.0 || on_pos && c < 0.0 {
+            Decoration::Def
+        } else if on_neg || on_pos {
+            Decoration::Dac
+        } else {
+            Decoration::Com
+        }
+        .min(decoration_except_at(self.undefined_at, t, s));
+
+        let t = t.interval().unwrap();
+        let odd_on_axis = |t: Interval| {
+            if t.is_empty() || self.is_undefined_on(t) {
+                Interval::EMPTY
+            } else {
+                (self.odd)(t, I_ZERO)
+            }
+        };
+        if c == 0.0 && d == 0.0 {
+            // The odd part can jump at the points where f is undefined.
+            if let Some(&p) = self
+                .undefined_at
+                .iter()
+                .find(|&&p| t.inf() < p && p < t.sup())
+            {
+                let on_axis = |t: Interval| {
+                    let z0 = -odd_on_axis(t.intersection(self.continuous_from_neg));
+                    let z1 = odd_on_axis(t.intersection(self.continuous_from_pos));
+                    z0.convex_hull(z1)
+                };
+                let z0 = on_axis(interval!(t.inf(), p).unwrap());
+                let z1 = on_axis(interval!(p, t.sup()).unwrap());
+                return nonempty_pieces(z0, z1, dec);
+            }
+        }
+        let z0 = if c < 0.0 {
+            -(self.odd)(t, interval!((-d).max(0.0), -c).unwrap())
+        } else if c == 0.0 {
+            -odd_on_axis(t.intersection(self.continuous_from_neg))
+        } else {
+            Interval::EMPTY
+        };
+        let z1 = if d > 0.0 {
+            (self.odd)(t, interval!(c.max(0.0), d).unwrap())
+        } else if d == 0.0 {
+            odd_on_axis(t.intersection(self.continuous_from_pos))
+        } else {
+            Interval::EMPTY
+        };
+        nonempty_pieces(z0, z1, dec)
+    }
+}
+
+const ACOSH: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    // Re(cosh⁻¹(z)) = |Im(sin⁻¹(z))|.
+    even: im_asin,
+    // Im(cosh⁻¹(z)) = π/2 - Re(sin⁻¹(z)) for Im(z) ≥ 0.
+    odd: |x, y| -re_asin(x, y, -1),
+    cuts: &[const_interval!(f64::NEG_INFINITY, 1.0)],
+    continuous_from_neg: Interval::EMPTY,
+    continuous_from_pos: Interval::ENTIRE,
+    undefined_at: &[],
+};
+
+const ACOTH: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    // Re(coth⁻¹(z)) = Re(tanh⁻¹(z)) for z ≠ 0.
+    even: re_atanh,
+    odd: |x, y| im_acoth(x, y, 0),
+    cuts: &[const_interval!(-1.0, 1.0)],
+    continuous_from_neg: NEGATIVE,
+    continuous_from_pos: POSITIVE,
+    undefined_at: &[-1.0, 0.0, 1.0],
+};
+
+const ACSCH: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Imaginary,
+    // Im(csch⁻¹(x + i y)) = -Re(csc⁻¹(y + i x)).
+    even: |y, x| -re_acsc(y, x, 0),
+    // Re(csch⁻¹(x + i y)) = -Im(csc⁻¹(y + i x)) for x > 0.
+    odd: |y, x| -im_acsc(y, x),
+    cuts: &[const_interval!(-1.0, 1.0)],
+    continuous_from_neg: POSITIVE,
+    continuous_from_pos: NEGATIVE,
+    undefined_at: &[0.0],
+};
+
+const ASECH: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    // Re(sech⁻¹(z)) = |Im(csc⁻¹(z))|.
+    even: |x, y| -im_acsc(x, y),
+    // Im(sech⁻¹(z)) = Re(csc⁻¹(z)) - π/2 for Im(z) > 0.
+    odd: |x, y| re_acsc(x, y, -1),
+    cuts: &[NEGATIVE, const_interval!(1.0, f64::INFINITY)],
+    continuous_from_neg: Interval::ENTIRE,
+    continuous_from_pos: Interval::EMPTY,
+    undefined_at: &[0.0],
+};
+
+const ASINH: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Imaginary,
+    // Im(sinh⁻¹(x + i y)) = Re(sin⁻¹(y + i x)).
+    even: |y, x| re_asin(y, x, 0),
+    // Re(sinh⁻¹(x + i y)) = Im(sin⁻¹(y + i x)) for x > 0.
+    odd: im_asin,
+    cuts: &[
+        const_interval!(f64::NEG_INFINITY, -1.0),
+        const_interval!(1.0, f64::INFINITY),
+    ],
+    continuous_from_neg: NEGATIVE,
+    continuous_from_pos: POSITIVE,
+    undefined_at: &[],
+};
+
+const ATANH: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    even: re_atanh,
+    // Im(tanh⁻¹(z)) = Im(coth⁻¹(z)) + π/2 for Im(z) > 0.
+    odd: |x, y| im_acoth(x, y, 1),
+    cuts: ASINH.cuts,
+    continuous_from_neg: POSITIVE,
+    continuous_from_pos: NEGATIVE,
+    undefined_at: &[-1.0, 1.0],
+};
+
+const MAX_TO_INF: Interval = const_interval!(f64::MAX, f64::INFINITY);
+
+const NEGATIVE: Interval = const_interval!(f64::NEG_INFINITY, 0.0);
+
+const POSITIVE: Interval = const_interval!(0.0, f64::INFINITY);
+
+const SQRT: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    even: re_sqrt,
+    // Im(√z) = Re(√(-conj(z))) for Im(z) ≥ 0.
+    odd: |x, y| re_sqrt(-x, y),
+    cuts: &[NEGATIVE],
+    continuous_from_neg: Interval::EMPTY,
+    continuous_from_pos: Interval::ENTIRE,
+    undefined_at: &[],
+};
+
+/// Returns an enclosure of atan2(`y`, `x`) + `k` π/2, where `k` is -1, 0 or 1.
+///
+/// `x` and `y` must be nonnegative.
+fn angle(y: Interval, x: Interval, k: i32) -> Interval {
+    match k {
+        -1 => -atan2(x, y),
+        0 => atan2(y, x),
+        1 => atan2(x, -y),
+        _ => panic!(),
+    }
+}
+
+#[cfg(not(feature = "arb"))]
+fn asinh(x: Interval) -> Interval {
+    x.asinh()
+}
+
+#[cfg(not(feature = "arb"))]
+fn atan2(y: Interval, x: Interval) -> Interval {
+    y.atan2(x)
+}
+
+/// Returns the decoration of f(`x` + i `y`), where f is a function that is continuous
+/// except at the real numbers `points`, where it is undefined.
+fn decoration_except_at(points: &[f64], x: DecInterval, y: DecInterval) -> Decoration {
+    if y.contains(0.0) && points.iter().any(|&p| x.contains(p)) {
+        Decoration::Trv
+    } else {
+        x.decoration().min(y.decoration())
+    }
+}
+
+/// Returns enclosures of f(`x`) + `k` π/2 for x < 0 and for x > 0, where f(-x) = -f(x).
+/// If `x` = {0}, one of the results is an enclosure of `k` π/2.
+///
+/// `f(x, k)` must return an enclosure of f(x) + k π/2 for a nonempty interval x
+/// of nonnegative numbers.
+fn extend(x: Interval, k: i32, f: impl Fn(Interval, i32) -> Interval) -> [Interval; 2] {
+    let (a, b) = (x.inf(), x.sup());
+    if x == I_ZERO {
+        return [half_pi_times(k), Interval::EMPTY];
+    }
+    let y0 = if a < 0.0 {
+        // f(-x) + k π/2 = -(f(x) - k π/2).
+        -f(interval!((-b).max(0.0), -a).unwrap(), -k)
+    } else {
+        Interval::EMPTY
+    };
+    let y1 = if b > 0.0 {
+        f(interval!(a.max(0.0), b).unwrap(), k)
+    } else {
+        Interval::EMPTY
+    };
+    [y0, y1]
+}
+
+/// Returns an enclosure of `k` π/2, where `k` is -1, 0, 1 or 2.
+fn half_pi_times(k: i32) -> Interval {
+    match k {
+        -1 => -Interval::FRAC_PI_2,
+        0 => I_ZERO,
+        1 => Interval::FRAC_PI_2,
+        2 => Interval::PI,
+        _ => panic!(),
+    }
+}
+
+/// Returns an enclosure of f(`x`, `y`) + `k` π/2, where
+/// f(x, y) = -atan2(2 y, x^2 + y^2 - 1) / 2, y ≥ 0, and `k` is 0 or 1.
+///
+/// For y > 0, f(x, y) = Im(coth⁻¹(x + i y)) and f(x, y) + π/2 = Im(tanh⁻¹(x + i y)).
+///
+/// `x` × `y` must be neither {-1} × {0} nor {1} × {0}.
+fn im_acoth(x: Interval, y: Interval, k: i32) -> Interval {
+    // atan2(y, x) / 2 - k π/2.
+    let half_angle = |y: Interval, x: Interval| match k {
+        0 => atan2(y, x) / I_TWO,
+        1 => -atan2(y, -x) / I_TWO,
+        _ => panic!(),
+    };
+    let limit = half_pi_times(-k);
+
+    let x = x.abs();
+    if y == I_ZERO {
+        // f(x, 0) = -π/2 for |x| < 1, and f(x, 0) = 0 for |x| > 1.
+        let mut z = Interval::EMPTY;
+        if x.inf() < 1.0 {
+            z = half_pi_times(k - 1);
+        }
+        if x.sup() > 1.0 {
+            z = z.convex_hull(half_pi_times(k));
+        }
+        return z;
+    }
+    -PeakedFunction {
+        value: |y: Interval, x: Interval| {
+            if y == I_ZERO && x == I_ONE {
+                // f(1, y) → -π/4 as y → 0⁺.
+                half_angle(I_ONE, I_ZERO)
+            } else if x.sup().max(y.sup()) <= SQR_SAFE_MAX {
+                half_angle(I_TWO * y, (x - I_ONE) * (x + I_ONE) + y.sqr())
+            } else {
+                let r = hypot(x, y);
+                half_angle(I_TWO * (y / r / r), I_ONE - r.recip().sqr())
+            }
+        },
+        limit,
+        pole: None,
+        argmax: |x: Interval| (x - I_ONE).max(I_ZERO).sqrt() * (x + I_ONE).sqrt(),
+        max: |x: Interval| half_angle((x + I_ONE).sqrt().recip(), (x - I_ONE).sqrt()),
+    }
+    .range(y, x)
+}
+
+/// Returns an enclosure of the limit of Im(csc⁻¹(`x` + i t)) as t → `y`⁺, where y ≥ 0.
+fn im_acsc(x: Interval, y: Interval) -> Interval {
+    -PeakedFunction {
+        value: |y: Interval, x: Interval| {
+            // sinh⁻¹(√(a^2 - x^2) / (a |z|)), where a = (|z + 1| + |z - 1|) / 2 and z = x + i y.
+            let (x, y, c) = scale(x, y);
+            let a = (hypot(x + c, y) + hypot(x - c, y)) / I_TWO;
+            asinh(c * (sqrt_a2_minus_t2(x, y, x, c) / a / hypot(x, y)))
+        },
+        limit: I_ZERO,
+        pole: Some(0.0),
+        // √(x^2 - 1/2).
+        argmax: |x: Interval| {
+            (x - Interval::FRAC_1_SQRT_2).max(I_ZERO).sqrt() * (x + Interval::FRAC_1_SQRT_2).sqrt()
+        },
+        // coth⁻¹(2 x) = sinh⁻¹(1 / √(4 x^2 - 1)).
+        max: |x: Interval| asinh(((I_TWO * x - I_ONE).sqrt() * (I_TWO * x + I_ONE).sqrt()).recip()),
+    }
+    .range(y, x.abs())
+}
+
+/// Returns an enclosure of the limit of Im(sin⁻¹(`x` + i t)) as t → `y`⁺, where y ≥ 0.
+fn im_asin(x: Interval, y: Interval) -> Interval {
+    // sinh⁻¹(√(a^2 - 1)), where a = (|z + 1| + |z - 1|) / 2 and z = x + i y.
+    // It is increasing in |x| and y.
+    let value = |x: f64, y: f64| {
+        if x.max(y) == f64::INFINITY {
+            MAX_TO_INF
+        } else {
+            let (x, y, c) = scale(interval!(x, x).unwrap(), interval!(y, y).unwrap());
+            asinh(sqrt_a2_minus_t2(x, y, c, c) / c)
+        }
+    };
+    let x = x.abs();
+    interval!(value(x.inf(), y.inf()).inf(), value(x.sup(), y.sup()).sup()).unwrap()
+}
+
+/// Returns an enclosure of p q / (p^2 + s^2), where p^2 + q^2 = 1, split at p = 0
+/// if p can be both negative and positive and s = 0.
+fn im_tanh(s: DecInterval, p: DecInterval, q: DecInterval) -> (DecInterval, Option<DecInterval>) {
+    // f(r, s) = r / (r^2 + s^2 (1 + r^2)), where r = p / q, r ≥ 0 and s ≥ 0.
+    let f = |r: Interval, s: Interval| {
+        PeakedFunction {
+            value: |r: Interval, s: Interval| {
+                if r == I_ZERO {
+                    I_ZERO
+                } else {
+                    (r + s * (s * r + s / r)).recip()
+                }
+            },
+            limit: I_ZERO,
+            pole: Some(0.0),
+            argmax: |s: Interval| s / hypot(I_ONE, s),
+            max: |s: Interval| (I_TWO * s * hypot(I_ONE, s)).recip(),
+        }
+        .range(r, s)
+    };
+
+    let dec = p.decoration().min(q.decoration());
+    let p = p.interval().unwrap();
+    let q = q.interval().unwrap();
+    let [r0, r1] = q.mul_rev_to_pair(p);
+    if q == I_ZERO {
+        (DecInterval::set_dec(I_ZERO, dec.min(s.decoration())), None)
+    } else if r1.is_empty() {
+        split_at_pole(DecInterval::set_dec(r0, dec), s, f)
+    } else {
+        // p ≠ 0, and f(r, s) → 0 as r → ±∞, that is, as q → 0.
+        let dec = dec.min(s.decoration());
+        let s = s.interval().unwrap().abs();
+        let z = [r0, r1]
+            .into_iter()
+            .flat_map(|r| extend(r, 0, |r, _| f(r, s)))
+            .fold(Interval::EMPTY, |z, w| z.convex_hull(w));
+        (DecInterval::set_dec(z, dec), None)
+    }
+}
+
+#[cfg(not(feature = "arb"))]
+fn ln(x: Interval) -> Interval {
+    x.ln()
+}
+
+/// Returns an enclosure of { ln √(x^2 + y^2) | x ∈ `x`, y ∈ `y`, (x, y) ≠ (0, 0) }.
+///
+/// As opposed to `ln(x.sqr() + y.sqr()) / 2`, the bounds are tight
+/// even where the squares overflow or underflow.
+fn ln_hypot(x: Interval, y: Interval) -> Interval {
+    let ln_hypot_point = |x: f64, y: f64| {
+        // ln √(4^k s) = ln(s) / 2 + k ln(2).
+        let (s, k) = scaled_sum_of_squares(x, y);
+        ln(s) * const_interval!(0.5, 0.5) + Interval::LN_2 * interval!(k as f64, k as f64).unwrap()
+    };
+
+    if x.is_empty() || y.is_empty() {
+        return Interval::EMPTY;
+    }
+    let x = x.abs();
+    let y = y.abs();
+    if sum_of_squares_is_safe(x, y) {
+        ln(x.sqr() + y.sqr()) * const_interval!(0.5, 0.5)
+    } else if x.sup().max(y.sup()) == 0.0 {
+        Interval::EMPTY
+    } else {
+        let inf = if x.inf().max(y.inf()) == 0.0 {
+            f64::NEG_INFINITY
+        } else {
+            ln_hypot_point(x.inf(), y.inf()).inf()
+        };
+        let sup = if x.sup().max(y.sup()) == f64::INFINITY {
+            f64::INFINITY
+        } else {
+            ln_hypot_point(x.sup(), y.sup()).sup()
+        };
+        interval!(inf, sup).unwrap()
+    }
+}
+
+/// Returns an enclosure of Re(csc⁻¹(`x` + i `y`)) + `k` π/2, where y ≥ 0, and `k` is -1, 0 or 1.
+fn re_acsc(x: Interval, y: Interval, k: i32) -> Interval {
+    let [z0, z1] = extend(x, k, |x, k| {
+        PeakedFunction {
+            value: |x: Interval, y: Interval| {
+                let (x, y, c) = scale(x, y);
+                let r = hypot(x, y);
+                if r == I_ZERO {
+                    // Re(csc⁻¹(x)) = π/2 for 0 < x < 1.
+                    return angle(I_ONE, I_ZERO, k);
+                }
+                // atan2(x / |z|, √(a^2 - x^2 / |z|^2)), where a = (|z + 1| + |z - 1|) / 2,
+                // z = x + i y and a^2 - x^2 / |z|^2 = (a^2 - 1) + y^2 / |z|^2.
+                angle(
+                    c * (x / r),
+                    hypot(sqrt_a2_minus_t2(x, y, c, c), c * (y / r)),
+                    k,
+                )
+            },
+            limit: half_pi_times(k),
+            pole: None,
+            argmax: |y: Interval| hypot(Interval::FRAC_1_SQRT_2, y),
+            max: |y: Interval| angle(I_ONE / I_TWO, y, k),
+        }
+        .range(x, y)
+    });
+    z0.convex_hull(z1)
+}
+
+/// Returns an enclosure of Re(sin⁻¹(`x` + i `y`)) + `k` π/2, where y ≥ 0, and `k` is -1, 0 or 1.
+fn re_asin(x: Interval, y: Interval, k: i32) -> Interval {
+    let value = |x: f64, y: f64, k: i32| {
+        if x == f64::INFINITY {
+            half_pi_times(k + 1)
+        } else if y == f64::INFINITY {
+            half_pi_times(k)
+        } else {
+            // sin⁻¹(x / a), where a = (|z + 1| + |z - 1|) / 2 and z = x + i y.
+            let (x, y, c) = scale(interval!(x, x).unwrap(), interval!(y, y).unwrap());
+            angle(x, sqrt_a2_minus_t2(x, y, x, c), k)
+        }
+    };
+    // For x ≥ 0, Re(sin⁻¹(x + i y)) is increasing in x and decreasing in y.
+    let [z0, z1] = extend(x, k, |x, k| {
+        let inf = value(x.inf(), y.sup(), k).inf();
+        let sup = value(x.sup(), y.inf(), k).sup();
+        interval!(inf, sup).unwrap()
+    });
+    z0.convex_hull(z1)
+}
+
+/// Returns an enclosure of Re(tanh⁻¹(`x` + i `y`)), where y ≥ 0.
+///
+/// `x` × `y` must be neither {-1} × {0} nor {1} × {0}.
+fn re_atanh(x: Interval, y: Interval) -> Interval {
+    let f = PeakedFunction {
+        value: |x: Interval, y: Interval| {
+            // sinh⁻¹(2 x / (|z + 1| |z - 1|)) / 2, where z = x + i y.
+            asinh(I_TWO * (x / hypot(x + I_ONE, y) / hypot(x - I_ONE, y))) / I_TWO
+        },
+        limit: I_ZERO,
+        pole: Some(1.0),
+        argmax: |y: Interval| hypot(I_ONE, y),
+        max: |y: Interval| asinh(y.recip()) / I_TWO,
+    };
+    let [z0, z1] = extend(x, 0, |x, _| f.range(x, y));
+    z0.convex_hull(z1)
+}
+
+/// Returns an enclosure of { x / (x^2 + y^2) | x ∈ `x`, y ∈ `y` }.
+///
+/// `x` and `y` must be nonnegative.
+fn re_recip(x: Interval, y: Interval) -> Interval {
+    PeakedFunction {
+        value: re_recip_point,
+        limit: I_ZERO,
+        pole: Some(0.0),
+        argmax: |y: Interval| y,
+        max: |y: Interval| (I_TWO * y).recip(),
+    }
+    .range(x, y)
+}
+
+/// Returns an enclosure of x / (x^2 + y^2).
+///
+/// x^2 + y^2, which can overflow or underflow, is not computed.
+///
+/// `x` and `y` must be nonnegative singletons, at least one of which is nonzero.
+fn re_recip_point(x: Interval, y: Interval) -> Interval {
+    if x.inf() >= y.inf() {
+        // x / (x^2 + y^2) = 1 / (x + y (y / x)).
+        (x + y * (y / x)).recip()
+    } else {
+        // x / (x^2 + y^2) = (x / y) / (y + x (x / y)).
+        let r = x / y;
+        r / (y + x * r)
+    }
+}
+
+/// Returns an enclosure of { p √(1 + s^2) / (p^2 + s^2) | p ∈ `p`, s ∈ `s` }.
+///
+/// `p` must be within [0, 1], and `s` must be nonnegative.
+fn re_sech(p: Interval, s: Interval) -> Interval {
+    PeakedFunction {
+        value: |p: Interval, s: Interval| {
+            if s.sup() <= 1.0 {
+                re_recip_point(p, s) * (I_ONE + s.sqr()).sqrt()
+            } else {
+                // (p / s) √(1 + 1 / s^2) / (1 + (p / s)^2), where s^2, which can overflow,
+                // is not computed.
+                let r = p / s;
+                r * (I_ONE + s.recip().sqr()).sqrt() / (I_ONE + r.sqr())
+            }
+        },
+        limit: I_ZERO,
+        pole: Some(0.0),
+        argmax: |s: Interval| s,
+        max: |s: Interval| (I_ONE + s.sqr()).sqrt() / (I_TWO * s),
+    }
+    .range(p, s)
+}
+
+/// Returns an enclosure of f(`x`, `y`), split at the discontinuity at (0, 0) if y = 0, where
+/// f(x, y) = | x / √(x^2 + y^2)  if x > 0,
+///           | 0                 otherwise.
+fn re_sign_nonnegative(x: DecInterval, y: DecInterval) -> (DecInterval, Option<DecInterval>) {
+    let x = x.max(DI_ZERO);
+    let y = y.abs();
+    // 0 ≤ a ∧ 0 ≤ c.
+    let a = x.inf();
+    let b = x.sup();
+    let c = y.inf();
+    let d = y.sup();
+    let dec = if a == 0.0 && b > 0.0 && c == 0.0 {
+        Decoration::Def
+    } else {
+        Decoration::Dac
+    }
+    .min(x.decoration())
+    .min(y.decoration());
+    if d == 0.0 {
+        if b == 0.0 {
+            let z = DecInterval::set_dec(I_ZERO, dec);
+            (z, None)
+        } else if a == 0.0 {
+            let z0 = DecInterval::set_dec(I_ZERO, dec);
+            let z1 = DecInterval::set_dec(I_ONE, dec);
+            (z0, Some(z1))
+        } else {
+            let z = DecInterval::set_dec(I_ONE, dec);
+            (z, None)
+        }
+    } else {
+        // For x > 0, f is increasing in x and decreasing in y ≥ 0:
+        // ∂f/∂x = y^2 / (x^2 + y^2)^(3/2) ≥ 0 and ∂f/∂y = -x y / (x^2 + y^2)^(3/2) ≤ 0.
+        let inf = if a == 0.0 || d == f64::INFINITY {
+            0.0
+        } else {
+            re_sign_point(a, d).inf()
+        };
+        let sup = if b == 0.0 {
+            0.0
+        } else if b == f64::INFINITY {
+            1.0
+        } else {
+            re_sign_point(b, c).sup()
+        };
+        let z = DecInterval::set_dec(interval!(inf, sup).unwrap(), dec);
+        (z, None)
+    }
+}
+
+/// Returns an enclosure of x / sqrt(x^2 + y^2).
+///
+/// x^2 + y^2, which can overflow or underflow, is not computed.
+/// The enclosure is within [0, 1], since the ratio and the square root are in [0, 1]
+/// and [1, +∞), respectively, even after outward rounding.
+///
+/// Precondition: 0 < x < +∞ and 0 ≤ y < +∞.
+fn re_sign_point(x: f64, y: f64) -> Interval {
+    if x >= y {
+        // x / sqrt(x^2 + y^2) = 1 / sqrt(1 + (y / x)^2).
+        let r = interval!(y, y).unwrap() / interval!(x, x).unwrap();
+        (I_ONE + r.sqr()).sqrt().recip()
+    } else {
+        // x / sqrt(x^2 + y^2) = (x / y) / sqrt(1 + (x / y)^2).
+        let r = interval!(x, x).unwrap() / interval!(y, y).unwrap();
+        r / (I_ONE + r.sqr()).sqrt()
+    }
+}
+
+/// Returns an enclosure of { Re(√(x + i y)) | x ∈ `x`, y ∈ `y` }.
+///
+/// `x` and `y` must be nonempty, and `y` must be nonnegative.
+fn re_sqrt(x: Interval, y: Interval) -> Interval {
+    let re_sqrt_point = |x: f64, y: f64| {
+        let abs_x = interval!(x.abs(), x.abs()).unwrap();
+        let (abs_x, y, c) = scale(abs_x, interval!(y, y).unwrap());
+        // |x| + |x + i y|.
+        let s = abs_x + hypot(abs_x, y);
+        let z = if x >= 0.0 {
+            (s / I_TWO).sqrt()
+        } else {
+            y / (I_TWO * s).sqrt()
+        };
+        z / c.sqrt()
+    };
+
+    // Re(√(x + i y)) is increasing in x and y for y ≥ 0.
+    let inf = if x.inf() == f64::NEG_INFINITY {
+        0.0
+    } else {
+        re_sqrt_point(x.inf(), y.inf()).inf()
+    };
+    let sup = if x.sup().max(y.sup()) == f64::INFINITY {
+        f64::INFINITY
+    } else {
+        re_sqrt_point(x.sup(), y.sup()).sup()
+    };
+    interval!(inf, sup).unwrap()
+}
+
+/// Returns an enclosure of { s √(1 + s^2) / (p^2 + s^2) | s ∈ `s`, p ∈ `p` }.
+///
+/// `s` must be nonnegative, and `p` must be within [0, 1].
+fn re_tanh(s: Interval, p: Interval) -> Interval {
+    PeakedFunction {
+        value: |s: Interval, p: Interval| {
+            if s.sup() <= 1.0 {
+                re_recip_point(s, p) * (I_ONE + s.sqr()).sqrt()
+            } else {
+                // √(1 + 1 / s^2) / (1 + (p / s)^2), where s^2, which can overflow, is not computed.
+                (I_ONE + s.recip().sqr()).sqrt() / (I_ONE + (p / s).sqr())
+            }
+        },
+        limit: I_ONE,
+        pole: Some(0.0),
+        // p / √(1 - 2 p^2) if p^2 < 1/2.
+        argmax: |p: Interval| p / (I_ONE - I_TWO * p.sqr()).max(I_ZERO).sqrt(),
+        max: |p: Interval| (I_TWO * p * (I_ONE - p.sqr()).sqrt()).recip(),
+    }
+    .range(s, p)
+}
+
+/// Returns (c `x`, c `y`, c), where c is 1/16 if x or y is so large that 8 max{x, y} overflows,
+/// and 1 otherwise.
+fn scale(x: Interval, y: Interval) -> (Interval, Interval, Interval) {
+    if x.sup().max(y.sup()) > f64::MAX / 8.0 {
+        let c = const_interval!(0.0625, 0.0625);
+        (c * x, c * y, c)
+    } else {
+        (x, y, I_ONE)
+    }
+}
+
+/// Returns an enclosure of f(`x`, |`y`|), split at x = 0 if x can be both negative and positive
+/// and y = 0, given a function that returns an enclosure of f over nonempty intervals
+/// of nonnegative numbers.
+///
+/// f must be defined and continuous except at (0, 0), and f(-x, y) must be equal to -f(x, y).
+fn split_at_pole(
+    x: DecInterval,
+    y: DecInterval,
+    f: impl Fn(Interval, Interval) -> Interval,
+) -> (DecInterval, Option<DecInterval>) {
+    let dec = decoration_except_at(&[0.0], x, y);
+    let x = x.interval().unwrap();
+    let y = y.interval().unwrap().abs();
+    if x == I_ZERO && y == I_ZERO {
+        return (DecInterval::EMPTY, None);
+    }
+    let [z0, z1] = extend(x, 0, |x, _| f(x, y));
+    if y == I_ZERO {
+        nonempty_pieces(z0, z1, dec)
+    } else {
+        (DecInterval::set_dec(z0.convex_hull(z1), dec), None)
+    }
+}
+
+/// Returns an enclosure of √(a^2 - t^2), where a = (|z + c| + |z - c|) / 2 and z = `x` + i `y`.
+///
+/// `x` and `y` must be nonnegative singletons, `c` must be a positive singleton,
+/// and `t` must be either `x` or `c`.
+fn sqrt_a2_minus_t2(x: Interval, y: Interval, t: Interval, c: Interval) -> Interval {
+    let x1 = x + c;
+    let x2 = (x - c).abs();
+    let r = hypot(x1, y);
+    let s = hypot(x2, y);
+    let u = r + x1;
+    let v = s + x2;
+    // For r = |z + c| and s = |z - c|, r - (x + c) = y^2 / u and s - |x - c| = y^2 / v,
+    // where the right-hand sides are free from cancellation. Therefore,
+    //
+    //   2 (a - t) = | y^2 / u + v        if t = min(x, c),
+    //               | y^2 / u + y^2 / v  if t = max(x, c).
+    let sqrt_2_a_plus_t = (r + s + I_TWO * t).sqrt();
+    if t == x.min(c) {
+        sqrt_2_a_plus_t * (y * (y / u) + v).sqrt() / I_TWO
+    } else {
+        // y √(1 / u + 1 / v), which can underflow, is not computed.
+        sqrt_2_a_plus_t * (u.recip() + v.recip()).sqrt() * y / I_TWO
+    }
+}
+
+/// Returns `x`, which is regarded as undefined at `x` = `y` = 0.
+fn undefined_at_0(x: DecInterval, y: DecInterval) -> DecInterval {
+    let dec = decoration_except_at(&[0.0], x, y);
+    let x = x.interval().unwrap();
+    if x == I_ZERO && y.interval().unwrap() == I_ZERO {
+        DecInterval::EMPTY
+    } else {
+        DecInterval::set_dec(x, dec)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        super::tests::{i, neg, test, test2},
+        *,
+    };
+    use inari::Decoration::*;
+    use BinaryComplexOp::*;
+
+    /// Asserts that f(`x`, `y`) consists of a single interval whose bounds are close
+    /// to those of `expected`.
+    fn test_bounds(
+        f: impl Fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet,
+        x: Interval,
+        y: Interval,
+        expected: Interval,
+    ) {
+        let z = f(&DecInterval::new(x).into(), &DecInterval::new(y).into());
+        assert_eq!(z.len(), 1);
+        let z = z.iter().next().unwrap().x;
+        assert!(
+            (z.inf() - expected.inf()).abs() <= 1e-15 && (z.sup() - expected.sup()).abs() <= 1e-15,
+            "{z:?}"
+        );
+    }
+
+    #[test]
+    fn im_acosh() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.im2(y, Acosh, None)
+        }
+
+        test!(f, i!(-2.0), i!(0.0), (vec![Interval::PI], Dac));
+        test!(f, i!(0.0), i!(0.0), (vec![Interval::FRAC_PI_2], Dac));
+        test!(f, i!(1.0, 2.0), i!(0.0), (vec![i!(0.0)], Com));
+
+        let x = i!(f64::NEG_INFINITY, 0.0);
+        let y = i!(0.0, f64::INFINITY);
+        let z = Interval::FRAC_PI_2.convex_hull(Interval::PI);
+        test!(f, x, i!(0.0), (vec![z], Dac));
+        test!(f, x, y, (vec![z], Dac));
+        test!(f, x, -y, (vec![-z, z], Def));
+
+        let x = i!(1.0, f64::INFINITY);
+        let z = i!(0.0).convex_hull(Interval::FRAC_PI_2);
+        test!(f, x, @odd y, (vec![z], Dac));
+        test!(
+            f,
+            x,
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            (vec![z.convex_hull(-z)], Dac)
+        );
+    }
+
+    #[test]
+    fn im_acoth() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.im2(y, Acoth, None)
+        }
+
+        test!(f, i!(2.0, 3.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(f, i!(0.0), i!(0.0), (vec![], Trv));
+        test!(f, @odd i!(1.0), i!(0.0), (vec![], Trv));
+        test!(f, @odd i!(0.25, 0.5), i!(0.0), (vec![-Interval::FRAC_PI_2], Dac));
+        test!(f, i!(0.0), @odd i!(1.0), (vec![-Interval::FRAC_PI_4], Com));
+        test!(
+            f,
+            @odd i!(0.5, 2.0),
+            i!(0.0),
+            (vec![-Interval::FRAC_PI_2, i!(0.0)], Trv)
+        );
+        test!(
+            f,
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            (
+                vec![Interval::FRAC_PI_2.convex_hull(-Interval::FRAC_PI_2)],
+                Trv
+            )
+        );
+
+        // On the branch cuts.
+        for (x, y, len, dec) in [
+            (i!(0.25, 0.5), i!(0.0, 1.0), 1, Dac),
+            (i!(0.25, 0.5), i!(-1.0, 0.0), 2, Def),
+            (i!(-0.5, -0.25), i!(-1.0, 0.0), 1, Dac),
+            (i!(-0.5, -0.25), i!(0.0, 1.0), 2, Def),
+        ] {
+            let z = f(&DecInterval::new(x).into(), &DecInterval::new(y).into());
+            assert_eq!(z.len(), len);
+            assert_eq!(z.decoration(), dec);
+        }
+
+        // |f(2, √3)| = π/12 is the maximum of |f(2, y)|, and |f(3, 1)| < |f(3, 2)|.
+        let z = i!(0.10933447293697098, 0.26179938779914946);
+        test_bounds(f, i!(2.0, 3.0), i!(1.0, 2.0), -z);
+        test_bounds(f, i!(-3.0, -2.0), i!(-2.0, -1.0), z);
+    }
+
+    #[test]
+    fn im_acsch() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.im2(y, Acsch, None)
+        }
+
+        test!(f, i!(0.0), i!(0.0), (vec![], Trv));
+        test!(f, i!(-1.0, 1.0), i!(0.0), (vec![i!(0.0)], Trv));
+        test!(f, i!(0.0), @odd i!(0.0, 1.0), (vec![-Interval::FRAC_PI_2], Trv));
+        test!(f, i!(0.0), @odd i!(0.5, 1.0), (vec![-Interval::FRAC_PI_2], Com));
+        test!(
+            f,
+            Interval::ENTIRE,
+            Interval::ENTIRE,
+            (
+                vec![Interval::FRAC_PI_2.convex_hull(-Interval::FRAC_PI_2)],
+                Trv
+            )
+        );
+
+        // f(1, √(3/2)) = -tan⁻¹(1/2) is the minimum of f(1, y).
+        let z = i!(0.45192841207655963, 0.46364760900080615);
+        test_bounds(f, i!(1.0), i!(1.0, 1.5), -z);
+        test_bounds(f, i!(1.0), i!(-1.5, -1.0), z);
+    }
+
+    #[test]
+    fn im_asech() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.im2(y, Asech, None)
+        }
+
+        test!(f, i!(0.0), i!(0.0), (vec![], Trv));
+        test!(f, i!(0.5, 1.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(f, i!(-1.0, -0.5), i!(0.0), (vec![Interval::PI], Dac));
+        test!(f, i!(0.0), @odd i!(1.0), (vec![-Interval::FRAC_PI_2], Com));
+        test!(
+            f,
+            i!(-1.0, 1.0),
+            i!(0.0),
+            (vec![i!(0.0), Interval::PI], Trv)
+        );
+
+        // On the branch cuts.
+        for x in [i!(-2.0, -1.0), i!(2.0, 3.0)] {
+            for (y, len, dec) in [(i!(-1.0, 0.0), 1, Dac), (i!(0.0, 1.0), 2, Def)] {
+                let z = f(&DecInterval::new(x).into(), &DecInterval::new(y).into());
+                assert_eq!(z.len(), len);
+                assert_eq!(z.decoration(), dec);
+            }
+        }
+
+        // f(√(3/2), -1) = π/2 - tan⁻¹(1/2) is the minimum of f(x, -1).
+        let z = i!(1.1071487177940904, 1.118867914718337);
+        test_bounds(f, i!(1.0, 1.5), i!(-1.0), z);
+        test_bounds(f, i!(1.0, 1.5), i!(1.0), -z);
+        test_bounds(f, i!(-1.5, -1.0), i!(-1.0), Interval::PI - z);
+    }
+
+    #[test]
+    fn im_asinh() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.im2(y, Asinh, None)
+        }
+
+        test!(f, i!(0.0), @odd i!(1.0), (vec![Interval::FRAC_PI_2], Com));
+        test!(f, i!(0.0), @odd i!(2.0), (vec![Interval::FRAC_PI_2], Com));
+        test!(f, i!(-1.0, 1.0), i!(0.0), (vec![i!(0.0)], Com));
+
+        let z = Interval::FRAC_PI_2.convex_hull(-Interval::FRAC_PI_2);
+        test!(f, i!(-1.0, 1.0), i!(-2.0, 1.0), (vec![z], Com));
+        test!(f, Interval::ENTIRE, Interval::ENTIRE, (vec![z], Dac));
+    }
+
+    #[test]
+    fn im_atanh() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.im2(y, Atanh, None)
+        }
+
+        test!(f, i!(-0.5, 0.5), i!(0.0), (vec![i!(0.0)], Com));
+        test!(f, @odd i!(1.0), i!(0.0), (vec![], Trv));
+        test!(f, @odd i!(2.0, 3.0), i!(0.0), (vec![-Interval::FRAC_PI_2], Dac));
+        test!(f, i!(0.0), @odd i!(1.0), (vec![Interval::FRAC_PI_4], Com));
+        test!(
+            f,
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            (
+                vec![Interval::FRAC_PI_2.convex_hull(-Interval::FRAC_PI_2)],
+                Trv
+            )
+        );
+
+        // f(2, √3) = 5π/12 is the minimum of f(2, y), and f(3, 1) > f(3, 2).
+        let z = i!(1.3089969389957472, 1.4614618538579256);
+        test_bounds(f, i!(2.0, 3.0), i!(1.0, 2.0), z);
+        test_bounds(f, i!(-3.0, -2.0), i!(-2.0, -1.0), -z);
+
+        let y = i!(f64::MAX, f64::INFINITY);
+        test_bounds(f, i!(0.0), y, Interval::FRAC_PI_2);
+        test_bounds(f, i!(0.0), -y, -Interval::FRAC_PI_2);
+    }
+
+    #[test]
+    fn im_sqrt() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.im2(y, Sqrt, None)
+        }
+
+        test!(f, i!(-4.0), i!(0.0), (vec![i!(2.0)], Dac));
+        test!(f, i!(0.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(f, i!(4.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(f, i!(-3.0), @odd i!(4.0), (vec![i!(2.0)], Com));
+        test!(f, i!(3.0), @odd i!(4.0), (vec![i!(1.0)], Com));
+        test!(f, i!(-3.0, 3.0), @odd i!(4.0), (vec![i!(1.0, 2.0)], Com));
+        test!(f, i!(0.0, 3.0), i!(-8.0, 8.0), (vec![i!(-2.0, 2.0)], Com));
+        test!(f, i!(-4.0, -1.0), i!(0.0), (vec![i!(1.0, 2.0)], Dac));
+        test!(
+            f,
+            i!(-3.0, -1.0),
+            i!(-4.0, 4.0),
+            (vec![i!(-2.0, -1.0), i!(1.0, 2.0)], Def)
+        );
+        test!(f, i!(-3.0, 3.0), i!(-4.0, 4.0), (vec![i!(-2.0, 2.0)], Def));
+        test!(
+            f,
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            (vec![i!(f64::NEG_INFINITY, f64::INFINITY)], Def)
+        );
+    }
+
+    #[test]
+    fn im_sqrt_with_shared_site() {
+        // If the branch of x was chosen at the same site, only the same branch is possible.
+        let site = Site::new(0);
+        let y = DecInterval::new(i!(-1.0, 1.0)).into();
+        for (branch, expected) in [(0, i!(-2.1, -2.0)), (1, i!(2.0, 2.1))] {
+            let mut x = TupperIntervalSet::new();
+            x.insert(TupperInterval::new(
+                DecInterval::new(i!(-4.0)),
+                BranchMap::new().inserted(site, Branch::new(branch)),
+            ));
+            let z = x.im2(&y, Sqrt, Some(site));
+            assert_eq!(z.len(), 1);
+            assert!(z.iter().all(|z| z.x.subset(expected)));
+        }
+    }
+
+    #[test]
+    fn im_tanh() {
+        fn f(q: Interval) -> impl Fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet {
+            move |p, s| s.im_tanh(p, &DecInterval::new(q).into(), None)
+        }
+
+        let q = i!(1.0);
+        test!(&f(q), i!(0.0), i!(0.0), (vec![], Trv));
+        test!(&f(q), i!(0.0), @even i!(1.0), (vec![i!(0.0)], Com));
+
+        let q = i!(0.0);
+        test!(&f(q), @even i!(1.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(&f(q), @even i!(1.0), i!(-1.0, 1.0), (vec![i!(0.0)], Com));
+
+        let q = i!(0.5, 1.0);
+        test!(
+            &f(q),
+            i!(-0.5, 0.5),
+            i!(0.0),
+            (
+                vec![i!(f64::NEG_INFINITY, -1.0), i!(1.0, f64::INFINITY)],
+                Trv
+            )
+        );
+
+        let q = i!(-0.5, 0.5);
+        test!(&f(q), @even i!(0.5, 1.0), i!(0.0), (vec![i!(-1.0, 1.0)], Com));
+
+        // For s = 1, the maximum is √2/4 at p/q = √2/2.
+        let q = i!(0.0, 1.0);
+        let z = i!(0.0, 0.3535533905932738);
+        for s in [i!(1.0), i!(-1.0), i!(1.0, f64::INFINITY)] {
+            test_bounds(f(q), i!(0.5, 1.0), s, z);
+            test_bounds(f(q), i!(-1.0, -0.5), s, -z);
+        }
+    }
+
+    #[test]
+    fn im_undefined_at_0() {
+        fn f(re_x: &TupperIntervalSet, im_x: &TupperIntervalSet) -> TupperIntervalSet {
+            re_x.im2(im_x, UndefinedAt0, None)
+        }
+
+        let re_x = i!(0.0);
+        test!(f, re_x, i!(0.0), (vec![], Trv));
+        test!(f, re_x, @odd i!(1.0), (vec![i!(1.0)], Com));
+        test!(f, re_x, @odd i!(0.0, 1.0), (vec![i!(0.0, 1.0)], Trv));
+        test!(f, re_x, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Trv));
+
+        let re_x = i!(1.0);
+        test!(f, @even re_x, i!(0.0), (vec![i!(0.0)], Com));
+        test!(f, @even re_x, @odd i!(1.0), (vec![i!(1.0)], Com));
+        test!(f, @even re_x, @odd i!(0.0, 1.0), (vec![i!(0.0, 1.0)], Com));
+        test!(f, @even re_x, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Com));
+
+        let re_x = i!(0.0, 1.0);
+        test!(f, @even re_x, i!(0.0), (vec![i!(0.0)], Trv));
+        test!(f, @even re_x, @odd i!(1.0), (vec![i!(1.0)], Com));
+        test!(f, @even re_x, @odd i!(0.0, 1.0), (vec![i!(0.0, 1.0)], Trv));
+        test!(f, @even re_x, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Trv));
+
+        let re_x = i!(-1.0, 1.0);
+        test!(f, re_x, i!(0.0), (vec![i!(0.0)], Trv));
+        test!(f, re_x, @odd i!(1.0), (vec![i!(1.0)], Com));
+        test!(f, re_x, @odd i!(0.0, 1.0), (vec![i!(0.0, 1.0)], Trv));
+        test!(f, re_x, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Trv));
+    }
+
+    #[test]
+    fn re_acosh() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re2(y, Acosh, None)
+        }
+
+        test!(f, i!(-1.0, 1.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(
+            f,
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            (vec![i!(0.0, f64::INFINITY)], Dac)
+        );
+    }
+
+    #[test]
+    fn re_acsch() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re2(y, Acsch, None)
+        }
+
+        test!(f, i!(0.0), i!(1.0, 2.0), (vec![i!(0.0)], Com));
+        test!(f, i!(0.0), i!(0.0), (vec![], Trv));
+        test!(
+            f,
+            Interval::ENTIRE,
+            i!(-1.0, 1.0),
+            (vec![Interval::ENTIRE], Trv)
+        );
+
+        // On the branch cuts.
+        for (x, y, len, dec) in [
+            (i!(-1.0, 0.0), i!(0.25, 0.5), 1, Dac),
+            (i!(0.0, 1.0), i!(0.25, 0.5), 2, Def),
+            (i!(0.0, 1.0), i!(-0.5, -0.25), 1, Dac),
+            (i!(-1.0, 0.0), i!(-0.5, -0.25), 2, Def),
+        ] {
+            let z = f(&DecInterval::new(x).into(), &DecInterval::new(y).into());
+            assert_eq!(z.len(), len);
+            assert_eq!(z.decoration(), dec);
+        }
+
+        // f(√(7/2), 2) = coth⁻¹(4) is the maximum of f(x, 2), and f(1, 3) < f(2, 3).
+        let z = i!(0.10458149883937041, 0.25541281188299536);
+        test_bounds(f, i!(1.0, 2.0), i!(2.0, 3.0), z);
+        test_bounds(f, i!(-2.0, -1.0), i!(-3.0, -2.0), -z);
+    }
+
+    #[test]
+    fn re_asech() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re2(y, Asech, None)
+        }
+
+        test!(f, i!(0.0), i!(0.0), (vec![], Trv));
+        test!(f, i!(1.0, 2.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(
+            f,
+            Interval::ENTIRE,
+            Interval::ENTIRE,
+            (vec![i!(0.0, f64::INFINITY)], Trv)
+        );
+    }
+
+    #[test]
+    fn re_asinh() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re2(y, Asinh, None)
+        }
+
+        test!(f, i!(0.0), i!(-1.0, 1.0), (vec![i!(0.0)], Com));
+
+        let x = i!(0.0, f64::INFINITY);
+        let y = i!(1.0, f64::INFINITY);
+        test!(f, i!(0.0), @odd y, (vec![i!(0.0, f64::INFINITY)], Dac));
+        test!(f, x, y, (vec![i!(0.0, f64::INFINITY)], Dac));
+        test!(f, -x, -y, (vec![i!(f64::NEG_INFINITY, 0.0)], Dac));
+        for (x, y) in [(x, -y), (-x, y)] {
+            test!(f, x, y, (vec![Interval::ENTIRE], Def));
+        }
+        test!(
+            f,
+            Interval::ENTIRE,
+            i!(-1.0, 1.0),
+            (vec![Interval::ENTIRE], Dac)
+        );
+
+        // On the branch cuts.
+        for y in [i!(2.0, 3.0), i!(-3.0, -2.0)] {
+            let z = f(
+                &DecInterval::new(i!(-1.0, 1.0)).into(),
+                &DecInterval::new(y).into(),
+            );
+            assert_eq!(z.len(), 2);
+            assert_eq!(z.decoration(), Def);
+        }
+    }
+
+    #[test]
+    fn re_atanh() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re2(y, Atanh, None)
+        }
+
+        test!(f, i!(0.0), i!(-1.0, 1.0), (vec![i!(0.0)], Com));
+        test!(f, @odd i!(1.0), i!(0.0), (vec![], Trv));
+        test!(
+            f,
+            @odd i!(0.0, 1.0),
+            i!(-1.0, 1.0),
+            (vec![i!(0.0, f64::INFINITY)], Trv)
+        );
+        test!(
+            f,
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            (vec![Interval::ENTIRE], Trv)
+        );
+
+        // f(1, 1) = f(2, 1) = ln(5) / 4, and f(√2, 1) = sinh⁻¹(1) / 2 is the maximum of f(x, 1).
+        let z = i!(0.4023594781085251, 0.4406867935097715);
+        test_bounds(f, i!(1.0, 2.0), i!(1.0), z);
+        test_bounds(f, i!(-2.0, -1.0), i!(1.0), -z);
+    }
+
+    #[test]
+    fn re_ln() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re_ln(y)
+        }
+
+        test!(f, i!(0.0), i!(0.0), (vec![], Trv));
+        test!(@commut f, @even i!(1.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(
+            @commut f,
+            @even i!(0.0, 1.0),
+            @even i!(0.0, 1.0),
+            (vec![i!(f64::NEG_INFINITY, 0.3465735902799727)], Trv)
+        );
+        test!(
+            @commut f,
+            i!(1.0, f64::INFINITY),
+            i!(0.0),
+            (vec![i!(0.0, f64::INFINITY)], Dac)
+        );
+
+        // The squares overflow or underflow; (3, 4, 5) × 2^±600.
+        for (x, y, expected) in [
+            (
+                1.2448546706642979e181,
+                1.6598062275523972e181,
+                417.49774624840126,
+            ),
+            (
+                7.229759595308652e-181,
+                9.639679460411536e-181,
+                -414.2788704235331,
+            ),
+        ] {
+            let x = TupperIntervalSet::from(DecInterval::new(interval!(x, x).unwrap()));
+            let y = TupperIntervalSet::from(DecInterval::new(interval!(y, y).unwrap()));
+            let z = x.re_ln(&y);
+            assert_eq!(z.decoration(), Com);
+            assert_eq!(z.iter().count(), 1);
+            let z = z.iter().next().unwrap().x;
+            assert!(
+                (z.mid() - expected).abs() < 1e-12 && z.wid() < 1e-12,
+                "{z:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn re_recip() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re_recip(y, None)
+        }
+
+        let y = i!(0.0);
+        test!(f, i!(0.0), y, (vec![], Trv));
+        test!(f, @odd i!(1.0), y, (vec![i!(1.0)], Com));
+        test!(f, @odd i!(1.0, 2.0), y, (vec![i!(0.5, 1.0)], Com));
+        test!(f, @odd i!(0.0, 1.0), y, (vec![i!(1.0, f64::INFINITY)], Trv));
+        test!(
+            f,
+            i!(-1.0, 1.0),
+            y,
+            (
+                vec![i!(f64::NEG_INFINITY, -1.0), i!(1.0, f64::INFINITY)],
+                Trv
+            )
+        );
+
+        let y = i!(1.0);
+        test!(f, i!(0.0), @even y, (vec![i!(0.0)], Com));
+        test!(f, @odd i!(1.0), @even y, (vec![i!(0.5)], Com));
+        test!(f, i!(-1.0, 1.0), @even y, (vec![i!(-0.5, 0.5)], Com));
+        test!(f, @odd i!(1.0, f64::INFINITY), @even y, (vec![i!(0.0, 0.5)], Com));
+        test!(f, i!(f64::NEG_INFINITY, f64::INFINITY), @even y, (vec![i!(-0.5, 0.5)], Com));
+
+        let y = i!(1.0, 2.0);
+        test!(f, @odd i!(1.0, 2.0), @even y, (vec![i!(0.19999999999999998, 0.5)], Com));
+
+        let y = i!(1.0, f64::INFINITY);
+        test!(f, @odd i!(1.0), @even y, (vec![i!(0.0, 0.5)], Com));
+
+        let y = i!(-1.0, 1.0);
+        test!(f, i!(0.0), y, (vec![i!(0.0)], Trv));
+        test!(f, @odd i!(0.0, 2.0), y, (vec![i!(0.0, f64::INFINITY)], Trv));
+        test!(f, @odd i!(1.0, 2.0), y, (vec![i!(0.39999999999999997, 1.0)], Com));
+        test!(
+            f,
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            (vec![i!(f64::NEG_INFINITY, f64::INFINITY)], Trv)
+        );
+    }
+
+    #[test]
+    fn re_sech() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            y.re_sech(x, None)
+        }
+
+        let y = i!(0.0);
+        test!(f, i!(0.0), y, (vec![], Trv));
+        test!(f, @odd i!(0.5, 1.0), y, (vec![i!(1.0, 2.0)], Com));
+        test!(
+            f,
+            i!(-1.0, 1.0),
+            y,
+            (
+                vec![i!(f64::NEG_INFINITY, -1.0), i!(1.0, f64::INFINITY)],
+                Trv
+            )
+        );
+
+        // f(x, 1/2) has the maximum √5/2 at x = 1/2.
+        test!(
+            f,
+            @odd i!(0.0, 1.0),
+            @even i!(0.5),
+            (vec![i!(0.0, 1.118033988749895)], Com)
+        );
+
+        // f(1, 1) = 1/√2.
+        test!(
+            f,
+            i!(-1.0, 1.0),
+            @even i!(1.0, f64::INFINITY),
+            (vec![i!(-0.7071067811865476, 0.7071067811865476)], Com)
+        );
+
+        // y^2 overflows.
+        test!(
+            f,
+            @odd i!(1.0),
+            @even i!(1.3407807929942597e154, f64::INFINITY),
+            (vec![i!(0.0, 7.458340731200208e-155)], Com)
+        );
+    }
+
+    #[test]
+    fn re_sign_nonnegative() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re_sign_nonnegative(y, None)
+        }
+
+        let y = i!(0.0);
+        test!(f, i!(-1.0), y, (vec![i!(0.0)], Dac));
+        test!(f, i!(0.0), y, (vec![i!(0.0)], Dac));
+        test!(f, i!(1.0), y, (vec![i!(1.0)], Dac));
+        test!(f, i!(-1.0, 0.0), y, (vec![i!(0.0)], Dac));
+        test!(f, i!(0.0, 1.0), y, (vec![i!(0.0), i!(1.0)], Def));
+        test!(f, i!(-1.0, 1.0), y, (vec![i!(0.0), i!(1.0)], Def));
+
+        let y = i!(1.0);
+        test!(f, i!(-1.0), @even y, (vec![i!(0.0)], Dac));
+        test!(f, i!(0.0), @even y, (vec![i!(0.0)], Dac));
+        test!(f, i!(1.0), @even y, (vec![i!(0.7071067811865475, 0.7071067811865477)], Dac));
+        test!(f, i!(-1.0, 0.0), @even y, (vec![i!(0.0)], Dac));
+        test!(f, i!(0.0, 1.0), @even y, (vec![i!(0.0, 0.7071067811865477)], Dac));
+        test!(f, i!(-1.0, 1.0), @even y, (vec![i!(0.0, 0.7071067811865477)], Dac));
+
+        let y = i!(0.0, 1.0);
+        test!(f, i!(-1.0), @even y, (vec![i!(0.0)], Dac));
+        test!(f, i!(0.0), @even y, (vec![i!(0.0)], Dac));
+        test!(f, i!(1.0), @even y, (vec![i!(0.7071067811865475, 1.0)], Dac));
+        test!(f, i!(-1.0, 0.0), @even y, (vec![i!(0.0)], Dac));
+        test!(f, i!(0.0, 1.0), @even y, (vec![i!(0.0, 1.0)], Def));
+        test!(f, i!(-1.0, 1.0), @even y, (vec![i!(0.0, 1.0)], Def));
+    }
+
+    #[test]
+    fn re_sign_nonnegative_bounds() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re_sign_nonnegative(y, None)
+        }
+
+        // The upper bound does not exceed 1.
+        test!(
+            f,
+            i!(0.1),
+            i!(-0.1, 0.1),
+            (vec![i!(0.7071067811865475, 1.0)], Dac)
+        );
+        test!(f, i!(1e300), @even i!(0.0, 1e300), (vec![i!(0.7071067811865475, 1.0)], Dac));
+
+        // x^2 + y^2 overflows or underflows.
+        let r = (vec![i!(0.7071067811865475, 0.7071067811865477)], Dac);
+        test!(f, i!(1e200), @even i!(1e200), r.clone());
+        test!(f, i!(1e-200), @even i!(1e-200), r.clone());
+        test!(f, i!(3e200), @even i!(4e200), (vec![i!(0.6, 0.6000000000000001)], Dac));
+        test!(f, i!(4e-200), @even i!(3e-200), (vec![i!(0.7999999999999999, 0.8)], Dac));
+    }
+
+    #[test]
+    fn re_sqrt() {
+        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
+            x.re2(y, Sqrt, None)
+        }
+
+        test!(f, i!(-4.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(f, i!(0.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(f, i!(4.0), i!(0.0), (vec![i!(2.0)], Com));
+        test!(f, i!(-3.0), @even i!(4.0), (vec![i!(1.0)], Com));
+        test!(f, i!(3.0), @even i!(4.0), (vec![i!(2.0)], Com));
+        test!(f, i!(-3.0, 3.0), @even i!(4.0), (vec![i!(1.0, 2.0)], Com));
+        test!(f, i!(-3.0, 3.0), i!(-4.0, 4.0), (vec![i!(0.0, 2.0)], Com));
+        test!(
+            f,
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            i!(f64::NEG_INFINITY, f64::INFINITY),
+            (vec![i!(0.0, f64::INFINITY)], Dac)
+        );
+    }
+
+    #[test]
+    fn re_tanh() {
+        fn f(p: &TupperIntervalSet, s: &TupperIntervalSet) -> TupperIntervalSet {
+            s.re_tanh(p, None)
+        }
+
+        test!(f, i!(0.0), i!(0.0), (vec![], Trv));
+        test!(f, @even i!(0.5), i!(0.0), (vec![i!(0.0)], Com));
+        let z = i!(1.414213562373095, f64::INFINITY);
+        test!(f, i!(0.0), i!(-1.0, 1.0), (vec![-z, z], Trv));
+        test!(f, @even i!(1.0), Interval::ENTIRE, (vec![i!(-1.0, 1.0)], Dac));
+
+        // f(0.6, s) has the maximum 1/0.96, and f(0.8, s) is increasing in s.
+        let s = i!(0.0, f64::INFINITY);
+        let z = i!(0.0, 1.0416666666666667);
+        test_bounds(f, i!(0.6), s, z);
+        test_bounds(f, i!(-1.0, -0.6), -s, -z);
+        test_bounds(f, i!(0.8, 1.0), s, i!(0.0, 1.0));
+    }
+
+    #[test]
+    fn re_undefined_at_0() {
+        fn f(re_x: &TupperIntervalSet, im_x: &TupperIntervalSet) -> TupperIntervalSet {
+            re_x.re2(im_x, UndefinedAt0, None)
+        }
+
+        let im_x = i!(0.0);
+        test!(f, i!(0.0), im_x, (vec![], Trv));
+        test!(f, @odd i!(1.0), im_x, (vec![i!(1.0)], Com));
+        test!(f, @odd i!(0.0, 1.0), im_x, (vec![i!(0.0, 1.0)], Trv));
+        test!(f, i!(-1.0, 1.0), im_x, (vec![i!(-1.0, 1.0)], Trv));
+
+        let im_x = i!(1.0);
+        test!(f, i!(0.0), @even im_x, (vec![i!(0.0)], Com));
+        test!(f, @odd i!(1.0), @even im_x, (vec![i!(1.0)], Com));
+        test!(f, @odd i!(0.0, 1.0), @even im_x, (vec![i!(0.0, 1.0)], Com));
+        test!(f, i!(-1.0, 1.0), @even im_x, (vec![i!(-1.0, 1.0)], Com));
+
+        let im_x = i!(0.0, 1.0);
+        test!(f, i!(0.0), @even im_x, (vec![i!(0.0)], Trv));
+        test!(f, @odd i!(1.0), @even im_x, (vec![i!(1.0)], Com));
+        test!(f, @odd i!(0.0, 1.0), @even im_x, (vec![i!(0.0, 1.0)], Trv));
+        test!(f, i!(-1.0, 1.0), @even im_x, (vec![i!(-1.0, 1.0)], Trv));
+
+        let im_x = i!(-1.0, 1.0);
+        test!(f, i!(0.0), im_x, (vec![i!(0.0)], Trv));
+        test!(f, @odd i!(1.0), im_x, (vec![i!(1.0)], Com));
+        test!(f, @odd i!(0.0, 1.0), im_x, (vec![i!(0.0, 1.0)], Trv));
+        test!(f, i!(-1.0, 1.0), im_x, (vec![i!(-1.0, 1.0)], Trv));
+    }
+
+    #[test]
+    fn sanity() {
+        // Check that operations do not panic due to invalid construction of an interval.
+        let sets = |xs: &[Interval]| -> Vec<TupperIntervalSet> {
+            xs.iter().map(|&x| DecInterval::new(x).into()).collect()
+        };
+        let ps = sets(&[i!(0.0), i!(0.0, 1.0), i!(-1.0, 0.0), i!(-1.0, 1.0)]);
+        let xs = sets(&[
+            i!(0.0),
+            i!(0.0, 1.0),
+            i!(-1.0, 0.0),
+            i!(-1.0, 1.0),
+            i!(f64::NEG_INFINITY, 0.0),
+            i!(f64::NEG_INFINITY, 1.0),
+            i!(0.0, f64::INFINITY),
+            i!(1.0, f64::INFINITY),
+            Interval::ENTIRE,
+        ]);
+        for y in &xs {
+            for x in &xs {
+                for f in [Acosh, Acoth, Acsch, Asech, Asinh, Atanh, Sqrt, UndefinedAt0] {
+                    x.im2(y, f, None);
+                    x.re2(y, f, None);
+                }
+                x.re_ln(y);
+                x.re_recip(y, None);
+                x.re_sign_nonnegative(y, None);
+            }
+            for p in &ps {
+                for q in &ps {
+                    y.im_tanh(p, q, None);
+                }
+                y.re_sech(p, None);
+                y.re_tanh(p, None);
+            }
+        }
+    }
+}

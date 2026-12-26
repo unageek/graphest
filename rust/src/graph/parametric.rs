@@ -11,7 +11,7 @@ use crate::{
     region::Region,
     relation::{Relation, RelationType, VarIndices},
     set_arg,
-    traits::{BytesAllocated, Single},
+    traits::BytesAllocated,
     vars::VarSet,
 };
 use inari::{const_interval, interval, Decoration, Interval};
@@ -324,11 +324,13 @@ impl Parametric {
                 return;
             } else if dec >= Decoration::Dac && (r.x().wid() == 1.0 || r.y().wid() == 1.0) {
                 assert_eq!(rs.len(), 1);
-                let r1 = {
+                // The enclosure at an endpoint of the block can be looser than `rs`
+                // and can even consist of multiple regions.
+                let mut region_at = |t: f64| {
                     set_arg!(
                         args,
                         self.var_indices.t,
-                        point_interval_possibly_infinite(block.t.interval().inf())
+                        point_interval_possibly_infinite(t)
                     );
                     let (xs, ys) = self
                         .rel
@@ -339,27 +341,12 @@ impl Parametric {
                             &mut self.cache,
                         )
                         .clone();
-                    let rs = Self::regions(&xs, &ys);
-                    rs.single().unwrap()
+                    Self::regions(&xs, &ys)
+                        .reduce(|acc, r| acc.convex_hull(&r))
+                        .unwrap()
                 };
-                let r2 = {
-                    set_arg!(
-                        args,
-                        self.var_indices.t,
-                        point_interval_possibly_infinite(block.t.interval().sup())
-                    );
-                    let (xs, ys) = self
-                        .rel
-                        .eval_parametric(
-                            args,
-                            &self.real_to_im_x,
-                            &self.real_to_im_y,
-                            &mut self.cache,
-                        )
-                        .clone();
-                    let rs = Self::regions(&xs, &ys);
-                    rs.single().unwrap()
-                };
+                let r1 = region_at(block.t.interval().inf());
+                let r2 = region_at(block.t.interval().sup());
 
                 let mut r12 = Region::EMPTY;
                 if r.x().wid() == 1.0 {

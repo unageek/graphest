@@ -1,5 +1,8 @@
 use crate::{
-    ast::{BinaryOp, Expr, NaryOp, TernaryOp, UnaryOp, UndefinedDomain, ValueType},
+    ast::{
+        BinaryComplexOp, BinaryOp, Expr, NaryOp, TernaryComplexOp, TernaryOp, UnaryOp,
+        UndefinedDomain, ValueType,
+    },
     binary, constant,
     context::{Context, Def, VarProps},
     nary, nullary,
@@ -24,11 +27,13 @@ use std::{collections::HashMap, mem::take};
 #[derive(Clone)]
 pub(crate) struct ExpandComplexFunctions {
     ctx: Context,
-    binary_ops: HashMap<BinaryOp, Expr>,   // f(z, w)
-    unary_ops: HashMap<UnaryOp, Expr>,     // f(z)
-    abs_unary_ops: HashMap<UnaryOp, Expr>, // |f(z)|
-    real_pow: Expr,                        // z^a /; a ∈ ℝ
-    sqr: Expr,                             // z^2
+    binary_ops: HashMap<BinaryOp, Expr>,        // f(z, w)
+    unary_ops: HashMap<UnaryOp, Expr>,          // f(z)
+    abs_unary_ops: HashMap<UnaryOp, Expr>,      // |f(z)|
+    recip_unary_ops: HashMap<UnaryOp, Expr>,    // 1/f(z)
+    unary_of_recip_ops: HashMap<UnaryOp, Expr>, // f(1/z)
+    real_pow: Expr,                             // z^a /; a ∈ ℝ
+    sqr: Expr,                                  // z^2
     cache: VisitCache,
 }
 
@@ -61,15 +66,12 @@ impl ExpandComplexFunctions {
                 .def("complex", Def::binary(BinaryOp::Complex))
                 .def("hypot", Def::binary(BinaryOp::Hypot))
                 .def("intersect", Def::binary(BinaryOp::Intersect))
-                .def("ReLog", Def::binary(BinaryOp::ReLn))
-                .def("ReRecip", Def::binary(BinaryOp::ReRecip))
-                .def(
-                    "ReSignNonnegative",
-                    Def::binary(BinaryOp::ReSignNonnegative),
-                ),
+                .def("ReLog", Def::binary(BinaryOp::ReLn)),
             binary_ops: HashMap::new(),
             unary_ops: HashMap::new(),
             abs_unary_ops: HashMap::new(),
+            recip_unary_ops: HashMap::new(),
+            unary_of_recip_ops: HashMap::new(),
             real_pow: Expr::default(),
             sqr: Expr::default(),
             cache: VisitCache::default(),
@@ -89,6 +91,16 @@ impl ExpandComplexFunctions {
     fn def_abs_unary(&mut self, op: UnaryOp, body: &str) {
         let e = self.make_def(&["x", "y"], body);
         self.abs_unary_ops.insert(op, e);
+    }
+
+    fn def_recip_unary(&mut self, op: UnaryOp, body: &str) {
+        let e = self.make_def(&["x", "y"], body);
+        self.recip_unary_ops.insert(op, e);
+    }
+
+    fn def_unary_of_recip(&mut self, op: UnaryOp, body: &str) {
+        let e = self.make_def(&["x", "y"], body);
+        self.unary_of_recip_ops.insert(op, e);
     }
 
     fn make_def(&mut self, params: &[&str], body: &str) -> Expr {
@@ -118,7 +130,7 @@ impl Default for ExpandComplexFunctions {
 
 impl ExpandComplexFunctions {
     fn with_definitions() -> Self {
-        use {BinaryOp::*, UnaryOp::*};
+        use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
 
         let mut v = Self::new();
         // Some of the definitions may depend on previous ones.
@@ -142,6 +154,51 @@ impl ExpandComplexFunctions {
         v.def_unary(Sin, "sin(x) cosh(y) + i cos(x) sinh(y)");
         v.def_unary(Sinh, "sinh(x) cos(y) + i cosh(x) sin(y)");
 
+        let [x, y, sinh_x, cos_y, sin_y] =
+            ["x", "y", "sinh(x)", "cos(y)", "sin(y)"].map(|body| v.make_def(&["x", "y"], body));
+
+        let parts = |f| {
+            let part = |op| Expr::binary(op, x.clone(), y.clone());
+            Expr::binary(Complex, part(Re2(f)), part(Im2(f)))
+        };
+        v.unary_ops.extend([
+            (Acosh, parts(BinaryComplexOp::Acosh)),
+            (Asinh, parts(BinaryComplexOp::Asinh)),
+            (Atanh, parts(BinaryComplexOp::Atanh)),
+            (Sinc, parts(BinaryComplexOp::Sinc)),
+            (Sqrt, parts(BinaryComplexOp::Sqrt)),
+            (
+                UndefinedFor(UndefinedDomain::AT_0),
+                parts(BinaryComplexOp::UndefinedAt0),
+            ),
+            (Zeta, parts(BinaryComplexOp::Zeta)),
+        ]);
+        v.def_unary(Asin, "-i sinh⁻¹(i (x + i y))");
+        v.def_unary(Acos, "π/2 - sin⁻¹(x + i y)");
+        v.def_unary(Atan, "-i tanh⁻¹(i (x + i y))");
+
+        // The parts of 1/z are enclosed independently, thus f(u + i v), where u + i v is
+        // the expansion of 1/z, is enclosed by a wider range than f(1/z) evaluated from z.
+        v.unary_of_recip_ops.extend([
+            (Acosh, parts(BinaryComplexOp::Asech)),
+            (Asinh, parts(BinaryComplexOp::Acsch)),
+            (Atanh, parts(BinaryComplexOp::Acoth)),
+        ]);
+        v.def_unary_of_recip(Asin, "i sinh⁻¹(1 / (i (x + i y)))");
+        v.def_unary_of_recip(Acos, "π/2 - sin⁻¹(1 / (x + i y))");
+        v.def_unary_of_recip(Atan, "i tanh⁻¹(1 / (i (x + i y)))");
+
+        let hyperbolic = |f| {
+            let part = |op| Expr::ternary(op, sinh_x.clone(), cos_y.clone(), sin_y.clone());
+            Expr::binary(Complex, part(Re3(f)), part(Im3(f)))
+        };
+        v.unary_ops.extend([
+            (Coth, hyperbolic(TernaryComplexOp::Coth)),
+            (Tanh, hyperbolic(TernaryComplexOp::Tanh)),
+        ]);
+        v.def_unary(Cot, "i coth(i (x + i y))");
+        v.def_unary(Tan, "-i tanh(i (x + i y))");
+
         // |cos(x + i y)|^2 = cos(x)^2 + sinh(y)^2, and so on, in which x and y occur once each,
         // whereas they occur twice in the parts.
         v.def_abs_unary(Cos, "hypot(cos(x), sinh(y))");
@@ -149,118 +206,41 @@ impl ExpandComplexFunctions {
         v.def_abs_unary(Sin, "hypot(sin(x), sinh(y))");
         v.def_abs_unary(Sinh, "hypot(sinh(x), sin(y))");
 
-        // In the following definitions, `intersect(f, g)` combines two forms of the same value,
-        // each of which is tight where the other is not.
-
-        // tan(x + i y) = (sin(2x) + i sinh(2y)) / (cos(2x) + cosh(2y))
-        //              = (sin(2x) + i sinh(2y)) / (2 (cos(x)^2 + sinh(y)^2))
-        // Every term is divided by cosh(2y) to keep it bounded, and sinh(y)^2 / cosh(2y)
-        // is written as tanh(y)^2 / (1 + tanh(y)^2) to avoid overflow.
-        // The former is tighter over wide regions, and the latter avoids cancellation near the poles.
-        let tan_den = |x: &str, y: &str| {
-            format!("intersect(1 + cos(2{x}) / cosh(2{y}), 2 (cos({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2)))")
-        };
-        v.def_unary(
-            Tan,
-            &format!(
-                "complex(sin(2x) / cosh(2y), tanh(2y)) / {}",
-                tan_den("x", "y")
-            ),
-        );
-
-        // cot(x + i y) = (sin(2x) - i sinh(2y)) / (cosh(2y) - cos(2x))
-        //              = (sin(2x) - i sinh(2y)) / (2 (sin(x)^2 + sinh(y)^2))
-        // Evaluated in the same way as tan.
-        let cot_den = |x: &str, y: &str| {
-            format!("intersect(1 - cos(2{x}) / cosh(2{y}), 2 (sin({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2)))")
-        };
-        v.def_unary(
-            Cot,
-            &format!(
-                "complex(sin(2x) / cosh(2y), -tanh(2y)) / {}",
-                cot_den("x", "y")
-            ),
-        );
-
-        // tanh(x + i y) = (sinh(2x) + i sin(2y)) / (cosh(2x) + cos(2y))
-        //               = (sinh(2x) + i sin(2y)) / (2 (sinh(x)^2 + cos(y)^2))
-        // Evaluated in the same way as tan.
-        v.def_unary(
-            Tanh,
-            &format!(
-                "complex(tanh(2x), sin(2y) / cosh(2x)) / {}",
-                tan_den("y", "x")
-            ),
-        );
+        // In 1 / (u + i v), where u + i v is the expansion of cosh(x + i y), u and v are enclosed
+        // independently, and both can contain 0 even far from the poles.
+        v.recip_unary_ops.extend([
+            (Cosh, hyperbolic(TernaryComplexOp::Sech)),
+            (Sinh, hyperbolic(TernaryComplexOp::Csch)),
+        ]);
+        v.def_recip_unary(Cos, "1 / cosh(i (x + i y))");
+        v.def_recip_unary(Sin, "i / sinh(i (x + i y))");
 
         // |tan(x + i y)|^2 = (cosh(2y) - cos(2x)) / (cosh(2y) + cos(2x))
         //                  = (sin(x)^2 + sinh(y)^2) / (cos(x)^2 + sinh(y)^2)
-        // The numerator and the denominator are evaluated in the same way as the denominator of tan.
-        // At the poles, the numerators of both parts of tan vanish along with the denominator,
-        // thus |tan| computed from them is enclosed by [0, ∞], whereas this is tight.
-        let abs_tan = |x: &str, y: &str| format!("sqrt({} / {})", cot_den(x, y), tan_den(x, y));
-        v.def_abs_unary(Tan, &abs_tan("x", "y"));
+        // The latter form avoids cancellation near the zeros and the poles, and the former is
+        // tighter elsewhere, so the enclosures of the two forms are intersected.
+        // Every term is divided by cosh(2y) to keep it bounded, and sinh(y)^2 / cosh(2y)
+        // is written as tanh(y)^2 / (1 + tanh(y)^2) to avoid overflow.
+        //
+        // Over a region containing a pole, the ranges of both parts of tan contain 0,
+        // thus |tan| computed from them would be enclosed by [0, ∞], whereas this is tight.
+        let num = |x: &str, y: &str| {
+            format!("intersect(1 - cos(2{x}) / cosh(2{y}), 2 (sin({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2)))")
+        };
+        let den = |x: &str, y: &str| {
+            format!("intersect(1 + cos(2{x}) / cosh(2{y}), 2 (cos({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2)))")
+        };
+        v.def_abs_unary(Tan, &format!("sqrt({} / {})", num("x", "y"), den("x", "y")));
         // |cot(x + i y)| = 1/|tan(x + i y)|.
+        v.def_abs_unary(Cot, &format!("sqrt({} / {})", den("x", "y"), num("x", "y")));
+        // |tanh(x + i y)| = |tan(y + i x)|, and |coth(x + i y)| = |cot(y + i x)|.
         v.def_abs_unary(
-            Cot,
-            &format!("sqrt({} / {})", tan_den("x", "y"), cot_den("x", "y")),
+            Tanh,
+            &format!("sqrt({} / {})", num("y", "x"), den("y", "x")),
         );
-        // |tanh(x + i y)| = |tan(y + i x)|.
-        v.def_abs_unary(Tanh, &abs_tan("y", "x"));
-
-        let z = "(x + i y)";
-        // Re(acosh(z)) = acosh((|z + 1| + |z - 1|) / 2), which is tight even where arg(z) varies widely.
-        let re_acosh = format!("cosh⁻¹((|{z} + 1| + |{z} - 1|) / 2)");
-
-        // asin(z) = -i log(i z + sqrt(1 - z^2))
-        //         = i log(sqrt(1 - z^2) - i z)
-        // The arguments of the logarithms are the reciprocals of each other
-        // and never negative real numbers.
-        // |Im(asin(z))| = Re(acosh(z)). Its sign is sgn(y) if y ≠ 0, -sgn(x) otherwise,
-        // written without `if`, which would also yield 0 where y spans 0.
-        v.def_unary(
-            Asin,
-            &format!("complex(intersect(arg(i {z} + sqrt(1 - {z}^2)), -arg(sqrt(1 - {z}^2) - i {z})), intersect(intersect(-log(|i {z} + sqrt(1 - {z}^2)|), log(|sqrt(1 - {z}^2) - i {z}|)), sgn(2 sgn(y) - sgn(x)) {re_acosh}))"),
-        );
-
-        // acos(z) = π/2 + i log(i z + sqrt(1 - z^2))
-        //         = π/2 - asin(z)
-        v.def_unary(Acos, "π/2 - sin⁻¹(x + i y)");
-
-        // acosh(z) = log(z + sqrt(z - 1) sqrt(z + 1))
-        //          = 2 log(sqrt(z + 1) + sqrt(z - 1)) - log(2)
-        // The latter (Kahan) is tight for large |z|. The two forms share the square roots,
-        // and thus their branch cut sites; otherwise, the intersection would have too many branches.
-        v.def_unary(
-            Acosh,
-            &format!("complex(intersect(intersect(log(|{z} + sqrt({z} - 1) sqrt({z} + 1)|), 2 log(|sqrt({z} + 1) + sqrt({z} - 1)|) - log(2)), {re_acosh}), intersect(arg({z} + sqrt({z} - 1) sqrt({z} + 1)), 2 arg(sqrt({z} + 1) + sqrt({z} - 1))))"),
-        );
-
-        // asinh(z) = log(z + sqrt(z^2 + 1))
-        //          = -i asin(i z)
-        v.def_unary(Asinh, "-i sin⁻¹(i (x + i y))");
-
-        // atan(z) = i/2 (log(1 - i z) - log(1 + i z))
-        //         = 1/2 (arg(1 + i z) - arg(1 - i z)) + i/2 (log|1 - i z| - log|1 + i z|)
-        //         = s/2 arg(1 - |z|^2 + 2 i s x) + i/2 atanh(2 y / (1 + |z|^2)),
-        // where s = -1 if y < 0 and 1 otherwise, so that π, which arg takes on the cut,
-        // becomes -π on that of atan for y < -1. In the last form, the arguments of arg and atanh
-        // are divided by 1 + |z|^2, which makes it tight except near the poles ±i,
-        // where the second form is tight.
-        let s = "(1 - 2 ReSignNonnegative(-y, 0))";
-        v.def_unary(
-            Atan,
-            &format!("complex(intersect(1/2 (arg(1 + i {z}) - arg(1 - i {z})), {s} atan2({s} 2 ReRecip(x, hypot(1, y)), 2 ReRecip(1, hypot(x, y)) - 1) / 2), intersect(1/4 (log((1 + y)^2 + x^2) - log((1 - y)^2 + x^2)), 1/2 tanh⁻¹(2 ReRecip(y, hypot(1, x)))))"),
-        );
-
-        // atanh(z) = 1/2 (log(1 + z) - log(1 - z))
-        //          = 1/2 (log|1 + z| - log|1 - z|) + i/2 (arg(1 + z) - arg(1 - z))
-        //          = 1/2 atanh(2 x / (1 + |z|^2)) + i s/2 arg(1 - |z|^2 + 2 i s y),
-        // where s = -1 if x > 0 and 1 otherwise, evaluated in the same way as atan.
-        let s = "(1 - 2 ReSignNonnegative(x, 0))";
-        v.def_unary(
-            Atanh,
-            &format!("complex(intersect(1/4 (log((1 + x)^2 + y^2) - log((1 - x)^2 + y^2)), 1/2 tanh⁻¹(2 ReRecip(x, hypot(1, y)))), intersect(1/2 (arg(1 + {z}) - arg(1 - {z})), {s} atan2({s} 2 ReRecip(y, hypot(1, x)), 2 ReRecip(1, hypot(x, y)) - 1) / 2))"),
+        v.def_abs_unary(
+            Coth,
+            &format!("sqrt({} / {})", den("y", "x"), num("y", "x")),
         );
 
         v.def_binary(Log, "log(u + i v) / log(x + i y)");
@@ -277,6 +257,32 @@ impl VisitMut for ExpandComplexFunctions {
         match &*e {
             unary!(UnaryOp::Abs, z) if z.ty == ValueType::Complex => {
                 *e = self.abs(z.clone());
+            }
+            unary!(op, x)
+                if let Some((template, mut z)) = self
+                    .unary_of_recip_ops
+                    .get(op)
+                    .zip(reciprocal_of_complex(x)) =>
+            {
+                // f(1/z) → g(z), where g is defined in `unary_of_recip_ops`.
+                let template = template.clone();
+                self.visit_expr_mut(&mut z);
+                let (x, y) = complex_parts(&z);
+                *e = instantiate(&template, vec![x, y]);
+            }
+            binary!(BinaryOp::Pow, unary!(op, z), constant!(a))
+                if z.ty == ValueType::Complex
+                    && self.recip_unary_ops.contains_key(op)
+                    && Self::integer_power(a).is_some_and(|(n, _)| n < 0) =>
+            {
+                // f(z)^n → (1/f(z))^(-n)
+                let (op, a) = (*op, a.clone());
+                let mut z = z.clone();
+                self.visit_expr_mut(&mut z);
+                let (x, y) = complex_parts(&z);
+                let recip = instantiate(&self.recip_unary_ops[&op], vec![x, y]);
+                *e = Expr::binary(BinaryOp::Pow, recip, Expr::constant(-a));
+                self.expand(e);
             }
             _ => {
                 traverse_expr_mut(self, e);
@@ -313,6 +319,24 @@ fn complex_parts(e: &Expr) -> (Expr, Expr) {
             assert_eq!(e.ty, ValueType::Real);
             (e.clone(), Expr::zero())
         }
+    }
+}
+
+/// Returns z if `e` is 1/z, where z is complex.
+fn reciprocal_of_complex(e: &Expr) -> Option<Expr> {
+    use {BinaryOp::*, NaryOp::*};
+    match e {
+        binary!(Pow, z, constant!(a)) if z.ty == ValueType::Complex => match a.to_f64() {
+            Some(-1.0) => Some(z.clone()),
+            // z^(-1/2) = 1/√z
+            Some(-0.5) => Some(Expr::binary(Pow, z.clone(), Expr::constant(-a.clone()))),
+            _ => None,
+        },
+        nary!(Times, xs) => match &xs[..] {
+            [constant!(a), x] if a.to_f64() == Some(1.0) => reciprocal_of_complex(x),
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -570,28 +594,6 @@ impl ExpandComplexFunctions {
                 // UndefinedFor(NONE)(x) → x
                 *e = x.clone();
             }
-            unary!(
-                op @ (Sinc | UndefinedFor(UndefinedDomain::AT_0) | Zeta),
-                binary!(Complex, x, y)
-            ) => {
-                let re_op = match op {
-                    Sinc => ReSinc,
-                    UndefinedFor(_) => ReUndefAt0,
-                    Zeta => ReZeta,
-                    _ => unreachable!(),
-                };
-                let im_op = match op {
-                    Sinc => ImSinc,
-                    UndefinedFor(_) => ImUndefAt0,
-                    Zeta => ImZeta,
-                    _ => unreachable!(),
-                };
-                *e = Expr::binary(
-                    Complex,
-                    Expr::binary(re_op, x.clone(), y.clone()),
-                    Expr::binary(im_op, x.clone(), y.clone()),
-                );
-            }
             unary!(op, binary!(Complex, x, y)) => {
                 if let Some(template) = self.unary_ops.get(op) {
                     *e = instantiate(template, vec![x.clone(), y.clone()]);
@@ -613,6 +615,9 @@ impl ExpandComplexFunctions {
                     Expr::binary(Intersect, x, u),
                     Expr::binary(Intersect, y, v),
                 );
+            }
+            binary!(Pow, binary!(Complex, x, y), constant!(a)) if a.to_f64() == Some(0.5) => {
+                *e = instantiate(&self.unary_ops[&Sqrt], vec![x.clone(), y.clone()]);
             }
             binary!(Pow, z @ binary!(Complex, _, _), constant!(a))
                 if let Some((n, log)) = Self::integer_power(a) =>
@@ -866,6 +871,34 @@ mod tests {
         );
         // Not of the form (q w + r) / w.
         test(
+            "sech(x + i y)",
+            "(Complex (Re3(Sech) (Sinh x) (Cos y) (Sin y)) (Im3(Sech) (Sinh x) (Cos y) (Sin y)))",
+        );
+        test(
+            "tanh(x + i π)",
+            "(Complex (Re3(Tanh) (Sinh x) -1 0) (Im3(Tanh) (Sinh x) -1 0))",
+        );
+        test(
+            "sech⁻¹(x + i y)",
+            "(Complex (Re2(Asech) x y) (Im2(Asech) x y))",
+        );
+        test(
+            "sech⁻¹(sqrt(x + i y))",
+            "(Complex (Re2(Asech) (Re2(Sqrt) x y) (Im2(Sqrt) x y)) (Im2(Asech) (Re2(Sqrt) x y) (Im2(Sqrt) x y)))",
+        );
+        assert_eq!(expand("cosh⁻¹((x + i y)^(-1))"), expand("sech⁻¹(x + i y)"));
+        assert!(!expand("cosh⁻¹(2 / (x + i y))").contains("Asech"));
+        // 1/z^3 is expanded as z^-3.
+        assert_eq!(
+            expand("coth⁻¹((x + i y)^3)"),
+            expand("tanh⁻¹((x + i y)^(-3))")
+        );
+        test(
+            "sqrt(x + 2 i x)",
+            "(Complex (Plus (Times (Re2(Sqrt) -1 -2) (Pow (MaxN 0 (Times -1 x)) 0.5)) (Times (Re2(Sqrt) 1 2) (Pow (MaxN 0 x) 0.5))) (Plus (Times (Im2(Sqrt) -1 -2) (Pow (MaxN 0 (Times -1 x)) 0.5)) (Times (Im2(Sqrt) 1 2) (Pow (MaxN 0 x) 0.5))))",
+        );
+        test("sqrt(x + i y)", "(Complex (Re2(Sqrt) x y) (Im2(Sqrt) x y))");
+        test(
             "x / (x + i y)",
             "(Complex (Times x (ReRecip x y)) (Times -1 x (ReRecip y x)))",
         );
@@ -874,6 +907,7 @@ mod tests {
         let test_same = |input, expected| assert_eq!(expand(input), expand(expected));
         let test_different = |input, expected| assert_ne!(expand(input), expand(expected));
 
+        test_same("1 / cos(x + i y)^2", "sec(x + i y)^2");
         test_same("1 / sqrt(x + i y)", "(x + i y)^(-1/2)");
         test_same("1 / (x + i y)^(3/2)", "(x + i y)^(-3/2)");
         test_same("1 / (x + i y)^3", "(x + i y)^(-3)");
@@ -953,6 +987,36 @@ mod tests {
             1e-14,
         );
         test(
+            "csc(0.3 + 0.7 i)",
+            0.559653288116333,
+            -1.0934263737988286,
+            1e-14,
+        );
+        test(
+            "csch(0.3 + 0.7 i)",
+            0.45871080008532983,
+            -1.3262960832806394,
+            1e-14,
+        );
+        test(
+            "sec(0.3 + 0.7 i)",
+            0.8057892751343934,
+            0.15064461079938574,
+            1e-14,
+        );
+        test(
+            "sech(0.3 + 0.7 i)",
+            1.1797254049993486,
+            -0.2894683125259031,
+            1e-14,
+        );
+        test(
+            "sqrt(0.3 + 0.7 i)",
+            0.7285524382590421,
+            0.48040467867538034,
+            1e-14,
+        );
+        test(
             "tan(0.3 + 0.7 i)",
             0.18971709151908686,
             0.63983593026318,
@@ -970,6 +1034,11 @@ mod tests {
         test("(-2 + 0 i)^-3", -0.125, 0.0, 0.0);
         test("(-2 + 0 i)^-5", -0.03125, 0.0, 0.0);
 
+        test("sqrt(-4 + 0 i)", 0.0, 2.0, 0.0);
+
+        // cosh(800) and sinh(800) overflow.
+        test("sec(1 + 800 i)", 0.0, 0.0, 1e-300);
+        test("csch(800 + i)", 0.0, 0.0, 1e-300);
         // cosh(1600) overflows.
         test("tan(1 + 800 i)", 0.0, 1.0, 1e-14);
         test("tanh(800 + i)", 1.0, 0.0, 1e-14);
@@ -1040,6 +1109,42 @@ mod tests {
             0.6396697661585148,
             1e-14,
         );
+        test(
+            "cot⁻¹(0.3 + 0.7 i)",
+            1.0907611455920526,
+            -0.7016804321523099,
+            1e-14,
+        );
+        test(
+            "coth⁻¹(0.3 + 0.7 i)",
+            0.19988189602962927,
+            -0.9311265606363818,
+            1e-14,
+        );
+        test(
+            "sec⁻¹(0.3 + 0.7 i)",
+            1.2456742809603155,
+            1.0622632766133213,
+            1e-14,
+        );
+        test(
+            "csc⁻¹(0.3 + 0.7 i)",
+            0.3251220458345811,
+            -1.0622632766133213,
+            1e-14,
+        );
+        test(
+            "sech⁻¹(0.3 + 0.7 i)",
+            1.0622632766133213,
+            -1.2456742809603155,
+            1e-14,
+        );
+        test(
+            "csch⁻¹(0.3 + 0.7 i)",
+            0.8790494510091995,
+            -1.025179259706058,
+            1e-14,
+        );
         // On the branch cuts.
         let a = 1.3169578969248166; // acosh(2)
         let b = 0.5493061443340549; // atanh(1/2)
@@ -1059,14 +1164,55 @@ mod tests {
         test("tan⁻¹(-2 i)", -p, -b, 1e-14);
         test("tanh⁻¹(2 + 0 i)", b, -p, 1e-14);
         test("tanh⁻¹(-2 + 0 i)", -b, p, 1e-14);
+        test("cot⁻¹(0.5 i)", -p, -b, 1e-14);
+        test("cot⁻¹(-0.5 i)", p, b, 1e-14);
+        test("coth⁻¹(0.5 + 0 i)", b, -p, 1e-14);
+        test("coth⁻¹(-0.5 + 0 i)", -b, p, 1e-14);
+        test("csc⁻¹(0.5 + 0 i)", p, -a, 1e-14);
+        test("csc⁻¹(-0.5 + 0 i)", -p, a, 1e-14);
+        test("sec⁻¹(0.5 + 0 i)", 0.0, a, 1e-14);
+        test("sec⁻¹(-0.5 + 0 i)", 2.0 * p, -a, 1e-14);
+        test("csch⁻¹(0.5 i)", -a, -p, 1e-14);
+        test("csch⁻¹(-0.5 i)", a, p, 1e-14);
+        test("sech⁻¹(2 + 0 i)", 0.0, 1.0471975511965979, 1e-14);
+        test("sech⁻¹(-0.5 + 0 i)", a, 2.0 * p, 1e-14);
+        // Near the branch points.
+        test("cosh⁻¹(1 + 10^-20 i)", 1e-10, 1e-10, 1e-23);
+        test("tanh⁻¹(1 + 10^-20 i)", 23.37242452022043, p / 2.0, 1e-13);
+        test("coth⁻¹(1 + 10^-20 i)", 23.37242452022043, -p / 2.0, 1e-13);
+        test("tanh⁻¹(1 + 10^-200 i)", 230.60508288968455, p / 2.0, 1e-12);
+        test_undefined("|coth⁻¹(0 + 0 i)|");
+        test_undefined("|coth⁻¹(1 + 0 i)|");
+        test_undefined("|csc⁻¹(0 + 0 i)|");
+        test_undefined("|sech⁻¹(0 + 0 i)|");
         // Between the branch points.
         test("tan⁻¹(0.5 i)", 0.0, b, 1e-14);
         test("tanh⁻¹(0.5 + 0 i)", b, 0.0, 1e-14);
         // Large arguments, where both parts are tight.
+        test(
+            "sin⁻¹(10^300 + 10^300 i)",
+            p / 2.0,
+            691.8152486690536,
+            1e-12,
+        );
         test_real("Re(tan⁻¹(10^300 + 10^300 i))", p, 4e-16);
         test_real("Im(tan⁻¹(10^300 + 10^300 i))", 5e-301, 1e-310);
         test_real("Re(tanh⁻¹(10^300 + 10^300 i))", 5e-301, 1e-310);
         test_real("Im(tanh⁻¹(10^300 + 10^300 i))", p, 4e-16);
+        test("coth⁻¹(10^300 + 10^300 i)", 0.0, 0.0, 1e-150);
+        test(
+            "cosh⁻¹(-10^308 + 10^308 i)",
+            710.235929413006,
+            3.0 * p / 2.0,
+            1e-12,
+        );
+        test("csch⁻¹(10^308 + 10^308 i)", 0.0, 0.0, 1e-150);
+        test(
+            "sqrt(-10^308 + 10^308 i)",
+            4.5508986056222734e153,
+            1.09868411346781e154,
+            1e139,
+        );
     }
 
     #[test]

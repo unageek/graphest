@@ -259,3 +259,10 @@ t!(
     "x = t ∧ y = t ∧ t = 1",
     @bounds(-2, 3, -2, 3),
 );
+
+// 1 / Q(2, t) is evaluated to two intervals for t ≤ -f64::MAX.
+t!(
+    t_cc32d623d19a4e0c8bea3a9c6d7138eb,
+    "x = 1 / Q(2, t) ∧ y = 1",
+    @bounds(-10.1, 9.9, -10, 10),
+);

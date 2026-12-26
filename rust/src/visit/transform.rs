@@ -1,5 +1,8 @@
 use crate::{
-    ast::{BinaryOp, Expr, NaryOp, NullaryOp, TernaryOp, UnaryOp, UndefinedDomain, ValueType},
+    ast::{
+        BinaryComplexOp, BinaryOp, Expr, NaryOp, NullaryOp, TernaryOp, UnaryOp, UndefinedDomain,
+        ValueType,
+    },
     binary, bool_constant, constant, nary,
     real::Real,
     ternary, unary,
@@ -57,6 +60,11 @@ impl VisitMut for Transform {
                 true
             }
             binary!(Atan2, _, _) => simplify_atan2(e),
+            binary!(
+                Im2(BinaryComplexOp::Sqrt) | Re2(BinaryComplexOp::Sqrt),
+                _,
+                _
+            ) => simplify_sqrt_part(e),
             binary!(Intersect, x, y) if x == y => {
                 // intersect(x, x) → x
                 *e = x.clone();
@@ -357,6 +365,37 @@ fn simplify_re_recip(e: &mut Expr) -> bool {
     // ReRecip(a u, b u) → ReRecip(a, b) u^-1
     // The latter has a single occurrence of u.
     *e = Expr::product(vec![Expr::binary(ReRecip, a, b), Expr::reciprocal(u)]);
+    true
+}
+
+/// Transforms `e`, which is Re(√(x + i y)) or Im(√(x + i y)), if x and y are proportional
+/// and have variables. Returns `true` if `e` is modified.
+fn simplify_sqrt_part(e: &mut Expr) -> bool {
+    use {BinaryOp::*, NaryOp::*};
+    let binary!(op, x, y) = e else { unreachable!() };
+    let (a, u) = split_coefficient(x.clone());
+    let (b, v) = split_coefficient(y.clone());
+    // See `simplify_sum` for why u must be exact.
+    if u != v || u.constant || !u.exact {
+        return false;
+    }
+    // f(a u, b u) → f(a, b) √max(u, 0) + f(-a, -b) √max(-u, 0)
+    // For unbounded u > 0, the former can be enclosed by a range containing 0,
+    // since a u and b u vary independently in it, whereas the latter is not.
+    let term = |a, b, u| {
+        Expr::product(vec![
+            Expr::binary(*op, a, b),
+            Expr::binary(
+                Pow,
+                Expr::nary(MaxN, vec![u, Expr::zero()]),
+                Expr::constant(Rational::from((1, 2)).into()),
+            ),
+        ])
+    };
+    *e = Expr::sum(vec![
+        term(a.clone(), b.clone(), u.clone()),
+        term(Expr::negative(a), Expr::negative(b), Expr::negative(u)),
+    ]);
     true
 }
 

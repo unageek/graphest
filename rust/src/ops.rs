@@ -1,5 +1,5 @@
 use crate::{
-    ast::UndefinedDomain,
+    ast::{BinaryComplexOp, TernaryComplexOp, UndefinedDomain},
     interval_set::{DecSignSet, Site, TupperIntervalSet},
     vars::{VarIndex, VarSet, VarType},
 };
@@ -115,9 +115,7 @@ pub enum ScalarBinaryOp {
     GammaIncRegularized,
     Gcd,
     Hypot,
-    ImSinc,
-    ImUndefAt0,
-    ImZeta,
+    Im2(BinaryComplexOp),
     Intersect,
     InverseGammaIncLowerRegularized,
     InverseGammaIncRegularized,
@@ -142,12 +140,10 @@ pub enum ScalarBinaryOp {
     PolyLog,
     Pow,
     PowRational,
+    Re2(BinaryComplexOp),
     ReLn,
     ReRecip,
     ReSignNonnegative,
-    ReSinc,
-    ReUndefAt0,
-    ReZeta,
     Sub,
 }
 
@@ -157,8 +153,10 @@ pub enum ScalarTernaryOp {
     BetaIncRegularized,
     EllipticPiInc,
     IfThenElse,
+    Im3(TernaryComplexOp),
     InverseBetaIncRegularized,
     MulAdd,
+    Re3(TernaryComplexOp),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -379,16 +377,10 @@ impl StaticTerm {
                 self.put(ts, ts.get(*x).unwrap().gcd(ts.get(*y).unwrap(), self.site))
             }
             Binary(Hypot, x, y) => self.put(ts, ts.get(*x).unwrap().hypot(ts.get(*y).unwrap())),
-            Binary(ImSinc, re_x, im_x) => {
-                self.put(ts, ts.get(*re_x).unwrap().im_sinc(ts.get(*im_x).unwrap()))
-            }
-            Binary(ImUndefAt0, re_x, im_x) => self.put(
+            Binary(Im2(f), x, y) => self.put(
                 ts,
-                ts.get(*re_x).unwrap().im_undef_at_0(ts.get(*im_x).unwrap()),
+                ts.get(*x).unwrap().im2(ts.get(*y).unwrap(), *f, self.site),
             ),
-            Binary(ImZeta, re_x, im_x) => {
-                self.put(ts, ts.get(*re_x).unwrap().im_zeta(ts.get(*im_x).unwrap()))
-            }
             Binary(Intersect, x, y) => {
                 self.put(ts, ts.get(*x).unwrap().intersect(ts.get(*y).unwrap()))
             }
@@ -491,6 +483,10 @@ impl StaticTerm {
                     .unwrap()
                     .pow_rational(ts.get(*y).unwrap(), self.site),
             ),
+            Binary(Re2(f), x, y) => self.put(
+                ts,
+                ts.get(*x).unwrap().re2(ts.get(*y).unwrap(), *f, self.site),
+            ),
             Binary(ReLn, x, y) => self.put(ts, ts.get(*x).unwrap().re_ln(ts.get(*y).unwrap())),
             Binary(ReRecip, x, y) => self.put(
                 ts,
@@ -502,16 +498,6 @@ impl StaticTerm {
                     .unwrap()
                     .re_sign_nonnegative(ts.get(*y).unwrap(), self.site),
             ),
-            Binary(ReSinc, re_x, im_x) => {
-                self.put(ts, ts.get(*re_x).unwrap().re_sinc(ts.get(*im_x).unwrap()))
-            }
-            Binary(ReUndefAt0, re_x, im_x) => self.put(
-                ts,
-                ts.get(*re_x).unwrap().re_undef_at_0(ts.get(*im_x).unwrap()),
-            ),
-            Binary(ReZeta, re_x, im_x) => {
-                self.put(ts, ts.get(*re_x).unwrap().re_zeta(ts.get(*im_x).unwrap()))
-            }
             Binary(Sub, x, y) => self.put(ts, ts.get(*x).unwrap() - ts.get(*y).unwrap()),
             Ternary(BetaInc, x, a, b) => self.put(
                 ts,
@@ -538,6 +524,12 @@ impl StaticTerm {
                     ts.get(*f).unwrap_or(&dummy_interval_set),
                 ),
             ),
+            Ternary(Im3(f), s, p, q) => self.put(
+                ts,
+                ts.get(*s)
+                    .unwrap()
+                    .im3(ts.get(*p).unwrap(), ts.get(*q).unwrap(), *f, self.site),
+            ),
             Ternary(InverseBetaIncRegularized, y, a, b) => self.put(
                 ts,
                 ts.get(*y)
@@ -549,6 +541,12 @@ impl StaticTerm {
                 ts.get(*x)
                     .unwrap()
                     .mul_add(ts.get(*y).unwrap(), ts.get(*z).unwrap()),
+            ),
+            Ternary(Re3(f), s, p, q) => self.put(
+                ts,
+                ts.get(*s)
+                    .unwrap()
+                    .re3(ts.get(*p).unwrap(), ts.get(*q).unwrap(), *f, self.site),
             ),
             Pown(x, n) => self.put(ts, ts.get(*x).unwrap().pown(*n, self.site)),
             Rootn(x, n) => self.put(ts, ts.get(*x).unwrap().rootn(*n)),

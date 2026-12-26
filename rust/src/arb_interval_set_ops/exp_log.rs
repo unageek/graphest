@@ -63,10 +63,6 @@ impl TupperIntervalSet {
 
     impl_arb_op!(ln(x), ln(x), gt!(x, 0.0));
 
-    pub fn re_ln(&self, rhs: &Self) -> Self {
-        self.re_ln_impl(rhs, ln)
-    }
-
     pub fn pow(&self, rhs: &Self, site: Option<Site>) -> Self {
         self.map2_if_continuous(rhs, pow_is_continuous, pow_positive)
             .unwrap_or_else(|| self.pow_impl(rhs, site))
@@ -106,7 +102,7 @@ arb_fn!(
 arb_fn!(arb_ln(x), arb_log(x, x, ARB_PREC), Interval::ENTIRE);
 
 /// Returns an enclosure of ln(`x`), which is cheaper than [`Interval::ln`].
-fn ln(x: Interval) -> Interval {
+pub(crate) fn ln(x: Interval) -> Interval {
     let a = x.inf();
     let b = x.sup();
     if a > 0.0 && b < f64::INFINITY {

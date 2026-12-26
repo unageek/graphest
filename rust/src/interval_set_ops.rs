@@ -15,6 +15,7 @@ use std::{
     ops::{Add, Mul, Neg, Sub},
 };
 
+mod complex;
 mod root;
 
 impl Neg for &TupperIntervalSet {
@@ -116,20 +117,18 @@ fn insert_intervals(
                     g,
                 ));
             } else {
-                rs.insert(TupperInterval::new(
-                    r0,
-                    match site {
-                        Some(site) => g.inserted(site, Branch::new(0)),
-                        _ => g,
-                    },
-                ));
-                rs.insert(TupperInterval::new(
-                    r1,
-                    match site {
-                        Some(site) => g.inserted(site, Branch::new(1)),
-                        _ => g,
-                    },
-                ));
+                for (branch, r) in [r0, r1].into_iter().enumerate() {
+                    let g = match site {
+                        // `site` can be in the domain of `g` if it is shared by expressions.
+                        Some(site) => {
+                            g.union(BranchMap::new().inserted(site, Branch::new(branch as u8)))
+                        }
+                        _ => Some(g),
+                    };
+                    if let Some(g) = g {
+                        rs.insert(TupperInterval::new(r, g));
+                    }
+                }
             }
         }
     }
@@ -177,9 +176,9 @@ macro_rules! impl_op_cut {
         }
     };
 
-    ($(#[$meta:meta])* $op:ident($x:ident, $y:ident), $result:expr) => {
+    ($(#[$meta:meta])* $op:ident($x:ident, $y:ident $(,$p:ident: $pt:ty)*), $result:expr) => {
         $(#[$meta])*
-        pub fn $op(&self, rhs: &Self, site: Option<Site>) -> Self {
+        pub fn $op(&self, rhs: &Self, $($p: $pt,)* site: Option<Site>) -> Self {
             let mut rs = Self::new();
             for x in self {
                 for y in rhs {
@@ -198,6 +197,7 @@ macro_rules! impl_op_cut {
 
 const I_ZERO: Interval = const_interval!(0.0, 0.0);
 const I_ONE: Interval = const_interval!(1.0, 1.0);
+const I_TWO: Interval = const_interval!(2.0, 2.0);
 const DI_ZERO: DecInterval = const_dec_interval!(0.0, 0.0);
 const DI_ONE: DecInterval = const_dec_interval!(1.0, 1.0);
 
@@ -442,7 +442,10 @@ impl TupperIntervalSet {
                 Some(DecInterval::set_dec(y1, dec)),
             )
         } else {
-            (DecInterval::ENTIRE, None)
+            (
+                DecInterval::set_dec(Interval::ENTIRE, Decoration::Trv),
+                None,
+            )
         }
     });
 
@@ -1309,191 +1312,6 @@ impl TupperIntervalSet {
         rs
     }
 
-    // f(x, y) = | Re(sgn(x + i y))  if x > 0,
-    //           | 0                 otherwise,
-    //         = | x / sqrt(x^2 + y^2)  if x > 0,
-    //           | 0                    otherwise.
-    impl_op_cut!(re_sign_nonnegative(x, y), {
-        /// Returns an enclosure of x / sqrt(x^2 + y^2).
-        ///
-        /// x^2 + y^2, which can overflow or underflow, is not computed.
-        /// The enclosure is within [0, 1], since the ratio and the square root are in [0, 1]
-        /// and [1, +∞), respectively, even after outward rounding.
-        ///
-        /// Precondition: 0 < x < +∞ and 0 ≤ y < +∞.
-        fn re_sign_point(x: f64, y: f64) -> Interval {
-            if x >= y {
-                // x / sqrt(x^2 + y^2) = 1 / sqrt(1 + (y / x)^2).
-                let r = interval!(y, y).unwrap() / interval!(x, x).unwrap();
-                (I_ONE + r.sqr()).sqrt().recip()
-            } else {
-                // x / sqrt(x^2 + y^2) = (x / y) / sqrt(1 + (x / y)^2).
-                let r = interval!(x, x).unwrap() / interval!(y, y).unwrap();
-                r / (I_ONE + r.sqr()).sqrt()
-            }
-        }
-
-        let x = x.max(DI_ZERO);
-        let y = y.abs();
-        // 0 ≤ a ∧ 0 ≤ c.
-        let a = x.inf();
-        let b = x.sup();
-        let c = y.inf();
-        let d = y.sup();
-        let dec = if a == 0.0 && b > 0.0 && c == 0.0 {
-            Decoration::Def
-        } else {
-            Decoration::Dac
-        }
-        .min(x.decoration())
-        .min(y.decoration());
-        if d == 0.0 {
-            if b == 0.0 {
-                let z = DecInterval::set_dec(I_ZERO, dec);
-                (z, None)
-            } else if a == 0.0 {
-                let z0 = DecInterval::set_dec(I_ZERO, dec);
-                let z1 = DecInterval::set_dec(I_ONE, dec);
-                (z0, Some(z1))
-            } else {
-                let z = DecInterval::set_dec(I_ONE, dec);
-                (z, None)
-            }
-        } else {
-            // For x > 0, f is increasing in x and decreasing in y ≥ 0:
-            // ∂f/∂x = y^2 / (x^2 + y^2)^(3/2) ≥ 0 and ∂f/∂y = -x y / (x^2 + y^2)^(3/2) ≤ 0.
-            let inf = if a == 0.0 || d == f64::INFINITY {
-                0.0
-            } else {
-                re_sign_point(a, d).inf()
-            };
-            let sup = if b == 0.0 {
-                0.0
-            } else if b == f64::INFINITY {
-                1.0
-            } else {
-                re_sign_point(b, c).sup()
-            };
-            let z = DecInterval::set_dec(interval!(inf, sup).unwrap(), dec);
-            (z, None)
-        }
-    });
-
-    #[cfg(not(feature = "arb"))]
-    pub fn re_ln(&self, rhs: &Self) -> Self {
-        self.re_ln_impl(rhs, Interval::ln)
-    }
-
-    // f(x, y) = Re(ln(x + i y))
-    //         = ln √(x^2 + y^2).
-    impl_op!(re_ln_impl(x, y, ln: fn(Interval) -> Interval), {
-        let dec = if x.contains(0.0) && y.contains(0.0) {
-            Decoration::Trv
-        } else {
-            Decoration::Com
-        }
-        .min(x.decoration())
-        .min(y.decoration());
-        let z = ln_hypot(x.interval().unwrap(), y.interval().unwrap(), ln);
-        DecInterval::set_dec(z, dec)
-    });
-
-    // f(x, y) = Re(1 / (x + i y))
-    //         = x / (x^2 + y^2).
-    //
-    // Im(1 / (x + i y)) can be obtained as -f(y, x).
-    impl_op_cut!(re_recip(x, y), {
-        /// Returns an enclosure of x / (x^2 + y^2), or 0 if x or y is infinite.
-        ///
-        /// x^2 + y^2, which can overflow or underflow, is not computed.
-        ///
-        /// Precondition: y ≥ 0 and (x, y) ≠ (0, 0).
-        fn re_recip_point(x: f64, y: f64) -> Interval {
-            if x.is_infinite() || y.is_infinite() {
-                I_ZERO
-            } else if x.abs() >= y {
-                // x / (x^2 + y^2) = 1 / (x + y (y / x)).
-                let x = interval!(x, x).unwrap();
-                let y = interval!(y, y).unwrap();
-                let r = y / x;
-                (x + y * r).recip()
-            } else {
-                // x / (x^2 + y^2) = (x / y) / (y + x (x / y)).
-                let x = interval!(x, x).unwrap();
-                let y = interval!(y, y).unwrap();
-                let r = x / y;
-                r / (y + x * r)
-            }
-        }
-
-        /// Returns an upper bound of sup { x / (x^2 + y^2) | x ∈ [a, b], y ∈ [c, d], (x, y) ≠ (0, 0) },
-        /// where `x` = [a, b] and `y` = [c, d].
-        ///
-        /// Precondition: c ≥ 0 and the set is nonempty.
-        fn re_recip_sup(x: Interval, y: Interval) -> f64 {
-            let a = x.inf();
-            let b = x.sup();
-            let c = y.inf();
-            let d = y.sup();
-            if b > 0.0 {
-                // The supremum is taken over x > 0, where the function is decreasing in y.
-                let a = a.max(0.0);
-                if a == 0.0 && c == 0.0 {
-                    // 1 / x → +∞ as x → +0.
-                    f64::INFINITY
-                } else {
-                    // x / (x^2 + c^2) is increasing for x ≤ c and decreasing for x ≥ c.
-                    re_recip_point(c.clamp(a, b), c).sup()
-                }
-            } else {
-                // The function is increasing in y for x < 0.
-                // x / (x^2 + d^2) is decreasing for x ≤ -d and increasing for x ≥ -d.
-                if b <= -d {
-                    re_recip_point(a, d).sup()
-                } else if a >= -d {
-                    re_recip_point(b, d).sup()
-                } else {
-                    re_recip_point(a, d).sup().max(re_recip_point(b, d).sup())
-                }
-            }
-        }
-
-        /// Returns an enclosure of { x / (x^2 + y^2) | x ∈ [a, b], y ∈ [c, d], (x, y) ≠ (0, 0) },
-        /// where `x` = [a, b] and `y` = [c, d].
-        ///
-        /// Precondition: c ≥ 0 and the set is nonempty.
-        fn re_recip_range(x: Interval, y: Interval) -> Interval {
-            // f(-x, y) = -f(x, y).
-            let inf = -re_recip_sup(-x, y);
-            let sup = re_recip_sup(x, y);
-            interval!(inf, sup).unwrap()
-        }
-
-        let y = y.abs();
-        let dec = if x.contains(0.0) && y.contains(0.0) {
-            Decoration::Trv
-        } else {
-            Decoration::Com
-        }
-        .min(x.decoration())
-        .min(y.decoration());
-        let x = x.interval().unwrap();
-        let y = y.interval().unwrap();
-        if x == I_ZERO && y == I_ZERO {
-            (DecInterval::EMPTY, None)
-        } else if x.inf() < 0.0 && x.sup() > 0.0 && y == I_ZERO {
-            // f(x, 0) = 1 / x.
-            let x0 = interval!(x.inf(), 0.0).unwrap();
-            let x1 = interval!(0.0, x.sup()).unwrap();
-            (
-                DecInterval::set_dec(re_recip_range(x0, y), dec),
-                Some(DecInterval::set_dec(re_recip_range(x1, y), dec)),
-            )
-        } else {
-            (DecInterval::set_dec(re_recip_range(x, y), dec), None)
-        }
-    });
-
     impl_op_cut!(recip(x), {
         let a = x.inf();
         let b = x.sup();
@@ -1589,32 +1407,6 @@ impl TupperIntervalSet {
             }
         } else {
             x
-        }
-    });
-
-    impl_op!(re_undef_at_0(re_x, im_x), {
-        if re_x.contains(0.0) && im_x.contains(0.0) {
-            if re_x.is_singleton() && im_x.is_singleton() {
-                DecInterval::EMPTY
-            } else {
-                DecInterval::set_dec(re_x.interval().unwrap(), Decoration::Trv)
-            }
-        } else {
-            let dec = re_x.decoration().min(im_x.decoration());
-            DecInterval::set_dec(re_x.interval().unwrap(), dec)
-        }
-    });
-
-    impl_op!(im_undef_at_0(re_x, im_x), {
-        if re_x.contains(0.0) && im_x.contains(0.0) {
-            if re_x.is_singleton() && im_x.is_singleton() {
-                DecInterval::EMPTY
-            } else {
-                DecInterval::set_dec(im_x.interval().unwrap(), Decoration::Trv)
-            }
-        } else {
-            let dec = re_x.decoration().min(im_x.decoration());
-            DecInterval::set_dec(im_x.interval().unwrap(), dec)
         }
     });
 }
@@ -2009,42 +1801,6 @@ pub(crate) fn hypot(x: Interval, y: Interval) -> Interval {
     }
 }
 
-/// Returns an enclosure of { ln √(x^2 + y^2) | x ∈ `x`, y ∈ `y`, (x, y) ≠ (0, 0) },
-/// where `ln` must return an enclosure of the natural logarithm.
-///
-/// As opposed to `ln(x.sqr() + y.sqr()) / 2`, the bounds are tight
-/// even where the squares overflow or underflow.
-fn ln_hypot(x: Interval, y: Interval, ln: fn(Interval) -> Interval) -> Interval {
-    let ln_hypot_point = |x: f64, y: f64| {
-        // ln √(4^k s) = ln(s) / 2 + k ln(2).
-        let (s, k) = scaled_sum_of_squares(x, y);
-        ln(s) * const_interval!(0.5, 0.5) + Interval::LN_2 * interval!(k as f64, k as f64).unwrap()
-    };
-
-    if x.is_empty() || y.is_empty() {
-        return Interval::EMPTY;
-    }
-    let x = x.abs();
-    let y = y.abs();
-    if sum_of_squares_is_safe(x, y) {
-        ln(x.sqr() + y.sqr()) * const_interval!(0.5, 0.5)
-    } else if x.sup().max(y.sup()) == 0.0 {
-        Interval::EMPTY
-    } else {
-        let inf = if x.inf().max(y.inf()) == 0.0 {
-            f64::NEG_INFINITY
-        } else {
-            ln_hypot_point(x.inf(), y.inf()).inf()
-        };
-        let sup = if x.sup().max(y.sup()) == f64::INFINITY {
-            f64::INFINITY
-        } else {
-            ln_hypot_point(x.sup(), y.sup()).sup()
-        };
-        interval!(inf, sup).unwrap()
-    }
-}
-
 /// `x` must be nonempty and `n` must be positive.
 pub(crate) fn rootn(x: Interval, n: u32) -> Interval {
     let x = if n.is_multiple_of(2) {
@@ -2307,8 +2063,13 @@ mod tests {
         }
     }
 
-    fn test2<F>(f: F, x: Interval, y: Interval, expected: (Vec<Interval>, Decoration), loose: bool)
-    where
+    pub(super) fn test2<F>(
+        f: F,
+        x: Interval,
+        y: Interval,
+        expected: (Vec<Interval>, Decoration),
+        loose: bool,
+    ) where
         F: Fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet,
     {
         let empty = TupperIntervalSet::new();
@@ -2340,7 +2101,7 @@ mod tests {
         }
     }
 
-    fn neg(x: (Vec<Interval>, Decoration)) -> (Vec<Interval>, Decoration) {
+    pub(super) fn neg(x: (Vec<Interval>, Decoration)) -> (Vec<Interval>, Decoration) {
         (x.0.iter().map(|&x| -x).collect(), x.1)
     }
 
@@ -2396,6 +2157,8 @@ mod tests {
             test!($(@$af)* $f, $(@$ax)* $x, $(@$ay)* -$y, $(@$aexp)* neg($expected));
         };
     }
+
+    pub(super) use {i, test};
 
     fn test_boole_op<F>(f: F, x: Interval, t_expected: Ternary)
     where
@@ -2644,6 +2407,7 @@ mod tests {
             )
         );
         test!(f, i!(0.0, 4.0), (vec![Interval::ENTIRE], Trv));
+        test!(f, i!(1.0, 7.0), (vec![Interval::ENTIRE], Trv));
     }
 
     #[test]
@@ -3605,130 +3369,6 @@ mod tests {
     }
 
     #[test]
-    fn re_sign_nonnegative() {
-        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re_sign_nonnegative(y, None)
-        }
-
-        let y = i!(0.0);
-        test!(f, i!(-1.0), y, (vec![i!(0.0)], Dac));
-        test!(f, i!(0.0), y, (vec![i!(0.0)], Dac));
-        test!(f, i!(1.0), y, (vec![i!(1.0)], Dac));
-        test!(f, i!(-1.0, 0.0), y, (vec![i!(0.0)], Dac));
-        test!(f, i!(0.0, 1.0), y, (vec![i!(0.0), i!(1.0)], Def));
-        test!(f, i!(-1.0, 1.0), y, (vec![i!(0.0), i!(1.0)], Def));
-
-        let y = i!(1.0);
-        test!(f, i!(-1.0), @even y, (vec![i!(0.0)], Dac));
-        test!(f, i!(0.0), @even y, (vec![i!(0.0)], Dac));
-        test!(f, i!(1.0), @even y, (vec![i!(0.7071067811865475, 0.7071067811865477)], Dac));
-        test!(f, i!(-1.0, 0.0), @even y, (vec![i!(0.0)], Dac));
-        test!(f, i!(0.0, 1.0), @even y, (vec![i!(0.0, 0.7071067811865477)], Dac));
-        test!(f, i!(-1.0, 1.0), @even y, (vec![i!(0.0, 0.7071067811865477)], Dac));
-
-        let y = i!(0.0, 1.0);
-        test!(f, i!(-1.0), @even y, (vec![i!(0.0)], Dac));
-        test!(f, i!(0.0), @even y, (vec![i!(0.0)], Dac));
-        test!(f, i!(1.0), @even y, (vec![i!(0.7071067811865475, 1.0)], Dac));
-        test!(f, i!(-1.0, 0.0), @even y, (vec![i!(0.0)], Dac));
-        test!(f, i!(0.0, 1.0), @even y, (vec![i!(0.0, 1.0)], Def));
-        test!(f, i!(-1.0, 1.0), @even y, (vec![i!(0.0, 1.0)], Def));
-    }
-
-    #[test]
-    fn re_ln() {
-        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re_ln(y)
-        }
-
-        test!(f, i!(0.0), i!(0.0), (vec![], Trv));
-        test!(@commut f, @even i!(1.0), i!(0.0), (vec![i!(0.0)], Com));
-        test!(
-            @commut f,
-            @even i!(0.0, 1.0),
-            @even i!(0.0, 1.0),
-            (vec![i!(f64::NEG_INFINITY, 0.3465735902799727)], Trv)
-        );
-        test!(
-            @commut f,
-            i!(1.0, f64::INFINITY),
-            i!(0.0),
-            (vec![i!(0.0, f64::INFINITY)], Dac)
-        );
-
-        // The squares overflow or underflow; (3, 4, 5) × 2^±600.
-        for (x, y, expected) in [
-            (
-                1.2448546706642979e181,
-                1.6598062275523972e181,
-                417.49774624840126,
-            ),
-            (
-                7.229759595308652e-181,
-                9.639679460411536e-181,
-                -414.2788704235331,
-            ),
-        ] {
-            let x = TupperIntervalSet::from(DecInterval::new(interval!(x, x).unwrap()));
-            let y = TupperIntervalSet::from(DecInterval::new(interval!(y, y).unwrap()));
-            let z = x.re_ln(&y);
-            assert_eq!(z.decoration(), Com);
-            assert_eq!(z.iter().count(), 1);
-            let z = z.iter().next().unwrap().x;
-            assert!(
-                (z.mid() - expected).abs() < 1e-12 && z.wid() < 1e-12,
-                "{z:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn re_recip() {
-        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re_recip(y, None)
-        }
-
-        let y = i!(0.0);
-        test!(f, i!(0.0), y, (vec![], Trv));
-        test!(f, @odd i!(1.0), y, (vec![i!(1.0)], Com));
-        test!(f, @odd i!(1.0, 2.0), y, (vec![i!(0.5, 1.0)], Com));
-        test!(f, @odd i!(0.0, 1.0), y, (vec![i!(1.0, f64::INFINITY)], Trv));
-        test!(
-            f,
-            i!(-1.0, 1.0),
-            y,
-            (
-                vec![i!(f64::NEG_INFINITY, -1.0), i!(1.0, f64::INFINITY)],
-                Trv
-            )
-        );
-
-        let y = i!(1.0);
-        test!(f, i!(0.0), @even y, (vec![i!(0.0)], Com));
-        test!(f, @odd i!(1.0), @even y, (vec![i!(0.5)], Com));
-        test!(f, i!(-1.0, 1.0), @even y, (vec![i!(-0.5, 0.5)], Com));
-        test!(f, @odd i!(1.0, f64::INFINITY), @even y, (vec![i!(0.0, 0.5)], Com));
-        test!(f, i!(f64::NEG_INFINITY, f64::INFINITY), @even y, (vec![i!(-0.5, 0.5)], Com));
-
-        let y = i!(1.0, 2.0);
-        test!(f, @odd i!(1.0, 2.0), @even y, (vec![i!(0.19999999999999998, 0.5)], Com));
-
-        let y = i!(1.0, f64::INFINITY);
-        test!(f, @odd i!(1.0), @even y, (vec![i!(0.0, 0.5)], Com));
-
-        let y = i!(-1.0, 1.0);
-        test!(f, i!(0.0), y, (vec![i!(0.0)], Trv));
-        test!(f, @odd i!(0.0, 2.0), y, (vec![i!(0.0, f64::INFINITY)], Trv));
-        test!(f, @odd i!(1.0, 2.0), y, (vec![i!(0.39999999999999997, 1.0)], Com));
-        test!(
-            f,
-            i!(f64::NEG_INFINITY, f64::INFINITY),
-            i!(f64::NEG_INFINITY, f64::INFINITY),
-            (vec![i!(f64::NEG_INFINITY, f64::INFINITY)], Trv)
-        );
-    }
-
-    #[test]
     fn recip() {
         fn f(x: &TupperIntervalSet) -> TupperIntervalSet {
             x.recip(None)
@@ -3897,68 +3537,6 @@ mod tests {
     }
 
     #[test]
-    fn re_undef_at_0() {
-        fn f(re_x: &TupperIntervalSet, im_x: &TupperIntervalSet) -> TupperIntervalSet {
-            re_x.re_undef_at_0(im_x)
-        }
-
-        let im_x = i!(0.0);
-        test!(f, i!(0.0), im_x, (vec![], Trv));
-        test!(f, @odd i!(1.0), im_x, (vec![i!(1.0)], Com));
-        test!(f, @odd i!(0.0, 1.0), im_x, (vec![i!(0.0, 1.0)], Trv));
-        test!(f, i!(-1.0, 1.0), im_x, (vec![i!(-1.0, 1.0)], Trv));
-
-        let im_x = i!(1.0);
-        test!(f, i!(0.0), @even im_x, (vec![i!(0.0)], Com));
-        test!(f, @odd i!(1.0), @even im_x, (vec![i!(1.0)], Com));
-        test!(f, @odd i!(0.0, 1.0), @even im_x, (vec![i!(0.0, 1.0)], Com));
-        test!(f, i!(-1.0, 1.0), @even im_x, (vec![i!(-1.0, 1.0)], Com));
-
-        let im_x = i!(0.0, 1.0);
-        test!(f, i!(0.0), @even im_x, (vec![i!(0.0)], Trv));
-        test!(f, @odd i!(1.0), @even im_x, (vec![i!(1.0)], Com));
-        test!(f, @odd i!(0.0, 1.0), @even im_x, (vec![i!(0.0, 1.0)], Trv));
-        test!(f, i!(-1.0, 1.0), @even im_x, (vec![i!(-1.0, 1.0)], Trv));
-
-        let im_x = i!(-1.0, 1.0);
-        test!(f, i!(0.0), im_x, (vec![i!(0.0)], Trv));
-        test!(f, @odd i!(1.0), im_x, (vec![i!(1.0)], Com));
-        test!(f, @odd i!(0.0, 1.0), im_x, (vec![i!(0.0, 1.0)], Trv));
-        test!(f, i!(-1.0, 1.0), im_x, (vec![i!(-1.0, 1.0)], Trv));
-    }
-
-    #[test]
-    fn im_undef_at_0() {
-        fn f(re_x: &TupperIntervalSet, im_x: &TupperIntervalSet) -> TupperIntervalSet {
-            re_x.im_undef_at_0(im_x)
-        }
-
-        let re_x = i!(0.0);
-        test!(f, re_x, i!(0.0), (vec![], Trv));
-        test!(f, re_x, @odd i!(1.0), (vec![i!(1.0)], Com));
-        test!(f, re_x, @odd i!(0.0, 1.0), (vec![i!(0.0, 1.0)], Trv));
-        test!(f, re_x, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Trv));
-
-        let re_x = i!(1.0);
-        test!(f, @even re_x, i!(0.0), (vec![i!(0.0)], Com));
-        test!(f, @even re_x, @odd i!(1.0), (vec![i!(1.0)], Com));
-        test!(f, @even re_x, @odd i!(0.0, 1.0), (vec![i!(0.0, 1.0)], Com));
-        test!(f, @even re_x, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Com));
-
-        let re_x = i!(0.0, 1.0);
-        test!(f, @even re_x, i!(0.0), (vec![i!(0.0)], Trv));
-        test!(f, @even re_x, @odd i!(1.0), (vec![i!(1.0)], Com));
-        test!(f, @even re_x, @odd i!(0.0, 1.0), (vec![i!(0.0, 1.0)], Trv));
-        test!(f, @even re_x, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Trv));
-
-        let re_x = i!(-1.0, 1.0);
-        test!(f, re_x, i!(0.0), (vec![i!(0.0)], Trv));
-        test!(f, re_x, @odd i!(1.0), (vec![i!(1.0)], Com));
-        test!(f, re_x, @odd i!(0.0, 1.0), (vec![i!(0.0, 1.0)], Trv));
-        test!(f, re_x, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Trv));
-    }
-
-    #[test]
     fn ops_sanity() {
         // Check that operations do not panic due to invalid construction of an interval.
         let xs = [
@@ -4029,12 +3607,9 @@ mod tests {
             |x: &_, y: &_| x - y,
             |x: &_, y: &_| x * y,
             TupperIntervalSet::hypot,
-            TupperIntervalSet::im_undef_at_0,
             TupperIntervalSet::intersect,
             TupperIntervalSet::max,
             TupperIntervalSet::min,
-            TupperIntervalSet::re_ln,
-            TupperIntervalSet::re_undef_at_0,
         ];
         for f in &fs {
             for x in &xs {
@@ -4054,8 +3629,6 @@ mod tests {
             TupperIntervalSet::modulo_centered,
             TupperIntervalSet::pow,
             TupperIntervalSet::pow_rational,
-            TupperIntervalSet::re_recip,
-            TupperIntervalSet::re_sign_nonnegative,
         ];
         for f in &fs {
             for x in &xs {
@@ -4065,13 +3638,10 @@ mod tests {
             }
         }
 
-        let fs = [TupperIntervalSet::mul_add];
-        for f in &fs {
-            for x in &xs {
-                for y in &xs {
-                    for z in &xs {
-                        f(x, y, z);
-                    }
+        for x in &xs {
+            for y in &xs {
+                for z in &xs {
+                    x.mul_add(y, z);
                 }
             }
         }
@@ -4521,29 +4091,6 @@ mod tests {
         test(max, xs, &n(i!(1.0)), None, (vec![(i!(5.0, 6.0), t1)], Def));
         let n_t0 = branch_set(&[(i!(1.0), t0, Com)]);
         test(max, xs, &n_t0, None, (vec![], Trv));
-    }
-
-    #[test]
-    fn re_sign_nonnegative_bounds() {
-        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re_sign_nonnegative(y, None)
-        }
-
-        // The upper bound does not exceed 1.
-        test!(
-            f,
-            i!(0.1),
-            i!(-0.1, 0.1),
-            (vec![i!(0.7071067811865475, 1.0)], Dac)
-        );
-        test!(f, i!(1e300), @even i!(0.0, 1e300), (vec![i!(0.7071067811865475, 1.0)], Dac));
-
-        // x^2 + y^2 overflows or underflows.
-        let r = (vec![i!(0.7071067811865475, 0.7071067811865477)], Dac);
-        test!(f, i!(1e200), @even i!(1e200), r.clone());
-        test!(f, i!(1e-200), @even i!(1e-200), r.clone());
-        test!(f, i!(3e200), @even i!(4e200), (vec![i!(0.6, 0.6000000000000001)], Dac));
-        test!(f, i!(4e-200), @even i!(3e-200), (vec![i!(0.7999999999999999, 0.8)], Dac));
     }
 
     #[test]

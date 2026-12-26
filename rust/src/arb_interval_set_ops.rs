@@ -220,6 +220,8 @@ mod jacobi;
 mod trig;
 mod zeta;
 
+pub(crate) use {exp_log::ln, hyperbolic::asinh, trig::atan2};
+
 /// An enclosure of the range of a function, which consists of one or two intervals.
 trait IntoPieces {
     fn into_pieces(self) -> [Interval; 2];

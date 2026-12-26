@@ -776,10 +776,7 @@ mod tests {
         test("cot(x)", "(Cot x)");
         test("tanh(x)", "(Tanh x)");
         test("coth(x)", "(Div 1 (Tanh x))");
-        test(
-            "coth(i x)",
-            "(Mul (Complex 0 1) (Cot (Mul (Complex 0 1) (Mul (Complex 0 1) x))))",
-        );
+        test("coth(i x)", "(Coth (Mul (Complex 0 1) x))");
         test("zeta(x)", "(Zeta x)");
         test("ζ(x)", "(Zeta x)");
         test("atan2(y, x)", "(Atan2 y x)");

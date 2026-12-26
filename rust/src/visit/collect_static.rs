@@ -1,5 +1,5 @@
 use crate::{
-    ast::{BinaryOp, Expr, NaryOp, TernaryOp, UnaryOp, ValueType},
+    ast::{BinaryComplexOp, BinaryOp, Expr, NaryOp, TernaryOp, UnaryOp, ValueType},
     binary, bool_constant, constant, error,
     interval_set::Site,
     nary, nullary,
@@ -10,78 +10,30 @@ use crate::{
     pown, rootn, ternary, unary, uninit, var,
     vars::{VarIndex, VarSet},
 };
-use std::{
-    collections::{HashMap, HashSet},
-    hash::{Hash, Hasher},
-    ops::Deref,
-};
+use std::collections::{HashMap, HashSet};
 
-/// A possibly dangling reference to a value.
-/// All operations except `from` and `clone` are **unsafe** despite not being marked as so.
-struct UnsafeRef<T: Eq + Hash> {
-    ptr: *const T,
-}
+type SiteMap<'a> = HashMap<&'a Expr, Site>;
 
-impl<T: Eq + Hash> UnsafeRef<T> {
-    fn from(x: &T) -> Self {
-        Self { ptr: x as *const T }
-    }
-}
-
-impl<T: Eq + Hash> Clone for UnsafeRef<T> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<T: Eq + Hash> Copy for UnsafeRef<T> {}
-
-impl<T: Eq + Hash> Deref for UnsafeRef<T> {
-    type Target = T;
-
-    fn deref(&self) -> &Self::Target {
-        unsafe { &*self.ptr }
-    }
-}
-
-impl<T: Eq + Hash> PartialEq for UnsafeRef<T> {
-    fn eq(&self, rhs: &Self) -> bool {
-        unsafe { *self.ptr == *rhs.ptr }
-    }
-}
-
-impl<T: Eq + Hash> Eq for UnsafeRef<T> {}
-
-impl<T: Eq + Hash> Hash for UnsafeRef<T> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        unsafe { (*self.ptr).hash(state) }
-    }
-}
-
-type SiteMap = HashMap<UnsafeExprRef, Site>;
-type UnsafeExprRef = UnsafeRef<Expr>;
-
-/// Assigns a branch cut site to each sub-expression which appears multiple times
-/// and can perform branch cut.
+/// Assigns a branch cut site to each [`CutRule`] of the sub-expressions
+/// which can perform branch cut, if sub-expressions with the rule appear multiple times.
 ///
 /// It also collects boolean-valued expressions in the topological order.
-pub struct AssignSite {
-    bool_exprs: Vec<UnsafeExprRef>,
-    next_site: u8,
-    real_exprs: Vec<UnsafeExprRef>,
-    site_map: SiteMap,
-    visited: HashSet<UnsafeExprRef>,
+pub struct AssignSite<'a> {
+    bool_exprs: Vec<&'a Expr>,
+    real_exprs: Vec<&'a Expr>,
+    site_map: SiteMap<'a>,
+    visited: HashSet<&'a Expr>,
 }
 
-impl AssignSite {
-    pub fn new(e: &Expr) -> Self {
+impl<'a> AssignSite<'a> {
+    pub fn new(e: &'a Expr) -> Self {
         let mut v = AssignSite {
             bool_exprs: vec![],
-            next_site: 0,
             real_exprs: vec![],
             site_map: HashMap::new(),
             visited: HashSet::new(),
         };
+
         // The number of the occurrences of each node in `e`, which is the number of the paths
         // from the root to it, up to 2. The parents come before the children in reverse post-order.
         let nodes = e.subexprs().collect::<Vec<_>>();
@@ -93,26 +45,49 @@ impl AssignSite {
                 *m = (*m + n).min(2);
             }
         }
+
+        let mut rules = vec![];
         for e in nodes {
-            let e_ref = UnsafeExprRef::from(e);
-            let repeated = if v.visited.contains(&e_ref) {
-                true
-            } else {
+            if v.visited.insert(e) {
                 match e.ty {
-                    ValueType::Boolean => v.bool_exprs.push(e_ref),
-                    ValueType::Real => v.real_exprs.push(e_ref),
+                    ValueType::Boolean => v.bool_exprs.push(e),
+                    ValueType::Real => v.real_exprs.push(e),
                     _ => (),
                 }
-                v.visited.insert(e_ref);
-                occurrences[&e.node_address()] > 1
-            };
-            if repeated
-                && !v.site_map.contains_key(&e_ref)
-                && Self::expr_can_perform_cut(e)
-                && v.next_site <= Site::MAX
+            }
+            if Self::expr_can_perform_cut(e) {
+                rules.push((e, CutRule::new(e)));
+            }
+        }
+
+        // `Atan2Like(y, None)` can share a site with only one of `Atan2Like(y, Some(x))`
+        // with different x, which cannot share a site with each other.
+        let mut atan2_xs = HashMap::new();
+        for (_, rule) in &rules {
+            if let CutRule::Atan2Like(y, Some(x)) = rule {
+                atan2_xs.entry(*y).or_insert(*x);
+            }
+        }
+
+        let mut rule_occurrences = HashMap::<_, u8>::new();
+        for (e, rule) in &mut rules {
+            if let CutRule::Atan2Like(y, x @ None) = rule {
+                *x = atan2_xs.get(y).copied();
+            }
+            let n = rule_occurrences.entry(*rule).or_default();
+            *n = (*n + occurrences[&e.node_address()]).min(2);
+        }
+
+        let mut sites = HashMap::new();
+        for (e, rule) in rules {
+            let next_site = sites.len();
+            if rule_occurrences[&rule] > 1
+                && (next_site <= Site::MAX as usize || sites.contains_key(&rule))
             {
-                v.site_map.insert(e_ref, Site::new(v.next_site));
-                v.next_site += 1;
+                let site = sites
+                    .entry(rule)
+                    .or_insert_with(|| Site::new(next_site as u8));
+                v.site_map.insert(e, *site);
             }
         }
         v
@@ -120,7 +95,7 @@ impl AssignSite {
 
     /// Returns `true` if the expression can perform branch cut on evaluation.
     fn expr_can_perform_cut(e: &Expr) -> bool {
-        use {BinaryOp::*, UnaryOp::*};
+        use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
         match e {
             unary!(
                 BooleEqZero
@@ -160,32 +135,64 @@ impl AssignSite {
                 _,
                 _
             ) => true,
+            binary!(Im2(f), _, _) => f.im_can_perform_cut(),
             binary!(PolyGamma, constant!(n), _) => n.to_f64().is_some_and(|n| n % 2.0 == 0.0),
             binary!(PolyLog, constant!(n), _) => {
                 n.to_f64().is_some_and(|n| n <= 0.0 && n % 2.0 == 0.0)
             }
+            binary!(Re2(f), _, _) => f.re_can_perform_cut(),
+            ternary!(Im3(_) | Re3(_), _, _, _) => true,
             pown!(_, n) if n % 2 == -1 => true,
             _ => false,
         }
     }
 }
 
-/// Collects real-valued expressions, ordered topologically.
-pub struct CollectRealExprs {
-    exprs: Vec<UnsafeExprRef>,
-    index_map: HashMap<UnsafeExprRef, usize>,
+/// The rule by which a sub-expression chooses a branch when it performs branch cut.
+///
+/// Sub-expressions with the same rule choose the same branch at each point,
+/// thus they can share a branch cut site.
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+enum CutRule<'a> {
+    /// `Atan2Like(y, x)` means that branch 0 is chosen if y < 0 and branch 1 is chosen if y ≥ 0,
+    /// unless the interval of y is {0}. In that case, branch 0 is chosen if x > 0 and branch 1
+    /// is chosen if x < 0, or no branch cut is performed if `x` is [`None`].
+    Atan2Like(&'a Expr, Option<&'a Expr>),
+    /// A rule unique to the sub-expression.
+    Unique(&'a Expr),
 }
 
-impl CollectRealExprs {
-    pub fn new(e: &Expr, vars: VarSet) -> Self {
+impl<'a> CutRule<'a> {
+    /// Returns the rule of `e`, which must be able to perform branch cut.
+    fn new(e: &'a Expr) -> Self {
+        use BinaryOp::*;
+        match e {
+            binary!(Atan2, y, x) => Self::Atan2Like(y, Some(x)),
+            // Im(cosh⁻¹(x + i y)) and Im(√(x + i y)), which are continuous at y = 0 from y > 0,
+            // and continuous in x for y = 0.
+            binary!(Im2(BinaryComplexOp::Acosh | BinaryComplexOp::Sqrt), _, y) => {
+                Self::Atan2Like(y, None)
+            }
+            _ => Self::Unique(e),
+        }
+    }
+}
+
+/// Collects real-valued expressions, ordered topologically.
+pub struct CollectRealExprs<'a> {
+    exprs: Vec<&'a Expr>,
+    index_map: HashMap<&'a Expr, usize>,
+}
+
+impl<'a> CollectRealExprs<'a> {
+    pub fn new(e: &'a Expr, vars: VarSet) -> Self {
         let mut exprs = vec![];
         let mut index_map = HashMap::new();
         for e in e.subexprs() {
             if e.ty == ValueType::Real && vars.contains(e.vars) {
-                let e_ref = UnsafeExprRef::from(e);
-                index_map.entry(e_ref).or_insert_with(|| {
+                index_map.entry(e).or_insert_with(|| {
                     let index = exprs.len();
-                    exprs.push(e_ref);
+                    exprs.push(e);
                     index
                 });
             }
@@ -198,18 +205,18 @@ impl CollectRealExprs {
 pub struct CollectStatic<'a> {
     pub forms: Vec<StaticForm>,
     pub terms: Vec<StaticTerm>,
-    bool_exprs: Vec<UnsafeExprRef>,
-    form_index: HashMap<UnsafeExprRef, FormIndex>,
-    real_expr_index_map: HashMap<UnsafeExprRef, usize>,
-    real_exprs: Vec<UnsafeExprRef>,
-    site_map: SiteMap,
+    bool_exprs: Vec<&'a Expr>,
+    form_index: HashMap<&'a Expr, FormIndex>,
+    real_expr_index_map: HashMap<&'a Expr, usize>,
+    real_exprs: Vec<&'a Expr>,
+    site_map: SiteMap<'a>,
     var_index: &'a HashMap<VarSet, VarIndex>,
 }
 
 impl<'a> CollectStatic<'a> {
     pub fn new(
-        assign_site: AssignSite,
-        collect_real_exprs: CollectRealExprs,
+        assign_site: AssignSite<'a>,
+        collect_real_exprs: CollectRealExprs<'a>,
         var_index: &'a HashMap<VarSet, VarIndex>,
     ) -> Self {
         let mut slf = Self {
@@ -231,7 +238,7 @@ impl<'a> CollectStatic<'a> {
     fn collect_terms(&mut self) {
         use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
         for (i, e) in self.real_exprs.iter().copied().enumerate() {
-            let k = match &*e {
+            let k = match e {
                 bool_constant!(_) => None,
                 constant!(x) => Some(StaticTermKind::Constant(Box::new(x.interval_set().clone()))),
                 nullary!(_) => Some(StaticTermKind::Constant(Box::new(
@@ -293,7 +300,7 @@ impl<'a> CollectStatic<'a> {
                         Tanh => ScalarUnaryOp::Tanh,
                         UndefinedFor(u) => ScalarUnaryOp::UndefinedFor(*u),
                         Zeta => ScalarUnaryOp::Zeta,
-                        Arg | Boole | Conj | Im | Re | Not | Sign => return None,
+                        Arg | Boole | Conj | Coth | Im | Re | Not | Sign => return None,
                     })
                 })()
                 .map(|op| StaticTermKind::Unary(op, self.store_index(x))),
@@ -333,9 +340,7 @@ impl<'a> CollectStatic<'a> {
                         GammaIncRegularized => ScalarBinaryOp::GammaIncRegularized,
                         Gcd => ScalarBinaryOp::Gcd,
                         Hypot => ScalarBinaryOp::Hypot,
-                        ImSinc => ScalarBinaryOp::ImSinc,
-                        ImUndefAt0 => ScalarBinaryOp::ImUndefAt0,
-                        ImZeta => ScalarBinaryOp::ImZeta,
+                        Im2(f) => ScalarBinaryOp::Im2(*f),
                         Intersect => ScalarBinaryOp::Intersect,
                         InverseGammaIncLowerRegularized => {
                             ScalarBinaryOp::InverseGammaIncLowerRegularized
@@ -362,12 +367,10 @@ impl<'a> CollectStatic<'a> {
                         PolyLog => ScalarBinaryOp::PolyLog,
                         Pow => ScalarBinaryOp::Pow,
                         PowRational => ScalarBinaryOp::PowRational,
+                        Re2(f) => ScalarBinaryOp::Re2(*f),
                         ReLn => ScalarBinaryOp::ReLn,
                         ReRecip => ScalarBinaryOp::ReRecip,
                         ReSignNonnegative => ScalarBinaryOp::ReSignNonnegative,
-                        ReSinc => ScalarBinaryOp::ReSinc,
-                        ReUndefAt0 => ScalarBinaryOp::ReUndefAt0,
-                        ReZeta => ScalarBinaryOp::ReZeta,
                         Sub => ScalarBinaryOp::Sub,
                         And | Complex | Eq | ExplicitRel(_) | Ge | Gt | Le | Lt | Or
                         | RankedMax | RankedMin | Root => return None,
@@ -379,8 +382,10 @@ impl<'a> CollectStatic<'a> {
                     BetaIncRegularized => ScalarTernaryOp::BetaIncRegularized,
                     EllipticPiInc => ScalarTernaryOp::EllipticPiInc,
                     IfThenElse => ScalarTernaryOp::IfThenElse,
+                    Im3(f) => ScalarTernaryOp::Im3(*f),
                     InverseBetaIncRegularized => ScalarTernaryOp::InverseBetaIncRegularized,
                     MulAdd => ScalarTernaryOp::MulAdd,
+                    Re3(f) => ScalarTernaryOp::Re3(*f),
                 })
                 .map(|op| {
                     StaticTermKind::Ternary(
@@ -399,7 +404,7 @@ impl<'a> CollectStatic<'a> {
             if let Some(k) = k {
                 self.terms.push(StaticTerm {
                     kind: k,
-                    site: self.site_map.get(&UnsafeExprRef::from(&e)).copied(),
+                    site: self.site_map.get(e).copied(),
                     store_index: StoreIndex::new(i),
                     vars: e.vars,
                 })
@@ -410,7 +415,7 @@ impl<'a> CollectStatic<'a> {
     fn collect_atomic_forms(&mut self) {
         use BinaryOp::*;
         for e in self.bool_exprs.iter().copied() {
-            let k = match &*e {
+            let k = match e {
                 binary!(op @ (Eq | Le | Lt), x, _) => {
                     let op = match op {
                         Eq => RelOp::EqZero,
@@ -423,8 +428,7 @@ impl<'a> CollectStatic<'a> {
                 _ => None,
             };
             if let Some(k) = k {
-                self.form_index
-                    .insert(UnsafeExprRef::from(&e), self.forms.len() as FormIndex);
+                self.form_index.insert(e, self.forms.len() as FormIndex);
                 self.forms.push(StaticForm { kind: k })
             }
         }
@@ -433,7 +437,7 @@ impl<'a> CollectStatic<'a> {
     fn collect_compound_forms(&mut self) {
         use {BinaryOp::*, UnaryOp::*};
         for e in self.bool_exprs.iter().copied() {
-            let k = match &*e {
+            let k = match e {
                 bool_constant!(a) => Some(StaticFormKind::Constant(*a)),
                 binary!(ExplicitRel(_), _, _) => Some(StaticFormKind::Constant(true)),
                 unary!(Not, x) => Some(StaticFormKind::Not(self.form_index(x))),
@@ -446,20 +450,55 @@ impl<'a> CollectStatic<'a> {
                 _ => None,
             };
             if let Some(k) = k {
-                self.form_index
-                    .insert(UnsafeExprRef::from(&e), self.forms.len() as FormIndex);
+                self.form_index.insert(e, self.forms.len() as FormIndex);
                 self.forms.push(StaticForm { kind: k })
             }
         }
     }
 
     fn form_index(&self, e: &Expr) -> FormIndex {
-        self.form_index[&UnsafeExprRef::from(e)]
+        self.form_index[e]
     }
 
     pub(super) fn store_index(&self, e: &Expr) -> StoreIndex {
-        let e_ref = UnsafeExprRef::from(e);
-        let index = self.real_expr_index_map[&e_ref];
-        StoreIndex::new(index)
+        StoreIndex::new(self.real_expr_index_map[e])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{context::Context, parse::parse_expr, visit::*};
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn assign_site() {
+        // Tests which expressions share a branch cut site.
+        fn test(input: &str, expected: &[&[&str]]) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            pre_transform(&mut e);
+            expand_complex_functions(&mut e);
+            simplify(&mut e);
+            let mut groups = BTreeMap::<_, Vec<_>>::new();
+            for (e, site) in AssignSite::new(&e).site_map {
+                let group = groups.entry(format!("{site:?}")).or_default();
+                group.push(format!("{}", e.dump_short()));
+                group.sort();
+            }
+            assert_eq!(groups.into_values().collect::<Vec<_>>(), expected);
+        }
+
+        test(
+            "log(x + i y) + sqrt(x + i y) + cosh⁻¹(x + i y - 1)",
+            &[&[
+                "(Atan2 y x)",
+                "(Im2(Acosh) (Plus -1 x) y)",
+                "(Im2(Sqrt) x y)",
+            ]],
+        );
+        // Im(sech⁻¹(x + i y)) is continuous at y = 0 from y < 0.
+        test("sech⁻¹(x + i y) + sqrt(x + i y)", &[]);
+        // For y = 0 and -1 < x < 0, the branches of the two `Atan2` are different.
+        test("log(x + i y) + log(x + i y + 1)", &[]);
     }
 }

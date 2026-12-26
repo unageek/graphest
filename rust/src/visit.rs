@@ -594,6 +594,7 @@ pub fn find_unknown_type_expr(e: &Expr) -> Option<&Expr> {
 /// Finds an expression that requires Arb.
 #[cfg(not(feature = "arb"))]
 pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
+    use crate::ast::BinaryComplexOp;
     use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
     e.subexprs().find(|e| {
         matches!(
@@ -633,8 +634,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | GammaIncLower
                     | GammaIncLowerRegularized
                     | GammaIncRegularized
-                    | ImSinc
-                    | ImZeta
+                    | Im2(BinaryComplexOp::Sinc | BinaryComplexOp::Zeta)
                     | InverseGammaIncLowerRegularized
                     | InverseGammaIncRegularized
                     | JacobiCD
@@ -649,8 +649,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | LambertW
                     | PolyGamma
                     | PolyLog
-                    | ReSinc
-                    | ReZeta,
+                    | Re2(BinaryComplexOp::Sinc | BinaryComplexOp::Zeta),
                 _,
                 _
             ) | ternary!(

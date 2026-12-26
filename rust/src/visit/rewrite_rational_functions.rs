@@ -1338,7 +1338,7 @@ mod tests {
                             if y.is_empty() {
                                 x.decoration() < Decoration::Def
                             } else {
-                                x.iter().any(|x| x.x.contains(y.mid()))
+                                x.iter().any(|x| !x.x.intersection(y).is_empty())
                             },
                             "{input} over [{a}, {b}] at (t, n) = ({t}, {n}): {x:?} vs. {y:?}"
                         );

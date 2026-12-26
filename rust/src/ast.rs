@@ -26,6 +26,50 @@ pub enum NullaryOp {
     EulerGamma,
 }
 
+/// A complex function f for which [`BinaryOp::Re2`] and [`BinaryOp::Im2`] evaluate
+/// Re(f(x + i y)) and Im(f(x + i y)).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum BinaryComplexOp {
+    Acosh,
+    Acoth,
+    Acsch,
+    Asech,
+    Asinh,
+    Atanh,
+    Sinc,
+    Sqrt,
+    /// The identity function except that it is undefined at 0.
+    UndefinedAt0,
+    Zeta,
+}
+
+impl BinaryComplexOp {
+    pub fn im_can_perform_cut(self) -> bool {
+        use BinaryComplexOp::*;
+        matches!(self, Acosh | Acoth | Asech | Atanh | Sqrt)
+    }
+
+    pub fn is_totally_defined(self) -> bool {
+        use BinaryComplexOp::*;
+        matches!(self, Acosh | Asinh | Sinc | Sqrt)
+    }
+
+    pub fn re_can_perform_cut(self) -> bool {
+        use BinaryComplexOp::*;
+        matches!(self, Acsch | Asinh)
+    }
+}
+
+/// A complex function f for which [`TernaryOp::Re3`] and [`TernaryOp::Im3`]
+/// evaluate Re(f(x + i y)) and Im(f(x + i y)) from sinh(x), cos(y), and sin(y).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum TernaryComplexOp {
+    Coth,
+    Csch,
+    Sech,
+    Tanh,
+}
+
 /// Where [`UnaryOp::UndefinedFor`] makes its operand x undefined in addition to where x is:
 /// for x < 0 if `below_0` is `true` and at x = 0 if `at_0` is `true`.
 #[derive(Clone, Copy, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -97,6 +141,7 @@ pub enum UnaryOp {
     Cos,
     Cosh,
     Cot,
+    Coth,
     Digamma,
     Ei,
     EllipticE,
@@ -159,9 +204,7 @@ pub enum BinaryOp {
     Ge,
     Gt,
     Hypot,
-    ImSinc,
-    ImUndefAt0,
-    ImZeta,
+    Im2(BinaryComplexOp),
     Intersect,
     InverseGammaIncLowerRegularized,
     InverseGammaIncRegularized,
@@ -191,12 +234,10 @@ pub enum BinaryOp {
     PowRational,
     RankedMax,
     RankedMin,
+    Re2(BinaryComplexOp),
     ReLn,
     ReRecip,
     ReSignNonnegative,
-    ReSinc,
-    ReUndefAt0,
-    ReZeta,
     Root,
     Sub,
 }
@@ -207,8 +248,10 @@ pub enum TernaryOp {
     BetaIncRegularized,
     EllipticPiInc,
     IfThenElse,
+    Im3(TernaryComplexOp),
     InverseBetaIncRegularized,
     MulAdd,
+    Re3(TernaryComplexOp),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -815,7 +858,7 @@ impl Expr {
             unary!(UndefinedFor(u), x) => Some(val(x)?.undefined_for(*u)),
             unary!(Zeta, x) => Some(val(x)?.zeta()),
             unary!(
-                Arg | Boole | Conj | Im | Neg | Not | Re | Recip | Sign | Sqr | Sqrt,
+                Arg | Boole | Conj | Coth | Im | Neg | Not | Re | Recip | Sign | Sqr | Sqrt,
                 _
             ) => None,
             binary!(Add, x, y) => Some(val(x)? + val(y)?),
@@ -837,9 +880,7 @@ impl Expr {
             binary!(GammaIncRegularized, a, x) => Some(val(a)?.gamma_inc_regularized(val(x)?)),
             binary!(Gcd, x, y) => Some(val(x)?.gcd(val(y)?)),
             binary!(Hypot, x, y) => Some(val(x)?.hypot(val(y)?)),
-            binary!(ImSinc, re_x, im_x) => Some(val(re_x)?.im_sinc(val(im_x)?)),
-            binary!(ImUndefAt0, re_x, im_x) => Some(val(re_x)?.im_undef_at_0(val(im_x)?)),
-            binary!(ImZeta, re_x, im_x) => Some(val(re_x)?.im_zeta(val(im_x)?)),
+            binary!(Im2(f), x, y) => Some(val(x)?.im2(val(y)?, *f)),
             binary!(Intersect, x, y) => Some(val(x)?.intersect(val(y)?)),
             binary!(InverseGammaIncLowerRegularized, a, y) => {
                 Some(val(a)?.inverse_gamma_inc_lower_regularized(val(y)?))
@@ -878,12 +919,10 @@ impl Expr {
                 let xs = xs.iter().map(val).collect::<Option<Vec<_>>>()?;
                 Some(Real::ranked_min(xs, val(n)?))
             }
+            binary!(Re2(f), x, y) => Some(val(x)?.re2(val(y)?, *f)),
             binary!(ReLn, x, y) => Some(val(x)?.re_ln(val(y)?)),
             binary!(ReRecip, x, y) => Some(val(x)?.re_recip(val(y)?)),
             binary!(ReSignNonnegative, x, y) => Some(val(x)?.re_sign_nonnegative(val(y)?)),
-            binary!(ReSinc, re_x, im_x) => Some(val(re_x)?.re_sinc(val(im_x)?)),
-            binary!(ReUndefAt0, re_x, im_x) => Some(val(re_x)?.re_undef_at_0(val(im_x)?)),
-            binary!(ReZeta, re_x, im_x) => Some(val(re_x)?.re_zeta(val(im_x)?)),
             binary!(Root, nary!(List, xs), k) => {
                 let xs = xs.iter().map(val).collect::<Option<Vec<_>>>()?;
                 Some(Real::root(xs, val(k)?))
@@ -911,10 +950,12 @@ impl Expr {
             }
             ternary!(EllipticPiInc, n, phi, m) => Some(val(n)?.elliptic_pi_inc(val(phi)?, val(m)?)),
             ternary!(IfThenElse, cond, t, f) => Some(val(cond)?.if_then_else(val(t)?, val(f)?)),
+            ternary!(Im3(f), s, p, q) => Some(val(s)?.im3(val(p)?, val(q)?, *f)),
             ternary!(InverseBetaIncRegularized, y, a, b) => {
                 Some(val(y)?.inverse_beta_inc_regularized(val(a)?, val(b)?))
             }
             ternary!(MulAdd, _, _, _) => None,
+            ternary!(Re3(f), s, p, q) => Some(val(s)?.re3(val(p)?, val(q)?, *f)),
             nary!(op @ (MaxN | MinN | Plus | Times), xs) => {
                 let f = match op {
                     MaxN => Real::max,
@@ -1005,7 +1046,6 @@ impl Expr {
             ) => x.totally_defined,
             binary!(
                 Add | Hypot
-                    | ImSinc
                     | Intersect
                     | JacobiCN
                     | JacobiDN
@@ -1014,11 +1054,13 @@ impl Expr {
                     | Min
                     | Mul
                     | ReSignNonnegative
-                    | ReSinc
                     | Sub,
                 x,
                 y
             ) => x.totally_defined && y.totally_defined,
+            binary!(Im2(f) | Re2(f), x, y) => {
+                f.is_totally_defined() && x.totally_defined && y.totally_defined
+            }
             // x^y is defined wherever y is if x > 0.
             binary!(Pow | PowRational, constant!(a), y)
                 if a.interval_set().decoration() >= Decoration::Def
@@ -1115,6 +1157,7 @@ impl Expr {
                     | Cos
                     | Cosh
                     | Cot
+                    | Coth
                     | Exp
                     | Ln
                     | Neg
@@ -1225,9 +1268,7 @@ impl Expr {
                     | GammaIncRegularized
                     | Gcd
                     | Hypot
-                    | ImSinc
-                    | ImUndefAt0
-                    | ImZeta
+                    | Im2(_)
                     | Intersect
                     | InverseGammaIncLowerRegularized
                     | InverseGammaIncRegularized
@@ -1252,19 +1293,23 @@ impl Expr {
                     | PolyLog
                     | Pow
                     | PowRational
+                    | Re2(_)
                     | ReLn
                     | ReRecip
                     | ReSignNonnegative
-                    | ReSinc
-                    | ReUndefAt0
-                    | ReZeta
                     | Sub,
                 x,
                 y
             ) if real(x) && real(y) => Real,
             binary!(RankedMax | RankedMin | Root, x, y) if real_vector(x) && real(y) => Real,
             ternary!(
-                BetaInc | BetaIncRegularized | EllipticPiInc | InverseBetaIncRegularized | MulAdd,
+                BetaInc
+                    | BetaIncRegularized
+                    | EllipticPiInc
+                    | Im3(_)
+                    | InverseBetaIncRegularized
+                    | MulAdd
+                    | Re3(_),
                 x,
                 y,
                 z

@@ -24,24 +24,7 @@ impl TupperIntervalSet {
         ge!(x, 1.0)
     );
 
-    impl_arb_op!(asinh(x), {
-        let y = if x.is_common_interval() && x.wid() <= MAX_REL_WID_FOR_BALL * x.mag().max(1.0) {
-            arb_asinh(x)
-        } else {
-            // asinh is increasing.
-            monotone_over(x, true, |t| {
-                if t == f64::NEG_INFINITY {
-                    N_INF_TO_MIN
-                } else if t == f64::INFINITY {
-                    MAX_TO_INF
-                } else {
-                    arb_asinh(i(t))
-                }
-            })
-        };
-        // asinh(x) lies between 0 and x, since asinh(0) = 0 and 0 < asinh'(x) ≤ 1.
-        y.intersection(x.convex_hull(ZERO))
-    });
+    impl_arb_op!(asinh(x), asinh(x));
 
     impl_arb_op!(
         atanh(x),
@@ -118,6 +101,26 @@ impl TupperIntervalSet {
 arb_fn!(arb_acosh(x), arb_acosh(x, x, ARB_PREC), ZERO_TO_INF);
 
 arb_fn!(arb_asinh(x), arb_asinh(x, x, ARB_PREC), Interval::ENTIRE);
+
+/// Returns an enclosure of asinh(`x`), which is cheaper than [`Interval::asinh`].
+pub(crate) fn asinh(x: Interval) -> Interval {
+    let y = if x.is_common_interval() && x.wid() <= MAX_REL_WID_FOR_BALL * x.mag().max(1.0) {
+        arb_asinh(x)
+    } else {
+        // asinh is increasing.
+        monotone_over(x, true, |t| {
+            if t == f64::NEG_INFINITY {
+                N_INF_TO_MIN
+            } else if t == f64::INFINITY {
+                MAX_TO_INF
+            } else {
+                arb_asinh(i(t))
+            }
+        })
+    };
+    // asinh(x) lies between 0 and x, since asinh(0) = 0 and 0 < asinh'(x) ≤ 1.
+    y.intersection(x.convex_hull(ZERO))
+}
 
 arb_fn!(arb_atanh(x), arb_atanh(x, x, ARB_PREC), Interval::ENTIRE);
 

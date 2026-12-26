@@ -159,6 +159,22 @@ impl Def {
         self
     }
 
+    /// Makes `body` be used if any of the arguments is complex, and returns `self`.
+    ///
+    /// Panics if `self` is not a function.
+    fn with_complex_body(mut self, body: Expr) -> Self {
+        match self {
+            Def::Function {
+                ref mut complex_body,
+                ..
+            } => {
+                *complex_body = Some(body);
+            }
+            _ => panic!(),
+        }
+        self
+    }
+
     /// Applies the function to the arguments.
     ///
     /// Panics if `self` is not a function or the number of arguments does not match the arity.
@@ -417,18 +433,9 @@ fn builtin_context() -> Context {
         .def("tanh", Def::unary(Tanh))
         .def(
             "coth",
-            // For complex z, i cot(i z), which is defined at the zeros of coth(z)
-            // unlike 1/tanh(z). None of the zeros is real.
-            Def::Function {
-                arity: 1,
-                body: Expr::binary(Div, Expr::one(), Expr::unary(Tanh, Expr::var("#0"))),
-                complex_body: Some(Expr::binary(
-                    Mul,
-                    Expr::i(),
-                    Expr::unary(Cot, Expr::binary(Mul, Expr::i(), Expr::var("#0"))),
-                )),
-                left_associative: false,
-            },
+            // For complex z, `Coth` is defined at the zeros of coth(z) unlike 1/tanh(z).
+            // None of the zeros is real.
+            Def::recip_of_unary(Tanh).with_complex_body(Expr::unary(Coth, Expr::var("#0"))),
         )
         .def("zeta", Def::unary(Zeta))
         .def("ζ", Def::unary(Zeta))

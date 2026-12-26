@@ -148,6 +148,10 @@ t!(
     @bounds(-4.013, 3.987, -4.021, 3.979),
 );
 t!(t_a99a60361a8d4b69a1461484c0622e10, "y = S(x)");
+t!(
+    t_91bd332625a14e40870a7e08981812ef,
+    "Re(sech(exp(x + i y))) = 1/2"
+);
 t!(t_15e48b4aa9864b56bc295596008ced2f, "y = sgn(x)");
 t!(t_c6e28ae9902e4517885c39c5c776e26a, "y = Shi(x)");
 t!(t_1a93bd43905e4d7eb041e4fe75175534, "y = Si(x)");
@@ -161,7 +165,18 @@ t!(
 t!(t_5ac006668e084891a8394362499446ea, "y = sinh(x)");
 t!(t_b3e68e7b1e114515bbc50f8688f21987, "y = sn(x, 1/2)");
 t!(t_58ee894ce5fb4164ac0e3c422ac7948f, "y = sqrt(x)");
+t!(
+    t_44f175c1c0de490c84c1185e3599f631,
+    "Re(sqrt(sqrt(x + i y) + 1)) = 3/2"
+);
+// log(z), cosh⁻¹(z) and √z must be evaluated on the same side of the branch cut.
+t!(
+    t_b60533adf3894e8189f521eb4e493d62,
+    "Re((x + i y)^cosh⁻¹(x + i y) sqrt(x + i y)) > 0",
+    @bounds(-4.1, 3.9, -4.1, 3.9),
+);
 t!(t_51f6423ada6a45eba368eb03b57e10ee, "y = tan(x)");
+t!(t_fd1ccfaf37144980abe951baf6427bad, "Re(tan(x + 0 i)) = 2");
 t!(t_c88349f5b4a74502b82b56c56ffd9ea7, "y = tanh(x)");
 t!(t_0a655aecc017422a8a829bb33f8ff280, "y = W(x)");
 t!(t_91b4b44592264430835999d3ec1b0363, "y = W(-1, x)");
