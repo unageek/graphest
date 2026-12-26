@@ -46,16 +46,6 @@
 
    All commands below must be run in the MSYS2 MINGW64 terminal.
 
-1. Select Rust toolchain
-
-   Set `x86_64-pc-windows-gnu` as the default host:
-
-   ```bash
-   rustup set default-host x86_64-pc-windows-gnu
-   ```
-
-   See [Windows - The rustup book](https://rust-lang.github.io/rustup/installation/windows.html) for details.
-
 ### Ubuntu
 
 1. Command line tools and libraries
@@ -90,6 +80,12 @@
    git clone https://github.com/unageek/graphest.git
    cd graphest
    yarn
+   ```
+
+1. Select Rust toolchain (Windows only)
+
+   ```bash
+   rustup override set nightly-x86_64-pc-windows-gnu
    ```
 
 1. Run the app
