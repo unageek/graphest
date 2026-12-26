@@ -31,6 +31,12 @@ struct Environment {
 
 fn main() {
     let mut cflags = FLINT_CFLAGS.to_owned();
+    if env::var("CARGO_CFG_WINDOWS").is_ok() {
+        // For a 32-bit integer `n`, such as an `mp_size_t` on Windows, GCC 16.2.0 vectorizes
+        // `while (p[n - 1] == 0) n--;` incorrectly: the loop may read the page before the one
+        // that contains `p[0]`, which crashes if that page is not mapped.
+        cflags = format!("{cflags} -fno-tree-loop-vectorize");
+    }
     if let Some(flag) = target_cpu_cflag() {
         cflags = format!("{cflags} {flag}");
     }
