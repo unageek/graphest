@@ -971,7 +971,7 @@ https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[MFS]
 
 |`x = y`
 |stem:[x = y]
-|stem:[x] and/or stem:[y] can be either real or complex.
+|stem:[x] and stem:[y] can each be real or complex.
 
 |`x < y`
 |stem:[x < y]
@@ -1042,7 +1042,7 @@ stem:[P] and stem:[Q] must be relations.
   y & \otherwise
  \end{cases}]
 |stem:[P] must be a relation. +
-stem:[x] and/or stem:[y] can be either real or complex.
+stem:[x] and stem:[y] can each be real or complex.
 |===
 
 === Special Functions
@@ -1453,7 +1453,7 @@ https://functions.wolfram.com/EllipticFunctions/JacobiCD/[MFS]
 stem:[\operatorname{cn}^{-1}(v \mid m)] +
 stem:[\operatorname{dn}^{-1}(v \mid m)]
 |The inverse Jacobi elliptic functions. +
-Of the values of the inverse, the one closest to stem:[0] is taken, or the positive one in the case of a tie.
+Of the values of the inverse, the one closest to 0 is taken, or the positive one in the case of a tie.
 |https://functions.wolfram.com/EllipticFunctions/InverseJacobiSN/[MFS] +
 https://functions.wolfram.com/EllipticFunctions/InverseJacobiCN/[MFS] +
 https://functions.wolfram.com/EllipticFunctions/InverseJacobiDN/[MFS]
