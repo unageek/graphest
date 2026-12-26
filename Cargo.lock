@@ -284,9 +284,9 @@ dependencies = [
 
 [[package]]
 name = "inari"
-version = "2.0.1"
+version = "2.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d77ab970f152628558a784fb913c59cd66945442a4f62c2f48cf6240f827e4d"
+checksum = "f54a54dee515dac5c9ecf2d039ddc23392b545cea3c1b11f93dc7c41722b008e"
 dependencies = [
  "cfg-if",
  "forward_ref",
