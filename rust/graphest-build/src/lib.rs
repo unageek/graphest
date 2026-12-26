@@ -2,7 +2,7 @@ use sha2::{Digest, Sha256};
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::{self, Command, Output},
 };
 
 /// Returns the clang arguments that bindgen needs for the target.
@@ -72,16 +72,32 @@ pub fn execute_or_panic(cmd: &mut Command) -> Output {
 /// Copies the `include` and `lib` directories in `cache_dir` into `include_dir` and `lib_dir`.
 pub fn load_cache(cache_dir: Option<&Path>, include_dir: &Path, lib_dir: &Path) {
     if let Some(c) = cache_dir {
-        let _ = copy_dir_all(c.join("include"), include_dir);
-        let _ = copy_dir_all(c.join("lib"), lib_dir);
+        // Do not copy `lib` if copying `include` fails. Otherwise, only `lib` would be copied
+        // if another build created `cache_dir` between the two copies.
+        let _ = copy_dir_all(c.join("include"), include_dir)
+            .and_then(|_| copy_dir_all(c.join("lib"), lib_dir));
     }
 }
 
-/// Copies `include_dir` and `lib_dir` into the `include` and `lib` directories in `cache_dir`.
+/// Copies `include_dir` and `lib_dir` into the `include` and `lib` directories in `cache_dir`,
+/// unless `cache_dir` already exists.
+///
+/// The files are copied into a temporary directory, which is then renamed to `cache_dir`,
+/// so that another build running at the same time never loads incomplete files.
 pub fn save_cache(cache_dir: Option<&Path>, include_dir: &Path, lib_dir: &Path) {
     if let Some(c) = cache_dir {
-        let _ = copy_dir_all(include_dir, c.join("include"));
-        let _ = copy_dir_all(lib_dir, c.join("lib"));
+        if c.exists() {
+            return;
+        }
+        let mut temp_dir = c.as_os_str().to_owned();
+        temp_dir.push(format!(".{}", process::id()));
+        let temp_dir = PathBuf::from(temp_dir);
+        let result = copy_dir_all(include_dir, temp_dir.join("include"))
+            .and_then(|_| copy_dir_all(lib_dir, temp_dir.join("lib")))
+            .and_then(|_| fs::rename(&temp_dir, c));
+        if result.is_err() {
+            let _ = fs::remove_dir_all(&temp_dir);
+        }
     }
 }
 
@@ -181,6 +197,30 @@ fn target_cpu_cflag_from(encoded_rustflags: &str, target_arch: &str) -> Option<S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn save_cache() {
+        let dir = env::temp_dir().join(format!("graphest-build-{}", process::id()));
+        let include_dir = dir.join("include");
+        let lib_dir = dir.join("lib");
+        let cache_dir = dir.join("cache").join("1.0-key");
+        fs::create_dir_all(&include_dir).unwrap();
+        let save = || super::save_cache(Some(&cache_dir), &include_dir, &lib_dir);
+
+        // `lib_dir` does not exist.
+        save();
+        assert_eq!(fs::read_dir(dir.join("cache")).unwrap().count(), 0);
+
+        fs::create_dir_all(&lib_dir).unwrap();
+        fs::write(lib_dir.join("a"), "1").unwrap();
+        save();
+        fs::write(lib_dir.join("a"), "").unwrap();
+        save();
+        assert_eq!(fs::read(cache_dir.join("lib").join("a")).unwrap(), b"1");
+        assert_eq!(fs::read_dir(dir.join("cache")).unwrap().count(), 1);
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn target_cpu_cflag() {
