@@ -115,12 +115,17 @@ pub fn pow_rational(x: Rational, y: Rational) -> Option<Rational> {
     pow_impl(x, y, true)
 }
 
-/// Returns x^y if it is a rational number whose numerator and denominator fit in 32 bits;
-/// otherwise, [`None`].
+/// Returns x^y if it is a rational number and one of the following holds; otherwise, [`None`]:
+///
+/// - y = -1.
+/// - The numerators and denominators of x, y, and x^y fit in 32 bits.
 ///
 /// For x < 0 and y ∉ ℤ, the real-valued root of x is taken if `real_roots` is `true`
 /// and the denominator of y is odd; otherwise, [`None`] is returned.
 fn pow_impl(x: Rational, y: Rational, real_roots: bool) -> Option<Rational> {
+    if y == -1 {
+        return div(1.into(), x);
+    }
     let xn = x.numer().to_i32()?;
     let xd = x.denom().to_u32()?;
     let yn = y.numer().to_i32()?;
@@ -494,6 +499,11 @@ mod tests {
         test!(pow_rational, r!(-16), r!(1 / 4), None);
         test!(pow_rational, r!(-1), r!(1 / 4294967295u32), Some(r!(-1)));
         test!(pow_rational, r!(4294967296u64), r!(1 / 2), None);
+
+        // The reciprocal is not limited to 32 bits.
+        test!(pow, r!(0), r!(-1), None);
+        test!(pow, r!(4294967296u64), r!(-1), Some(r!(1 / 4294967296u64)));
+        test!(pow, r!(4294967296u64), r!(-2), None);
 
         // No overflow when negating the exponent.
         test!(pow, r!(2), r!(-2147483648), None);

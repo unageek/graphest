@@ -560,15 +560,6 @@ pub(super) fn simplify_product(e: &mut Expr) -> bool {
     // Drop ones.
     xs.retain(|x| !matches!(x, constant!(a) if a.to_f64() == Some(1.0)));
 
-    // x^a x^b → x^(a + b) /; a, b ∈ ℚ ∧ (a, b ∈ ℤ ∨ x ∈ ℝ),
-    // where x^(a + b) is made undefined wherever x^a x^b is,
-    // i.e., for x < 0 if a ∉ ℤ or b ∉ ℤ, and at x = 0 if a ≤ 0 or b ≤ 0,
-    // e.g., x^2 x^-1 → UndefinedFor(At0)(x) and x^(1/2) x^(1/2) → UndefinedFor(Below0)(x);
-    // see `make_power`.
-    // UndefinedFor(u)(x)^a is regarded as x^a that is also undefined wherever u says,
-    // and a factor x that is not a rational power counts as x^1.
-    // Some fractional powers are regarded as bases; see `is_atomic_fractional_power`.
-    // Powers are collected only if the base is exact; see `simplify_sum`.
     // All pairs of factors are tried, since powers of the same base are not always adjacent,
     // e.g., √2 √3 (√2)^-1, where √2 is ordered by 2 and (√2)^-1 by √2.
     let mut i = 0;
@@ -616,8 +607,25 @@ pub(super) fn simplify_product(e: &mut Expr) -> bool {
     xs.len() < len
 }
 
-/// Returns x^(a + b) if `x` and `y` are x^a and x^b, respectively; see [`simplify_product`].
+/// Returns the product of `x` and `y` as a single factor if one of the following rules applies:
+///
+/// - x^a x^b /; a, b ∈ ℚ ∧ (a, b ∈ ℤ ∨ x ∈ ℝ) → x^(a + b),
+///   where x^(a + b) is made undefined wherever x^a x^b is,
+///   i.e., for x < 0 if a ∉ ℤ or b ∉ ℤ, and at x = 0 if a ≤ 0 or b ≤ 0,
+///   e.g., x^2 x^-1 → UndefinedFor(At0)(x) and x^(1/2) x^(1/2) → UndefinedFor(Below0)(x);
+///   see [`make_power`].
+///   UndefinedFor(u)(x)^a is regarded as x^a that is also undefined wherever u says,
+///   and a factor x that is not a rational power counts as x^1.
+///   Some fractional powers are regarded as bases; see [`is_atomic_fractional_power`].
+///   Powers are collected only if the base is exact; see [`simplify_sum`].
+/// - (a π) (b π)^-1 /; a, b ∈ ℚ → a / b.
+///   a b^-1 needs no such rule, since `fold_constant` evaluates b^-1, whose value is exact.
 fn collect_powers(x: &Expr, y: &Expr) -> Option<Expr> {
+    if let (constant!(a), binary!(BinaryOp::Pow, constant!(b), constant!(n))) = (x, y) {
+        if a.rational_pi().is_some() && b.rational_pi().is_some() && n.to_f64() == Some(-1.0) {
+            return Some(Expr::constant(a.clone() / b.clone()));
+        }
+    }
     let (x, a, u) = rational_power(x);
     let (y, b, v) = rational_power(y);
     if x != y || !x.exact {
@@ -1055,6 +1063,7 @@ mod tests {
         test("sqrt(2) sqrt(2) x - 2 x", "0");
         test("sqrt(e) sqrt(e)", "E");
         test("2 sqrt(2) - sqrt(2)", "(Pow 2 0.5)");
+        test("6 π/(3 π) x", "(Times 2 x)");
         // Fractional powers of a constant are collected as bases,
         // and then reduced to integer powers of the constant if possible.
         test("2/sqrt(2)", "(Times 2 (Pow (Pow 2 0.5) -1))");

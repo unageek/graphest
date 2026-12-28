@@ -1,7 +1,7 @@
 use crate::{
     ast::{BinaryOp, Expr, NaryOp, TernaryComplexOp, TernaryOp, UnaryOp},
     binary, constant, error, nary, pown, rational_ops,
-    real::{Real, RealUnit},
+    real::Real,
     rootn, ternary, unary, uninit, var,
     vars::VarSet,
     visit::{expand_boole, normalize_relational_exprs, simplify},
@@ -9,11 +9,7 @@ use crate::{
 use inari::{const_interval, interval, Interval};
 use itertools::Itertools;
 use rug::{Integer, Rational};
-use std::{
-    collections::HashMap,
-    ops::{Add, Neg},
-    slice,
-};
+use std::{collections::HashMap, slice};
 
 /// The ranges of the parameters that need to be covered to plot the graph of a relation.
 pub struct ParamRanges {
@@ -94,26 +90,26 @@ fn integer_param_period(e: &Expr, param: VarSet) -> Option<Integer> {
     // `expand_polar_coords` will replace θ with 2π n_θ + …,
     // thus n_θ → n_θ + 1 has the same effect on `e` as θ → θ + 2π.
     let c = if param == VarSet::N_THETA {
-        Rate(0.into(), 2.into())
+        Expr::tau()
     } else {
-        Rate::one()
+        Expr::one()
     };
 
-    let mut rs = vec![Rate::zero()];
-    let mut n_shift = QuasiPeriods::new(vec![(param, c.clone())]);
-    let mut t_shift = QuasiPeriods::new(vec![(VarSet::T, Rate::one())]);
+    let mut rs = vec![Expr::zero()];
+    let mut n_quasi_periods = QuasiPeriods::new(vec![(param, c.clone())]);
+    let mut t_quasi_periods = QuasiPeriods::new(vec![(VarSet::T, Expr::one())]);
     for x in e.subexprs() {
-        let nary!(NaryOp::Plus, _) = x else {
-            continue;
-        };
-        let (Some((a, _)), Some((b, _))) = (n_shift.get(x), t_shift.get(x)) else {
-            continue;
-        };
-        let Some(r) = (-a).checked_div(b) else {
-            continue;
-        };
-        if !rs.contains(&r) {
-            rs.push(r);
+        match x {
+            nary!(NaryOp::Plus, _) => match (n_quasi_periods.get(x), t_quasi_periods.get(x)) {
+                (Some((a, _)), Some((b, _))) if b.is_certainly_nonzero() => {
+                    let r = simplified(Expr::negative(a).over(b));
+                    if !rs.contains(&r) {
+                        rs.push(r);
+                    }
+                }
+                _ => (),
+            },
+            _ => (),
         }
     }
 
@@ -121,11 +117,11 @@ fn integer_param_period(e: &Expr, param: VarSet) -> Option<Integer> {
         .filter_map(|r| {
             let shift = vec![(param, c.clone()), (VarSet::T, r)];
             let (_, period) = QuasiPeriods::new(shift).get(e)?;
-            let period = period.rational()?;
+            let period = period.eval()?.rational()?;
             let p = if period.is_zero() {
                 1.into()
             } else {
-                period.numer().clone()
+                period.numer().clone().abs()
             };
             // `p` is a multiple of `period`, or `period` is 0.
             // In both cases, (e /. S(p)) = e.
@@ -147,13 +143,16 @@ fn real_param_range(e: &Expr) -> Interval {
     let (lower, upper, others) = extract_bounds(e, VarSet::T);
 
     let bounded = lower.is_some() || upper.is_some();
-    let period = QuasiPeriods::new(vec![(VarSet::T, Rate::one())])
+    let period = QuasiPeriods::new(vec![(VarSet::T, Expr::one())])
         .get(&others)
-        .map(|(_, p)| match p.rational() {
-            // Any number is a period of `others`. 0 cannot be used here,
+        .and_then(|(_, p)| {
+            // Any number is a period of `others` if p = 0. 0 cannot be used here,
             // since `range_of_width` would return [a, a] for the bound 0 < a < t.
-            Some(q) if q.is_zero() && bounded => const_interval!(1.0, 1.0),
-            _ => interval(&p),
+            if p.is_certainly_zero() && bounded {
+                Some(const_interval!(1.0, 1.0))
+            } else {
+                p.eval().map(|p| interval(p).abs())
+            }
         });
 
     // Let a ≤ t ≤ b be the bounds, where each ≤ can be < instead.
@@ -245,12 +244,12 @@ fn range_of_width(
 /// Finds the quasi-periods of expressions.
 /// A quasi-period of a function f is a number p such that f(t + p) - f(t) is constant.
 struct QuasiPeriods {
-    shift: Vec<(VarSet, Rate)>,
-    cache: HashMap<Expr, Option<(Rate, Real)>>,
+    shift: Vec<(VarSet, Expr)>,
+    cache: HashMap<Expr, Option<(Expr, Expr)>>,
 }
 
 impl QuasiPeriods {
-    fn new(shift: Vec<(VarSet, Rate)>) -> Self {
+    fn new(shift: Vec<(VarSet, Expr)>) -> Self {
         Self {
             shift,
             cache: HashMap::new(),
@@ -258,39 +257,40 @@ impl QuasiPeriods {
     }
 
     /// Returns the result for a function of several operands from the results for the operands.
-    fn combine(operands: impl IntoIterator<Item = Option<(Rate, Real)>>) -> Option<(Rate, Real)> {
-        let p = operands.into_iter().try_fold(Real::zero(), |p, x| {
+    fn combine(operands: impl IntoIterator<Item = Option<(Expr, Expr)>>) -> Option<(Expr, Expr)> {
+        let p = operands.into_iter().try_fold(Expr::zero(), |p, x| {
             let (a, q) = x?;
-            if !a.is_zero() {
+            if !a.is_certainly_zero() {
                 return None;
             }
             Self::common_period(p, q)
         })?;
-        Some((Rate::zero(), p))
+        Some((Expr::zero(), p))
     }
 
     /// Returns a common period of two functions with the periods `p` and `q`.
-    fn common_period(p: Real, q: Real) -> Option<Real> {
-        match (p.rational_unit()?, q.rational_unit()?) {
-            ((p, _), _) if p.is_zero() => Some(q),
-            (_, (q, _)) if q.is_zero() => Some(p),
-            ((p, p_unit), (q, q_unit)) if p_unit == q_unit => Some(Real::from((
-                rational_ops::lcm(p.clone(), q.clone()).unwrap(),
-                p_unit,
-            ))),
-            _ => None,
+    fn common_period(p: Expr, q: Expr) -> Option<Expr> {
+        if p.is_certainly_zero() {
+            return Some(q);
         }
+        if q.is_certainly_zero() {
+            return Some(p);
+        }
+        // If p / q = a / b, where a and b are integers, b p = a q is a multiple of both p and q.
+        let ratio = simplified(p.clone().over(q));
+        let b = Rational::from(ratio.eval()?.rational()?.denom());
+        Some(simplified(Expr::product(vec![Expr::constant(b.into()), p])))
     }
 
     /// Returns (a, p) such that (e /. S(h)) = e + a h for any h ∈ p ℤ,
     /// where S(h) is the substitution that applies v → v + c h for each (v, c) in `shift`.
-    /// If p = 0, the equation holds for any h ∈ ℝ.
+    /// If p = 0, the equation holds for any h ∈ ℝ. p can be negative.
     /// If `e` is Boolean, a = 0 and the equation is (e /. S(h)) = e.
     ///
     /// Precondition: [`pre_transform`] has been applied to `e`.
     ///
     /// [`pre_transform`]: crate::visit::pre_transform()
-    fn get(&mut self, e: &Expr) -> Option<(Rate, Real)> {
+    fn get(&mut self, e: &Expr) -> Option<(Expr, Expr)> {
         if let Some(result) = self.cache.get(e) {
             return result.clone();
         }
@@ -299,7 +299,7 @@ impl QuasiPeriods {
         result
     }
 
-    fn get_impl(&mut self, e: &Expr) -> Option<(Rate, Real)> {
+    fn get_impl(&mut self, e: &Expr) -> Option<(Expr, Expr)> {
         use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
 
         match e {
@@ -308,16 +308,27 @@ impl QuasiPeriods {
                     .shift
                     .iter()
                     .find(|(v, _)| e.vars.contains(*v))
-                    .map_or(Rate::zero(), |(_, c)| c.clone());
-                Some((c, Real::zero()))
+                    .map_or(Expr::zero(), |(_, c)| c.clone());
+                Some((c, Expr::zero()))
             }
-            unary!(Cos | Sin, x) => self.get_impl_periodic(x, Real::tau()),
-            unary!(Cot | Tan, x) => self.get_impl_periodic(x, Real::pi()),
-            binary!(Mod | ModCentered, x, constant!(y)) => {
-                self.get_impl_periodic(x, y.clone().abs())
-            }
+            unary!(Cos | Sin, x) => self.get_impl_periodic(x, Expr::tau()),
+            unary!(Cot | Tan, x) => self.get_impl_periodic(x, Expr::pi()),
+            binary!(
+                op @ (JacobiCD
+                | JacobiCN
+                | JacobiCS
+                | JacobiDC
+                | JacobiDN
+                | JacobiDS
+                | JacobiSC
+                | JacobiSD
+                | JacobiSN),
+                u,
+                m
+            ) if let Some(period) = jacobi_period(*op, m) => self.get_impl_periodic(u, period),
+            binary!(Mod | ModCentered, x, y) if y.constant => self.get_impl_periodic(x, y.clone()),
             binary!(Pow | PowRational, constant!(a), x) if a.to_f64() == Some(-1.0) => {
-                self.get_impl_periodic(x, Real::from(Rational::from(2)))
+                self.get_impl_periodic(x, Expr::two())
             }
             // `e` has the same value as x. The other operand can be just a bound for x,
             // and a quasi-period of the bound is not always that of x.
@@ -330,25 +341,23 @@ impl QuasiPeriods {
                 _
             ) => {
                 // These functions have the period π in y, although cos(y) and sin(y) have 2π.
-                Self::combine([self.get(s), self.get_impl_periodic(y, Real::pi())])
+                Self::combine([self.get(s), self.get_impl_periodic(y, Expr::pi())])
             }
             nary!(Plus, xs) => xs
                 .iter()
-                .try_fold((Rate::zero(), Real::zero()), |(a, p), x| {
+                .try_fold((Expr::zero(), Expr::zero()), |(a, p), x| {
                     let (b, q) = self.get(x)?;
-                    Some((a + b, Self::common_period(p, q)?))
+                    let a = simplified(Expr::sum(vec![a, b]));
+                    Some((a, Self::common_period(p, q)?))
                 }),
             nary!(Times, xs) => match xs.iter().filter(|x| !x.vars.is_empty()).exactly_one() {
                 Ok(x) => {
                     let (a, p) = self.get(x)?;
-                    if a.is_zero() {
+                    if a.is_certainly_zero() {
                         return Some((a, p));
                     }
-                    let a = xs
-                        .iter()
-                        .filter(|x| x.vars.is_empty())
-                        .try_fold(a, |a, c| a.checked_mul(Rate::from_expr(c)?))?;
-                    Some((a, p))
+                    let cs = xs.iter().filter(|x| x.vars.is_empty()).cloned();
+                    Some((Expr::product(cs.chain([a]).collect()), p))
                 }
                 _ => self.get_impl_generic(e),
             },
@@ -360,102 +369,59 @@ impl QuasiPeriods {
     }
 
     /// Returns the result for `e`, assuming only that it is a function of its operands.
-    fn get_impl_generic(&mut self, e: &Expr) -> Option<(Rate, Real)> {
+    fn get_impl_generic(&mut self, e: &Expr) -> Option<(Expr, Expr)> {
         Self::combine(e.children().map(|x| self.get(x)))
     }
 
     /// Returns the result for f(`x`), where f is a function with the period `period`.
-    fn get_impl_periodic(&mut self, x: &Expr, period: Real) -> Option<(Rate, Real)> {
+    fn get_impl_periodic(&mut self, x: &Expr, period: Expr) -> Option<(Expr, Expr)> {
         let (a, p) = self.get(x)?;
-        if a.is_zero() {
+        if a.is_certainly_zero() {
             return Some((a, p));
         }
+        if !a.is_certainly_nonzero() {
+            return None;
+        }
         // f(x + a h) = f(x) if a h is a multiple of `period`.
-        let q = period / a.to_real()?.abs();
-        Some((Rate::zero(), Self::common_period(p, q)?))
+        let q = simplified(period.over(a));
+        Some((Expr::zero(), Self::common_period(p, q)?))
     }
 }
 
-/// A rate of change. `Rate(u, v)` is the number u + v π, where u, v ∈ ℚ.
-/// Two such numbers are equal only if both u and v are equal, since π is irrational.
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct Rate(Rational, Rational);
-
-impl Rate {
-    /// Returns the value of `e` if it is an element of ℚ ∪ π ℚ or a sum of such constants.
-    fn from_expr(e: &Expr) -> Option<Self> {
-        match e {
-            constant!(a) => match a.rational_unit()? {
-                (q, RealUnit::One) => Some(Self(q.clone(), 0.into())),
-                (q, RealUnit::Pi) => Some(Self(0.into(), q.clone())),
-            },
-            nary!(NaryOp::Plus, xs) => xs
-                .iter()
-                .try_fold(Self::zero(), |sum, x| Some(sum + Self::from_expr(x)?)),
-            _ => None,
-        }
-    }
-
-    fn one() -> Self {
-        Self(1.into(), 0.into())
-    }
-
-    fn zero() -> Self {
-        Self(0.into(), 0.into())
-    }
-
-    /// Returns the quotient if it is an element of ℚ + π ℚ.
-    fn checked_div(self, rhs: Self) -> Option<Self> {
-        if rhs.is_zero() {
-            None
-        } else if rhs.1.is_zero() {
-            Some(Self(self.0 / &rhs.0, self.1 / &rhs.0))
-        } else {
-            let q = self.1 / rhs.1;
-            (self.0 == Rational::from(&q * &rhs.0)).then(|| Self(q, 0.into()))
-        }
-    }
-
-    /// Returns the product if it is an element of ℚ + π ℚ.
-    fn checked_mul(self, rhs: Self) -> Option<Self> {
-        (self.1.is_zero() || rhs.1.is_zero()).then(|| {
-            Self(
-                Rational::from(&self.0 * &rhs.0),
-                self.0 * rhs.1 + self.1 * rhs.0,
-            )
-        })
-    }
-
-    fn is_zero(&self) -> bool {
-        self.0.is_zero() && self.1.is_zero()
-    }
-
-    /// Returns the number as [`Real`] if it is an element of ℚ ∪ π ℚ.
-    fn to_real(&self) -> Option<Real> {
-        if self.1.is_zero() {
-            Some(Real::from(self.0.clone()))
-        } else if self.0.is_zero() {
-            Some(Real::from((self.1.clone(), RealUnit::Pi)))
-        } else {
-            None
-        }
+/// Returns the period in u of the Jacobi elliptic function pq(u | m) denoted by `op`,
+/// or [`None`] if m is not constant or m = 1 cannot be ruled out.
+fn jacobi_period(op: BinaryOp, m: &Expr) -> Option<Expr> {
+    use {BinaryOp::*, UnaryOp::*};
+    let x = interval(m.eval()?);
+    if x.sup() < 1.0 {
+        // DLMF Table 22.4.3
+        let c = match op {
+            JacobiCS | JacobiDN | JacobiSC => 2,
+            _ => 4,
+        };
+        Some(Expr::product(vec![
+            Expr::constant(Rational::from(c).into()),
+            Expr::unary(EllipticK, m.clone()),
+        ]))
+    } else if x.inf() > 1.0 {
+        // pq(u | m) is expressed with a function of √m u and 1/m; see DLMF §22.17(i).
+        let c = match op {
+            JacobiCN | JacobiDS | JacobiSD => 2,
+            _ => 4,
+        };
+        Some(Expr::product(vec![
+            Expr::constant(Rational::from(c).into()),
+            Expr::unary(EllipticK, Expr::reciprocal(m.clone())),
+            Expr::reciprocal(Expr::binary(Pow, m.clone(), Expr::one_half())),
+        ]))
+    } else {
+        None
     }
 }
 
-impl Add for Rate {
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self {
-        Self(self.0 + rhs.0, self.1 + rhs.1)
-    }
-}
-
-impl Neg for Rate {
-    type Output = Self;
-
-    fn neg(self) -> Self {
-        Self(-self.0, -self.1)
-    }
+fn simplified(mut e: Expr) -> Expr {
+    simplify(&mut e);
+    e
 }
 
 #[cfg(test)]
@@ -516,6 +482,16 @@ mod tests {
         assert_eq!(f("y = sin(π/5 n) ∧ n > 5/2"), const_interval!(2.0, 12.0));
         assert_eq!(f("y = sin(π/5 n) ∧ n ≤ -3"), const_interval!(-13.0, -3.0));
         assert_eq!(f("y = sin(π/5 n) ∧ 3 < n < 8"), const_interval!(3.0, 8.0));
+
+        #[cfg(feature = "arb")]
+        {
+            // r = -2/21 K(0.9).
+            assert_eq!(
+                f("x = cosh(t + 2/21 K(0.9) n) ∧ y = sn(t, 0.9)"),
+                const_interval!(0.0, 41.0)
+            );
+            assert_eq!(f("x = sn(t, 1 - 2^n)"), Interval::ENTIRE);
+        }
     }
 
     #[test]
@@ -559,6 +535,8 @@ mod tests {
             f("cosh(θ + t) = 2 ∧ r = 5 + sin(t/3)"),
             const_interval!(0.0, 2.0)
         );
+        #[cfg(feature = "arb")]
+        assert_eq!(f("r = sn(K(1/2)/π θ, 1/2)"), const_interval!(0.0, 1.0));
     }
 
     #[test]
@@ -621,7 +599,35 @@ mod tests {
             )
             .unwrap()
         );
-        assert_eq!(f("mod(2/3 π t, 5/7) = 0"), Interval::ENTIRE);
+        assert_eq!(
+            f("mod(2/3 π t, 5/7) = 0"),
+            interval!(
+                0.0,
+                (const_interval!(5.0, 5.0) / const_interval!(7.0, 7.0)
+                    * (const_interval!(2.0, 2.0) / const_interval!(3.0, 3.0) * Interval::PI)
+                        .recip())
+                .sup()
+            )
+            .unwrap()
+        );
+        // The numerators of the coefficients do not fit in 32 bits.
+        assert_eq!(
+            f("x = cos(10000000000 t) ∧ y = sin(20000000000 t)"),
+            interval!(
+                0.0,
+                (const_interval!(2.0, 2.0) / const_interval!(1e10, 1e10) * Interval::PI).sup()
+            )
+            .unwrap()
+        );
+        assert_eq!(
+            f("mod(t, 2 sqrt(2)) = 0 ∧ mod(t, 3 sqrt(2)) = 0"),
+            interval!(
+                0.0,
+                (const_interval!(6.0, 6.0) * const_interval!(2.0, 2.0).sqrt()).sup()
+            )
+            .unwrap()
+        );
+        assert_eq!(f("mod(t, 1) = 0 ∧ mod(t, π) = 0"), Interval::ENTIRE);
         assert_eq!(
             f("x = sin(-t)"),
             interval!(0.0, Interval::TAU.sup()).unwrap()
@@ -690,5 +696,30 @@ mod tests {
             f("x + i y = tanh(1 + i t)"),
             interval!(0.0, Interval::PI.sup()).unwrap()
         );
+
+        #[cfg(feature = "arb")]
+        for (pq, p, q) in [
+            ("cd", 4.0, 4.0),
+            ("cn", 4.0, 2.0),
+            ("cs", 2.0, 4.0),
+            ("dc", 4.0, 4.0),
+            ("dn", 2.0, 4.0),
+            ("ds", 4.0, 2.0),
+            ("sc", 2.0, 4.0),
+            ("sd", 4.0, 2.0),
+            ("sn", 4.0, 4.0),
+        ] {
+            assert_eq!(
+                f(&format!("x = {pq}(K(0.9) t, 0.9)")),
+                interval!(0.0, p).unwrap()
+            );
+            assert_eq!(
+                f(&format!("x = {pq}(K(1/2)/sqrt(2) t, 2)")),
+                interval!(0.0, q).unwrap()
+            );
+        }
+        // The enclosure of m contains 1.
+        #[cfg(feature = "arb")]
+        assert_eq!(f("x = sn(t, 1 - 10^-20)"), Interval::ENTIRE);
     }
 }

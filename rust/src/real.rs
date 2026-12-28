@@ -94,11 +94,6 @@ impl Real {
         }
     }
 
-    /// Returns the value as [`Rational`] and its unit if the representation is exact.
-    pub fn rational_unit(&self) -> Option<(&Rational, RealUnit)> {
-        self.q.as_ref().map(|(q, unit)| (q, *unit))
-    }
-
     /// Returns `true` if the value is exact, i.e., whether it is equal to another value
     /// with the same representation can be decided.
     ///
