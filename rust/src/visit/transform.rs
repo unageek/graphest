@@ -138,8 +138,7 @@ fn simplify_abs(e: &mut Expr) -> bool {
                 .iter()
                 .any(|x| x.constant || is_structurally_nonnegative(x)) =>
         {
-            // |c… x… y…| → |c|… x… |y…|,
-            // where c… are constant and ¬(x < 0) for each of x…
+            // |c… x… y…| → |c|… x… |y…|, where c… are constant and ¬(x < 0) for each of x…
             let mut factors = vec![];
             let mut others = vec![];
             for x in xs.clone() {
@@ -196,7 +195,7 @@ fn simplify_trig_argument(e: &mut Expr) -> bool {
         nary!(Times, xs) => {
             if let [constant!(a), nary!(Plus, ys)] = &mut xs[..] {
                 if let [constant!(b), ..] = &mut ys[..] {
-                    // a (b + …) → a b + a (…) /; a b ∈ π ℚ
+                    // a (b + …) /; a b ∈ π ℚ → a b + a (…)
                     let c = a.clone() * b.clone();
                     if c.rational_pi().is_some() {
                         *e = Expr::unary(
@@ -267,7 +266,7 @@ fn simplify_integer_power(e: &mut Expr) -> bool {
             if !a.is_integer() && y.ty != ValueType::Real {
                 return false;
             }
-            // (y^a)^n → y^(a n) /; a ∈ ℚ ∧ n ∈ ℤ ∧ (a ∈ ℤ ∨ y ∈ ℝ),
+            // (y^a)^n /; a ∈ ℚ ∧ n ∈ ℤ ∧ (a ∈ ℤ ∨ y ∈ ℝ) → y^(a n),
             // where y^(a n) is made undefined wherever (y^a)^n is,
             // i.e., for y < 0 if a ∉ ℤ, and at y = 0 if a ≤ 0 or n ≤ 0,
             // e.g., (y^-1)^-1 → UndefinedFor(At0)(y) and (y^(1/2))^2 → UndefinedFor(Below0)(y);
@@ -280,7 +279,7 @@ fn simplify_integer_power(e: &mut Expr) -> bool {
             true
         }
         nary!(Times, xs) if xs.iter().all(|x| x.constant) => {
-            // (x y …)^n → x^n y^n … /; n ∈ ℤ, if x y … is constant
+            // (x y …)^n /; n ∈ ℤ → x^n y^n …, if x y … is constant
             // and x^n, y^n, … are certainly within the normal range of f64.
             // Otherwise, a factor can overflow or underflow even if the product does not,
             // e.g., (2 e^-1)^-1000 → 2^-1000 (e^-1)^-1000, where (e^-1)^-1000 overflows.
@@ -316,7 +315,7 @@ fn simplify_jacobi(e: &mut Expr) -> bool {
             JacobiCS => f(Cot),
             // dc(u | 0) → cos(u)^-1
             JacobiDC => Expr::reciprocal(f(Cos)),
-            // dn(u | 0) → 1 /; u is totally defined
+            // dn(u | 0) → 1, where u is totally defined
             JacobiDN if u.totally_defined => Expr::one(),
             // ds(u | 0) → sin(u)^-1
             JacobiDS => Expr::reciprocal(f(Sin)),
@@ -327,7 +326,7 @@ fn simplify_jacobi(e: &mut Expr) -> bool {
             _ => return false,
         },
         Some(1.0) => match op {
-            // cd(u | 1), dc(u | 1) → 1 /; u is totally defined
+            // cd(u | 1), dc(u | 1) → 1, where u is totally defined
             JacobiCD | JacobiDC if u.totally_defined => Expr::one(),
             // cn(u | 1), dn(u | 1) → cosh(u)^-1
             JacobiCN | JacobiDN => Expr::reciprocal(f(Cosh)),
@@ -1038,12 +1037,12 @@ mod tests {
         test("0 x^0", "(Times 0 (Pow x 0))");
         test("x x^0", "(UndefinedFor(At0) x)");
         test("x^0 x^2", "(Pow (UndefinedFor(At0) x) 2)");
-        // x^m x^n → x^(m + n) /; m, n ∈ ℤ, which is undefined at x = 0 if x^m x^n is.
+        // x^m x^n /; m, n ∈ ℤ → x^(m + n), which is undefined at x = 0 if x^m x^n is.
         test("x^2/x", "(UndefinedFor(At0) x)");
         test("x x^-2", "(Pow x -1)");
         test("x^2 x^-1 x^-1", "(Pow x 0)");
         test("(x^2/x)^2 / x", "(UndefinedFor(At0) x)");
-        // x^a x^b → x^(a + b) /; a, b ∈ ℚ, which is undefined for x < 0 if a ∉ ℤ or b ∉ ℤ.
+        // x^a x^b /; a, b ∈ ℚ → x^(a + b), which is undefined for x < 0 if a ∉ ℤ or b ∉ ℤ.
         test("sqrt(x) sqrt(x)", "(UndefinedFor(Below0) x)");
         test("x^(1/3) x^(2/3)", "(UndefinedFor(Below0) x)");
         test("x^(3/2)/x", "(Pow (UndefinedFor(AtOrBelow0) x) 0.5)");
@@ -1093,7 +1092,7 @@ mod tests {
         test("0 x^^(-1/3)", "(Times 0 (PowRational x @))");
         test("0 x^^(1/3)", "0");
         test("0 x^3", "0");
-        // (x^m)^n → x^(m n) /; m, n ∈ ℤ.
+        // (x^m)^n /; m, n ∈ ℤ → x^(m n).
         test("((x^2)^3)^4", "(Pow x 24)");
         test("(x^2)^-1", "(Pow x -2)");
         test("(x^-1)^2", "(Pow x -2)");
@@ -1102,7 +1101,7 @@ mod tests {
         test("(e^2)^3 e^-6 x", "x");
         // (x^-1)^-1 is undefined at x = 0, whereas x is not.
         test("(x^-1)^-1", "(UndefinedFor(At0) x)");
-        // (x^a)^n → x^(a n) /; a ∈ ℚ, n ∈ ℤ, which is undefined for x < 0 if a ∉ ℤ.
+        // (x^a)^n /; a ∈ ℚ ∧ n ∈ ℤ → x^(a n), which is undefined for x < 0 if a ∉ ℤ.
         test("sqrt(x)^-1", "(Pow x -0.5)");
         test("(x^(1/3))^3", "(UndefinedFor(Below0) x)");
         test("(sqrt(i x))^2", "(Pow (Pow (Times x (Complex 0 1)) 0.5) 2)");

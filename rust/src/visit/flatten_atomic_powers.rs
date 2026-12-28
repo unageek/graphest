@@ -6,7 +6,7 @@ use crate::{
     },
 };
 
-/// Rewrites (c^a)^n → c^(a n) /; a ∈ ℚ \ ℤ, n ∈ ℤ, a n ∈ ℤ, where c is a real constant,
+/// Rewrites (c^a)^n /; a ∈ ℚ \ ℤ ∧ n ∈ ℤ ∧ a n ∈ ℤ → c^(a n), where c is a real constant,
 /// e.g., (√2)^2 → 2. Returns `true` if `e` is modified.
 ///
 /// This is applied only where the other rules of [`simplify`] no longer apply,
