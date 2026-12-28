@@ -20,12 +20,6 @@ pub enum ExplicitRelOp {
     Lt,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum NullaryOp {
-    E,
-    EulerGamma,
-}
-
 /// A complex function f for which [`BinaryOp::Re2`] and [`BinaryOp::Im2`] evaluate
 /// Re(f(x + i y)) and Im(f(x + i y)).
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -41,23 +35,6 @@ pub enum BinaryComplexOp {
     /// The identity function except that it is undefined at 0.
     UndefinedAt0,
     Zeta,
-}
-
-impl BinaryComplexOp {
-    pub fn im_can_perform_cut(self) -> bool {
-        use BinaryComplexOp::*;
-        matches!(self, Acosh | Acoth | Asech | Atanh | Sqrt)
-    }
-
-    pub fn is_totally_defined(self) -> bool {
-        use BinaryComplexOp::*;
-        matches!(self, Acosh | Asinh | Sinc | Sqrt)
-    }
-
-    pub fn re_can_perform_cut(self) -> bool {
-        use BinaryComplexOp::*;
-        matches!(self, Acsch | Asinh)
-    }
 }
 
 /// A complex function for which [`TernaryOp::Re3`] and [`TernaryOp::Im3`] evaluate
@@ -120,6 +97,12 @@ impl fmt::Debug for UndefinedDomain {
         };
         write!(f, "{}", name)
     }
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum NullaryOp {
+    E,
+    EulerGamma,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -1054,6 +1037,10 @@ impl Expr {
             ) => x.totally_defined,
             binary!(
                 Add | Hypot
+                    | Im2(BinaryComplexOp::Acosh
+                        | BinaryComplexOp::Asinh
+                        | BinaryComplexOp::Sinc
+                        | BinaryComplexOp::Sqrt)
                     | Intersect
                     | JacobiCN
                     | JacobiDN
@@ -1061,14 +1048,15 @@ impl Expr {
                     | Max
                     | Min
                     | Mul
+                    | Re2(BinaryComplexOp::Acosh
+                        | BinaryComplexOp::Asinh
+                        | BinaryComplexOp::Sinc
+                        | BinaryComplexOp::Sqrt)
                     | ReSignNonnegative
                     | Sub,
                 x,
                 y
             ) => x.totally_defined && y.totally_defined,
-            binary!(Im2(f) | Re2(f), x, y) => {
-                f.is_totally_defined() && x.totally_defined && y.totally_defined
-            }
             // x^y is defined wherever y is if x > 0.
             binary!(Pow | PowRational, constant!(a), y)
                 if a.interval_set().decoration() >= Decoration::Def

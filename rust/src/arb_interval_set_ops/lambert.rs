@@ -16,6 +16,20 @@ impl TupperIntervalSet {
         })
     }
 
+    /// Evaluates Re(Wₖ(x + i y)), where k is `self`.
+    pub fn re_lambert_w(&self, x: &Self, y: &Self, site: Option<Site>) -> Self {
+        self.map3(x, y, site, |k, x, y| {
+            split_at_cut(
+                k,
+                x,
+                y,
+                k.interval().unwrap() == ZERO,
+                re_lambert_w,
+                |k, x, y| re_lambert_w(-k, x, y),
+            )
+        })
+    }
+
     impl_arb_op!(
         lambert_w(k, x),
         [
@@ -55,20 +69,6 @@ impl TupperIntervalSet {
             (is(0.0) & lambert_w_0_domain(x)) | (is(-1.0) & lambert_w_m1_domain(x))
         }
     );
-
-    /// Evaluates Re(Wₖ(x + i y)), where k is `self`.
-    pub fn re_lambert_w(&self, x: &Self, y: &Self, site: Option<Site>) -> Self {
-        self.map3(x, y, site, |k, x, y| {
-            split_at_cut(
-                k,
-                x,
-                y,
-                k.interval().unwrap() == ZERO,
-                re_lambert_w,
-                |k, x, y| re_lambert_w(-k, x, y),
-            )
-        })
-    }
 }
 
 #[derive(Clone, Copy)]

@@ -117,6 +117,11 @@ impl<'a> AssignSite<'a> {
                     | Beta
                     | Div
                     | Gcd
+                    | Im2(BinaryComplexOp::Acosh
+                        | BinaryComplexOp::Acoth
+                        | BinaryComplexOp::Asech
+                        | BinaryComplexOp::Atanh
+                        | BinaryComplexOp::Sqrt)
                     | JacobiCD
                     | JacobiCS
                     | JacobiDC
@@ -131,18 +136,17 @@ impl<'a> AssignSite<'a> {
                     | PowRational
                     | RankedMax
                     | RankedMin
+                    | Re2(BinaryComplexOp::Acsch | BinaryComplexOp::Asinh)
                     | ReRecip
                     | ReSignNonnegative
                     | Root,
                 _,
                 _
             ) => true,
-            binary!(Im2(f), _, _) => f.im_can_perform_cut(),
             binary!(PolyGamma, constant!(n), _) => n.to_f64().is_some_and(|n| n % 2.0 == 0.0),
             binary!(PolyLog, constant!(n), _) => {
                 n.to_f64().is_some_and(|n| n <= 0.0 && n % 2.0 == 0.0)
             }
-            binary!(Re2(f), _, _) => f.re_can_perform_cut(),
             ternary!(Im3(_) | Re3(_), _, _, _) => true,
             pown!(_, n) if n % 2 == -1 => true,
             _ => false,
