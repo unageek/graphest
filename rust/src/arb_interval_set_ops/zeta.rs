@@ -507,13 +507,13 @@ acb_fn_parts!(acb_zeta_parts, acb_zeta);
 /// The real part can consist of two intervals.
 fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
     thread_local! {
-        static CACHE: ComplexFnCache<([Interval; 2], Interval)> = const { std::cell::RefCell::new(Vec::new()) };
+        static CACHE: Cache<(Interval, Interval), ([Interval; 2], Interval)> = const { std::cell::RefCell::new(Vec::new()) };
     }
     if y == ZERO {
         let im = if x == ONE { Interval::EMPTY } else { ZERO };
         return (zeta_pieces(x), im);
     }
-    cached(&CACHE, x, y, || {
+    cached(&CACHE, (x, y), || {
         let bound = zeta_minus_one_bound(x);
         let (re, im) = if acb_zeta_is_too_slow(x, y) {
             (Interval::ENTIRE, Interval::ENTIRE)

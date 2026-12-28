@@ -594,7 +594,7 @@ pub fn find_unknown_type_expr(e: &Expr) -> Option<&Expr> {
 /// Finds an expression that requires Arb.
 #[cfg(not(feature = "arb"))]
 pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
-    use crate::ast::BinaryComplexOp;
+    use crate::ast::{BinaryComplexOp, TernaryComplexOp};
     use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
     e.subexprs().find(|e| {
         matches!(
@@ -659,7 +659,12 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                 _,
                 _
             ) | ternary!(
-                BetaInc | BetaIncRegularized | EllipticPiInc | InverseBetaIncRegularized,
+                BetaInc
+                    | BetaIncRegularized
+                    | EllipticPiInc
+                    | Im3(TernaryComplexOp::LambertW)
+                    | InverseBetaIncRegularized
+                    | Re3(TernaryComplexOp::LambertW),
                 _,
                 _,
                 _
@@ -727,10 +732,6 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
                 Some((a, "the parameter must be a real constant"))
             }
         }
-        binary!(LambertW, k, _) => match value(k) {
-            Some(k) if k == 0.0 || k == -1.0 => None,
-            _ => Some((k, "the branch index must be either 0 or -1")),
-        },
         binary!(PolyGamma, n, _) => match value(n) {
             // Arb's cost grows with n, e.g., to about 0.1 s per evaluation for n = 2^52.
             Some(n) if n >= 0.0 && n < (1u64 << 32) as f64 && n % 1.0 == 0.0 => None,

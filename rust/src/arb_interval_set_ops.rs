@@ -218,6 +218,7 @@ mod gamma_inc;
 mod hyperbolic;
 mod integrals;
 mod jacobi;
+mod lambert;
 mod trig;
 mod zeta;
 
@@ -500,20 +501,19 @@ fn exp_ball_is_tight(a: f64, b: f64) -> bool {
     b - a <= 1.0
 }
 
-/// A cache of the results of a function f(x, y) of two intervals.
+/// A cache of the results of a function.
 ///
 /// The real and imaginary parts of a complex function are evaluated by separate operations
 /// on the same arguments, so caching the result of the first one saves the second evaluation.
-type ComplexFnCache<T> = std::cell::RefCell<Vec<((Interval, Interval), T)>>;
+type Cache<K, T> = std::cell::RefCell<Vec<(K, T)>>;
 
-fn cached<T: Copy>(
-    cache: &'static std::thread::LocalKey<ComplexFnCache<T>>,
-    x: Interval,
-    y: Interval,
+fn cached<K: Copy + PartialEq, T: Copy>(
+    cache: &'static std::thread::LocalKey<Cache<K, T>>,
+    x: K,
     f: impl FnOnce() -> T,
 ) -> T {
-    const CAPACITY: usize = 8;
-    if let Some(r) = cache.with_borrow(|c| c.iter().find(|(k, _)| *k == (x, y)).map(|(_, r)| *r)) {
+    const CAPACITY: usize = 16;
+    if let Some(r) = cache.with_borrow(|c| c.iter().find(|(k, _)| *k == x).map(|(_, r)| *r)) {
         return r;
     }
     let r = f();
@@ -521,7 +521,7 @@ fn cached<T: Copy>(
         if c.len() == CAPACITY {
             c.remove(0);
         }
-        c.push(((x, y), r));
+        c.push((x, r));
     });
     r
 }
@@ -624,6 +624,7 @@ mod tests {
             TupperIntervalSet::gamma_inc_regularized,
             TupperIntervalSet::inverse_gamma_inc_lower_regularized,
             TupperIntervalSet::inverse_gamma_inc_regularized,
+            TupperIntervalSet::lambert_w,
         ];
         let ns = vec![-2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0]
             .into_iter()
@@ -644,16 +645,6 @@ mod tests {
                     x.beta_inc_regularized(a, b);
                     x.inverse_beta_inc_regularized(a, b);
                 }
-            }
-        }
-
-        let ks = vec![-1.0, 0.0]
-            .into_iter()
-            .map(|k| TupperIntervalSet::from(dec_interval!(k, k).unwrap()))
-            .collect::<Vec<_>>();
-        for k in &ks {
-            for x in &xs {
-                TupperIntervalSet::lambert_w(k, x);
             }
         }
 

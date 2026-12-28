@@ -555,11 +555,11 @@ impl StaticTerm {
                     ts.get(*f).unwrap_or(&dummy_interval_set),
                 ),
             ),
-            Ternary(Im3(f), s, p, q) => self.put(
+            Ternary(Im3(f), x, y, z) => self.put(
                 ts,
-                ts.get(*s)
+                ts.get(*x)
                     .unwrap()
-                    .im3(ts.get(*p).unwrap(), ts.get(*q).unwrap(), *f, self.site),
+                    .im3(ts.get(*y).unwrap(), ts.get(*z).unwrap(), *f, self.site),
             ),
             Ternary(InverseBetaIncRegularized, y, a, b) => self.put(
                 ts,
@@ -573,11 +573,11 @@ impl StaticTerm {
                     .unwrap()
                     .mul_add(ts.get(*y).unwrap(), ts.get(*z).unwrap()),
             ),
-            Ternary(Re3(f), s, p, q) => self.put(
+            Ternary(Re3(f), x, y, z) => self.put(
                 ts,
-                ts.get(*s)
+                ts.get(*x)
                     .unwrap()
-                    .re3(ts.get(*p).unwrap(), ts.get(*q).unwrap(), *f, self.site),
+                    .re3(ts.get(*y).unwrap(), ts.get(*z).unwrap(), *f, self.site),
             ),
             Pown(x, n) => self.put(ts, ts.get(*x).unwrap().pown(*n, self.site)),
             Rootn(x, n) => self.put(ts, ts.get(*x).unwrap().rootn(*n)),

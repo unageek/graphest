@@ -256,7 +256,7 @@ arb_fn!(
     const_interval!(interval_set_ops::SINC_MIN_RD, 1.0)
 );
 
-fn arb_sin_cos(x: Interval) -> (Interval, Interval) {
+pub(super) fn arb_sin_cos(x: Interval) -> (Interval, Interval) {
     use crate::arb::Arb;
     let mut x = Arb::from_interval(x);
     let mut s = Arb::new();
@@ -280,9 +280,9 @@ acb_fn_parts!(acb_sinc_parts, acb_sinc);
 /// Returns enclosures of the real and imaginary parts of sinc(x + i y).
 fn complex_sinc(x: Interval, y: Interval) -> (Interval, Interval) {
     thread_local! {
-        static CACHE: ComplexFnCache<(Interval, Interval)> = const { std::cell::RefCell::new(Vec::new()) };
+        static CACHE: Cache<(Interval, Interval), (Interval, Interval)> = const { std::cell::RefCell::new(Vec::new()) };
     }
-    cached(&CACHE, x, y, || {
+    cached(&CACHE, (x, y), || {
         if y == ZERO {
             (sinc(x), ZERO)
         } else {

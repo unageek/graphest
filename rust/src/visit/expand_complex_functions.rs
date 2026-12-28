@@ -603,6 +603,14 @@ impl ExpandComplexFunctions {
                     Expr::binary(Intersect, y, v),
                 );
             }
+            binary!(LambertW, k, binary!(Complex, x, y)) => {
+                let part = |op| Expr::ternary(op, k.clone(), x.clone(), y.clone());
+                *e = Expr::binary(
+                    Complex,
+                    part(Re3(TernaryComplexOp::LambertW)),
+                    part(Im3(TernaryComplexOp::LambertW)),
+                );
+            }
             binary!(Pow, binary!(Complex, x, y), constant!(a)) if a.to_f64() == Some(0.5) => {
                 *e = instantiate(&self.unary_ops[&Sqrt], vec![x.clone(), y.clone()]);
             }

@@ -60,13 +60,19 @@ impl BinaryComplexOp {
     }
 }
 
-/// A complex function f for which [`TernaryOp::Re3`] and [`TernaryOp::Im3`]
-/// evaluate Re(f(x + i y)) and Im(f(x + i y)) from sinh(x), cos(y), and sin(y).
+/// A complex function for which [`TernaryOp::Re3`] and [`TernaryOp::Im3`] evaluate
+/// the real and imaginary parts from the operands described at each variant.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TernaryComplexOp {
+    /// coth(x + i y), as a function of sinh(x), cos(y), and sin(y).
     Coth,
+    /// csch(x + i y), as a function of sinh(x), cos(y), and sin(y).
     Csch,
+    /// Wₖ(x + i y), as a function of k, x, and y.
+    LambertW,
+    /// sech(x + i y), as a function of sinh(x), cos(y), and sin(y).
     Sech,
+    /// tanh(x + i y), as a function of sinh(x), cos(y), and sin(y).
     Tanh,
 }
 
@@ -952,12 +958,12 @@ impl Expr {
             }
             ternary!(EllipticPiInc, n, phi, m) => Some(val(n)?.elliptic_pi_inc(val(phi)?, val(m)?)),
             ternary!(IfThenElse, cond, t, f) => Some(val(cond)?.if_then_else(val(t)?, val(f)?)),
-            ternary!(Im3(f), s, p, q) => Some(val(s)?.im3(val(p)?, val(q)?, *f)),
+            ternary!(Im3(f), x, y, z) => Some(val(x)?.im3(val(y)?, val(z)?, *f)),
             ternary!(InverseBetaIncRegularized, y, a, b) => {
                 Some(val(y)?.inverse_beta_inc_regularized(val(a)?, val(b)?))
             }
             ternary!(MulAdd, _, _, _) => None,
-            ternary!(Re3(f), s, p, q) => Some(val(s)?.re3(val(p)?, val(q)?, *f)),
+            ternary!(Re3(f), x, y, z) => Some(val(x)?.re3(val(y)?, val(z)?, *f)),
             nary!(op @ (MaxN | MinN | Plus | Times), xs) => {
                 let f = match op {
                     MaxN => Real::max,
@@ -1175,6 +1181,7 @@ impl Expr {
                 x
             ) if complex(x) => ComplexT,
             binary!(Complex, x, y) if real(x) && real(y) => ComplexT,
+            binary!(LambertW, k, z) if real(k) && complex(z) => ComplexT,
             binary!(Add | Div | Intersect | Log | Mul | Pow | Sub, x, y)
                 if real_or_complex(x) && real_or_complex(y) && (complex(x) || complex(y)) =>
             {

@@ -23,7 +23,7 @@ impl TupperIntervalSet {
         }
     }
 
-    /// Evaluates Im(f(x + i y)), where sinh(x) is `self`, p = cos(y), and q = sin(y).
+    /// Evaluates the imaginary part of `f`, whose operands are `self`, `p`, and `q`.
     pub fn im3(&self, p: &Self, q: &Self, f: TernaryComplexOp, site: Option<Site>) -> Self {
         use TernaryComplexOp::*;
         match f {
@@ -31,6 +31,7 @@ impl TupperIntervalSet {
             Coth => self.im_tanh(q, &-p, site),
             // csch(z) = -i sech(z - i π/2).
             Csch => -&self.re_sech(q, site),
+            LambertW => self.im_lambert_w(p, q, site),
             Sech => self.im_sech(p, q, site),
             Tanh => self.im_tanh(p, q, site),
         }
@@ -53,12 +54,13 @@ impl TupperIntervalSet {
         }
     }
 
-    /// Evaluates Re(f(x + i y)), where sinh(x) is `self`, p = cos(y), and q = sin(y).
+    /// Evaluates the real part of `f`, whose operands are `self`, `p`, and `q`.
     pub fn re3(&self, p: &Self, q: &Self, f: TernaryComplexOp, site: Option<Site>) -> Self {
         use TernaryComplexOp::*;
         match f {
             Coth => self.re_tanh(q, site),
             Csch => self.im_sech(q, &-p, site),
+            LambertW => self.re_lambert_w(p, q, site),
             Sech => self.re_sech(p, site),
             Tanh => self.re_tanh(p, site),
         }
@@ -107,21 +109,7 @@ impl TupperIntervalSet {
     /// Evaluates Im(tanh(x + i y)) = p q / (p^2 + s^2), where s = sinh(x) is `self`,
     /// p = cos(y) and q = sin(y).
     fn im_tanh(&self, p: &Self, q: &Self, site: Option<Site>) -> Self {
-        let mut rs = Self::new();
-        for s in self {
-            for p in p {
-                if let Some(g) = s.g.union(p.g) {
-                    for q in q {
-                        if let Some(g) = g.union(q.g) {
-                            let r = im_tanh(s.dec_interval(), p.dec_interval(), q.dec_interval());
-                            insert_intervals(&mut rs, r, g, site);
-                        }
-                    }
-                }
-            }
-        }
-        rs.normalize(false);
-        rs
+        self.map3(p, q, site, im_tanh)
     }
 
     /// Applies `f` to each pair of intervals from `self` and `y` on compatible branches.
@@ -136,6 +124,31 @@ impl TupperIntervalSet {
             for y in y {
                 if let Some(g) = x.g.union(y.g) {
                     insert_intervals(&mut rs, f(x.dec_interval(), y.dec_interval()), g, site);
+                }
+            }
+        }
+        rs.normalize(false);
+        rs
+    }
+
+    /// Applies `f` to each triple of intervals from `self`, `y` and `z` on compatible branches.
+    pub(crate) fn map3(
+        &self,
+        y: &Self,
+        z: &Self,
+        site: Option<Site>,
+        f: impl Fn(DecInterval, DecInterval, DecInterval) -> (DecInterval, Option<DecInterval>),
+    ) -> Self {
+        let mut rs = Self::new();
+        for x in self {
+            for y in y {
+                if let Some(g) = x.g.union(y.g) {
+                    for z in z {
+                        if let Some(g) = g.union(z.g) {
+                            let r = f(x.dec_interval(), y.dec_interval(), z.dec_interval());
+                            insert_intervals(&mut rs, r, g, site);
+                        }
+                    }
                 }
             }
         }

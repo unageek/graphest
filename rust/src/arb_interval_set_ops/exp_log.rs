@@ -6,10 +6,6 @@ use super::*;
 const EXP_OVERFLOW_X: f64 = 710.0;
 const EXP_UNDERFLOW_X: f64 = -745.0;
 
-// -1/e, rounded down and up.
-const FRAC_M_ONE_E_RD: f64 = -0.36787944117144233;
-const FRAC_M_ONE_E_RU: f64 = -0.3678794411714423;
-
 impl TupperIntervalSet {
     impl_arb_op!(exp(x), {
         let a = x.inf();
@@ -22,44 +18,6 @@ impl TupperIntervalSet {
         // exp is increasing, and exp(0) = 1.
         clamp_increasing(a, b, y, 0.0, 1.0)
     });
-
-    impl_arb_op!(
-        lambert_w(k, x),
-        if k.inf() == 0.0 {
-            // W₀ is increasing on [-1/e, +∞), where W₀(-1/e) = -1.
-            monotone_over(x, true, |t| {
-                if t <= FRAC_M_ONE_E_RD {
-                    const_interval!(-1.0, -1.0)
-                } else if t == f64::INFINITY {
-                    MAX_TO_INF
-                } else {
-                    arb_lambert_w_0(i(t))
-                }
-            })
-        } else {
-            // W₋₁ is decreasing on [-1/e, 0), where W₋₁(-1/e) = -1, and W₋₁(x) → -∞ as x → 0⁻.
-            monotone_over(x, false, |t| {
-                if t <= FRAC_M_ONE_E_RD {
-                    const_interval!(-1.0, -1.0)
-                } else if t >= 0.0 {
-                    N_INF_TO_MIN
-                } else {
-                    arb_lambert_w_m1(i(t))
-                }
-            })
-        },
-        {
-            assert!(
-                k == ZERO || k == const_interval!(-1.0, -1.0),
-                "`k` must be either 0 or -1 in `W(k, x)`"
-            );
-            if k.inf() == 0.0 {
-                ge!(x, FRAC_M_ONE_E_RU)
-            } else {
-                ge!(x, FRAC_M_ONE_E_RU) & lt!(x, 0.0)
-            }
-        }
-    );
 
     impl_arb_op!(ln(x), ln(x), gt!(x, 0.0));
 
@@ -74,7 +32,7 @@ impl TupperIntervalSet {
     }
 }
 
-arb_fn!(arb_exp(x), arb_exp(x, x, ARB_PREC), ZERO_TO_INF);
+arb_fn!(pub(super) arb_exp(x), arb_exp(x, x, ARB_PREC), ZERO_TO_INF);
 
 /// Returns an enclosure of exp(`x`), where `x` is not NaN.
 fn exp_at(x: f64) -> Interval {
@@ -86,18 +44,6 @@ fn exp_at(x: f64) -> Interval {
         arb_exp(i(x))
     }
 }
-
-arb_fn!(
-    arb_lambert_w_0(x),
-    arb_lambertw(x, x, 0, ARB_PREC),
-    const_interval!(-1.0, f64::INFINITY)
-);
-
-arb_fn!(
-    arb_lambert_w_m1(x),
-    arb_lambertw(x, x, 1, ARB_PREC),
-    const_interval!(f64::NEG_INFINITY, -1.0)
-);
 
 arb_fn!(arb_ln(x), arb_log(x, x, ARB_PREC), Interval::ENTIRE);
 
@@ -309,85 +255,6 @@ mod tests {
         for (f, g, x) in cases {
             let y = g(x);
             assert_tight(eval(f, x), y.inf(), y.sup());
-        }
-    }
-
-    #[test]
-    fn lambert_w() {
-        use Decoration::*;
-        // -1/e rounded down and up.
-        const RD: f64 = -0.36787944117144233;
-        const RU: f64 = -0.3678794411714423;
-        const INF: f64 = f64::INFINITY;
-        const NEG_INF: f64 = f64::NEG_INFINITY;
-
-        // (k, x, an interval that W_k(x) must contain or `None` for ∅, decoration)
-        let cases = [
-            (
-                0.0,
-                (RU, RU),
-                Some((-0.9999999846957459, -0.9999999846957458)),
-                Dac,
-            ),
-            (0.0, (RD, RU), Some((-1.0, -0.9999999846957458)), Trv),
-            (0.0, (RD, RD), None, Trv),
-            (0.0, (NEG_INF, RD), None, Trv),
-            (0.0, (-1.0, -0.5), None, Trv),
-            (
-                0.0,
-                (-0.1, 1.0),
-                Some((-0.11183255915896298, 0.567143290409784)),
-                Dac,
-            ),
-            (
-                0.0,
-                (f64::MAX, f64::MAX),
-                Some((703.2270331047702, 703.2270331047703)),
-                Dac,
-            ),
-            (0.0, (0.0, INF), Some((0.0, INF)), Dac),
-            (0.0, (NEG_INF, INF), Some((-1.0, INF)), Trv),
-            (
-                -1.0,
-                (RU, RU),
-                Some((-1.0000000153042543, -1.000000015304254)),
-                Dac,
-            ),
-            (-1.0, (RD, RU), Some((-1.0000000153042543, -1.0)), Trv),
-            (-1.0, (RD, RD), None, Trv),
-            (-1.0, (NEG_INF, RD), None, Trv),
-            (-1.0, (-1.0, -0.5), None, Trv),
-            (-1.0, (0.0, 0.0), None, Trv),
-            (-1.0, (0.0, 1.0), None, Trv),
-            (
-                -1.0,
-                (-0.2, -0.1),
-                Some((-3.5771520639572976, -2.542641357773526)),
-                Dac,
-            ),
-            (-1.0, (-0.1, 0.0), Some((NEG_INF, -3.577152063957297)), Trv),
-            (
-                -1.0,
-                (-5e-324, -5e-324),
-                Some((-751.0615595398791, -751.061559539879)),
-                Dac,
-            ),
-            (-1.0, (NEG_INF, INF), Some((NEG_INF, -1.0)), Trv),
-        ];
-        for (k, (a, b), y, d) in cases {
-            let k = TupperIntervalSet::from(dec_interval!(k, k).unwrap());
-            let x = TupperIntervalSet::from(DecInterval::new(interval!(a, b).unwrap()));
-            let ys = k.lambert_w(&x);
-            match y {
-                Some((y0, y1)) => {
-                    assert_eq!(ys.len(), 1);
-                    assert!(interval!(y0, y1)
-                        .unwrap()
-                        .subset(ys.iter().next().unwrap().x));
-                }
-                None => assert!(ys.is_empty()),
-            }
-            assert_eq!(ys.decoration(), d);
         }
     }
 

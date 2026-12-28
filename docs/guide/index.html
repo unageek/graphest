@@ -2234,7 +2234,7 @@ The range is \((−π, π]\).</p></td>
   0           &amp; \if z = 0 ∧ \Re w &gt; 0, \\
   e^{w \log z} &amp; \if z ≠ 0
  \end{cases}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \((z, w)\) if \(z = 0 ∧ \Re w ≤ 0\).<br>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined if \(z = 0 ∧ \Re w ≤ 0\).<br>
 Branch cuts for a fixed non-integer \(w\): \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Power.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Power/">MFS</a></p></td>
@@ -2264,8 +2264,7 @@ Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b z = \dfrac{\log z}{\log b}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(z = 0\), \(b = 0\), and \(b = 1\).<br>
-Branch cuts for a fixed \(b\): \((−∞, 0)\), continuous from above.<br>
-Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
+Branch cuts: for a fixed \(b\), \((−∞, 0)\), continuous from above; for a fixed \(z\), \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Logarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log2/">MFS</a></p></td>
 </tr>
@@ -3412,11 +3411,11 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 <a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/">MFS</a></p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-zeta">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>zeta(s)</code> or <code>ζ(s)</code><sup><a href="#key-zeta">1</a></sup></p>
+<p><code>zeta(s)</code> or <code>ζ(s)</code><sup><a href="#key-zeta">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(ζ(s)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Riemann_zeta_function">Riemann zeta function</a>.</p></td>
@@ -3428,7 +3427,10 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-zeta"></a><sup>1</sup> Type <code>ζ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Z</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Z</kbd></span> on Windows.</p>
+<p><a id="real-note-zeta"></a><sup>1</sup> Complex functions are interpreted as real functions when all arguments are real.</p>
+</div>
+<div class="paragraph">
+<p><a id="key-zeta"></a><sup>2</sup> Type <code>ζ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Z</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Z</kbd></span> on Windows.</p>
 </div>
 </div>
 </div>
@@ -3452,24 +3454,23 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-misc">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>W(x)</code><br>
-<code>W(k, x)</code></p>
+<p><code>W(z)</code><br>
+<code>W(k, z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(W(x) = W_0(x)\)<br>
-\(W_k(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(W(z) = W_0(z)\)<br>
+\(W_k(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Lambert_W_function">Lambert W function</a>.<br>
-\(k\) must be either 0 or −1.</p></td>
+\(k\) must be real.<br>
+Undefined if \(k ∉ ℤ ∨ (k ≠ 0 ∧ z = 0)\).<br>
+Branch cuts: for \(k = 0\), \((−∞, −1/e)\), continuous from above; for \(k ≠ 0\), \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LambertW-Function.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ProductLog/">MFS</a><br>
 <a href="https://mathworld.wolfram.com/LambertW-Function.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ProductLog2/">MFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions</strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
@@ -3485,6 +3486,13 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="real-note-misc"></a><sup>1</sup> Complex functions are interpreted as real functions when all arguments are real.</p>
+</div>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -3492,7 +3500,7 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-28 14:32:19 +0900
+Last updated 2026-12-28 22:55:05 +0900
 </div>
 </div>
 

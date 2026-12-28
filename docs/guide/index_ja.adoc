@@ -70,13 +70,13 @@ Graphest では、これらをいずれも**関係式**と呼びます。
 ** 直交座標の各点には、極座標による表し方が無数にあります。例えば、stem:[(x, y) = (1, 0)] は stem:[(r, θ) = (1, 0), (1, ±2π), (1, ±4π), …; (−1, ±π), (−1, ±3π), …] と同じ点です。
 ** `r = θ ∧ 0 ≤ θ < 2π` のように、`r` や `θ` の範囲を制限できます。
 
-* 実数のパラメーターとして `t` を使えます。例：
+* 実数のパラメーターとして `t` を使えます。例:
 +
 ----
 x = t cos(t) ∧ y = t sin(t) ∧ 0 ≤ t < 2π
 ----
 
-* 独立な整数のパラメーターとして `m` と `n` を使えます。例：
+* 独立な整数のパラメーターとして `m` と `n` を使えます。例:
 +
 ----
 (x − 0.3m)^2 + (y − 0.3n)^2 < 0.1^2 ∧ |n| ≤ 5 ∧ mod(m + n, 3) = 0
@@ -119,21 +119,21 @@ kbd:[{nbsp}Alt{nbsp} + Q]
 
 |kbd:[⌥ + −]
 |kbd:[{nbsp}Alt{nbsp} + −]
-|`⁻¹`（逆関数）を挿入
+|`⁻¹` (逆関数) を挿入
 
 |kbd:[⌥ + [] +
 kbd:[⌥ + \]]
 |kbd:[{nbsp}Alt{nbsp} + [] +
 kbd:[{nbsp}Alt{nbsp} + \]]
-|`⌊`（床関数の左括弧）を挿入 +
-`⌋`（床関数の右括弧）を挿入
+|`⌊` (床関数の左括弧) を挿入 +
+`⌋` (床関数の右括弧) を挿入
 
 |kbd:[⌥ + ⇧ + [] +
 kbd:[⌥ + ⇧ + \]]
 |kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + [] +
 kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + \]]
-|`⌈`（天井関数の左括弧）を挿入 +
-`⌉`（天井関数の右括弧）を挿入
+|`⌈` (天井関数の左括弧) を挿入 +
+`⌉` (天井関数の右括弧) を挿入
 
 |kbd:[⌥ + ,] +
 kbd:[⌥ + .]
@@ -148,13 +148,13 @@ kbd:[⌥ + 1]
 |kbd:[{nbsp}Alt{nbsp} + 7] +
 kbd:[{nbsp}Alt{nbsp} + \ ] +
 kbd:[{nbsp}Alt{nbsp} + 1]
-|`∧`（論理積）を挿入 +
-`∨`（論理和）を挿入 +
-`¬`（否定）を挿入
+|`∧` (論理積) を挿入 +
+`∨` (論理和) を挿入 +
+`¬` (否定) を挿入
 
 |kbd:[{nbsp}Return{nbsp}]
 |kbd:[{nbsp}Enter{nbsp}]
-|グラフビューにフォーカスを移動（関係式にエラーがある場合は、その詳細を表示）
+|グラフビューにフォーカスを移動 (関係式にエラーがある場合は、その詳細を表示)
 |===
 
 === グラフビュー
@@ -614,9 +614,9 @@ https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[MFS]
 
 |`mod(x, y)`
 |stem:[x \bmod y = x - y \left⌊ \dfrac{x}{y} \right⌋]
-|stem:[x] を stem:[y] で割った余り（link:https://en.wikipedia.org/wiki/Modulo_operation[剰余演算]）。 +
+|stem:[x] を stem:[y] で割った余り (link:https://en.wikipedia.org/wiki/Modulo_operation[剰余演算])。 +
 stem:[y = 0] では定義されません。 +
-stem:[y] を固定したときの値域：stem:[\begin{cases}
+stem:[y] を固定したときの値域: stem:[\begin{cases}
   (y, 0\] & \if y < 0, \\
   [0, y)  & \if y > 0.
  \end{cases}]
@@ -779,7 +779,7 @@ https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 
 |`sqrt(z)`
 |stem:[\sqrt{z} = z^{1/2}]
-|分枝切断：stem:[(−∞, 0)]（上側から連続）。
+|分岐切断: stem:[(−∞, 0)] (上側から連続)。
 |https://mathworld.wolfram.com/SquareRoot.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Sqrt/[MFS]
 
@@ -788,8 +788,8 @@ https://functions.wolfram.com/ElementaryFunctions/Sqrt/[MFS]
   0           & \if z = 0 ∧ \Re w > 0, \\
   e^{w \log z} & \if z ≠ 0
  \end{cases}]
-|stem:[z = 0 ∧ \Re w ≤ 0] を満たす stem:[(z, w)] では定義されません。 +
-整数でない stem:[w] を固定したときの分枝切断：stem:[(−∞, 0)]（上側から連続）。
+|stem:[z = 0 ∧ \Re w ≤ 0] の場合は定義されません。 +
+整数でない stem:[w] を固定したときの分岐切断: stem:[(−∞, 0)] (上側から連続)。
 |https://mathworld.wolfram.com/Power.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Power/[MFS]
 
@@ -802,15 +802,14 @@ https://functions.wolfram.com/ElementaryFunctions/Exp/[MFS]
 |`log(z)`
 |stem:[\log z = \log_e z]
 |stem:[z = 0] では定義されません。 +
-分枝切断：stem:[(−∞, 0)]（上側から連続）。
+分岐切断: stem:[(−∞, 0)] (上側から連続)。
 |https://mathworld.wolfram.com/NaturalLogarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log/[MFS]
 
 |`log(b, z)`
 |stem:[\log_b z = \dfrac{\log z}{\log b}]
 |stem:[z = 0]、stem:[b = 0]、stem:[b = 1] では定義されません。 +
-stem:[b] を固定したときの分枝切断：stem:[(−∞, 0)]（上側から連続）。 +
-stem:[z] を固定したときの分枝切断：stem:[(−∞, 0)]（上側から連続）。
+分岐切断: stem:[b] を固定したとき stem:[(−∞, 0)] (上側から連続)、stem:[z] を固定したとき stem:[(−∞, 0)] (上側から連続)。
 |https://mathworld.wolfram.com/Logarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
 |===
@@ -857,19 +856,19 @@ https://functions.wolfram.com/ElementaryFunctions/Cot/[MFS]
 4+s|逆三角関数
 |``sin⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\sin^{−1} z]
-|分枝切断：stem:[(−∞, −1)]（上側から連続）、stem:[(1, ∞)]（下側から連続）。
+|分岐切断: stem:[(−∞, −1)] (上側から連続)、stem:[(1, ∞)] (下側から連続)。
 |https://mathworld.wolfram.com/InverseSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSin/[MFS]
 
 |``cos⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\cos^{−1} z]
-|分枝切断：stem:[(−∞, −1)]（上側から連続）、stem:[(1, ∞)]（下側から連続）。
+|分岐切断: stem:[(−∞, −1)] (上側から連続)、stem:[(1, ∞)] (下側から連続)。
 |https://mathworld.wolfram.com/InverseCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCos/[MFS]
 
 |``tan⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\tan^{−1} z]
-|分枝切断：stem:[(−i∞, −i)]（左側から連続）、stem:[(i, i∞)]（右側から連続）。
+|分岐切断: stem:[(−i∞, −i)] (左側から連続)、stem:[(i, i∞)] (右側から連続)。
 |https://mathworld.wolfram.com/InverseTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTan/[MFS]
 
@@ -923,19 +922,19 @@ https://functions.wolfram.com/ElementaryFunctions/Coth/[MFS]
 4+s|逆双曲線関数
 |``sinh⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\sinh^{−1} z]
-|分枝切断：stem:[(−i∞, −i)]（左側から連続）、stem:[(i, i∞)]（右側から連続）。
+|分岐切断: stem:[(−i∞, −i)] (左側から連続)、stem:[(i, i∞)] (右側から連続)。
 |https://mathworld.wolfram.com/InverseHyperbolicSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSinh/[MFS]
 
 |``cosh⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\cosh^{−1} z]
-|分枝切断：stem:[(−∞, 1)]（上側から連続）。
+|分岐切断: stem:[(−∞, 1)] (上側から連続)。
 |https://mathworld.wolfram.com/InverseHyperbolicCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCosh/[MFS]
 
 |``tanh⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\tanh^{−1} z]
-|分枝切断：stem:[(−∞, −1)]（上側から連続）、stem:[(1, ∞)]（下側から連続）。
+|分岐切断: stem:[(−∞, −1)] (上側から連続)、stem:[(1, ∞)] (下側から連続)。
 |https://mathworld.wolfram.com/InverseHyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTanh/[MFS]
 
@@ -1007,15 +1006,15 @@ https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[MFS]
 
 |`P && Q` または ``P ∧ Q``^<<key-and,1>>^
 |stem:[P ∧ Q]
-|link:https://en.wikipedia.org/wiki/Logical_conjunction[論理積]（AND）。
+|link:https://en.wikipedia.org/wiki/Logical_conjunction[論理積] (AND)。
 
 |`P \|\| Q` または ``P ∨ Q``^<<key-or,2>>^
 |stem:[P ∨ Q]
-|link:https://en.wikipedia.org/wiki/Logical_disjunction[論理和]（OR）。
+|link:https://en.wikipedia.org/wiki/Logical_disjunction[論理和] (OR)。
 
 |`!P` または ``¬P``^<<key-not,3>>^
 |stem:[¬P]
-|link:https://en.wikipedia.org/wiki/Negation[否定]（NOT）。
+|link:https://en.wikipedia.org/wiki/Negation[否定] (NOT)。
 |===
 
 [.footnotes]
@@ -1116,7 +1115,7 @@ https://functions.wolfram.com/GammaBetaErf/Beta/[MFS]
 
 [[key-psi]]^2^ `ψ` は、macOS では kbd:[⌥ + Y]、Windows では kbd:[{nbsp}Alt{nbsp} + Y] で入力します。
 
-[[key-Beta]]^3^ `Β`（ベータ）は、macOS では kbd:[⌥ + ⇧ + B]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] で入力します。
+[[key-Beta]]^3^ `Β` (ベータ) は、macOS では kbd:[⌥ + ⇧ + B]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] で入力します。
 --
 
 ==== 不完全ガンマ関数と不完全ベータ関数
@@ -1195,7 +1194,7 @@ stem:[a ≤ 0] または stem:[b ≤ 0] では定義されません。
 
 [[key-inverse-incomplete]]^4^ `⁻¹` は、macOS では kbd:[⌥ + −]、Windows では kbd:[{nbsp}Alt{nbsp} + −] で入力します。
 
-[[key-Beta-incomplete]]^5^ `Β`（ベータ）は、macOS では kbd:[⌥ + ⇧ + B]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] で入力します。
+[[key-Beta-incomplete]]^5^ `Β` (ベータ) は、macOS では kbd:[⌥ + ⇧ + B]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] で入力します。
 --
 
 ==== 誤差関数とフレネル積分
@@ -1535,8 +1534,8 @@ stem:[n] は実数の定数でなければなりません。
 |https://mathworld.wolfram.com/Polylogarithm.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]
 
-4+s|複素関数
-|`zeta(s)` または ``ζ(s)``^<<key-zeta,1>>^
+4+s|複素関数^<<real-note-zeta,1>>^
+|`zeta(s)` または ``ζ(s)``^<<key-zeta,2>>^
 |stem:[ζ(s)]
 |link:https://en.wikipedia.org/wiki/Riemann_zeta_function[リーマンゼータ関数]。
 |https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
@@ -1545,7 +1544,9 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 
 [.footnotes]
 --
-[[key-zeta]]^1^ `ζ` は、macOS では kbd:[⌥ + Z]、Windows では kbd:[{nbsp}Alt{nbsp} + Z] で入力します。
+[[real-note-zeta]]^1^ 複素関数は、すべての引数が実数のとき、実関数と解釈されます。
+
+[[key-zeta]]^2^ `ζ` は、macOS では kbd:[⌥ + Z]、Windows では kbd:[{nbsp}Alt{nbsp} + Z] で入力します。
 --
 
 ==== その他
@@ -1554,19 +1555,20 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 |===
 |入力 |解釈 |備考 |リンク
 
-4+s|実関数
-|`W(x)` +
-`W(k, x)`
-|stem:[W(x) = W_0(x)] +
-stem:[W_k(x)]
+4+s|複素関数^<<real-note-misc,1>>^
+|`W(z)` +
+`W(k, z)`
+|stem:[W(z) = W_0(z)] +
+stem:[W_k(z)]
 |link:https://en.wikipedia.org/wiki/Lambert_W_function[ランベルトの W 関数]。 +
-stem:[k] は 0 または −1 でなければなりません。
+stem:[k] は実数でなければなりません。 +
+stem:[k ∉ ℤ ∨ (k ≠ 0 ∧ z = 0)] の場合は定義されません。 +
+分岐切断: stem:[k = 0] のとき stem:[(−∞, −1/e)] (上側から連続)、stem:[k ≠ 0] のとき stem:[(−∞, 0)] (上側から連続)。
 |https://mathworld.wolfram.com/LambertW-Function.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ProductLog/[MFS] +
 https://mathworld.wolfram.com/LambertW-Function.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ProductLog2/[MFS]
 
-4+s|複素関数
 |`sinc(z)`
 |stem:[\operatorname{sinc}(z) = \begin{cases}
   1                 & \if z = 0, \\
@@ -1576,3 +1578,8 @@ https://functions.wolfram.com/ElementaryFunctions/ProductLog2/[MFS]
 |https://mathworld.wolfram.com/SincFunction.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Sinc/[MFS]
 |===
+
+[.footnotes]
+--
+[[real-note-misc]]^1^ 複素関数は、すべての引数が実数のとき、実関数と解釈されます。
+--

@@ -1,5 +1,7 @@
 use crate::{
-    ast::{BinaryComplexOp, BinaryOp, Expr, NaryOp, TernaryOp, UnaryOp, ValueType},
+    ast::{
+        BinaryComplexOp, BinaryOp, Expr, NaryOp, TernaryComplexOp, TernaryOp, UnaryOp, ValueType,
+    },
     binary, bool_constant, constant, error,
     interval_set::Site,
     nary, nullary,
@@ -165,7 +167,7 @@ enum CutRule<'a> {
 impl<'a> CutRule<'a> {
     /// Returns the rule of `e`, which must be able to perform branch cut.
     fn new(e: &'a Expr) -> Self {
-        use BinaryOp::*;
+        use {BinaryOp::*, TernaryOp::*};
         match e {
             binary!(Atan2, y, x) => Self::Atan2Like(y, Some(x)),
             // Im(cosh⁻¹(x + i y)) and Im(√(x + i y)), which are continuous at y = 0 from y > 0,
@@ -173,6 +175,13 @@ impl<'a> CutRule<'a> {
             binary!(Im2(BinaryComplexOp::Acosh | BinaryComplexOp::Sqrt), _, y) => {
                 Self::Atan2Like(y, None)
             }
+            // W₀(x + i y) is continuous in x for y = 0, unlike the other branches.
+            ternary!(
+                Im3(TernaryComplexOp::LambertW) | Re3(TernaryComplexOp::LambertW),
+                k,
+                x,
+                y
+            ) => Self::Atan2Like(y, (!k.is_certainly_zero()).then_some(x)),
             _ => Self::Unique(e),
         }
     }
@@ -500,6 +509,16 @@ mod tests {
                 "(Atan2 y x)",
                 "(Im2(Acosh) (Plus -1 x) y)",
                 "(Im2(Sqrt) x y)",
+            ]],
+        );
+        test(
+            "W(x + i y + 1) + W(1, x + i y) + log(x + i y)",
+            &[&[
+                "(Atan2 y x)",
+                "(Im3(LambertW) 0 (Plus 1 x) y)",
+                "(Im3(LambertW) 1 x y)",
+                "(Re3(LambertW) 0 (Plus 1 x) y)",
+                "(Re3(LambertW) 1 x y)",
             ]],
         );
         // Im(sech⁻¹(x + i y)) is continuous at y = 0 from y < 0.

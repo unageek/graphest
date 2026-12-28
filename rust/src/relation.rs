@@ -1231,6 +1231,7 @@ mod tests {
         assert!(!f("sin(x + i y)/(x + i y) = 0"));
         assert!(!f("y = J(Ai(0), x)"));
         assert!(!f("y = W(zeta(2), x)"));
+        assert!(!f("|W(x + i y)| = 1"));
         assert!(!f("y = Gamma(Ai(0), x)"));
         assert!(!f("y = Li(2, x)"));
         assert!(!f("y = E(x, 1/2)"));
@@ -1266,12 +1267,6 @@ mod tests {
         assert!(f("y = I⁻¹(x, 1/3, 2)"));
         assert!(!f("y = I⁻¹(x, y, 2)"));
         assert!(!f("y = I⁻¹(x, 2, y)"));
-        assert!(f("y = W(x)"));
-        assert!(f("y = W(0, x)"));
-        assert!(f("y = W(-1, x)"));
-        assert!(!f("y = W(1, x)"));
-        assert!(!f("y = W(1, 2)"));
-        assert!(!f("y = W(x, 1)"));
         assert!(f("y = Π(1/3, x)"));
         assert!(f("y = Π(-2, x, y)"));
         assert!(!f("y = Π(x, 1/2)"));

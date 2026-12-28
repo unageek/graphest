@@ -221,7 +221,7 @@ fn exponentiation_parity(y: f64) -> Parity {
 }
 
 /// Returns `(z0, Some(z1))` decorated with `dec`, or a single one of them if the other is empty.
-fn nonempty_pieces(
+pub(crate) fn nonempty_pieces(
     z0: Interval,
     z1: Interval,
     dec: Decoration,
@@ -1491,6 +1491,7 @@ impl TupperIntervalSet {
     requires_arb!(gamma_inc_lower(a, x));
     requires_arb!(gamma_inc_lower_regularized(a, x));
     requires_arb!(gamma_inc_regularized(a, x));
+    requires_arb!(im_lambert_w(k, x, y), site);
     requires_arb!(im_sinc(re_x, im_x));
     requires_arb!(im_zeta(re_x, im_x));
     requires_arb!(inverse_erf(x));
@@ -1518,6 +1519,7 @@ impl TupperIntervalSet {
     requires_arb!(ln_gamma(x));
     requires_arb!(polygamma(n, x), site);
     requires_arb!(polylog(n, x), site);
+    requires_arb!(re_lambert_w(k, x, y), site);
     requires_arb!(re_sinc(re_x, im_x));
     requires_arb!(re_zeta(re_x, im_x));
     requires_arb!(shi(x));

@@ -96,6 +96,8 @@ def["SINH_OVERFLOW_X", Ceiling[ArcSinh[maxF64]]];
 section["lambert_w"];
 def["FRAC_M_ONE_E_RD", rd[-1/E]];
 def["FRAC_M_ONE_E_RU", ru[-1/E]];
+def["FRAC_TWO_E_SQR_RD", rd[2/E^2]];
+def["FRAC_TWO_E_SQR_RU", ru[2/E^2]];
 
 section["ln_gamma, arb_ln_gamma"];
 def["LN_GAMMA_MIN_RD", rd[LogGamma[gammaArgmin]]];

@@ -785,7 +785,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sqrt/[MFS]
   0           & \if z = 0 ∧ \Re w > 0, \\
   e^{w \log z} & \if z ≠ 0
  \end{cases}]
-|Undefined for stem:[(z, w)] if stem:[z = 0 ∧ \Re w ≤ 0]. +
+|Undefined if stem:[z = 0 ∧ \Re w ≤ 0]. +
 Branch cuts for a fixed non-integer stem:[w]: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/Power.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Power/[MFS]
@@ -806,8 +806,7 @@ https://functions.wolfram.com/ElementaryFunctions/Log/[MFS]
 |`log(b, z)`
 |stem:[\log_b z = \dfrac{\log z}{\log b}]
 |Undefined for stem:[z = 0], stem:[b = 0], and stem:[b = 1]. +
-Branch cuts for a fixed stem:[b]: stem:[(−∞, 0)], continuous from above. +
-Branch cuts for a fixed stem:[z]: stem:[(−∞, 0)], continuous from above.
+Branch cuts: for a fixed stem:[b], stem:[(−∞, 0)], continuous from above; for a fixed stem:[z], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/Logarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
 |===
@@ -1532,8 +1531,8 @@ stem:[n] must be a real constant.
 |https://mathworld.wolfram.com/Polylogarithm.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]
 
-4+s|Complex Functions
-|`zeta(s)` or ``ζ(s)``^<<key-zeta,1>>^
+4+s|Complex Functions^<<real-note-zeta,1>>^
+|`zeta(s)` or ``ζ(s)``^<<key-zeta,2>>^
 |stem:[ζ(s)]
 |The https://en.wikipedia.org/wiki/Riemann_zeta_function[Riemann zeta function].
 |https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
@@ -1542,7 +1541,9 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 
 [.footnotes]
 --
-[[key-zeta]]^1^ Type `ζ` with kbd:[⌥ + Z] on macOS or kbd:[{nbsp}Alt{nbsp} + Z] on Windows.
+[[real-note-zeta]]^1^ Complex functions are interpreted as real functions when all arguments are real.
+
+[[key-zeta]]^2^ Type `ζ` with kbd:[⌥ + Z] on macOS or kbd:[{nbsp}Alt{nbsp} + Z] on Windows.
 --
 
 ==== Miscellaneous
@@ -1551,19 +1552,20 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 |===
 |Input |Interpreted as |Notes |Links
 
-4+s|Real Functions
-|`W(x)` +
-`W(k, x)`
-|stem:[W(x) = W_0(x)] +
-stem:[W_k(x)]
+4+s|Complex Functions^<<real-note-misc,1>>^
+|`W(z)` +
+`W(k, z)`
+|stem:[W(z) = W_0(z)] +
+stem:[W_k(z)]
 |The https://en.wikipedia.org/wiki/Lambert_W_function[Lambert W function]. +
-stem:[k] must be either 0 or −1.
+stem:[k] must be real. +
+Undefined if stem:[k ∉ ℤ ∨ (k ≠ 0 ∧ z = 0)]. +
+Branch cuts: for stem:[k = 0], stem:[(−∞, −1/e)], continuous from above; for stem:[k ≠ 0], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/LambertW-Function.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ProductLog/[MFS] +
 https://mathworld.wolfram.com/LambertW-Function.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ProductLog2/[MFS]
 
-4+s|Complex Functions
 |`sinc(z)`
 |stem:[\operatorname{sinc}(z) = \begin{cases}
   1                 & \if z = 0, \\
@@ -1573,3 +1575,8 @@ https://functions.wolfram.com/ElementaryFunctions/ProductLog2/[MFS]
 |https://mathworld.wolfram.com/SincFunction.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Sinc/[MFS]
 |===
+
+[.footnotes]
+--
+[[real-note-misc]]^1^ Complex functions are interpreted as real functions when all arguments are real.
+--

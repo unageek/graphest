@@ -182,6 +182,16 @@ t!(t_fd1ccfaf37144980abe951baf6427bad, "Re(tan(x + 0 i)) = 2");
 t!(t_c88349f5b4a74502b82b56c56ffd9ea7, "y = tanh(x)");
 t!(t_0a655aecc017422a8a829bb33f8ff280, "y = W(x)");
 t!(t_91b4b44592264430835999d3ec1b0363, "y = W(-1, x)");
+t!(
+    t_28b4bab7a6fa4f1d86af8563adf0e391,
+    "|W(-log(x + i y))| = 1",
+    @bounds(-1.6, 3.4, -2.6, 2.4),
+);
+t!(
+    t_7864d76180e44e71ab13e23cdbcabb56,
+    "x + i y = W(m, t + i n)",
+    @bounds(-6, 1.5, -3, 4.5),
+);
 t!(t_e2a2a39070e6465fb4ce10c6b6ab3588, "y = ζ(x)");
 t!(
     t_1392e1a417054cf58a7ed92b03f4b4bb,
