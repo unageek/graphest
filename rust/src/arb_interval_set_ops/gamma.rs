@@ -1,6 +1,6 @@
 use super::*;
 use smallvec::{smallvec, SmallVec};
-use std::cell::OnceCell;
+use std::{cell::OnceCell, iter::once};
 
 // min_{x > 0} ln Γ(x), rounded down.
 const LN_GAMMA_MIN_RD: f64 = -0.12148629053584961;
@@ -280,9 +280,9 @@ pub(super) fn rgamma_over(x: Interval) -> Interval {
     }
     // The poles of Γ in `x` divide it into cells.
     let poles = (a.ceil() as i64..=(b.floor().min(0.0) as i64)).map(|p| p as f64);
-    std::iter::once(a)
+    once(a)
         .chain(poles)
-        .chain(std::iter::once(b))
+        .chain(once(b))
         .dedup()
         .tuple_windows()
         .fold(Interval::EMPTY, |y, (u, v)| {

@@ -1,6 +1,6 @@
 use super::{exp_log::arb_exp, hyperbolic::arb_tanh, trig::arb_sin_cos, *};
 use crate::ast::BinaryComplexOp;
-use std::cell::RefCell;
+use std::{f64::consts::PI, iter::once};
 
 // [-∞, Ci(π/2)], rounded outward.
 pub(super) const CI_RANGE: Interval = const_interval!(f64::NEG_INFINITY, 0.47200065143956865);
@@ -9,72 +9,9 @@ pub(super) const CI_RANGE: Interval = const_interval!(f64::NEG_INFINITY, 0.47200
 pub(super) const SI_RANGE: Interval = const_interval!(-1.8519370519824663, 1.8519370519824663);
 
 impl TupperIntervalSet {
-    impl_arb_op!(
-        chi(x),
-        {
-            // Chi(x) > f64::MAX for x ≥ 718 (Chi(x) = f64::MAX at x ≈ 717.0496).
-            const OVERFLOW_X: f64 = 718.0;
-            let x = x.intersection(ZERO_TO_INF);
-            let a = x.inf();
-            let b = x.sup();
-            if a < OVERFLOW_X && b - a <= 0.125 * a.min(1.0) {
-                // Faster than two point evaluations and nearly as tight.
-                arb_chi(x)
-            } else {
-                // Chi is increasing, and tends to -∞ as x → 0⁺.
-                monotone_over(x, true, |t| {
-                    if t == 0.0 {
-                        N_INF_TO_MIN
-                    } else if t >= OVERFLOW_X {
-                        MAX_TO_INF
-                    } else {
-                        arb_chi(i(t))
-                    }
-                })
-            }
-        },
-        gt!(x, 0.0)
-    );
+    impl_arb_op!(chi(x), chi(x), gt!(x, 0.0));
 
-    impl_arb_op!(
-        ci(x),
-        {
-            let x = x.intersection(ZERO_TO_INF);
-            let a = x.inf();
-            let b = x.sup();
-            let y = if let Some(cs) = first_pi_multiples(x, 0.5) {
-                let mut inf = f64::INFINITY;
-                let mut sup = f64::NEG_INFINITY;
-                for y in [a, b]
-                    .into_iter()
-                    .filter(|&t| t > 0.0 && t < f64::INFINITY)
-                    .dedup()
-                    .map(|t| arb_ci(i(t)))
-                {
-                    inf = inf.min(y.inf());
-                    sup = sup.max(y.sup());
-                }
-                if a == 0.0 {
-                    inf = f64::NEG_INFINITY;
-                }
-                // Ci has local maxima at (2k + 1/2)π and local minima at (2k + 3/2)π,
-                // where |Ci(x)| = f(x) decreases with k [DLMF 6.2.20, 6.7.13].
-                for (k, c) in cs {
-                    let y = eval_at_critical_point(arb_ci, c);
-                    if k % 2.0 == 0.0 {
-                        sup = sup.max(y.sup());
-                    } else {
-                        inf = inf.min(y.inf());
-                    }
-                }
-                interval!(inf, sup).unwrap().intersection(CI_RANGE)
-            } else {
-                arb_ci(x)
-            };
-            y.intersection(ci_envelope(x))
-        },
-        gt!(x, 0.0)
-    );
+    impl_arb_op!(ci(x), ci(x), gt!(x, 0.0));
 
     impl_arb_op!(
         ei(x),
@@ -122,28 +59,7 @@ impl TupperIntervalSet {
         ge!(x, 0.0) & ne!(x, 1.0)
     );
 
-    impl_arb_op!(shi(x), {
-        // Shi(x) > f64::MAX for x ≥ 718 (Shi(x) = f64::MAX at x ≈ 717.0496).
-        const OVERFLOW_X: f64 = 718.0;
-        let a = x.inf();
-        let b = x.sup();
-        let y = if a < OVERFLOW_X && b > -OVERFLOW_X && b - a <= 0.125 {
-            // Faster than two point evaluations and nearly as tight.
-            arb_shi(x)
-        } else {
-            monotone_over(x, true, |t| {
-                if t <= -OVERFLOW_X {
-                    N_INF_TO_MIN
-                } else if t >= OVERFLOW_X {
-                    MAX_TO_INF
-                } else {
-                    arb_shi(i(t))
-                }
-            })
-        };
-        // Shi is increasing, and Shi(0) = 0.
-        clamp_increasing(a, b, y, 0.0, 0.0)
-    });
+    impl_arb_op!(shi(x), shi(x));
 
     impl_arb_op!(si(x), odd_from_nonneg(x, si_nonneg));
 }
@@ -196,6 +112,65 @@ arb_fn!(
 
 arb_fn!(arb_si(x), arb_hypgeom_si(x, x, ARB_PREC), SI_RANGE);
 
+fn chi(x: Interval) -> Interval {
+    // Chi(x) > f64::MAX for x ≥ 718 (Chi(x) = f64::MAX at x ≈ 717.0496).
+    const OVERFLOW_X: f64 = 718.0;
+    let x = x.intersection(ZERO_TO_INF);
+    let a = x.inf();
+    let b = x.sup();
+    if a < OVERFLOW_X && b - a <= 0.125 * a.min(1.0) {
+        // Faster than two point evaluations and nearly as tight.
+        arb_chi(x)
+    } else {
+        // Chi is increasing, and tends to -∞ as x → 0⁺.
+        monotone_over(x, true, |t| {
+            if t == 0.0 {
+                N_INF_TO_MIN
+            } else if t >= OVERFLOW_X {
+                MAX_TO_INF
+            } else {
+                arb_chi(i(t))
+            }
+        })
+    }
+}
+
+fn ci(x: Interval) -> Interval {
+    let x = x.intersection(ZERO_TO_INF);
+    let a = x.inf();
+    let b = x.sup();
+    let y = if let Some(cs) = first_pi_multiples(x, 0.5) {
+        let mut inf = f64::INFINITY;
+        let mut sup = f64::NEG_INFINITY;
+        for y in [a, b]
+            .into_iter()
+            .filter(|&t| t > 0.0 && t < f64::INFINITY)
+            .dedup()
+            .map(|t| arb_ci(i(t)))
+        {
+            inf = inf.min(y.inf());
+            sup = sup.max(y.sup());
+        }
+        if a == 0.0 {
+            inf = f64::NEG_INFINITY;
+        }
+        // Ci has local maxima at (2k + 1/2)π and local minima at (2k + 3/2)π,
+        // where |Ci(x)| = f(x) decreases with k [DLMF 6.2.20, 6.7.13].
+        for (k, c) in cs {
+            let y = eval_at_critical_point(arb_ci, c);
+            if k % 2.0 == 0.0 {
+                sup = sup.max(y.sup());
+            } else {
+                inf = inf.min(y.inf());
+            }
+        }
+        interval!(inf, sup).unwrap().intersection(CI_RANGE)
+    } else {
+        arb_ci(x)
+    };
+    y.intersection(ci_envelope(x))
+}
+
 /// Returns [-r, r], where r is an upper bound of √[Ci(x)^2 + si(x)^2] on `x`
 /// and si(x) = Si(x) - π/2.
 ///
@@ -211,6 +186,38 @@ fn ci_envelope(x: Interval) -> Interval {
     let r = i(a).recip();
     let env = (r * (ONE + r.sqr()).sqrt()).sup();
     interval!(-env, env).unwrap()
+}
+
+/// Returns an enclosure of u + i v = f(x + i y) as (u, v), where f is Chi, Ci or Shi,
+/// or [`None`] if neither `x` nor `y` is {0}. x and y must be nonnegative.
+///
+/// If f is not Shi, `x` × `y` must not be {0} × {0}.
+fn complex_integral_on_axes(
+    f: BinaryComplexOp,
+    x: Interval,
+    y: Interval,
+) -> Option<(Interval, Interval)> {
+    use BinaryComplexOp::*;
+    if y == ZERO {
+        let u = match f {
+            Chi => chi(x),
+            Ci => ci(x),
+            Shi => shi(x),
+            _ => panic!(),
+        };
+        Some((u, ZERO))
+    } else if x == ZERO {
+        // Chi(i y) = Ci(y) + i π/2, Ci(i y) = Chi(y) + i π/2, and Shi(i y) = i Si(y)
+        // (DLMF 6.5.3–4).
+        Some(match f {
+            Chi => (ci(y), Interval::FRAC_PI_2),
+            Ci => (chi(y), Interval::FRAC_PI_2),
+            Shi => (ZERO, si_nonneg(y)),
+            _ => panic!(),
+        })
+    } else {
+        None
+    }
 }
 
 /// Returns an enclosure of u + i v = f(x + i y) as (u, v), where f is Chi, Ci, Ei, li or Shi,
@@ -230,7 +237,9 @@ pub(crate) fn complex_integral_upper_half(
     cached(&CACHE, (f, x, y), || {
         // f(x + i y) for x ≥ 0.
         let eval = |x: Interval| {
-            if f == Ci {
+            if let Some(w) = complex_integral_on_axes(f, x, y) {
+                w
+            } else if f == Ci {
                 let (re, im) = exp_integral(Ci, y, x);
                 (re, -im)
             } else {
@@ -546,14 +555,14 @@ fn first_zeros(
     delta: f64,
     f: impl Fn(f64) -> Interval,
 ) -> impl Iterator<Item = Interval> {
-    let k = (a / std::f64::consts::PI - delta).floor();
+    let k = (a / PI - delta).floor();
     let points = (0..)
-        .map(move |j| (k + j as f64 + delta) * std::f64::consts::PI)
+        .map(move |j| (k + j as f64 + delta) * PI)
         .skip_while(move |&t| t <= a)
         .take_while(move |&t| t < b);
-    std::iter::once(a)
+    once(a)
         .chain(points)
-        .chain(std::iter::once(b))
+        .chain(once(b))
         .tuple_windows()
         .take(3)
         .map(move |(a, b)| find_zero(a, b, &f))
@@ -628,6 +637,29 @@ fn log_integral(x: Interval, y: Interval) -> (Interval, Interval) {
         interval!(u_min, u_max).unwrap(),
         interval!(v_min, v_max).unwrap(),
     )
+}
+
+fn shi(x: Interval) -> Interval {
+    // Shi(x) > f64::MAX for x ≥ 718 (Shi(x) = f64::MAX at x ≈ 717.0496).
+    const OVERFLOW_X: f64 = 718.0;
+    let a = x.inf();
+    let b = x.sup();
+    let y = if a < OVERFLOW_X && b > -OVERFLOW_X && b - a <= 0.125 {
+        // Faster than two point evaluations and nearly as tight.
+        arb_shi(x)
+    } else {
+        monotone_over(x, true, |t| {
+            if t <= -OVERFLOW_X {
+                N_INF_TO_MIN
+            } else if t >= OVERFLOW_X {
+                MAX_TO_INF
+            } else {
+                arb_shi(i(t))
+            }
+        })
+    };
+    // Shi is increasing, and Shi(0) = 0.
+    clamp_increasing(a, b, y, 0.0, 0.0)
 }
 
 /// Returns an enclosure of Si over `x`.
@@ -871,7 +903,7 @@ mod tests {
         test(
             Ei,
             ONE,
-            iv(11.0 * std::f64::consts::PI, INF),
+            iv(11.0 * PI, INF),
             iv(-0.0752112192810271, 0.0691982935037063),
             iv(3.06951303938894, 3.2201869059337016),
         );
@@ -905,16 +937,23 @@ mod tests {
         );
         test(Shi, ONE, i(MAX), ZERO, i(Interval::FRAC_PI_2.inf()));
 
-        for f in [Chi, Ci, Ei, Li, Shi] {
+        let half_pi = i(Interval::FRAC_PI_2.inf());
+        test(Chi, ZERO, ONE, i(0.33740392290096813), half_pi);
+        test(Ci, ZERO, ONE, i(0.8378669409802082), half_pi);
+        test(Shi, ZERO, ONE, ZERO, i(0.946083070367183));
+
+        for f in [Ei, Li] {
             assert_eq!(complex_integral_upper_half(f, iv(2.0, 3.0), ZERO).1, ZERO);
         }
-        assert_eq!(complex_integral_upper_half(Shi, ZERO, iv(2.0, 3.0)).0, ZERO);
+        for f in [Chi, Ci, Shi] {
+            assert_eq!(complex_integral_upper_half(f, iv(2.0, INF), ZERO).1, ZERO);
+        }
+        assert_eq!(complex_integral_upper_half(Shi, ZERO, iv(2.0, INF)).0, ZERO);
     }
 
     #[test]
     fn complex_integral_branches() {
         use {BinaryComplexOp::*, Decoration::*};
-        const PI: f64 = std::f64::consts::PI;
 
         // Checks that Im(f(x + i y)) consists of the intervals that contain `expected[k].0`
         // and are labeled as the branches `expected[k].1`.

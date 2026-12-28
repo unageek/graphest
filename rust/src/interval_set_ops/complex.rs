@@ -2,7 +2,9 @@
 
 use super::*;
 #[cfg(feature = "arb")]
-use crate::arb_interval_set_ops::{asinh, atan2, complex_integral_upper_half, ln};
+use crate::arb_interval_set_ops::{
+    asinh, atan2, complex_erf_fresnel, complex_integral_upper_half, complex_sinc, ln,
+};
 use crate::ast::{BinaryComplexOp, TernaryComplexOp};
 
 impl TupperIntervalSet {
@@ -19,9 +21,12 @@ impl TupperIntervalSet {
             Chi => self.im_branch(y, &CHI, site),
             Ci => self.im_branch(y, &CI, site),
             Ei => self.im_branch(y, &EI, site),
+            Erf | Erfc | FresnelC | FresnelS => {
+                self.map2_continuous(y, |x, y| complex_erf_fresnel(f, x, y).1)
+            }
             Li => self.im_branch(y, &LI, site),
             Shi => self.im_branch(y, &SHI, site),
-            Sinc => self.im_sinc(y),
+            Sinc => self.map2_continuous(y, |x, y| complex_sinc(x, y).1),
             Sqrt => self.im_branch(y, &SQRT, site),
             UndefinedAt0 => self.map2(y, None, |x, y| (undefined_at_0(y, x), None)),
             Zeta => self.im_zeta(y),
@@ -55,9 +60,12 @@ impl TupperIntervalSet {
             Chi => self.re_branch(y, &CHI, site),
             Ci => self.re_branch(y, &CI, site),
             Ei => self.re_branch(y, &EI, site),
+            Erf | Erfc | FresnelC | FresnelS => {
+                self.map2_continuous(y, |x, y| complex_erf_fresnel(f, x, y).0)
+            }
             Li => self.re_branch(y, &LI, site),
             Shi => self.re_branch(y, &SHI, site),
-            Sinc => self.re_sinc(y),
+            Sinc => self.map2_continuous(y, |x, y| complex_sinc(x, y).0),
             Sqrt => self.re_branch(y, &SQRT, site),
             UndefinedAt0 => self.map2(y, None, |x, y| (undefined_at_0(x, y), None)),
             Zeta => self.re_zeta(y),
@@ -139,6 +147,16 @@ impl TupperIntervalSet {
         }
         rs.normalize(false);
         rs
+    }
+
+    /// Applies `f` to each pair of intervals from `self` and `y` on compatible branches.
+    /// `f` must return an enclosure of a function that is continuous on ℝ^2.
+    fn map2_continuous(&self, y: &Self, f: impl Fn(Interval, Interval) -> Interval) -> Self {
+        self.map2(y, None, |x, y| {
+            let z = f(x.interval().unwrap(), y.interval().unwrap());
+            let dec = x.decoration().min(y.decoration());
+            (DecInterval::set_dec(z, dec), None)
+        })
     }
 
     /// Applies `f` to each triple of intervals from `self`, `y` and `z` on compatible branches.
@@ -597,11 +615,21 @@ fn atan2(y: Interval, x: Interval) -> Interval {
 }
 
 #[cfg(not(feature = "arb"))]
+fn complex_erf_fresnel(_: BinaryComplexOp, _: Interval, _: Interval) -> (Interval, Interval) {
+    panic!("the function is only available when the feature `arb` is enabled")
+}
+
+#[cfg(not(feature = "arb"))]
 fn complex_integral_upper_half(
     _: BinaryComplexOp,
     _: Interval,
     _: Interval,
 ) -> (Interval, Interval) {
+    panic!("the function is only available when the feature `arb` is enabled")
+}
+
+#[cfg(not(feature = "arb"))]
+fn complex_sinc(_: Interval, _: Interval) -> (Interval, Interval) {
     panic!("the function is only available when the feature `arb` is enabled")
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use std::f64::consts::PI;
 
 const FRAC_PI_2_RD: f64 = 1.5707963267948966; // π/2, rounded down.
 
@@ -230,7 +231,7 @@ fn elliptic_pi_nonneg(n: Interval, phi: Interval, m: Interval) -> Interval {
         // If `phi` is at least π wide, it contains a pole at which Π tends to +∞ and one at which
         // it tends to -∞, between which Π takes all real values. Otherwise, it contains at most
         // one of the points (j + 1/2)π.
-        if phi.wid() >= std::f64::consts::PI {
+        if phi.wid() >= PI {
             return Interval::ENTIRE;
         }
         // Since the integrand has period π, Π(n; jπ + r | m) = 2j Π(n | m) + Π(n; r | m).
@@ -239,7 +240,7 @@ fn elliptic_pi_nonneg(n: Interval, phi: Interval, m: Interval) -> Interval {
             if phi <= FRAC_PI_2_RD {
                 0.0
             } else {
-                (phi / std::f64::consts::PI).round()
+                (phi / PI).round()
             }
         };
         let ja = j(a);
@@ -550,11 +551,11 @@ fn elliptic_pi_may_contain_pole(n: Interval, phi: Interval) -> bool {
     // Beyond 10^15, the enclosures of the poles get wider than 0.1, so we do not bother.
     let a = phi.inf();
     let b = phi.sup();
-    if phi.wid() >= std::f64::consts::PI || b > 1e15 {
+    if phi.wid() >= PI || b > 1e15 {
         return true;
     }
     let theta = elliptic_pi_first_pole(n);
-    let k0 = (a / std::f64::consts::PI).floor() - 1.0;
+    let k0 = (a / PI).floor() - 1.0;
     (0..3)
         .map(|j| k0 + j as f64)
         .filter(|&k| k >= 0.0)
@@ -821,6 +822,7 @@ mod tests {
     use super::*;
     use crate::arb_interval_set_ops::tests::assert_tight;
     use inari::*;
+    use std::f64::consts::FRAC_PI_4;
 
     /// Checks that `f(x)` is a single interval with decoration `d` that contains `y`
     /// and exceeds it by at most 4 ulps at each endpoint.
@@ -1559,7 +1561,7 @@ mod tests {
         for (n, phi, m, y) in [
             (
                 2.0,
-                (std::f64::consts::FRAC_PI_4, std::f64::consts::FRAC_PI_4),
+                (FRAC_PI_4, FRAC_PI_4),
                 (0.3, 0.31),
                 const_interval!(20.55247327237239, 20.61065021979686),
             ),

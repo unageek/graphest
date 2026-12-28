@@ -6,9 +6,6 @@ use std::{mem::MaybeUninit, ops::Drop};
 //
 // - We always need to pass Arb pointers as `*_ptr` to Arb functions even if they expect `*_srcptr`,
 //   due to: https://github.com/rust-lang/rust-bindgen/issues/1962
-//
-// - Arb is thread-safe, thus we implement `Send` and `Sync` for Arb types.
-//   https://arblib.org/issues.html#thread-safety-and-caches
 
 /// Constants that correspond to the values of `arf_rnd_t`.
 #[derive(Clone, Copy, Debug)]
@@ -56,9 +53,6 @@ impl Drop for Arf {
         }
     }
 }
-
-unsafe impl Send for Arf {}
-unsafe impl Sync for Arf {}
 
 /// A wrapper for the `arb_t` type.
 pub struct Arb(arb_struct);
@@ -136,9 +130,6 @@ impl Drop for Arb {
     }
 }
 
-unsafe impl Send for Arb {}
-unsafe impl Sync for Arb {}
-
 /// A wrapper for the `acb_t` type.
 #[repr(transparent)]
 pub struct Acb(acb_struct);
@@ -209,8 +200,37 @@ impl From<Arb> for Acb {
     }
 }
 
-unsafe impl Send for Acb {}
-unsafe impl Sync for Acb {}
+/// A wrapper for the `acb_poly_t` type.
+pub struct AcbPoly(acb_poly_struct);
+
+impl AcbPoly {
+    /// Creates an `AcbPoly` polynomial initialized to be zero.
+    pub fn new() -> Self {
+        unsafe {
+            let mut p = MaybeUninit::uninit();
+            acb_poly_init(p.as_mut_ptr());
+            Self(p.assume_init())
+        }
+    }
+
+    /// Returns an unsafe mutable pointer to the underlying `acb_poly_t`.
+    pub fn as_mut_ptr(&mut self) -> *mut acb_poly_struct {
+        &mut self.0
+    }
+
+    /// Returns an unsafe pointer to the underlying `acb_poly_t`.
+    pub fn as_ptr(&self) -> *const acb_poly_struct {
+        &self.0
+    }
+}
+
+impl Drop for AcbPoly {
+    fn drop(&mut self) {
+        unsafe {
+            acb_poly_clear(self.as_mut_ptr());
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

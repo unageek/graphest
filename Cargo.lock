@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "graphest-flint-sys"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "bindgen",
  "gmp-mpfr-sys",

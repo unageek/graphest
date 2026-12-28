@@ -1203,51 +1203,54 @@ stem:[a ≤ 0] または stem:[b ≤ 0] では定義されません。
 |===
 |入力 |解釈 |備考 |リンク
 
-4+s|実関数
-|`erf(x)`
-|stem:[\operatorname{erf}(x)]
+4+s|複素関数^<<real-note-erf,1>>^
+|`erf(z)`
+|stem:[\operatorname{erf}(z) = \dfrac{2}{\sqrt{π}} \displaystyle\int_0^z e^{−t^2} \, dt]
 |link:https://en.wikipedia.org/wiki/Error_function[誤差関数]。
 |https://mathworld.wolfram.com/Erf.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Erf/[MFS]
 
-|`erfc(x)`
-|stem:[\operatorname{erfc}(x)]
+|`erfc(z)`
+|stem:[\operatorname{erfc}(z) = 1 − \operatorname{erf}(z)]
 |相補誤差関数。
 |https://mathworld.wolfram.com/Erfc.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Erfc/[MFS]
 
-|`erfi(x)`
-|stem:[\operatorname{erfi}(x)]
+|`erfi(z)`
+|stem:[\operatorname{erfi}(z) = \dfrac{2}{\sqrt{π}} \displaystyle\int_0^z e^{t^2} \, dt]
 |虚数誤差関数。
 |https://mathworld.wolfram.com/Erfi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Erfi/[MFS]
 
-|``erf⁻¹(x)``^<<key-inverse-special,1>>^
-|stem:[\operatorname{erf}^{-1}(x)]
-|逆誤差関数。
-|https://mathworld.wolfram.com/InverseErf.html[MW]
-https://functions.wolfram.com/GammaBetaErf/InverseErf/[MFS]
-
-|``erfc⁻¹(x)``^<<key-inverse-special,1>>^
-|stem:[\operatorname{erfc}^{-1}(x)]
-|逆相補誤差関数。
-|https://mathworld.wolfram.com/InverseErfc.html[MW]
-https://functions.wolfram.com/GammaBetaErf/InverseErfc/[MFS]
-
-|`S(x)` +
-`C(x)`
-|stem:[S(x) = \displaystyle\int_0^x \sin \left( \dfrac{π}{2} t^2 \right) \, dt] +
-stem:[C(x) = \displaystyle\int_0^x \cos \left( \dfrac{π}{2} t^2 \right) \, dt]
+|`S(z)` +
+`C(z)`
+|stem:[S(z) = \displaystyle\int_0^z \sin \left( \dfrac{π}{2} t^2 \right) \, dt] +
+stem:[C(z) = \displaystyle\int_0^z \cos \left( \dfrac{π}{2} t^2 \right) \, dt]
 |link:https://en.wikipedia.org/wiki/Fresnel_integral[フレネル積分]。
 |https://mathworld.wolfram.com/FresnelIntegrals.html[MW]
 https://functions.wolfram.com/GammaBetaErf/FresnelS/[MFS] +
 https://mathworld.wolfram.com/FresnelIntegrals.html[MW]
 https://functions.wolfram.com/GammaBetaErf/FresnelC/[MFS]
+
+4+s|実関数
+|``erf⁻¹(x)``^<<key-inverse-special,2>>^
+|stem:[\operatorname{erf}^{-1}(x)]
+|逆誤差関数。
+|https://mathworld.wolfram.com/InverseErf.html[MW]
+https://functions.wolfram.com/GammaBetaErf/InverseErf/[MFS]
+
+|``erfc⁻¹(x)``^<<key-inverse-special,2>>^
+|stem:[\operatorname{erfc}^{-1}(x)]
+|逆相補誤差関数。
+|https://mathworld.wolfram.com/InverseErfc.html[MW]
+https://functions.wolfram.com/GammaBetaErf/InverseErfc/[MFS]
 |===
 
 [.footnotes]
 --
-[[key-inverse-special]]^1^ `⁻¹` は、macOS では kbd:[⌥ + −]、Windows では kbd:[{nbsp}Alt{nbsp} + −] で入力します。
+[[real-note-erf]]^1^ 複素関数は、すべての引数が実数のとき、実関数として解釈されます。
+
+[[key-inverse-special]]^2^ `⁻¹` は、macOS では kbd:[⌥ + −]、Windows では kbd:[{nbsp}Alt{nbsp} + −] で入力します。
 --
 
 ==== 指数積分、対数積分、正弦積分、余弦積分
@@ -1255,15 +1258,6 @@ https://functions.wolfram.com/GammaBetaErf/FresnelC/[MFS]
 [cols="3a,3,3,1"]
 |===
 |入力 |解釈 |備考 |リンク
-
-4+s|実関数
-|`En(n, x)`
-|stem:[E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt]
-|一般化指数積分。 +
-stem:[n] は実数の定数でなければなりません。 +
-stem:[n = 0, −1, −2, …] では stem:[E_n(x) = x^{n − 1} Γ(1 − n, x)] であり、これは stem:[x < 0] でも定義されます。
-|https://mathworld.wolfram.com/En-Function.html[MW]
-https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 
 4+s|複素関数^<<real-note-integrals,1>>^
 |`Ei(z)`
@@ -1312,6 +1306,15 @@ stem:[z = 0] では定義されません。 +
 分岐切断: stem:[(−∞, 0)] (上側から連続)。
 |https://mathworld.wolfram.com/Chi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[MFS]
+
+4+s|実関数
+|`En(n, x)`
+|stem:[E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt]
+|一般化指数積分。 +
+stem:[n] は実数の定数でなければなりません。 +
+stem:[n = 0, −1, −2, …] では stem:[E_n(x) = x^{n − 1} Γ(1 − n, x)] であり、これは stem:[x < 0] でも定義されます。
+|https://mathworld.wolfram.com/En-Function.html[MW]
+https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 |===
 
 [.footnotes]
@@ -1541,6 +1544,13 @@ https://functions.wolfram.com/EllipticFunctions/InverseJacobiCD/[MFS]
 |===
 |入力 |解釈 |備考 |リンク
 
+4+s|複素関数^<<real-note-zeta,1>>^
+|`zeta(s)` または ``ζ(s)``^<<key-zeta,2>>^
+|stem:[ζ(s)]
+|link:https://en.wikipedia.org/wiki/Riemann_zeta_function[リーマンゼータ関数]。
+|https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
+https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
+
 4+s|実関数
 |`Li(n, x)`
 |stem:[\operatorname{Li}_n(x)]
@@ -1548,13 +1558,6 @@ https://functions.wolfram.com/EllipticFunctions/InverseJacobiCD/[MFS]
 stem:[n] は実数の定数でなければなりません。
 |https://mathworld.wolfram.com/Polylogarithm.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]
-
-4+s|複素関数^<<real-note-zeta,1>>^
-|`zeta(s)` または ``ζ(s)``^<<key-zeta,2>>^
-|stem:[ζ(s)]
-|link:https://en.wikipedia.org/wiki/Riemann_zeta_function[リーマンゼータ関数]。
-|https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
-https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 |===
 
 [.footnotes]

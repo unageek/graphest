@@ -1500,7 +1500,6 @@ impl TupperIntervalSet {
     requires_arb!(gamma_inc_lower_regularized(a, x));
     requires_arb!(gamma_inc_regularized(a, x));
     requires_arb!(im_lambert_w(k, x, y), site);
-    requires_arb!(im_sinc(re_x, im_x));
     requires_arb!(im_zeta(re_x, im_x));
     requires_arb!(inverse_erf(x));
     requires_arb!(inverse_erfc(x));
@@ -1528,7 +1527,6 @@ impl TupperIntervalSet {
     requires_arb!(polygamma(n, x), site);
     requires_arb!(polylog(n, x), site);
     requires_arb!(re_lambert_w(k, x, y), site);
-    requires_arb!(re_sinc(re_x, im_x));
     requires_arb!(re_zeta(re_x, im_x));
     requires_arb!(shi(x));
     requires_arb!(si(x));

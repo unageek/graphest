@@ -637,6 +637,10 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | Im2(BinaryComplexOp::Chi
                         | BinaryComplexOp::Ci
                         | BinaryComplexOp::Ei
+                        | BinaryComplexOp::Erf
+                        | BinaryComplexOp::Erfc
+                        | BinaryComplexOp::FresnelC
+                        | BinaryComplexOp::FresnelS
                         | BinaryComplexOp::Li
                         | BinaryComplexOp::Shi
                         | BinaryComplexOp::Sinc
@@ -664,6 +668,10 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | Re2(BinaryComplexOp::Chi
                         | BinaryComplexOp::Ci
                         | BinaryComplexOp::Ei
+                        | BinaryComplexOp::Erf
+                        | BinaryComplexOp::Erfc
+                        | BinaryComplexOp::FresnelC
+                        | BinaryComplexOp::FresnelS
                         | BinaryComplexOp::Li
                         | BinaryComplexOp::Shi
                         | BinaryComplexOp::Sinc

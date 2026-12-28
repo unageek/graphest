@@ -4,6 +4,7 @@ use crate::{
 };
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::Itertools;
+use std::{cell::RefCell, thread::LocalKey};
 
 macro_rules! ge {
     ($x:expr, $y:expr) => {{
@@ -223,7 +224,11 @@ mod trig;
 mod zeta;
 
 pub(crate) use {
-    exp_log::ln, hyperbolic::asinh, integrals::complex_integral_upper_half, trig::atan2,
+    erf_fresnel::complex_erf_fresnel,
+    exp_log::ln,
+    hyperbolic::asinh,
+    integrals::complex_integral_upper_half,
+    trig::{atan2, complex_sinc},
 };
 
 /// An enclosure of the range of a function, which consists of one or two intervals.
@@ -507,15 +512,16 @@ fn exp_ball_is_tight(a: f64, b: f64) -> bool {
 ///
 /// The real and imaginary parts of a complex function are evaluated by separate operations
 /// on the same arguments, so caching the result of the first one saves the second evaluation.
-type Cache<K, T> = std::cell::RefCell<Vec<(K, T)>>;
+type Cache<K, T> = RefCell<Vec<(K, T)>>;
 
-fn cached<K: Copy + PartialEq, T: Copy>(
-    cache: &'static std::thread::LocalKey<Cache<K, T>>,
+fn cached<K: Copy + PartialEq, T: Clone>(
+    cache: &'static LocalKey<Cache<K, T>>,
     x: K,
     f: impl FnOnce() -> T,
 ) -> T {
     const CAPACITY: usize = 16;
-    if let Some(r) = cache.with_borrow(|c| c.iter().find(|(k, _)| *k == x).map(|(_, r)| *r)) {
+    if let Some(r) = cache.with_borrow(|c| c.iter().find(|(k, _)| *k == x).map(|(_, r)| r.clone()))
+    {
         return r;
     }
     let r = f();
@@ -523,7 +529,7 @@ fn cached<K: Copy + PartialEq, T: Copy>(
         if c.len() == CAPACITY {
             c.remove(0);
         }
-        c.push((x, r));
+        c.push((x, r.clone()));
     });
     r
 }
@@ -582,7 +588,6 @@ mod tests {
         let fs = [
             TupperIntervalSet::elliptic_e_inc,
             TupperIntervalSet::elliptic_f_inc,
-            TupperIntervalSet::im_sinc,
             TupperIntervalSet::im_zeta,
             TupperIntervalSet::inverse_jacobi_cd,
             TupperIntervalSet::inverse_jacobi_cn,
@@ -593,7 +598,6 @@ mod tests {
             TupperIntervalSet::jacobi_cn,
             TupperIntervalSet::jacobi_dn,
             TupperIntervalSet::jacobi_sn,
-            TupperIntervalSet::re_sinc,
             TupperIntervalSet::re_zeta,
         ];
         for f in &fs {
@@ -606,7 +610,7 @@ mod tests {
 
         for a in &xs {
             for b in &xs {
-                for f in [Chi, Ci, Ei, Li, Shi] {
+                for f in [Chi, Ci, Ei, Erf, Erfc, FresnelC, FresnelS, Li, Shi, Sinc] {
                     a.im2(b, f, None);
                     a.re2(b, f, None);
                 }
@@ -865,11 +869,6 @@ mod tests {
         assert_eq!(re.zeta().decoration(), Decoration::Dac);
         assert_eq!(re.re_zeta(&im).decoration(), Decoration::Dac);
         assert_eq!(re.im_zeta(&im).decoration(), Decoration::Dac);
-
-        // The unused second piece of sinc must not lower the decoration.
-        let im = TupperIntervalSet::from(const_dec_interval!(1.0, 1.0));
-        assert_eq!(re.re_sinc(&im).decoration(), Decoration::Dac);
-        assert_eq!(re.im_sinc(&im).decoration(), Decoration::Dac);
     }
 
     pub(super) fn iv(a: f64, b: f64) -> Interval {

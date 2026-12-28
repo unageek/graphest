@@ -33,7 +33,7 @@ use super::{
 use crate::arb::{Acb, Arb};
 use graphest_flint_sys::*;
 use inari::{const_interval, interval, Interval};
-use std::{env, hint::black_box, ptr::null_mut, time::Instant};
+use std::{env, hint::black_box, os::raw::c_int, ptr::null_mut, str::FromStr, time::Instant};
 
 const DEFAULT_PRECS: [i64; 12] = [53, 54, 55, 56, 58, 60, 62, 64, 72, 80, 96, 128];
 
@@ -168,7 +168,7 @@ fn functions() -> Vec<Function> {
         *mut acb_struct,
         *const acb_struct,
         *const acb_struct,
-        std::os::raw::c_int,
+        c_int,
         slong,
     )|
      -> Eval {
@@ -500,7 +500,7 @@ fn width_in_ulps(x: Interval) -> Option<u64> {
     Some(key(x.sup()).abs_diff(key(x.inf())))
 }
 
-fn env_list<T: std::str::FromStr>(name: &str) -> Option<Vec<T>> {
+fn env_list<T: FromStr>(name: &str) -> Option<Vec<T>> {
     env::var(name)
         .ok()
         .map(|s| s.split(',').filter_map(|s| s.trim().parse().ok()).collect())

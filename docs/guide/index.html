@@ -2899,38 +2899,54 @@ Undefined for \(a ≤ 0\) or \(b ≤ 0\).</p></td>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-erf">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>erf(x)</code></p>
+<p><code>erf(z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erf}(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erf}(z) = \dfrac{2}{\sqrt{π}} \displaystyle\int_0^z e^{−t^2} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Error_function">error function</a>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Erf.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Erf/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>erfc(x)</code></p>
+<p><code>erfc(z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erfc}(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erfc}(z) = 1 − \operatorname{erf}(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The complementary error function.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Erfc.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Erfc/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>erfi(x)</code></p>
+<p><code>erfi(z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erfi}(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erfi}(z) = \dfrac{2}{\sqrt{π}} \displaystyle\int_0^z e^{t^2} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The imaginary error function.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Erfi.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Erfi/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>erf⁻¹(x)</code><sup><a href="#key-inverse-special">1</a></sup></p>
+<p><code>S(z)</code><br>
+<code>C(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(S(z) = \displaystyle\int_0^z \sin \left( \dfrac{π}{2} t^2 \right) \, dt\)<br>
+\(C(z) = \displaystyle\int_0^z \cos \left( \dfrac{π}{2} t^2 \right) \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Fresnel_integral">Fresnel integrals</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/FresnelIntegrals.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/FresnelS/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/FresnelIntegrals.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/FresnelC/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>erf⁻¹(x)</code><sup><a href="#key-inverse-special">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erf}^{-1}(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The inverse error function.</p></td>
@@ -2939,32 +2955,22 @@ Undefined for \(a ≤ 0\) or \(b ≤ 0\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>erfc⁻¹(x)</code><sup><a href="#key-inverse-special">1</a></sup></p>
+<p><code>erfc⁻¹(x)</code><sup><a href="#key-inverse-special">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erfc}^{-1}(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The inverse complementary error function.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseErfc.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/InverseErfc/">MFS</a></p></td>
 </tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>S(x)</code><br>
-<code>C(x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(S(x) = \displaystyle\int_0^x \sin \left( \dfrac{π}{2} t^2 \right) \, dt\)<br>
-\(C(x) = \displaystyle\int_0^x \cos \left( \dfrac{π}{2} t^2 \right) \, dt\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Fresnel_integral">Fresnel integrals</a>.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/FresnelIntegrals.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/FresnelS/">MFS</a><br>
-<a href="https://mathworld.wolfram.com/FresnelIntegrals.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/FresnelC/">MFS</a></p></td>
-</tr>
 </tbody>
 </table>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-inverse-special"></a><sup>1</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> on Windows.</p>
+<p><a id="real-note-erf"></a><sup>1</sup> Complex functions are interpreted as real functions when all arguments are real.</p>
+</div>
+<div class="paragraph">
+<p><a id="key-inverse-special"></a><sup>2</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> on Windows.</p>
 </div>
 </div>
 </div>
@@ -2987,20 +2993,6 @@ Undefined for \(a ≤ 0\) or \(b ≤ 0\).</p></td>
 </tr>
 </thead>
 <tbody>
-<tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>En(n, x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The generalized exponential integral.<br>
-\(n\) must be a real constant.<br>
-For \(n = 0, −1, −2, …\), \(E_n(x) = x^{n − 1} Γ(1 − n, x)\), which is also defined for \(x &lt; 0\).</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/En-Function.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/">MFS</a></p></td>
-</tr>
 <tr>
 <td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-integrals">1</a></sup></strong></p></td>
 </tr>
@@ -3068,6 +3060,20 @@ Undefined for \(z = 0\).<br>
 Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Chi.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CoshIntegral/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>En(n, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The generalized exponential integral.<br>
+\(n\) must be a real constant.<br>
+For \(n = 0, −1, −2, …\), \(E_n(x) = x^{n − 1} Γ(1 − n, x)\), which is also defined for \(x &lt; 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/En-Function.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/">MFS</a></p></td>
 </tr>
 </tbody>
 </table>
@@ -3417,6 +3423,18 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 </thead>
 <tbody>
 <tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-zeta">1</a></sup></strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>zeta(s)</code> or <code>ζ(s)</code><sup><a href="#key-zeta">2</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(ζ(s)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Riemann_zeta_function">Riemann zeta function</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RiemannZetaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/">MFS</a></p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
 </tr>
 <tr>
@@ -3428,18 +3446,6 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 \(n\) must be a real constant.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Polylogarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/">MFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-zeta">1</a></sup></strong></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>zeta(s)</code> or <code>ζ(s)</code><sup><a href="#key-zeta">2</a></sup></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(ζ(s)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Riemann_zeta_function">Riemann zeta function</a>.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RiemannZetaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/">MFS</a></p></td>
 </tr>
 </tbody>
 </table>
@@ -3519,7 +3525,7 @@ Branch cuts: for \(k = 0\), \((−∞, −1/e)\), continuous from above; for \(k
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-29 02:08:24 +0900
+Last updated 2026-12-29 06:29:16 +0900
 </div>
 </div>
 

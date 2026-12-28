@@ -168,6 +168,10 @@ impl ExpandComplexFunctions {
             (Chi, parts(BinaryComplexOp::Chi)),
             (Ci, parts(BinaryComplexOp::Ci)),
             (Ei, parts(BinaryComplexOp::Ei)),
+            (Erf, parts(BinaryComplexOp::Erf)),
+            (Erfc, parts(BinaryComplexOp::Erfc)),
+            (FresnelC, parts(BinaryComplexOp::FresnelC)),
+            (FresnelS, parts(BinaryComplexOp::FresnelS)),
             (Li, parts(BinaryComplexOp::Li)),
             (Shi, parts(BinaryComplexOp::Shi)),
             (Sinc, parts(BinaryComplexOp::Sinc)),
@@ -181,6 +185,7 @@ impl ExpandComplexFunctions {
         v.def_unary(Asin, "-i sinh⁻¹(i (x + i y))");
         v.def_unary(Acos, "π/2 - sin⁻¹(x + i y)");
         v.def_unary(Atan, "-i tanh⁻¹(i (x + i y))");
+        v.def_unary(Erfi, "-i erf(i (x + i y))");
         v.def_unary(Si, "-i Shi(i (x + i y))");
 
         // The parts of 1/z are enclosed independently, thus f(u + i v), where u + i v is
@@ -1017,6 +1022,21 @@ mod tests {
             0.7270371862435199,
             1e-14,
         );
+        #[cfg(feature = "arb")]
+        {
+            test(
+                "erfi(0.3 + 0.7 i)",
+                0.20739557153081302,
+                0.7226955001640349,
+                1e-14,
+            );
+            test(
+                "Si(0.3 + 0.7 i)",
+                0.32338506139951956,
+                0.708364384621318,
+                1e-14,
+            );
+        }
         // Exact on the branch cut of log(z).
         test("(-2 + 0 i)^5", -32.0, 0.0, 0.0);
         test("(-2 + 0 i)^-2", 0.25, 0.0, 0.0);

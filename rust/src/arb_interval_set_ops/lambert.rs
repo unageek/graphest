@@ -4,7 +4,7 @@ use super::{
     *,
 };
 use crate::interval_set_ops::nonempty_pieces;
-use std::cell::RefCell;
+use std::f64::consts::FRAC_PI_2;
 
 impl TupperIntervalSet {
     /// Evaluates Im(Wₖ(x + i y)), where k is `self`.
@@ -126,7 +126,7 @@ impl CriticalPoint {
     /// Returns the point at which `coord` is `x`, or the limit of the point as τ decreases
     /// if `coord` is greater than `x` on the entire curve.
     fn find(m: i64, coord: Coord, x: f64) -> Self {
-        const T_MAX: f64 = std::f64::consts::FRAC_PI_2;
+        const T_MAX: f64 = FRAC_PI_2;
         let (t_min, start) = if m == 0 {
             (0.0, Self::at(0, 0.0))
         } else {

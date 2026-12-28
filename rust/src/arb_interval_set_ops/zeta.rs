@@ -507,7 +507,8 @@ acb_fn_parts!(acb_zeta_parts, acb_zeta);
 /// The enclosure of u can consist of two intervals.
 fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
     thread_local! {
-        static CACHE: Cache<(Interval, Interval), ([Interval; 2], Interval)> = const { std::cell::RefCell::new(Vec::new()) };
+        static CACHE: Cache<(Interval, Interval), ([Interval; 2], Interval)> =
+            const { RefCell::new(Vec::new()) };
     }
     if y == ZERO {
         let im = if x == ONE { Interval::EMPTY } else { ZERO };

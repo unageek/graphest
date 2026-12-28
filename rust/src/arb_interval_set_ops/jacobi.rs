@@ -1,6 +1,7 @@
 use super::*;
 use crate::arb::{Acb, Arb};
 use smallvec::SmallVec;
+use std::array::from_fn;
 
 impl TupperIntervalSet {
     // pq⁻¹(x | m) is the solution u of pq(u | m) = x that is the closest to 0, or the positive one
@@ -520,7 +521,7 @@ fn reduced_amplitude(
     // The relative error of r = v - n K(m') is about 2^-prec |v/r|. Since |r| can be as small as
     // about 2^-53 |v|, more than ARB_PREC bits are needed.
     let prec = 2 * ARB_PREC;
-    let [mut v, mut m1, mut m2, mut k1, mut k, mut q] = std::array::from_fn(|_| Arb::new());
+    let [mut v, mut m1, mut m2, mut k1, mut k, mut q] = from_fn(|_| Arb::new());
     unsafe {
         // m1 = m', m2 = m'', k1 = k', k = K(m') and q = v/K(m') at the end. Before that, k1 holds
         // m - 1 and then k'², and k holds √m if m > 1.

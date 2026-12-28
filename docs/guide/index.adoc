@@ -1200,51 +1200,54 @@ Undefined for stem:[a ≤ 0] or stem:[b ≤ 0].
 |===
 |Input |Interpreted as |Notes |Links
 
-4+s|Real Functions
-|`erf(x)`
-|stem:[\operatorname{erf}(x)]
+4+s|Complex Functions^<<real-note-erf,1>>^
+|`erf(z)`
+|stem:[\operatorname{erf}(z) = \dfrac{2}{\sqrt{π}} \displaystyle\int_0^z e^{−t^2} \, dt]
 |The https://en.wikipedia.org/wiki/Error_function[error function].
 |https://mathworld.wolfram.com/Erf.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Erf/[MFS]
 
-|`erfc(x)`
-|stem:[\operatorname{erfc}(x)]
+|`erfc(z)`
+|stem:[\operatorname{erfc}(z) = 1 − \operatorname{erf}(z)]
 |The complementary error function.
 |https://mathworld.wolfram.com/Erfc.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Erfc/[MFS]
 
-|`erfi(x)`
-|stem:[\operatorname{erfi}(x)]
+|`erfi(z)`
+|stem:[\operatorname{erfi}(z) = \dfrac{2}{\sqrt{π}} \displaystyle\int_0^z e^{t^2} \, dt]
 |The imaginary error function.
 |https://mathworld.wolfram.com/Erfi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Erfi/[MFS]
 
-|``erf⁻¹(x)``^<<key-inverse-special,1>>^
-|stem:[\operatorname{erf}^{-1}(x)]
-|The inverse error function.
-|https://mathworld.wolfram.com/InverseErf.html[MW]
-https://functions.wolfram.com/GammaBetaErf/InverseErf/[MFS]
-
-|``erfc⁻¹(x)``^<<key-inverse-special,1>>^
-|stem:[\operatorname{erfc}^{-1}(x)]
-|The inverse complementary error function.
-|https://mathworld.wolfram.com/InverseErfc.html[MW]
-https://functions.wolfram.com/GammaBetaErf/InverseErfc/[MFS]
-
-|`S(x)` +
-`C(x)`
-|stem:[S(x) = \displaystyle\int_0^x \sin \left( \dfrac{π}{2} t^2 \right) \, dt] +
-stem:[C(x) = \displaystyle\int_0^x \cos \left( \dfrac{π}{2} t^2 \right) \, dt]
+|`S(z)` +
+`C(z)`
+|stem:[S(z) = \displaystyle\int_0^z \sin \left( \dfrac{π}{2} t^2 \right) \, dt] +
+stem:[C(z) = \displaystyle\int_0^z \cos \left( \dfrac{π}{2} t^2 \right) \, dt]
 |The https://en.wikipedia.org/wiki/Fresnel_integral[Fresnel integrals].
 |https://mathworld.wolfram.com/FresnelIntegrals.html[MW]
 https://functions.wolfram.com/GammaBetaErf/FresnelS/[MFS] +
 https://mathworld.wolfram.com/FresnelIntegrals.html[MW]
 https://functions.wolfram.com/GammaBetaErf/FresnelC/[MFS]
+
+4+s|Real Functions
+|``erf⁻¹(x)``^<<key-inverse-special,2>>^
+|stem:[\operatorname{erf}^{-1}(x)]
+|The inverse error function.
+|https://mathworld.wolfram.com/InverseErf.html[MW]
+https://functions.wolfram.com/GammaBetaErf/InverseErf/[MFS]
+
+|``erfc⁻¹(x)``^<<key-inverse-special,2>>^
+|stem:[\operatorname{erfc}^{-1}(x)]
+|The inverse complementary error function.
+|https://mathworld.wolfram.com/InverseErfc.html[MW]
+https://functions.wolfram.com/GammaBetaErf/InverseErfc/[MFS]
 |===
 
 [.footnotes]
 --
-[[key-inverse-special]]^1^ Type `⁻¹` with kbd:[⌥ + −] on macOS or kbd:[{nbsp}Alt{nbsp} + −] on Windows.
+[[real-note-erf]]^1^ Complex functions are interpreted as real functions when all arguments are real.
+
+[[key-inverse-special]]^2^ Type `⁻¹` with kbd:[⌥ + −] on macOS or kbd:[{nbsp}Alt{nbsp} + −] on Windows.
 --
 
 ==== Exponential, Logarithmic, Sine, and Cosine Integrals
@@ -1252,15 +1255,6 @@ https://functions.wolfram.com/GammaBetaErf/FresnelC/[MFS]
 [cols="3a,3,3,1"]
 |===
 |Input |Interpreted as |Notes |Links
-
-4+s|Real Functions
-|`En(n, x)`
-|stem:[E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt]
-|The generalized exponential integral. +
-stem:[n] must be a real constant. +
-For stem:[n = 0, −1, −2, …], stem:[E_n(x) = x^{n − 1} Γ(1 − n, x)], which is also defined for stem:[x < 0].
-|https://mathworld.wolfram.com/En-Function.html[MW]
-https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 
 4+s|Complex Functions^<<real-note-integrals,1>>^
 |`Ei(z)`
@@ -1309,6 +1303,15 @@ Undefined for stem:[z = 0]. +
 Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/Chi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[MFS]
+
+4+s|Real Functions
+|`En(n, x)`
+|stem:[E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt]
+|The generalized exponential integral. +
+stem:[n] must be a real constant. +
+For stem:[n = 0, −1, −2, …], stem:[E_n(x) = x^{n − 1} Γ(1 − n, x)], which is also defined for stem:[x < 0].
+|https://mathworld.wolfram.com/En-Function.html[MW]
+https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 |===
 
 [.footnotes]
@@ -1538,6 +1541,13 @@ https://functions.wolfram.com/EllipticFunctions/InverseJacobiCD/[MFS]
 |===
 |Input |Interpreted as |Notes |Links
 
+4+s|Complex Functions^<<real-note-zeta,1>>^
+|`zeta(s)` or ``ζ(s)``^<<key-zeta,2>>^
+|stem:[ζ(s)]
+|The https://en.wikipedia.org/wiki/Riemann_zeta_function[Riemann zeta function].
+|https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
+https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
+
 4+s|Real Functions
 |`Li(n, x)`
 |stem:[\operatorname{Li}_n(x)]
@@ -1545,13 +1555,6 @@ https://functions.wolfram.com/EllipticFunctions/InverseJacobiCD/[MFS]
 stem:[n] must be a real constant.
 |https://mathworld.wolfram.com/Polylogarithm.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]
-
-4+s|Complex Functions^<<real-note-zeta,1>>^
-|`zeta(s)` or ``ζ(s)``^<<key-zeta,2>>^
-|stem:[ζ(s)]
-|The https://en.wikipedia.org/wiki/Riemann_zeta_function[Riemann zeta function].
-|https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
-https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 |===
 
 [.footnotes]

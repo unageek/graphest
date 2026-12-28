@@ -197,6 +197,13 @@ fn run_arb_bindgen(env: &Environment) {
         .header(
             env.include_dir
                 .join("flint")
+                .join("acb_poly.h")
+                .to_str()
+                .unwrap(),
+        )
+        .header(
+            env.include_dir
+                .join("flint")
                 .join("arb.h")
                 .to_str()
                 .unwrap(),

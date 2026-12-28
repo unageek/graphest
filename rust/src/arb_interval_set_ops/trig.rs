@@ -84,22 +84,6 @@ impl TupperIntervalSet {
 
     impl_arb_op!(sinc(x), sinc(x));
 
-    pub fn re_sinc(&self, im_xs: &Self) -> Self {
-        self.complex_part(
-            im_xs,
-            |_, _| true,
-            |x, y| [complex_sinc(x, y).0, Interval::EMPTY],
-        )
-    }
-
-    pub fn im_sinc(&self, im_xs: &Self) -> Self {
-        self.complex_part(
-            im_xs,
-            |_, _| true,
-            |x, y| [complex_sinc(x, y).1, Interval::EMPTY],
-        )
-    }
-
     pub fn tan(&self, site: Option<Site>) -> Self {
         self.map_if_continuous(
             |x| {
@@ -278,13 +262,16 @@ fn sinc(x: Interval) -> Interval {
 acb_fn_parts!(acb_sinc_parts, acb_sinc);
 
 /// Returns an enclosure of u + i v = sinc(x + i y) as (u, v).
-fn complex_sinc(x: Interval, y: Interval) -> (Interval, Interval) {
+pub(crate) fn complex_sinc(x: Interval, y: Interval) -> (Interval, Interval) {
     thread_local! {
-        static CACHE: Cache<(Interval, Interval), (Interval, Interval)> = const { std::cell::RefCell::new(Vec::new()) };
+        static CACHE: Cache<(Interval, Interval), (Interval, Interval)> =
+            const { RefCell::new(Vec::new()) };
     }
     cached(&CACHE, (x, y), || {
         if y == ZERO {
             (sinc(x), ZERO)
+        } else if x == ZERO {
+            (sinhc(y), ZERO)
         } else {
             sinc_series(x, y).unwrap_or_else(|| acb_sinc_parts(x, y))
         }
@@ -333,6 +320,20 @@ fn sinc_series(x: Interval, y: Interval) -> Option<(Interval, Interval)> {
     Some((re + tail, im + tail))
 }
 
+/// Returns an enclosure of sinc(i x) = sinh(x)/x.
+fn sinhc(x: Interval) -> Interval {
+    // sinc(i x) > f64::MAX ⟺ |x| > 717.0510070515551…
+    const OVERFLOW_X: f64 = 718.0;
+    // sinc(i x) is even in x, and increasing on [0, ∞).
+    monotone_over(x.abs(), true, |t| {
+        if t >= OVERFLOW_X {
+            MAX_TO_INF
+        } else {
+            acb_sinc_parts(ZERO, i(t)).0
+        }
+    })
+}
+
 arb_fn!(arb_tan(x), arb_tan(x, x, ARB_PREC), Interval::ENTIRE);
 
 // Since `Arb::from_interval` rounds up the radius to 30 bits, the ball can contain numbers
@@ -378,7 +379,10 @@ fn atan2_quadrant_range(y: Interval, x: Interval) -> Interval {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arb_interval_set_ops::tests::{assert_tight, eval, iv};
+    use crate::{
+        arb_interval_set_ops::tests::{assert_tight, eval, iv},
+        ast::BinaryComplexOp,
+    };
     use inari::*;
 
     /// Asserts that the hull of `y` contains `inner` and is contained in `outer`,
@@ -888,10 +892,10 @@ mod tests {
         for (x, y, re_tol, im_tol, pts) in cases {
             let xs = TupperIntervalSet::from(DecInterval::new(x));
             let ys = TupperIntervalSet::from(DecInterval::new(y));
-            let re = xs.re_sinc(&ys);
-            let im = xs.im_sinc(&ys);
-            assert_eq!(re.decoration(), Decoration::Dac);
-            assert_eq!(im.decoration(), Decoration::Dac);
+            let re = xs.re2(&ys, BinaryComplexOp::Sinc, None);
+            let im = xs.im2(&ys, BinaryComplexOp::Sinc, None);
+            assert_eq!(re.decoration(), Decoration::Com);
+            assert_eq!(im.decoration(), Decoration::Com);
             let re = re
                 .iter()
                 .map(|y| y.x)
@@ -910,5 +914,10 @@ mod tests {
             assert!(re.wid() <= re_tol, "{x:?} {y:?}: {re:?} is too loose");
             assert!(im.wid() <= im_tol, "{x:?} {y:?}: {im:?} is too loose");
         }
+
+        assert_eq!(
+            complex_sinc(ZERO, iv(-1.0, f64::INFINITY)),
+            (ONE_TO_INF, ZERO)
+        );
     }
 }

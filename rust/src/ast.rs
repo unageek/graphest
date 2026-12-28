@@ -33,6 +33,10 @@ pub enum BinaryComplexOp {
     Chi,
     Ci,
     Ei,
+    Erf,
+    Erfc,
+    FresnelC,
+    FresnelS,
     Li,
     Shi,
     Sinc,
@@ -1044,6 +1048,10 @@ impl Expr {
                 Add | Hypot
                     | Im2(BinaryComplexOp::Acosh
                         | BinaryComplexOp::Asinh
+                        | BinaryComplexOp::Erf
+                        | BinaryComplexOp::Erfc
+                        | BinaryComplexOp::FresnelC
+                        | BinaryComplexOp::FresnelS
                         | BinaryComplexOp::Shi
                         | BinaryComplexOp::Sinc
                         | BinaryComplexOp::Sqrt)
@@ -1056,6 +1064,10 @@ impl Expr {
                     | Mul
                     | Re2(BinaryComplexOp::Acosh
                         | BinaryComplexOp::Asinh
+                        | BinaryComplexOp::Erf
+                        | BinaryComplexOp::Erfc
+                        | BinaryComplexOp::FresnelC
+                        | BinaryComplexOp::FresnelS
                         | BinaryComplexOp::Shi
                         | BinaryComplexOp::Sinc
                         | BinaryComplexOp::Sqrt)
@@ -1164,7 +1176,12 @@ impl Expr {
                     | Cot
                     | Coth
                     | Ei
+                    | Erf
+                    | Erfc
+                    | Erfi
                     | Exp
+                    | FresnelC
+                    | FresnelS
                     | Li
                     | Ln
                     | Neg

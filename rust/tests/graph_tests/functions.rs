@@ -19,6 +19,11 @@ t!(t_c7d2be78621641c39eed65aa2e1d76a9, "y = Β(x, -3/2, 4)");
 t!(t_0dd58ad0988349c3bf70719d5db1b195, "y = Bi(x)");
 t!(t_99d818f7f192402a9c7579b1e3bda62b, "y = Bi'(x)");
 t!(t_a5daa83f3ba6452694b8dc31989e49a5, "y = C(x)");
+t!(
+    t_e7e7a216e5994bc49ee3baa807596fb8,
+    "x + i y = C(t + i n/4) ∧ |t| ≤ 3/2 ∧ |n| ≤ 4",
+    @bounds(-2.013, 1.987, -2.021, 1.979),
+);
 t!(t_8601af661d7b48d5941f662bf5b757d9, "y = cd⁻¹(x, 2)");
 t!(t_e2432ca1dca74defb99c089a7d232eeb, "y = ceil(x)");
 t!(t_3c8809b76d304630b6bb047ed44c3c84, "y = Chi(x)");
@@ -56,7 +61,17 @@ t!(t_e9ffca0c24054ec49b3eda439b0352f7, "y = En(0, x)");
 t!(t_8498a48a2d9844ecb4262a9c41fc8b97, "y = En(1/2, x)");
 t!(t_cc5f0a9a4fa845c08b8501f3602e8b30, "y = En(2, x)");
 t!(t_ae7ed0eb236e4e579b04aadf26a2d767, "y = erf(x)");
+t!(
+    t_f6fc94690625429e93f941473a460ba8,
+    "x + i y = erf(t + i n/8) ∧ |n| ≤ 12",
+    @bounds(-2.013, 1.987, -2.021, 1.979),
+);
 t!(t_93156a90660c43ce987d0cab7316cba3, "y = erfc(x)");
+t!(
+    t_8f6289fcfa9d4de3925d01b00fb75075,
+    "|erfc(x + i y)| = 1",
+    @bounds(-4.013, 3.987, -4.021, 3.979),
+);
 t!(t_1cc0b236a5c34d2a81bc5dc6f3152fcf, "y = erfc⁻¹(x)");
 t!(t_99de97a06c824edfbccd3e425633a290, "y = erfi(x)");
 t!(t_41c51c4052894908ad252aa1f45f30ac, "y = erf⁻¹(x)");
@@ -165,6 +180,11 @@ t!(
     @bounds(-4.013, 3.987, -4.021, 3.979),
 );
 t!(t_a99a60361a8d4b69a1461484c0622e10, "y = S(x)");
+t!(
+    t_58ef3b5c2add4a8c8b3297ac676eda86,
+    "x + i y = S(n/4 + i t) ∧ |n| ≤ 4 ∧ |t| ≤ 3/2",
+    @bounds(-2.013, 1.987, -2.021, 1.979),
+);
 t!(
     t_91bd332625a14e40870a7e08981812ef,
     "Re(sech(exp(x + i y))) = 1/2"
