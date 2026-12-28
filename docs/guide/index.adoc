@@ -383,7 +383,7 @@ https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 |===
 |Input |Interpreted as |Notes |Links
 
-|`sqrt(x)` or ``√(x)``^<<key-sqrt,1>>^
+|`sqrt(x)` or ``√(x)``^<<key-sqrt-real,1>>^
 |stem:[\sqrt{x} = x^{1/2}]
 |Undefined for stem:[x < 0].
 |https://mathworld.wolfram.com/SquareRoot.html[MW]
@@ -429,7 +429,7 @@ https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
 
 [.footnotes]
 --
-[[key-sqrt]]^1^ Type `√` with kbd:[⌥ + 2] on macOS or kbd:[{nbsp}Alt{nbsp} + 2] on Windows.
+[[key-sqrt-real]]^1^ Type `√` with kbd:[⌥ + 2] on macOS or kbd:[{nbsp}Alt{nbsp} + 2] on Windows.
 --
 
 ===== Comparison of `x^y` and `x^^y`
@@ -783,7 +783,7 @@ https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 |===
 |Input |Interpreted as |Notes |Links
 
-|`sqrt(z)` or `√(z)`
+|`sqrt(z)` or ``√(z)``^<<key-sqrt-complex,1>>^
 |stem:[\sqrt{z} = z^{1/2}]
 |Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/SquareRoot.html[MW]
@@ -819,6 +819,11 @@ Branch cuts: for a fixed stem:[b], stem:[(−∞, 0)], continuous from above; fo
 |https://mathworld.wolfram.com/Logarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
 |===
+
+[.footnotes]
+--
+[[key-sqrt-complex]]^1^ Type `√` with kbd:[⌥ + 2] on macOS or kbd:[{nbsp}Alt{nbsp} + 2] on Windows.
+--
 
 ==== Trigonometric and Hyperbolic Functions
 

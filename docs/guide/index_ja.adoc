@@ -386,7 +386,7 @@ https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 |===
 |入力 |解釈 |備考 |リンク
 
-|`sqrt(x)` または ``√(x)``^<<key-sqrt,1>>^
+|`sqrt(x)` または ``√(x)``^<<key-sqrt-real,1>>^
 |stem:[\sqrt{x} = x^{1/2}]
 |stem:[x < 0] では定義されません。
 |https://mathworld.wolfram.com/SquareRoot.html[MW]
@@ -432,7 +432,7 @@ https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
 
 [.footnotes]
 --
-[[key-sqrt]]^1^ `√` は、macOS では kbd:[⌥ + 2]、Windows では kbd:[{nbsp}Alt{nbsp} + 2] で入力します。
+[[key-sqrt-real]]^1^ `√` は、macOS では kbd:[⌥ + 2]、Windows では kbd:[{nbsp}Alt{nbsp} + 2] で入力します。
 --
 
 ===== `x^y` と `x^^y` の比較
@@ -786,7 +786,7 @@ https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 |===
 |入力 |解釈 |備考 |リンク
 
-|`sqrt(z)` または `√(z)`
+|`sqrt(z)` または ``√(z)``^<<key-sqrt-complex,1>>^
 |stem:[\sqrt{z} = z^{1/2}]
 |分岐切断: stem:[(−∞, 0)] (上側から連続)。
 |https://mathworld.wolfram.com/SquareRoot.html[MW]
@@ -822,6 +822,11 @@ https://functions.wolfram.com/ElementaryFunctions/Log/[MFS]
 |https://mathworld.wolfram.com/Logarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
 |===
+
+[.footnotes]
+--
+[[key-sqrt-complex]]^1^ `√` は、macOS では kbd:[⌥ + 2]、Windows では kbd:[{nbsp}Alt{nbsp} + 2] で入力します。
+--
 
 ==== 三角関数と双曲線関数
 
