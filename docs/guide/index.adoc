@@ -1,5 +1,5 @@
 = Graphest User Guide
-:docinfo: shared
+:docinfo: shared,private
 :docinfodir: config
 :sectanchors:
 :sectlinks:
@@ -13,7 +13,7 @@ image::images/farey.png[The Farey tessellation graphed in Graphest,656,align=cen
 
 == Basics
 
-=== Graphing a Circle
+=== Drawing a Circle
 
 You can express a unit circle centered at the origin in many ways:
 

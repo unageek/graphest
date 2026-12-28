@@ -1,0 +1,3506 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.26">
+<title>Graphest ユーザーガイド</title>
+<style>
+/*! Asciidoctor default stylesheet | MIT License | https://asciidoctor.org */
+/* Uncomment the following line when using as a custom stylesheet */
+/* @import "https://fonts.googleapis.com/css?family=Open+Sans:300,300italic,400,400italic,600,600italic%7CNoto+Serif:400,400italic,700,700italic%7CDroid+Sans+Mono:400,700"; */
+html{font-family:sans-serif;-webkit-text-size-adjust:100%}
+a{background:none}
+a:focus{outline:thin dotted}
+a:active,a:hover{outline:0}
+h1{font-size:2em;margin:.67em 0}
+b,strong{font-weight:bold}
+abbr{font-size:.9em}
+abbr[title]{cursor:help;border-bottom:1px dotted #dddddf;text-decoration:none}
+dfn{font-style:italic}
+hr{height:0}
+mark{background:#ff0;color:#000}
+code,kbd,pre,samp{font-family:monospace;font-size:1em}
+pre{white-space:pre-wrap}
+q{quotes:"\201C" "\201D" "\2018" "\2019"}
+small{font-size:80%}
+sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}
+sup{top:-.5em}
+sub{bottom:-.25em}
+img{border:0}
+svg:not(:root){overflow:hidden}
+figure{margin:0}
+audio,video{display:inline-block}
+audio:not([controls]){display:none;height:0}
+fieldset{border:1px solid silver;margin:0 2px;padding:.35em .625em .75em}
+legend{border:0;padding:0}
+button,input,select,textarea{font-family:inherit;font-size:100%;margin:0}
+button,input{line-height:normal}
+button,select{text-transform:none}
+button,html input[type=button],input[type=reset],input[type=submit]{-webkit-appearance:button;cursor:pointer}
+button[disabled],html input[disabled]{cursor:default}
+input[type=checkbox],input[type=radio]{padding:0}
+button::-moz-focus-inner,input::-moz-focus-inner{border:0;padding:0}
+textarea{overflow:auto;vertical-align:top}
+table{border-collapse:collapse;border-spacing:0}
+*,::before,::after{box-sizing:border-box}
+html,body{font-size:100%}
+body{background:#fff;color:rgba(0,0,0,.8);padding:0;margin:0;font-family:"Noto Serif","DejaVu Serif",serif;line-height:1;position:relative;cursor:auto;-moz-tab-size:4;-o-tab-size:4;tab-size:4;word-wrap:anywhere;-moz-osx-font-smoothing:grayscale;-webkit-font-smoothing:antialiased}
+a:hover{cursor:pointer}
+img,object,embed{max-width:100%;height:auto}
+object,embed{height:100%}
+img{-ms-interpolation-mode:bicubic}
+.left{float:left!important}
+.right{float:right!important}
+.text-left{text-align:left!important}
+.text-right{text-align:right!important}
+.text-center{text-align:center!important}
+.text-justify{text-align:justify!important}
+.hide{display:none}
+img,object,svg{display:inline-block;vertical-align:middle}
+textarea{height:auto;min-height:50px}
+select{width:100%}
+.subheader,.admonitionblock td.content>.title,.audioblock>.title,.exampleblock>.title,.imageblock>.title,.listingblock>.title,.literalblock>.title,.stemblock>.title,.openblock>.title,.paragraph>.title,.quoteblock>.title,table.tableblock>.title,.verseblock>.title,.videoblock>.title,.dlist>.title,.olist>.title,.ulist>.title,.qlist>.title,.hdlist>.title{line-height:1.45;color:#7a2518;font-weight:400;margin-top:0;margin-bottom:.25em}
+div,dl,dt,dd,ul,ol,li,h1,h2,h3,#toctitle,.sidebarblock>.content>.title,h4,h5,h6,pre,form,p,blockquote,th,td{margin:0;padding:0}
+a{color:#2156a5;text-decoration:underline;line-height:inherit}
+a:hover,a:focus{color:#1d4b8f}
+a img{border:0}
+p{line-height:1.6;margin-bottom:1.25em;text-rendering:optimizeLegibility}
+p aside{font-size:.875em;line-height:1.35;font-style:italic}
+h1,h2,h3,#toctitle,.sidebarblock>.content>.title,h4,h5,h6{font-family:"Open Sans","DejaVu Sans",sans-serif;font-weight:300;font-style:normal;color:#ba3925;text-rendering:optimizeLegibility;margin-top:1em;margin-bottom:.5em;line-height:1.0125em}
+h1 small,h2 small,h3 small,#toctitle small,.sidebarblock>.content>.title small,h4 small,h5 small,h6 small{font-size:60%;color:#e99b8f;line-height:0}
+h1{font-size:2.125em}
+h2{font-size:1.6875em}
+h3,#toctitle,.sidebarblock>.content>.title{font-size:1.375em}
+h4,h5{font-size:1.125em}
+h6{font-size:1em}
+hr{border:solid #dddddf;border-width:1px 0 0;clear:both;margin:1.25em 0 1.1875em}
+em,i{font-style:italic;line-height:inherit}
+strong,b{font-weight:bold;line-height:inherit}
+small{font-size:60%;line-height:inherit}
+code{font-family:"Droid Sans Mono","DejaVu Sans Mono",monospace;font-weight:400;color:rgba(0,0,0,.9)}
+ul,ol,dl{line-height:1.6;margin-bottom:1.25em;list-style-position:outside;font-family:inherit}
+ul,ol{margin-left:1.5em}
+ul li ul,ul li ol{margin-left:1.25em;margin-bottom:0}
+ul.circle{list-style-type:circle}
+ul.disc{list-style-type:disc}
+ul.square{list-style-type:square}
+ul.circle ul:not([class]),ul.disc ul:not([class]),ul.square ul:not([class]){list-style:inherit}
+ol li ul,ol li ol{margin-left:1.25em;margin-bottom:0}
+dl dt{margin-bottom:.3125em;font-weight:bold}
+dl dd{margin-bottom:1.25em}
+blockquote{margin:0 0 1.25em;padding:.5625em 1.25em 0 1.1875em;border-left:1px solid #ddd}
+blockquote,blockquote p{line-height:1.6;color:rgba(0,0,0,.85)}
+@media screen and (min-width:768px){h1,h2,h3,#toctitle,.sidebarblock>.content>.title,h4,h5,h6{line-height:1.2}
+h1{font-size:2.75em}
+h2{font-size:2.3125em}
+h3,#toctitle,.sidebarblock>.content>.title{font-size:1.6875em}
+h4{font-size:1.4375em}}
+table{background:#fff;margin-bottom:1.25em;border:1px solid #dedede;word-wrap:normal}
+table thead,table tfoot{background:#f7f8f7}
+table thead tr th,table thead tr td,table tfoot tr th,table tfoot tr td{padding:.5em .625em .625em;font-size:inherit;color:rgba(0,0,0,.8);text-align:left}
+table tr th,table tr td{padding:.5625em .625em;font-size:inherit;color:rgba(0,0,0,.8)}
+table tr.even,table tr.alt{background:#f8f8f7}
+table thead tr th,table tfoot tr th,table tbody tr td,table tr td,table tfoot tr td{line-height:1.6}
+h1,h2,h3,#toctitle,.sidebarblock>.content>.title,h4,h5,h6{line-height:1.2;word-spacing:-.05em}
+h1 strong,h2 strong,h3 strong,#toctitle strong,.sidebarblock>.content>.title strong,h4 strong,h5 strong,h6 strong{font-weight:400}
+.center{margin-left:auto;margin-right:auto}
+.stretch{width:100%}
+.clearfix::before,.clearfix::after,.float-group::before,.float-group::after{content:" ";display:table}
+.clearfix::after,.float-group::after{clear:both}
+:not(pre).nobreak{word-wrap:normal}
+:not(pre).nowrap{white-space:nowrap}
+:not(pre).pre-wrap{white-space:pre-wrap}
+:not(pre):not([class^=L])>code{font-size:.9375em;font-style:normal!important;letter-spacing:0;padding:.1em .5ex;word-spacing:-.15em;background:#f7f7f8;border-radius:4px;line-height:1.45;text-rendering:optimizeSpeed}
+pre{color:rgba(0,0,0,.9);font-family:"Droid Sans Mono","DejaVu Sans Mono",monospace;line-height:1.45;text-rendering:optimizeSpeed}
+pre code,pre pre{color:inherit;font-size:inherit;line-height:inherit}
+pre.nowrap,pre.nowrap pre{white-space:pre;word-wrap:normal}
+em em{font-style:normal}
+strong strong{font-weight:400}
+.keyseq{color:rgba(51,51,51,.8)}
+kbd{font-family:"Droid Sans Mono","DejaVu Sans Mono",monospace;display:inline-block;color:rgba(0,0,0,.8);font-size:.65em;line-height:1.45;background:#f7f7f7;border:1px solid #ccc;border-radius:3px;box-shadow:0 1px 0 rgba(0,0,0,.2),inset 0 0 0 .1em #fff;margin:0 .15em;padding:.2em .5em;vertical-align:middle;position:relative;top:-.1em;white-space:nowrap}
+.keyseq kbd:first-child{margin-left:0}
+.keyseq kbd:last-child{margin-right:0}
+.menuseq,.menuref{color:#000}
+.menuseq b:not(.caret),.menuref{font-weight:inherit}
+.menuseq{word-spacing:-.02em}
+.menuseq b.caret{font-size:1.25em;line-height:.8}
+.menuseq i.caret{font-weight:bold;text-align:center;width:.45em}
+b.button::before,b.button::after{position:relative;top:-1px;font-weight:400}
+b.button::before{content:"[";padding:0 3px 0 2px}
+b.button::after{content:"]";padding:0 2px 0 3px}
+p a>code:hover{color:rgba(0,0,0,.9)}
+#header,#content,#footnotes,#footer{width:100%;margin:0 auto;max-width:62.5em;*zoom:1;position:relative;padding-left:.9375em;padding-right:.9375em}
+#header::before,#header::after,#content::before,#content::after,#footnotes::before,#footnotes::after,#footer::before,#footer::after{content:" ";display:table}
+#header::after,#content::after,#footnotes::after,#footer::after{clear:both}
+#content{margin-top:1.25em}
+#content::before{content:none}
+#header>h1:first-child{color:rgba(0,0,0,.85);margin-top:2.25rem;margin-bottom:0}
+#header>h1:first-child+#toc{margin-top:8px;border-top:1px solid #dddddf}
+#header>h1:only-child{border-bottom:1px solid #dddddf;padding-bottom:8px}
+#header .details{border-bottom:1px solid #dddddf;line-height:1.45;padding-top:.25em;padding-bottom:.25em;padding-left:.25em;color:rgba(0,0,0,.6);display:flex;flex-flow:row wrap}
+#header .details span:first-child{margin-left:-.125em}
+#header .details span.email a{color:rgba(0,0,0,.85)}
+#header .details br{display:none}
+#header .details br+span::before{content:"\00a0\2013\00a0"}
+#header .details br+span.author::before{content:"\00a0\22c5\00a0";color:rgba(0,0,0,.85)}
+#header .details br+span#revremark::before{content:"\00a0|\00a0"}
+#header #revnumber{text-transform:capitalize}
+#header #revnumber::after{content:"\00a0"}
+#content>h1:first-child:not([class]){color:rgba(0,0,0,.85);border-bottom:1px solid #dddddf;padding-bottom:8px;margin-top:0;padding-top:1rem;margin-bottom:1.25rem}
+#toc{border-bottom:1px solid #e7e7e9;padding-bottom:.5em}
+#toc>ul{margin-left:.125em}
+#toc ul.sectlevel0>li>a{font-style:italic}
+#toc ul.sectlevel0 ul.sectlevel1{margin:.5em 0}
+#toc ul{font-family:"Open Sans","DejaVu Sans",sans-serif;list-style-type:none}
+#toc li{line-height:1.3334;margin-top:.3334em}
+#toc a{text-decoration:none}
+#toc a:active{text-decoration:underline}
+#toctitle{color:#7a2518;font-size:1.2em}
+@media screen and (min-width:768px){#toctitle{font-size:1.375em}
+body.toc2{padding-left:15em;padding-right:0}
+body.toc2 #header>h1:nth-last-child(2){border-bottom:1px solid #dddddf;padding-bottom:8px}
+#toc.toc2{margin-top:0!important;background:#f8f8f7;position:fixed;width:15em;left:0;top:0;border-right:1px solid #e7e7e9;border-top-width:0!important;border-bottom-width:0!important;z-index:1000;padding:1.25em 1em;height:100%;overflow:auto}
+#toc.toc2 #toctitle{margin-top:0;margin-bottom:.8rem;font-size:1.2em}
+#toc.toc2>ul{font-size:.9em;margin-bottom:0}
+#toc.toc2 ul ul{margin-left:0;padding-left:1em}
+#toc.toc2 ul.sectlevel0 ul.sectlevel1{padding-left:0;margin-top:.5em;margin-bottom:.5em}
+body.toc2.toc-right{padding-left:0;padding-right:15em}
+body.toc2.toc-right #toc.toc2{border-right-width:0;border-left:1px solid #e7e7e9;left:auto;right:0}}
+@media screen and (min-width:1280px){body.toc2{padding-left:20em;padding-right:0}
+#toc.toc2{width:20em}
+#toc.toc2 #toctitle{font-size:1.375em}
+#toc.toc2>ul{font-size:.95em}
+#toc.toc2 ul ul{padding-left:1.25em}
+body.toc2.toc-right{padding-left:0;padding-right:20em}}
+#content #toc{border:1px solid #e0e0dc;margin-bottom:1.25em;padding:1.25em;background:#f8f8f7;border-radius:4px}
+#content #toc>:first-child{margin-top:0}
+#content #toc>:last-child{margin-bottom:0}
+#footer{max-width:none;background:rgba(0,0,0,.8);padding:1.25em}
+#footer-text{color:hsla(0,0%,100%,.8);line-height:1.44}
+#content{margin-bottom:.625em}
+.sect1{padding-bottom:.625em}
+@media screen and (min-width:768px){#content{margin-bottom:1.25em}
+.sect1{padding-bottom:1.25em}}
+.sect1:last-child{padding-bottom:0}
+.sect1+.sect1{border-top:1px solid #e7e7e9}
+#content h1>a.anchor,h2>a.anchor,h3>a.anchor,#toctitle>a.anchor,.sidebarblock>.content>.title>a.anchor,h4>a.anchor,h5>a.anchor,h6>a.anchor{position:absolute;z-index:1001;width:1.5ex;margin-left:-1.5ex;display:block;text-decoration:none!important;visibility:hidden;text-align:center;font-weight:400}
+#content h1>a.anchor::before,h2>a.anchor::before,h3>a.anchor::before,#toctitle>a.anchor::before,.sidebarblock>.content>.title>a.anchor::before,h4>a.anchor::before,h5>a.anchor::before,h6>a.anchor::before{content:"\00A7";font-size:.85em;display:block;padding-top:.1em}
+#content h1:hover>a.anchor,#content h1>a.anchor:hover,h2:hover>a.anchor,h2>a.anchor:hover,h3:hover>a.anchor,#toctitle:hover>a.anchor,.sidebarblock>.content>.title:hover>a.anchor,h3>a.anchor:hover,#toctitle>a.anchor:hover,.sidebarblock>.content>.title>a.anchor:hover,h4:hover>a.anchor,h4>a.anchor:hover,h5:hover>a.anchor,h5>a.anchor:hover,h6:hover>a.anchor,h6>a.anchor:hover{visibility:visible}
+#content h1>a.link,h2>a.link,h3>a.link,#toctitle>a.link,.sidebarblock>.content>.title>a.link,h4>a.link,h5>a.link,h6>a.link{color:#ba3925;text-decoration:none}
+#content h1>a.link:hover,h2>a.link:hover,h3>a.link:hover,#toctitle>a.link:hover,.sidebarblock>.content>.title>a.link:hover,h4>a.link:hover,h5>a.link:hover,h6>a.link:hover{color:#a53221}
+details,.audioblock,.imageblock,.literalblock,.listingblock,.stemblock,.videoblock{margin-bottom:1.25em}
+details{margin-left:1.25rem}
+details>summary{cursor:pointer;display:block;position:relative;line-height:1.6;margin-bottom:.625rem;outline:none;-webkit-tap-highlight-color:transparent}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"";border:solid transparent;border-left:solid;border-width:.3em 0 .3em .5em;position:absolute;top:.5em;left:-1.25rem;transform:translateX(15%)}
+details[open]>summary::before{border:solid transparent;border-top:solid;border-width:.5em .3em 0;transform:translateY(15%)}
+details>summary::after{content:"";width:1.25rem;height:1em;position:absolute;top:.3em;left:-1.25rem}
+.admonitionblock td.content>.title,.audioblock>.title,.exampleblock>.title,.imageblock>.title,.listingblock>.title,.literalblock>.title,.stemblock>.title,.openblock>.title,.paragraph>.title,.quoteblock>.title,table.tableblock>.title,.verseblock>.title,.videoblock>.title,.dlist>.title,.olist>.title,.ulist>.title,.qlist>.title,.hdlist>.title{text-rendering:optimizeLegibility;text-align:left;font-family:"Noto Serif","DejaVu Serif",serif;font-size:1rem;font-style:italic}
+table.tableblock.fit-content>caption.title{white-space:nowrap;width:0}
+.paragraph.lead>p,#preamble>.sectionbody>[class=paragraph]:first-of-type p{font-size:1.21875em;line-height:1.6;color:rgba(0,0,0,.85)}
+.admonitionblock>table{border-collapse:separate;border:0;background:none;width:100%}
+.admonitionblock>table td.icon{text-align:center;width:80px}
+.admonitionblock>table td.icon img{max-width:none}
+.admonitionblock>table td.icon .title{font-weight:bold;font-family:"Open Sans","DejaVu Sans",sans-serif;text-transform:uppercase}
+.admonitionblock>table td.content{padding-left:1.125em;padding-right:1.25em;border-left:1px solid #dddddf;color:rgba(0,0,0,.6);word-wrap:anywhere}
+.admonitionblock>table td.content>:last-child>:last-child{margin-bottom:0}
+.exampleblock>.content{border:1px solid #e6e6e6;margin-bottom:1.25em;padding:1.25em;background:#fff;border-radius:4px}
+.sidebarblock{border:1px solid #dbdbd6;margin-bottom:1.25em;padding:1.25em;background:#f3f3f2;border-radius:4px}
+.sidebarblock>.content>.title{color:#7a2518;margin-top:0;text-align:center}
+.exampleblock>.content>:first-child,.sidebarblock>.content>:first-child{margin-top:0}
+.exampleblock>.content>:last-child,.exampleblock>.content>:last-child>:last-child,.exampleblock>.content .olist>ol>li:last-child>:last-child,.exampleblock>.content .ulist>ul>li:last-child>:last-child,.exampleblock>.content .qlist>ol>li:last-child>:last-child,.sidebarblock>.content>:last-child,.sidebarblock>.content>:last-child>:last-child,.sidebarblock>.content .olist>ol>li:last-child>:last-child,.sidebarblock>.content .ulist>ul>li:last-child>:last-child,.sidebarblock>.content .qlist>ol>li:last-child>:last-child{margin-bottom:0}
+.literalblock pre,.listingblock>.content>pre{border-radius:4px;overflow-x:auto;padding:1em;font-size:.8125em}
+@media screen and (min-width:768px){.literalblock pre,.listingblock>.content>pre{font-size:.90625em}}
+@media screen and (min-width:1280px){.literalblock pre,.listingblock>.content>pre{font-size:1em}}
+.literalblock pre,.listingblock>.content>pre:not(.highlight),.listingblock>.content>pre[class=highlight],.listingblock>.content>pre[class^="highlight "]{background:#f7f7f8}
+.literalblock.output pre{color:#f7f7f8;background:rgba(0,0,0,.9)}
+.listingblock>.content{position:relative}
+.listingblock pre>code{display:block}
+.listingblock code[data-lang]::before{display:none;content:attr(data-lang);position:absolute;font-size:.75em;top:.425rem;right:.5rem;line-height:1;text-transform:uppercase;color:inherit;opacity:.5}
+.listingblock:hover code[data-lang]::before{display:block}
+.listingblock.terminal pre .command::before{content:attr(data-prompt);padding-right:.5em;color:inherit;opacity:.5}
+.listingblock.terminal pre .command:not([data-prompt])::before{content:"$"}
+.listingblock pre.highlightjs{padding:0}
+.listingblock pre.highlightjs>code{padding:1em;border-radius:4px}
+.listingblock pre.prettyprint{border-width:0}
+.prettyprint{background:#f7f7f8}
+pre.prettyprint .linenums{line-height:1.45;margin-left:2em}
+pre.prettyprint li{background:none;list-style-type:inherit;padding-left:0}
+pre.prettyprint li code[data-lang]::before{opacity:1}
+pre.prettyprint li:not(:first-child) code[data-lang]::before{display:none}
+table.linenotable{border-collapse:separate;border:0;margin-bottom:0;background:none}
+table.linenotable td[class]{color:inherit;vertical-align:top;padding:0;line-height:inherit;white-space:normal}
+table.linenotable td.code{padding-left:.75em}
+table.linenotable td.linenos,pre.pygments .linenos{border-right:1px solid;opacity:.35;padding-right:.5em;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+pre.pygments span.linenos{display:inline-block;margin-right:.75em}
+.quoteblock{margin:0 1em 1.25em 1.5em;display:table}
+.quoteblock:not(.excerpt)>.title{margin-left:-1.5em;margin-bottom:.75em}
+.quoteblock blockquote,.quoteblock p{color:rgba(0,0,0,.85);font-size:1.15rem;line-height:1.75;word-spacing:.1em;letter-spacing:0;font-style:italic;text-align:justify}
+.quoteblock blockquote{margin:0;padding:0;border:0}
+.quoteblock blockquote::before{content:"\201c";float:left;font-size:2.75em;font-weight:bold;line-height:.6em;margin-left:-.6em;color:#7a2518;text-shadow:0 1px 2px rgba(0,0,0,.1)}
+.quoteblock blockquote>.paragraph:last-child p{margin-bottom:0}
+.quoteblock .attribution{margin-top:.75em;margin-right:.5ex;text-align:right}
+.verseblock{margin:0 1em 1.25em}
+.verseblock pre{font-family:"Open Sans","DejaVu Sans",sans-serif;font-size:1.15rem;color:rgba(0,0,0,.85);font-weight:300;text-rendering:optimizeLegibility}
+.verseblock pre strong{font-weight:400}
+.verseblock .attribution{margin-top:1.25rem;margin-left:.5ex}
+.quoteblock .attribution,.verseblock .attribution{font-size:.9375em;line-height:1.45;font-style:italic}
+.quoteblock .attribution br,.verseblock .attribution br{display:none}
+.quoteblock .attribution cite,.verseblock .attribution cite{display:block;letter-spacing:-.025em;color:rgba(0,0,0,.6)}
+.quoteblock.abstract blockquote::before,.quoteblock.excerpt blockquote::before,.quoteblock .quoteblock blockquote::before{display:none}
+.quoteblock.abstract blockquote,.quoteblock.abstract p,.quoteblock.excerpt blockquote,.quoteblock.excerpt p,.quoteblock .quoteblock blockquote,.quoteblock .quoteblock p{line-height:1.6;word-spacing:0}
+.quoteblock.abstract{margin:0 1em 1.25em;display:block}
+.quoteblock.abstract>.title{margin:0 0 .375em;font-size:1.15em;text-align:center}
+.quoteblock.excerpt>blockquote,.quoteblock .quoteblock{padding:0 0 .25em 1em;border-left:.25em solid #dddddf}
+.quoteblock.excerpt,.quoteblock .quoteblock{margin-left:0}
+.quoteblock.excerpt blockquote,.quoteblock.excerpt p,.quoteblock .quoteblock blockquote,.quoteblock .quoteblock p{color:inherit;font-size:1.0625rem}
+.quoteblock.excerpt .attribution,.quoteblock .quoteblock .attribution{color:inherit;font-size:.85rem;text-align:left;margin-right:0}
+p.tableblock:last-child{margin-bottom:0}
+td.tableblock>.content{margin-bottom:1.25em;word-wrap:anywhere}
+td.tableblock>.content>:last-child{margin-bottom:-1.25em}
+table.tableblock,th.tableblock,td.tableblock{border:0 solid #dedede}
+table.grid-all>*>tr>*{border-width:1px}
+table.grid-cols>*>tr>*{border-width:0 1px}
+table.grid-rows>*>tr>*{border-width:1px 0}
+table.frame-all{border-width:1px}
+table.frame-ends{border-width:1px 0}
+table.frame-sides{border-width:0 1px}
+table.frame-none>colgroup+*>:first-child>*,table.frame-sides>colgroup+*>:first-child>*{border-top-width:0}
+table.frame-none>:last-child>:last-child>*,table.frame-sides>:last-child>:last-child>*{border-bottom-width:0}
+table.frame-none>*>tr>:first-child,table.frame-ends>*>tr>:first-child{border-left-width:0}
+table.frame-none>*>tr>:last-child,table.frame-ends>*>tr>:last-child{border-right-width:0}
+table.stripes-all>*>tr,table.stripes-odd>*>tr:nth-of-type(odd),table.stripes-even>*>tr:nth-of-type(even),table.stripes-hover>*>tr:hover{background:#f8f8f7}
+th.halign-left,td.halign-left{text-align:left}
+th.halign-right,td.halign-right{text-align:right}
+th.halign-center,td.halign-center{text-align:center}
+th.valign-top,td.valign-top{vertical-align:top}
+th.valign-bottom,td.valign-bottom{vertical-align:bottom}
+th.valign-middle,td.valign-middle{vertical-align:middle}
+table thead th,table tfoot th{font-weight:bold}
+tbody tr th{background:#f7f8f7}
+tbody tr th,tbody tr th p,tfoot tr th,tfoot tr th p{color:rgba(0,0,0,.8);font-weight:bold}
+p.tableblock>code:only-child{background:none;padding:0}
+p.tableblock{font-size:1em}
+ol{margin-left:1.75em}
+ul li ol{margin-left:1.5em}
+dl dd{margin-left:1.125em}
+dl dd:last-child,dl dd:last-child>:last-child{margin-bottom:0}
+li p,ul dd,ol dd,.olist .olist,.ulist .ulist,.ulist .olist,.olist .ulist{margin-bottom:.625em}
+ul.checklist,ul.none,ol.none,ul.no-bullet,ol.no-bullet,ol.unnumbered,ul.unstyled,ol.unstyled{list-style-type:none}
+ul.no-bullet,ol.no-bullet,ol.unnumbered{margin-left:.625em}
+ul.unstyled,ol.unstyled{margin-left:0}
+li>p:empty:only-child::before{content:"";display:inline-block}
+ul.checklist>li>p:first-child{margin-left:-1em}
+ul.checklist>li>p:first-child>.fa-square-o:first-child,ul.checklist>li>p:first-child>.fa-check-square-o:first-child{width:1.25em;font-size:.8em;position:relative;bottom:.125em}
+ul.checklist>li>p:first-child>input[type=checkbox]:first-child{margin-right:.25em}
+ul.inline{display:flex;flex-flow:row wrap;list-style:none;margin:0 0 .625em -1.25em}
+ul.inline>li{margin-left:1.25em}
+.unstyled dl dt{font-weight:400;font-style:normal}
+ol.arabic{list-style-type:decimal}
+ol.decimal{list-style-type:decimal-leading-zero}
+ol.loweralpha{list-style-type:lower-alpha}
+ol.upperalpha{list-style-type:upper-alpha}
+ol.lowerroman{list-style-type:lower-roman}
+ol.upperroman{list-style-type:upper-roman}
+ol.lowergreek{list-style-type:lower-greek}
+.hdlist>table,.colist>table{border:0;background:none}
+.hdlist>table>tbody>tr,.colist>table>tbody>tr{background:none}
+td.hdlist1,td.hdlist2{vertical-align:top;padding:0 .625em}
+td.hdlist1{font-weight:bold;padding-bottom:1.25em}
+td.hdlist2{word-wrap:anywhere}
+.literalblock+.colist,.listingblock+.colist{margin-top:-.5em}
+.colist td:not([class]):first-child{padding:.4em .75em 0;line-height:1;vertical-align:top}
+.colist td:not([class]):first-child img{max-width:none}
+.colist td:not([class]):last-child{padding:.25em 0}
+.thumb,.th{line-height:0;display:inline-block;border:4px solid #fff;box-shadow:0 0 0 1px #ddd}
+.imageblock.left{margin:.25em .625em 1.25em 0}
+.imageblock.right{margin:.25em 0 1.25em .625em}
+.imageblock>.title{margin-bottom:0}
+.imageblock.thumb,.imageblock.th{border-width:6px}
+.imageblock.thumb>.title,.imageblock.th>.title{padding:0 .125em}
+.image.left,.image.right{margin-top:.25em;margin-bottom:.25em;display:inline-block;line-height:0}
+.image.left{margin-right:.625em}
+.image.right{margin-left:.625em}
+a.image{text-decoration:none;display:inline-block}
+a.image object{pointer-events:none}
+sup.footnote,sup.footnoteref{font-size:.875em;position:static;vertical-align:super}
+sup.footnote a,sup.footnoteref a{text-decoration:none}
+sup.footnote a:active,sup.footnoteref a:active,#footnotes .footnote a:first-of-type:active{text-decoration:underline}
+#footnotes{padding-top:.75em;padding-bottom:.75em;margin-bottom:.625em}
+#footnotes hr{width:20%;min-width:6.25em;margin:-.25em 0 .75em;border-width:1px 0 0}
+#footnotes .footnote{padding:0 .375em 0 .225em;line-height:1.3334;font-size:.875em;margin-left:1.2em;margin-bottom:.2em}
+#footnotes .footnote a:first-of-type{font-weight:bold;text-decoration:none;margin-left:-1.05em}
+#footnotes .footnote:last-of-type{margin-bottom:0}
+#content #footnotes{margin-top:-.625em;margin-bottom:0;padding:.75em 0}
+div.unbreakable{page-break-inside:avoid}
+.big{font-size:larger}
+.small{font-size:smaller}
+.underline{text-decoration:underline}
+.overline{text-decoration:overline}
+.line-through{text-decoration:line-through}
+.aqua{color:#00bfbf}
+.aqua-background{background:#00fafa}
+.black{color:#000}
+.black-background{background:#000}
+.blue{color:#0000bf}
+.blue-background{background:#0000fa}
+.fuchsia{color:#bf00bf}
+.fuchsia-background{background:#fa00fa}
+.gray{color:#606060}
+.gray-background{background:#7d7d7d}
+.green{color:#006000}
+.green-background{background:#007d00}
+.lime{color:#00bf00}
+.lime-background{background:#00fa00}
+.maroon{color:#600000}
+.maroon-background{background:#7d0000}
+.navy{color:#000060}
+.navy-background{background:#00007d}
+.olive{color:#606000}
+.olive-background{background:#7d7d00}
+.purple{color:#600060}
+.purple-background{background:#7d007d}
+.red{color:#bf0000}
+.red-background{background:#fa0000}
+.silver{color:#909090}
+.silver-background{background:#bcbcbc}
+.teal{color:#006060}
+.teal-background{background:#007d7d}
+.white{color:#bfbfbf}
+.white-background{background:#fafafa}
+.yellow{color:#bfbf00}
+.yellow-background{background:#fafa00}
+span.icon>.fa{cursor:default}
+a span.icon>.fa{cursor:inherit}
+.admonitionblock td.icon [class^="fa icon-"]{font-size:2.5em;text-shadow:1px 1px 2px rgba(0,0,0,.5);cursor:default}
+.admonitionblock td.icon .icon-note::before{content:"\f05a";color:#19407c}
+.admonitionblock td.icon .icon-tip::before{content:"\f0eb";text-shadow:1px 1px 2px rgba(155,155,0,.8);color:#111}
+.admonitionblock td.icon .icon-warning::before{content:"\f071";color:#bf6900}
+.admonitionblock td.icon .icon-caution::before{content:"\f06d";color:#bf3400}
+.admonitionblock td.icon .icon-important::before{content:"\f06a";color:#bf0000}
+.conum[data-value]{display:inline-block;color:#fff!important;background:rgba(0,0,0,.8);border-radius:50%;text-align:center;font-size:.75em;width:1.67em;height:1.67em;line-height:1.67em;font-family:"Open Sans","DejaVu Sans",sans-serif;font-style:normal;font-weight:bold}
+.conum[data-value] *{color:#fff!important}
+.conum[data-value]+b{display:none}
+.conum[data-value]::after{content:attr(data-value)}
+pre .conum[data-value]{position:relative;top:-.125em}
+b.conum *{color:inherit!important}
+.conum:not([data-value]):empty{display:none}
+dt,th.tableblock,td.content,div.footnote{text-rendering:optimizeLegibility}
+h1,h2,p,td.content,span.alt,summary{letter-spacing:-.01em}
+p strong,td.content strong,div.footnote strong{letter-spacing:-.005em}
+p,blockquote,dt,td.content,td.hdlist1,span.alt,summary{font-size:1.0625rem}
+p{margin-bottom:1.25rem}
+.sidebarblock p,.sidebarblock dt,.sidebarblock td.content,p.tableblock{font-size:1em}
+.exampleblock>.content{background:#fffef7;border-color:#e0e0dc;box-shadow:0 1px 4px #e0e0dc}
+.print-only{display:none!important}
+@page{margin:1.25cm .75cm}
+@media print{*{box-shadow:none!important;text-shadow:none!important}
+html{font-size:80%}
+a{color:inherit!important;text-decoration:underline!important}
+a.bare,a[href^="#"],a[href^="mailto:"]{text-decoration:none!important}
+a[href^="http:"]:not(.bare)::after,a[href^="https:"]:not(.bare)::after{content:"(" attr(href) ")";display:inline-block;font-size:.875em;padding-left:.25em}
+abbr[title]{border-bottom:1px dotted}
+abbr[title]::after{content:" (" attr(title) ")"}
+pre,blockquote,tr,img,object,svg{page-break-inside:avoid}
+thead{display:table-header-group}
+svg{max-width:100%}
+p,blockquote,dt,td.content{font-size:1em;orphans:3;widows:3}
+h2,h3,#toctitle,.sidebarblock>.content>.title{page-break-after:avoid}
+#header,#content,#footnotes,#footer{max-width:none}
+#toc,.sidebarblock,.exampleblock>.content{background:none!important}
+#toc{border-bottom:1px solid #dddddf!important;padding-bottom:0!important}
+body.book #header{text-align:center}
+body.book #header>h1:first-child{border:0!important;margin:2.5em 0 1em}
+body.book #header .details{border:0!important;display:block;padding:0!important}
+body.book #header .details span:first-child{margin-left:0!important}
+body.book #header .details br{display:block}
+body.book #header .details br+span::before{content:none!important}
+body.book #toc{border:0!important;text-align:left!important;padding:0!important;margin:0!important}
+body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-break-before:always}
+.listingblock code[data-lang]::before{display:block}
+#footer{padding:0 .9375em}
+.hide-on-print{display:none!important}
+.print-only{display:block!important}
+.hide-for-print{display:none!important}
+.show-for-print{display:inherit!important}}
+@media amzn-kf8,print{#header>h1:first-child{margin-top:1.25rem}
+.sect1{padding:0!important}
+.sect1+.sect1{border:0}
+#footer{background:none}
+#footer-text{color:rgba(0,0,0,.6);font-size:.9em}}
+@media amzn-kf8{#header,#content,#footnotes,#footer{padding:0}}
+</style>
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
+  integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG"
+  crossorigin="anonymous"
+/>
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@500&family=Noto+Sans:ital,wght@0,400..600;1,400..600"
+/>
+<!-- The key symbols, which Google Fonts leaves out of Inter's subsets; add any new one to text. -->
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@500&text=←↑→↓⇧⌥"
+/>
+<style type="text/css">
+  @font-face {
+    font-family: "DejaVu Mono";
+    src: url("fonts/DejaVuSansMono.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
+  }
+
+  /* Noto Sans is loaded in weights 400 to 600 only, so bold text renders at 600. */
+  body {
+    font-weight: 450;
+    font-synthesis-weight: none;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  #toctitle,
+  #toc ul {
+    font-family: "Noto Sans", sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  #toctitle {
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  /*
+   * Text is 1rem, secondary text 0.875rem, and headings 1.2^n rem, with line heights 1.6 and 1.2.
+   * Inline code matches the x-height of the surrounding text.
+   */
+  p,
+  .listingblock > .content > pre {
+    font-size: 1rem;
+  }
+
+  #toc.toc2 > ul,
+  .openblock.footnotes p {
+    font-size: 0.875rem;
+  }
+
+  h1 {
+    font-size: calc(1rem * pow(1.2, 5));
+  }
+
+  h2 {
+    font-size: calc(1rem * pow(1.2, 4));
+  }
+
+  h3 {
+    font-size: calc(1rem * pow(1.2, 3));
+  }
+
+  h4,
+  #toc.toc2 #toctitle {
+    font-size: calc(1rem * pow(1.2, 2));
+  }
+
+  h5 {
+    font-size: calc(1rem * pow(1.2, 1));
+  }
+
+  p,
+  ul,
+  ol,
+  dl,
+  pre,
+  #toc li,
+  table.tableblock th,
+  table.tableblock td,
+  #footer-text {
+    line-height: 1.6;
+  }
+
+  /* Asciidoctor's translucent colors, made opaque. */
+  body,
+  #header > h1:first-child,
+  table.tableblock th,
+  table.tableblock td,
+  code,
+  pre,
+  .keyseq,
+  kbd {
+    color: #000;
+  }
+
+  #footer {
+    background: #000;
+  }
+
+  #footer-text {
+    color: #fff;
+  }
+
+  @media print {
+    #footer-text {
+      color: #000;
+    }
+  }
+
+  code,
+  pre {
+    font-family: "DejaVu Mono", monospace;
+    word-spacing: -0.25ch;
+  }
+
+  /* Asciidoctor's selector, to override its 0.9375em. */
+  :not(pre):not([class^="L"]) > code {
+    font-size: 1em;
+    line-height: inherit;
+  }
+
+  .katex {
+    font-size: 1.125em;
+  }
+
+  /*
+   * Margins and paddings of 1.25em and 0.625em in Asciidoctor are 1em and 0.5em, so that blocks
+   * are 1em apart and list items 0.5em. Footnotes and TOC entries are spaced as list items,
+   * and so are a table and its footnotes.
+   */
+  p {
+    margin-bottom: 1rem;
+  }
+
+  ul,
+  ol,
+  dl,
+  table,
+  details,
+  .audioblock,
+  .imageblock,
+  .literalblock,
+  .listingblock,
+  .stemblock,
+  .videoblock,
+  .openblock.footnotes {
+    margin-bottom: 1em;
+  }
+
+  ul li ul,
+  ul li ol,
+  ol li ul,
+  ol li ol {
+    margin-left: 1em;
+  }
+
+  table thead tr th,
+  table thead tr td,
+  table tfoot tr th,
+  table tfoot tr td,
+  table tr th,
+  table tr td {
+    padding: 0.5em;
+  }
+
+  /* Cancels the last margin in an AsciiDoc cell. */
+  td.tableblock > .content {
+    margin-bottom: 1em;
+  }
+
+  td.tableblock > .content > :last-child {
+    margin-bottom: -1em;
+  }
+
+  #language-switch,
+  #header,
+  #content,
+  #footnotes {
+    padding-inline: 1em;
+  }
+
+  #language-switch {
+    margin-top: 1em;
+    margin-inline: auto;
+    font-family: "Noto Sans", "Noto Sans JP", sans-serif;
+    line-height: 1.6;
+    text-align: right;
+  }
+
+  #language-switch a {
+    font-size: 0.875rem;
+  }
+
+  #language-switch a + a {
+    margin-left: 1em;
+  }
+
+  #language-switch a[aria-current="page"] {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  #content {
+    margin-top: 1em;
+    margin-bottom: 0.5em;
+  }
+
+  .sect1 {
+    padding-bottom: 0.5em;
+  }
+
+  #footer {
+    padding: 1em;
+  }
+
+  @media screen and (min-width: 768px) {
+    #language-switch,
+    #header,
+    #content,
+    #footnotes,
+    #footer {
+      padding-inline: 1.5em;
+    }
+
+    #footer-text {
+      max-width: calc(75em - 2 * 1.5em);
+      margin-inline: auto;
+    }
+
+    #content {
+      margin-bottom: 1em;
+    }
+
+    .sect1 {
+      padding-bottom: 1em;
+    }
+
+    #toc.toc2 {
+      padding: 1em;
+    }
+  }
+
+  @media screen and (min-width: 1280px) {
+    #toc.toc2 ul ul {
+      padding-left: 1em;
+    }
+  }
+
+  @media amzn-kf8, print {
+    #language-switch {
+      display: none;
+    }
+
+    #header > h1:first-child {
+      margin-top: 1rem;
+    }
+  }
+
+  li p,
+  ul dd,
+  ol dd,
+  .olist .olist,
+  .ulist .ulist,
+  .ulist .olist,
+  .olist .ulist,
+  .openblock.footnotes p,
+  table.tableblock:has(+ .openblock.footnotes) {
+    margin-bottom: 0.5rem;
+  }
+
+  #toc li {
+    margin-top: 0.5rem;
+  }
+
+  /* As below other headings. */
+  #toc.toc2 #toctitle {
+    margin-bottom: 0.5em;
+  }
+
+  .listingblock > .content > pre {
+    padding: 0.75em 1em;
+  }
+
+  table.tableblock td.tableblock {
+    vertical-align: middle;
+  }
+
+  kbd {
+    font-family: "Inter", sans-serif;
+    font-weight: 500;
+    font-size: 0.8em;
+    line-height: 1.2;
+    padding: 0.2em;
+    /* The height, so that single-character keys are square. */
+    min-width: calc(1.2em + 2 * 0.2em + 2px);
+    text-align: center;
+  }
+
+  /* As at the ends of a key sequence, so that keys line up. */
+  :not(.keyseq) > kbd {
+    margin: 0;
+  }
+
+  @media screen {
+    #language-switch,
+    #header,
+    #content,
+    #footnotes {
+      max-width: 75em;
+    }
+  }
+</style>
+<script
+  defer
+  src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"
+  integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE"
+  crossorigin="anonymous"
+></script>
+<script
+  defer
+  src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"
+  integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz"
+  crossorigin="anonymous"
+></script>
+<script>
+  (function () {
+    "use strict";
+
+    document.addEventListener("DOMContentLoaded", function () {
+      renderMathInElement(document.body, {
+        macros: {
+          "\\if": "\\text{if }",
+          "\\Im": "\\operatorname{Im}",
+          "\\lcm": "\\operatorname{lcm}",
+          "\\list": "{\\left[#1\\right]}",
+          "\\otherwise": "\\text{otherwise}",
+          "\\Re": "\\operatorname{Re}",
+          "\\set": "{\\left\\{#1\\right\\}}",
+          "\\sgn": "\\operatorname{sgn}",
+        },
+        strict: true,
+      });
+    });
+  })();
+</script>
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400..600"
+/>
+<style type="text/css">
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  #toctitle,
+  #toc ul {
+    font-family: "Noto Sans", "Noto Sans JP", sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  #toctitle {
+    line-height: 1.35;
+  }
+
+  p,
+  ul,
+  ol,
+  dl,
+  pre,
+  #toc li,
+  table.tableblock th,
+  table.tableblock td,
+  #footer-text {
+    line-height: 1.8;
+  }
+</style>
+</head>
+<body class="article toc2 toc-left">
+<nav id="language-switch" aria-label="言語">
+  <a href="index.html" hreflang="en" lang="en">English</a>
+  <a href="index_ja.html" hreflang="ja" lang="ja" aria-current="page">日本語</a>
+</nav>
+<div id="header">
+<h1>Graphest ユーザーガイド</h1>
+<div id="toc" class="toc2">
+<div id="toctitle">目次</div>
+<ul class="sectlevel1">
+<li><a href="#_基本">基本</a>
+<ul class="sectlevel2">
+<li><a href="#_円を描く">円を描く</a></li>
+<li><a href="#_関係式の入力">関係式の入力</a></li>
+<li><a href="#_グラフの読み方">グラフの読み方</a></li>
+</ul>
+</li>
+<li><a href="#_キーボードショートカット">キーボードショートカット</a>
+<ul class="sectlevel2">
+<li><a href="#_関係式の入力欄">関係式の入力欄</a></li>
+<li><a href="#_グラフビュー">グラフビュー</a></li>
+<li><a href="#_アプリ全体のショートカット">アプリ全体のショートカット</a></li>
+</ul>
+</li>
+<li><a href="#_組み込みの定義">組み込みの定義</a>
+<ul class="sectlevel2">
+<li><a href="#_定数">定数</a></li>
+<li><a href="#_変数">変数</a></li>
+<li><a href="#_実関数">実関数</a>
+<ul class="sectlevel3">
+<li><a href="#_四則演算">四則演算</a></li>
+<li><a href="#_数の構成要素">数の構成要素</a></li>
+<li><a href="#_冪乗冪根対数">冪乗、冪根、対数</a></li>
+<li><a href="#_三角関数と双曲線関数">三角関数と双曲線関数</a></li>
+<li><a href="#_整除性">整除性</a></li>
+<li><a href="#_最大値と最小値">最大値と最小値</a></li>
+<li><a href="#_丸め">丸め</a></li>
+</ul>
+</li>
+<li><a href="#_複素関数">複素関数</a>
+<ul class="sectlevel3">
+<li><a href="#_四則演算_2">四則演算</a></li>
+<li><a href="#_数の構成要素_2">数の構成要素</a></li>
+<li><a href="#_冪乗冪根対数_2">冪乗、冪根、対数</a></li>
+<li><a href="#_三角関数と双曲線関数_2">三角関数と双曲線関数</a></li>
+</ul>
+</li>
+<li><a href="#relations">関係式</a>
+<ul class="sectlevel3">
+<li><a href="#_等式と不等式">等式と不等式</a></li>
+<li><a href="#logical-connectives">論理結合子</a></li>
+</ul>
+</li>
+<li><a href="#_条件式">条件式</a></li>
+<li><a href="#_特殊関数">特殊関数</a>
+<ul class="sectlevel3">
+<li><a href="#_ガンマ関数とベータ関数">ガンマ関数とベータ関数</a></li>
+<li><a href="#_不完全ガンマ関数と不完全ベータ関数">不完全ガンマ関数と不完全ベータ関数</a></li>
+<li><a href="#_誤差関数とフレネル積分">誤差関数とフレネル積分</a></li>
+<li><a href="#_指数積分対数積分正弦積分余弦積分">指数積分、対数積分、正弦積分、余弦積分</a></li>
+<li><a href="#_ベッセル関数とエアリー関数">ベッセル関数とエアリー関数</a></li>
+<li><a href="#_楕円積分">楕円積分</a></li>
+<li><a href="#_ヤコビの楕円関数">ヤコビの楕円関数</a></li>
+<li><a href="#_ゼータ関数と多重対数関数">ゼータ関数と多重対数関数</a></li>
+<li><a href="#_その他">その他</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</div>
+</div>
+<div id="content">
+<div id="preamble">
+<div class="sectionbody">
+<div class="imageblock text-center">
+<div class="content">
+<img src="images/farey.png" alt="Graphest で描画したファレイ・テセレーション" width="656">
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_基本"><a class="anchor" href="#_基本"></a><a class="link" href="#_基本">基本</a></h2>
+<div class="sectionbody">
+<div class="sect2">
+<h3 id="_円を描く"><a class="anchor" href="#_円を描く"></a><a class="link" href="#_円を描く">円を描く</a></h3>
+<div class="paragraph">
+<p>原点を中心とする単位円は、さまざまな方法で表せます。</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>陰的な関係式</p>
+<div class="listingblock">
+<div class="content">
+<pre>x^2 + y^2 = 1</pre>
+</div>
+</div>
+</li>
+<li>
+<p>極方程式</p>
+<div class="listingblock">
+<div class="content">
+<pre>r = 1</pre>
+</div>
+</div>
+</li>
+<li>
+<p>陽的な関係式の組み合わせ</p>
+<div class="listingblock">
+<div class="content">
+<pre>y = sqrt(1 − x^2) ∨ y = −sqrt(1 − x^2)</pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>x = sqrt(1 − y^2) ∨ x = −sqrt(1 − y^2)</pre>
+</div>
+</div>
+</li>
+<li>
+<p>媒介変数表示</p>
+<div class="listingblock">
+<div class="content">
+<pre>x = cos(t) ∧ y = sin(t)</pre>
+</div>
+</div>
+</li>
+<li>
+<p>複素関数</p>
+<div class="listingblock">
+<div class="content">
+<pre>x + i y = exp(i t)</pre>
+</div>
+</div>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Graphest では、これらをいずれも<strong>関係式</strong>と呼びます。</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_関係式の入力"><a class="anchor" href="#_関係式の入力"></a><a class="link" href="#_関係式の入力">関係式の入力</a></h3>
+<div class="ulist">
+<ul>
+<li>
+<p>関係式には、<code>y = sin(x)</code> や <code>sin(x) &lt; cos(y)</code> のように、<code>=</code>、<code>&lt;</code>、<code>≤</code>、<code>&gt;</code>、<code>≥</code> のいずれかを少なくとも一つ含める必要があります。</p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>y = sin(x) ∨ y = cos(x)</code> のように、<a href="#logical-connectives">論理結合子</a>で関係式を組み合わせることもできます。</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p><code>x</code> と <code>y</code> の積は、<code class="red">xy</code> ではなく <code>x y</code> と入力します。</p>
+<div class="ulist">
+<ul>
+<li>
+<p>括弧の前後や、<code>2x</code> のような式では、スペースは不要です。</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p>\(x\) の正弦は、<code class="red">sinx</code> や <code class="red">sin x</code> ではなく <code>sin(x)</code> と入力します。</p>
+</li>
+<li>
+<p>関係式の一部をまとめるには、<code>1 / (x + 3)</code> のように丸括弧 <code>(</code> <code>)</code> を使います。</p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>[</code> <code>]</code> や <code>{</code> <code>}</code> など、ほかの種類の括弧はこの目的には使えません。</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p>座標を表す変数として <code>x</code>、<code>y</code>、<code>r</code>、<code>θ</code> を使えます。</p>
+<div class="ulist">
+<ul>
+<li>
+<p>直交座標の各点には、極座標による表し方が無数にあります。例えば、\((x, y) = (1, 0)\) は \((r, θ) = (1, 0), (1, ±2π), (1, ±4π), …; (−1, ±π), (−1, ±3π), …\) と同じ点です。</p>
+</li>
+<li>
+<p><code>r = θ ∧ 0 ≤ θ &lt; 2π</code> のように、<code>r</code> や <code>θ</code> の範囲を制限できます。</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p>実数のパラメーターとして <code>t</code> を使えます。例：</p>
+<div class="listingblock">
+<div class="content">
+<pre>x = t cos(t) ∧ y = t sin(t) ∧ 0 ≤ t &lt; 2π</pre>
+</div>
+</div>
+</li>
+<li>
+<p>独立な整数のパラメーターとして <code>m</code> と <code>n</code> を使えます。例：</p>
+<div class="listingblock">
+<div class="content">
+<pre>(x − 0.3m)^2 + (y − 0.3n)^2 &lt; 0.1^2 ∧ |n| ≤ 5 ∧ mod(m + n, 3) = 0</pre>
+</div>
+</div>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_グラフの読み方"><a class="anchor" href="#_グラフの読み方"></a><a class="link" href="#_グラフの読み方">グラフの読み方</a></h3>
+<div class="paragraph">
+<p>グラフの各ピクセルは、関係式の解を含むかどうかに基づいて塗られます。</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 70%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">ピクセルの色</th>
+<th class="tableblock halign-left valign-top">意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">不透明</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ピクセルは解を含みます。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">半透明</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ピクセルは解を含むことも、含まないこともあります。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">透明</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ピクセルは解を含みません。</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_キーボードショートカット"><a class="anchor" href="#_キーボードショートカット"></a><a class="link" href="#_キーボードショートカット">キーボードショートカット</a></h2>
+<div class="sectionbody">
+<div class="sect2">
+<h3 id="_関係式の入力欄"><a class="anchor" href="#_関係式の入力欄"></a><a class="link" href="#_関係式の入力欄">関係式の入力欄</a></h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">macOS のショートカット</th>
+<th class="tableblock halign-left valign-top">Windows のショートカット</th>
+<th class="tableblock halign-left valign-top">動作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>P</kbd></span><br>
+<span class="keyseq"><kbd>⌥</kbd>+<kbd>Q</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>P</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Q</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>π</code> を挿入<br>
+<code>θ</code> を挿入</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>⁻¹</code>（逆関数）を挿入</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>[</kbd></span><br>
+<span class="keyseq"><kbd>⌥</kbd>+<kbd>]</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>[</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>]</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>⌊</code>（床関数の左括弧）を挿入<br>
+<code>⌋</code>（床関数の右括弧）を挿入</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>[</kbd></span><br>
+<span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>]</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>[</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>]</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>⌈</code>（天井関数の左括弧）を挿入<br>
+<code>⌉</code>（天井関数の右括弧）を挿入</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>,</kbd></span><br>
+<span class="keyseq"><kbd>⌥</kbd>+<kbd>.</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>,</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>.</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>≤</code> を挿入<br>
+<code>≥</code> を挿入</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>⌥</kbd>+<kbd>7</kbd></span><br>
+<span class="keyseq"><kbd>⌥</kbd>+<kbd>\</kbd></span><br>
+<span class="keyseq"><kbd>⌥</kbd>+<kbd>1</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>7</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>\</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>1</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>∧</code>（論理積）を挿入<br>
+<code>∨</code>（論理和）を挿入<br>
+<code>¬</code>（否定）を挿入</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><kbd>&#160;Return&#160;</kbd></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><kbd>&#160;Enter&#160;</kbd></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">グラフビューにフォーカスを移動（関係式にエラーがある場合は、その詳細を表示）</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect2">
+<h3 id="_グラフビュー"><a class="anchor" href="#_グラフビュー"></a><a class="link" href="#_グラフビュー">グラフビュー</a></h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">macOS のショートカット</th>
+<th class="tableblock halign-left valign-top">Windows のショートカット</th>
+<th class="tableblock halign-left valign-top">動作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><kbd>←</kbd><br>
+<kbd>↑</kbd><br>
+<kbd>→</kbd><br>
+<kbd>↓</kbd></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><kbd>←</kbd><br>
+<kbd>↑</kbd><br>
+<kbd>→</kbd><br>
+<kbd>↓</kbd></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">左に移動<br>
+上に移動<br>
+右に移動<br>
+下に移動</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>⇧</kbd>+<kbd>←</kbd></span><br>
+<span class="keyseq"><kbd>⇧</kbd>+<kbd>↑</kbd></span><br>
+<span class="keyseq"><kbd>⇧</kbd>+<kbd>→</kbd></span><br>
+<span class="keyseq"><kbd>⇧</kbd>+<kbd>↓</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>←</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>↑</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>→</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>↓</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">左に速く移動<br>
+上に速く移動<br>
+右に速く移動<br>
+下に速く移動</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><kbd>=</kbd><br>
+<kbd>−</kbd></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><kbd>=</kbd><br>
+<kbd>−</kbd></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">拡大<br>
+縮小</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>⇧</kbd>+<kbd>=</kbd></span><br>
+<span class="keyseq"><kbd>⇧</kbd>+<kbd>−</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>=</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Shift&#160;</kbd>+<kbd>−</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">速く拡大<br>
+速く縮小</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect2">
+<h3 id="_アプリ全体のショートカット"><a class="anchor" href="#_アプリ全体のショートカット"></a><a class="link" href="#_アプリ全体のショートカット">アプリ全体のショートカット</a></h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">macOS のショートカット</th>
+<th class="tableblock halign-left valign-top">Windows のショートカット</th>
+<th class="tableblock halign-left valign-top">動作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>⌘</kbd>+<kbd>1</kbd></span><br>
+<span class="keyseq"><kbd>⌘</kbd>+<kbd>2</kbd></span><br>
+<span class="keyseq"><kbd>⌘</kbd>+<kbd>3</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>&#160;Ctrl&#160;</kbd>+<kbd>1</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Ctrl&#160;</kbd>+<kbd>2</kbd></span><br>
+<span class="keyseq"><kbd>&#160;Ctrl&#160;</kbd>+<kbd>3</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">座標軸を表示または非表示<br>
+主グリッドを表示または非表示<br>
+補助グリッドを表示または非表示</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>⌘</kbd>+<kbd>.</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><span class="keyseq"><kbd>&#160;Ctrl&#160;</kbd>+<kbd>.</kbd></span></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">描画を中止</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_組み込みの定義"><a class="anchor" href="#_組み込みの定義"></a><a class="link" href="#_組み込みの定義">組み込みの定義</a></h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>「リンク」列の MW は <a href="https://mathworld.wolfram.com/">Wolfram MathWorld</a>、MFS は <a href="https://functions.wolfram.com/">The Mathematical Functions Site</a> を表します。</p>
+</div>
+<div class="sect2">
+<h3 id="_定数"><a class="anchor" href="#_定数"></a><a class="link" href="#_定数">定数</a></h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>123</code><br>
+<code>123.5</code><br>
+<code>.5</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">123<br>
+123.5<br>
+0.5</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>e</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(e ≈ 2.71828\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">自然対数の底。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/e.html">MW</a>
+<a href="https://functions.wolfram.com/Constants/E/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>pi</code> または <code>π</code><sup><a href="#key-pi">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(π ≈ 3.14159\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">円周率。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Pi.html">MW</a>
+<a href="https://functions.wolfram.com/Constants/Pi/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>gamma</code> または <code>γ</code><sup><a href="#key-gamma">2</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(γ ≈ 0.577216\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Euler%E2%80%93Mascheroni_constant">オイラー＝マスケローニ定数</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Euler-MascheroniConstant.html">MW</a>
+<a href="https://functions.wolfram.com/Constants/EulerGamma/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>複素数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>i</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(i = \sqrt{−1}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Imaginary_unit">虚数単位</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ImaginaryUnit.html">MW</a>
+<a href="https://functions.wolfram.com/Constants/I/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-pi"></a><sup>1</sup> <code>π</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>P</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>P</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-gamma"></a><sup>2</sup> <code>γ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>G</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_変数"><a class="anchor" href="#_変数"></a><a class="link" href="#_変数">変数</a></h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="3"><p class="tableblock"><strong>直交座標</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">水平座標。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>y</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(y\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">垂直座標。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="3"><p class="tableblock"><strong>極座標</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>r</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(r\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">動径座標。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>theta</code> または <code>θ</code><sup><a href="#key-theta">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(θ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">偏角座標。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="3"><p class="tableblock"><strong>実数のパラメーター</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>t</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(t\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">すべての実数を動くパラメーター。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="3"><p class="tableblock"><strong>整数のパラメーター</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>m</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(m\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">すべての整数を動くパラメーター。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>n</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(n\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">すべての整数を動くパラメーター。</p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-theta"></a><sup>1</sup> <code>θ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>Q</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Q</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>パラメーターを含む関係式 \(R\) は、\(∃t ∈ ℝ, ∃m, n ∈ ℤ : R\) と解釈されます。</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_実関数"><a class="anchor" href="#_実関数"></a><a class="link" href="#_実関数">実関数</a></h3>
+<div class="sect3">
+<h4 id="_四則演算"><a class="anchor" href="#_四則演算"></a><a class="link" href="#_四則演算">四則演算</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>−x</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(−x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x + y</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x + y\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x − y</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x − y\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x y</code> または <code>x * y</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(xy = x ⋅ y\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x / y</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\dfrac{x}{y}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(y = 0\) では定義されません。</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_数の構成要素"><a class="anchor" href="#_数の構成要素"></a><a class="link" href="#_数の構成要素">数の構成要素</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>abs(x)</code> または <code>|x|</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(|x|\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) の絶対値。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/AbsoluteValue.html">MW</a>
+<a href="https://functions.wolfram.com/ComplexComponents/Abs/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sgn(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sgn x = \begin{cases}
+  -1 &amp; \if x &lt; 0, \\
+  0  &amp; \if x = 0, \\
+  1  &amp; \if x &gt; 0
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Sign_function">符号関数</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Sign.html">MW</a>
+<a href="https://functions.wolfram.com/ComplexComponents/Sign/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_冪乗冪根対数"><a class="anchor" href="#_冪乗冪根対数"></a><a class="link" href="#_冪乗冪根対数">冪乗、冪根、対数</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sqrt(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sqrt{x} = x^{1/2}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x &lt; 0\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SquareRoot.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sqrt/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x^y</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x^y\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>x^y^z</code> は <code>x^(y^z)</code> と同じです。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Power.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Power/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x^^y</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x^y\) を一部拡張したもの</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) の立方根は <code>x^^(1/3)</code> と入力できます。<br>
+<code>x^^y^^z</code> は <code>x^^(y^^z)</code> と同じです。</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>root([a<sub>0</sub>, …, a<sub>n</sub>], k)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">多項式 \(P(x) = a_0 + a_1 x + ⋯ + a_n x^n\) の実根のうち、\(k\) 番目に小さいもの。重根は重複度の分だけ数えます。<br>
+\(k = 1, …, m\) で定義されます。ここで \(m ≤ n\) は実根の個数です。<br>
+\(a_0 = ⋯ = a_n = 0\) の場合は定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/PolynomialRoots.html">MW</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>exp(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\exp x = e^x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialFunction.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Exp/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>log(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log x = \log_e x\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≤ 0\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/NaturalLogarithm.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Log/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>log(b, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b x = \dfrac{\log x}{\log b}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≤ 0\)、\(b ≤ 0\)、\(b = 1\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Logarithm.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Log2/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="sect4">
+<h5 id="_xy_と_xy_の比較"><a class="anchor" href="#_xy_と_xy_の比較"></a><a class="link" href="#_xy_と_xy_の比較"><code>x^y</code> と <code>x^^y</code> の比較</a></h5>
+<div class="paragraph">
+<p>\(x ≥ 0\) では、<code>x^y</code> と <code>x^^y</code> はどちらも同じ値 \(x^y\) になります。\(x &lt; 0\) では、<code>x^y</code> は指数が整数の場合にのみ定義されますが、<code>x^^y</code> は分母が奇数の有理数の指数に対しても定義されます。これらの演算子の正確な定義は次のとおりです。</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>\(n\) が<strong>整数</strong>のとき、<code>x^n</code> と <code>x^^n</code> はどちらも次の値になります。</p>
+<div class="paragraph">
+<p>\(x^n = \begin{cases}
+  \overbrace{x × ⋯ × x}^{(n \text{ 個})} &amp; \if n &gt; 0, \\
+  1 &amp; \if n = 0 ∧ x ≠ 0, \\
+  1 / x^{-n} &amp; \if n &lt; 0.
+ \end{cases}\)</p>
+</div>
+<div class="paragraph">
+<p>\(0^0\) は未定義のままとします。</p>
+</div>
+</li>
+<li>
+<p>\(y\) が<strong>整数でない</strong>とき、両者の結果は異なることがあります。</p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>x^y</code> は、\(e^{y \log x}\) の主値、またはその \(x → 0\) での極限になります。</p>
+<div class="paragraph">
+<p>\(x^y = \begin{cases}
+  0           &amp; \if x = 0 ∧ y &gt; 0, \\
+  e^{y \log x} &amp; \otherwise.
+ \end{cases}\)</p>
+</div>
+</li>
+<li>
+<p>\(y\) が、互いに素な整数 \(p\) と \(q\) \((&gt; 0)\) を用いて \(p/q\) と表される有理数で、\(q\) が奇数のとき、<code>x^^y</code> は \((\sqrt[q]{x})^p\) になります。ここで \(\sqrt[q]{x}\) は \(x\) の実数の \(q\) 乗根です。</p>
+</li>
+<li>
+<p>それ以外の場合、<code>x^^y</code> は上で説明した <code>x^y</code> と同じ結果になります。</p>
+</li>
+</ul>
+</div>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_三角関数と双曲線関数"><a class="anchor" href="#_三角関数と双曲線関数"></a><a class="link" href="#_三角関数と双曲線関数">三角関数と双曲線関数</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>三角関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sin(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sin x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Sine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sin/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>cos(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\cos x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Cosine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Cos/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>tan(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\tan x = \sin x/\!\cos x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Tangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Tan/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>csc(x)</code><br>
+<code>sec(x)</code><br>
+<code>cot(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\csc x = 1/\!\sin x\)<br>
+\(\sec x = 1/\!\cos x\)<br>
+\(\cot x = \cos x/\!\sin x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Cosecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Csc/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/Secant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sec/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/Cotangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Cot/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>逆三角関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sin⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sin^{−1} x\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">値域は \([−π/2, π/2]\) です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseSine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcSin/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>cos⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\cos^{−1} x\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">値域は \([0, π]\) です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseCosine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCos/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>tan⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\tan^{−1} x\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">値域は \((−π/2, π/2)\) です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseTangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcTan/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>atan2(y, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Atan2">2 引数の逆正接関数</a>。<br>
+\((x, y) = (0, 0)\) では定義されません。<br>
+値域は \((−π, π]\) です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseTangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcTan2/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>csc⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup><br>
+<code>sec⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup><br>
+<code>cot⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\csc^{−1} x = \sin^{−1}(1/x)\)<br>
+\(\sec^{−1} x = \cos^{−1}(1/x)\)<br>
+\(\cot^{−1} x = \tan^{−1}(1/x)\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseCosecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCsc/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/InverseSecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcSec/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/InverseCotangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCot/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>双曲線関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sinh(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sinh x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HyperbolicSine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sinh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>cosh(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\cosh x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HyperbolicCosine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Cosh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>tanh(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\tanh x = \sinh x/\!\cosh x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HyperbolicTangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Tanh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>csch(x)</code><br>
+<code>sech(x)</code><br>
+<code>coth(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{csch} x = 1/\!\sinh x\)<br>
+\(\operatorname{sech} x = 1/\!\cosh x\)<br>
+\(\coth x = \cosh x/\!\sinh x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HyperbolicCosecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Csch/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/HyperbolicSecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sech/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/HyperbolicCotangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Coth/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>逆双曲線関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sinh⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sinh^{−1} x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicSine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcSinh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>cosh⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\cosh^{−1} x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicCosine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCosh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>tanh⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\tanh^{−1} x\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicTangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcTanh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>csch⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup><br>
+<code>sech⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup><br>
+<code>coth⁻¹(x)</code><sup><a href="#key-inverse-real">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{csch}^{−1} x = \sinh^{−1}(1/x)\)<br>
+\(\operatorname{sech}^{−1} x = \cosh^{−1}(1/x)\)<br>
+\(\coth^{−1} x = \tanh^{−1}(1/x)\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicCosecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCsch/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/InverseHyperbolicSecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcSech/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/InverseHyperbolicCotangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCoth/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-inverse-real"></a><sup>1</sup> <code>⁻¹</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_整除性"><a class="anchor" href="#_整除性"></a><a class="link" href="#_整除性">整除性</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>mod(x, y)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x \bmod y = x - y \left⌊ \dfrac{x}{y} \right⌋\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) を \(y\) で割った余り（<a href="https://en.wikipedia.org/wiki/Modulo_operation">剰余演算</a>）。<br>
+\(y = 0\) では定義されません。<br>
+\(y\) を固定したときの値域：\(\begin{cases}
+  (y, 0] &amp; \if y &lt; 0, \\
+  [0, y)  &amp; \if y &gt; 0.
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Mod.html">MW</a>
+<a href="https://functions.wolfram.com/IntegerFunctions/Mod/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>gcd(x<sub>1</sub>, …, x<sub>n</sub>)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\gcd \set{x_1, …, x_n}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">集合 \(\set{x_1, …, x_n}\) の要素の<a href="https://en.wikipedia.org/wiki/Greatest_common_divisor">最大公約数</a>。<br>
+任意の有理数 \(x\) に対して、\(\gcd \set{x, 0}\) は \(|x|\) と定義されます。<br>
+いずれかの要素が無理数の場合は定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/GreatestCommonDivisor.html">MW</a>
+<a href="https://functions.wolfram.com/IntegerFunctions/GCD/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>lcm(x<sub>1</sub>, …, x<sub>n</sub>)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\lcm \set{x_1, …, x_n}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">集合 \(\set{x_1, …, x_n}\) の要素の<a href="https://en.wikipedia.org/wiki/Least_common_multiple">最小公倍数</a>。<br>
+任意の有理数 \(x\) に対して、\(\lcm \set{x, 0}\) は 0 と定義されます。<br>
+いずれかの要素が無理数の場合は定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LeastCommonMultiple.html">MW</a>
+<a href="https://functions.wolfram.com/IntegerFunctions/LCM/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_最大値と最小値"><a class="anchor" href="#_最大値と最小値"></a><a class="link" href="#_最大値と最小値">最大値と最小値</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>max(x<sub>1</sub>, …, x<sub>n</sub>)</code><br>
+<code>min(x<sub>1</sub>, …, x<sub>n</sub>)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\max \set{x_1, …, x_n}\)<br>
+\(\min \set{x_1, …, x_n}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">それぞれ、集合 \(\set{x_1, …, x_n}\) の最大の要素と最小の要素。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Maximum.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Max/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/Minimum.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Min/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>largest([x<sub>1</sub>, …, x<sub>n</sub>], k)</code><br>
+<code>smallest([x<sub>1</sub>, …, x<sub>n</sub>], k)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">それぞれ、リスト \(\list{x_1, …, x_n}\) の要素のうち \(k\) 番目に大きいものと \(k\) 番目に小さいもの。<br>
+\(k = 1, …, n\) で定義されます。</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_丸め"><a class="anchor" href="#_丸め"></a><a class="link" href="#_丸め">丸め</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>floor(x)</code> または <code>⌊x⌋</code><sup><a href="#key-floor">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(⌊x⌋\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Floor_and_ceiling_functions">床関数</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/FloorFunction.html">MW</a>
+<a href="https://functions.wolfram.com/IntegerFunctions/Floor/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>ceil(x)</code> または <code>⌈x⌉</code><sup><a href="#key-ceil">2</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(⌈x⌉\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Floor_and_ceiling_functions">天井関数</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CeilingFunction.html">MW</a>
+<a href="https://functions.wolfram.com/IntegerFunctions/Ceiling/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-floor"></a><sup>1</sup> <code>⌊</code> は macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>[</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>[</kbd></span> で、<code>⌋</code> は macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>]</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>]</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-ceil"></a><sup>2</sup> <code>⌈</code> は macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>[</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>[</kbd></span> で、<code>⌉</code> は macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>]</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>]</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_複素関数"><a class="anchor" href="#_複素関数"></a><a class="link" href="#_複素関数">複素関数</a></h3>
+<div class="paragraph">
+<p>すべての引数が実数のときに複素関数を使うには、<code>x + 0i</code> のように、いずれかの引数にダミーの虚部を加えます。</p>
+</div>
+<div class="sect3">
+<h4 id="_四則演算_2"><a class="anchor" href="#_四則演算_2"></a><a class="link" href="#_四則演算_2">四則演算</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>−z</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(−z\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>z + w</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z + w\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>z − w</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z − w\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>z w</code> または <code>z * w</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(zw = z ⋅ w\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>z / w</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\dfrac{z}{w}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(w = 0\) では定義されません。</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_数の構成要素_2"><a class="anchor" href="#_数の構成要素_2"></a><a class="link" href="#_数の構成要素_2">数の構成要素</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実数値</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Re(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\Re z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z\) の実部。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RealPart.html">MW</a>
+<a href="https://functions.wolfram.com/ComplexComponents/Re/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Im(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\Im z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z\) の虚部。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ImaginaryPart.html">MW</a>
+<a href="https://functions.wolfram.com/ComplexComponents/Im/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>abs(z)</code> または <code>|z|</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(|z|\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z\) の絶対値。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/AbsoluteValue.html">MW</a>
+<a href="https://functions.wolfram.com/ComplexComponents/Abs/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>arg(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\arg z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z\) の偏角。<br>
+\(z = 0\) では定義されません。<br>
+値域は \((−π, π]\) です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ComplexArgument.html">MW</a>
+<a href="https://functions.wolfram.com/ComplexComponents/Arg/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>複素数値</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>~z</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\bar z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z\) の複素共役。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ComplexConjugate.html">MW</a>
+<a href="https://functions.wolfram.com/ComplexComponents/Conjugate/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sgn(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sgn z = \begin{cases}
+  0                &amp; \if z = 0, \\
+  \dfrac{z}{|z|} &amp; \if z ≠ 0
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z\) の複素符号。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Sign.html">MW</a>
+<a href="https://functions.wolfram.com/ComplexComponents/Sign/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_冪乗冪根対数_2"><a class="anchor" href="#_冪乗冪根対数_2"></a><a class="link" href="#_冪乗冪根対数_2">冪乗、冪根、対数</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sqrt(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sqrt{z} = z^{1/2}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分枝切断：\((−∞, 0)\)（上側から連続）。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SquareRoot.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sqrt/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>z^w</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z^w = \begin{cases}
+  0           &amp; \if z = 0 ∧ \Re w &gt; 0, \\
+  e^{w \log z} &amp; \if z ≠ 0
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z = 0 ∧ \Re w ≤ 0\) を満たす \((z, w)\) では定義されません。<br>
+整数でない \(w\) を固定したときの分枝切断：\((−∞, 0)\)（上側から連続）。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Power.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Power/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>exp(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\exp z = e^z\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialFunction.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Exp/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>log(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log z = \log_e z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z = 0\) では定義されません。<br>
+分枝切断：\((−∞, 0)\)（上側から連続）。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/NaturalLogarithm.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Log/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>log(b, z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b z = \dfrac{\log z}{\log b}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z = 0\)、\(b = 0\)、\(b = 1\) では定義されません。<br>
+\(b\) を固定したときの分枝切断：\((−∞, 0)\)（上側から連続）。<br>
+\(z\) を固定したときの分枝切断：\((−∞, 0)\)（上側から連続）。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Logarithm.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Log2/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_三角関数と双曲線関数_2"><a class="anchor" href="#_三角関数と双曲線関数_2"></a><a class="link" href="#_三角関数と双曲線関数_2">三角関数と双曲線関数</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>三角関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sin(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sin z\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Sine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sin/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>cos(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\cos z\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Cosine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Cos/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>tan(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\tan z = \sin z/\!\cos z\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Tangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Tan/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>csc(z)</code><br>
+<code>sec(z)</code><br>
+<code>cot(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\csc z = 1/\!\sin z\)<br>
+\(\sec z = 1/\!\cos z\)<br>
+\(\cot z = \cos z/\!\sin z\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Cosecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Csc/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/Secant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sec/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/Cotangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Cot/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>逆三角関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sin⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sin^{−1} z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分枝切断：\((−∞, −1)\)（上側から連続）、\((1, ∞)\)（下側から連続）。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseSine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcSin/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>cos⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\cos^{−1} z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分枝切断：\((−∞, −1)\)（上側から連続）、\((1, ∞)\)（下側から連続）。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseCosine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCos/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>tan⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\tan^{−1} z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分枝切断：\((−i∞, −i)\)（左側から連続）、\((i, i∞)\)（右側から連続）。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseTangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcTan/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>csc⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup><br>
+<code>sec⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup><br>
+<code>cot⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\csc^{−1} z = \sin^{−1}(1/z)\)<br>
+\(\sec^{−1} z = \cos^{−1}(1/z)\)<br>
+\(\cot^{−1} z = \tan^{−1}(1/z)\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseCosecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCsc/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/InverseSecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcSec/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/InverseCotangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCot/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>双曲線関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sinh(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sinh z\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HyperbolicSine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sinh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>cosh(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\cosh z\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HyperbolicCosine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Cosh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>tanh(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\tanh z = \sinh z/\!\cosh z\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HyperbolicTangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Tanh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>csch(z)</code><br>
+<code>sech(z)</code><br>
+<code>coth(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{csch} z = 1/\!\sinh z\)<br>
+\(\operatorname{sech} z = 1/\!\cosh z\)<br>
+\(\coth z = \cosh z/\!\sinh z\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HyperbolicCosecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Csch/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/HyperbolicSecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sech/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/HyperbolicCotangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Coth/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>逆双曲線関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sinh⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\sinh^{−1} z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分枝切断：\((−i∞, −i)\)（左側から連続）、\((i, i∞)\)（右側から連続）。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicSine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcSinh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>cosh⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\cosh^{−1} z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分枝切断：\((−∞, 1)\)（上側から連続）。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicCosine.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCosh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>tanh⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\tanh^{−1} z\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分枝切断：\((−∞, −1)\)（上側から連続）、\((1, ∞)\)（下側から連続）。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicTangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcTanh/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>csch⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup><br>
+<code>sech⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup><br>
+<code>coth⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{csch}^{−1} z = \sinh^{−1}(1/z)\)<br>
+\(\operatorname{sech}^{−1} z = \cosh^{−1}(1/z)\)<br>
+\(\coth^{−1} z = \tanh^{−1}(1/z)\)</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicCosecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCsch/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/InverseHyperbolicSecant.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcSech/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/InverseHyperbolicCotangent.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ArcCoth/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-inverse-complex"></a><sup>1</sup> <code>⁻¹</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="relations"><a class="anchor" href="#relations"></a><a class="link" href="#relations">関係式</a></h3>
+<div class="sect3">
+<h4 id="_等式と不等式"><a class="anchor" href="#_等式と不等式"></a><a class="link" href="#_等式と不等式">等式と不等式</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x = y</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x = y\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) と \(y\) は、それぞれ実数でも複素数でもかまいません。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x &lt; y</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x &lt; y\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) と \(y\) は実数でなければなりません。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x &lt;= y</code> または <code>x ≤ y</code><sup><a href="#key-le">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≤ y\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) と \(y\) は実数でなければなりません。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x &gt; y</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x &gt; y\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) と \(y\) は実数でなければなりません。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>x &gt;= y</code> または <code>x ≥ y</code><sup><a href="#key-ge">2</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≥ y\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) と \(y\) は実数でなければなりません。</p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-le"></a><sup>1</sup> <code>≤</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>,</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>,</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-ge"></a><sup>2</sup> <code>≥</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>.</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>.</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>これらの演算子はつなげて書けます。例えば、<code>0 ≤ θ &lt; 2π</code> は <code>0 ≤ θ ∧ θ &lt; 2π</code> と同じです。</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="logical-connectives"><a class="anchor" href="#logical-connectives"></a><a class="link" href="#logical-connectives">論理結合子</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>P &amp;&amp; Q</code> または <code>P ∧ Q</code><sup><a href="#key-and">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(P ∧ Q\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Logical_conjunction">論理積</a>（AND）。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>P || Q</code> または <code>P ∨ Q</code><sup><a href="#key-or">2</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(P ∨ Q\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Logical_disjunction">論理和</a>（OR）。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>!P</code> または <code>¬P</code><sup><a href="#key-not">3</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(¬P\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Negation">否定</a>（NOT）。</p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-and"></a><sup>1</sup> <code>∧</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>7</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>7</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-or"></a><sup>2</sup> <code>∨</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>\</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>\</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-not"></a><sup>3</sup> <code>¬</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>1</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>1</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>\(P\) と \(Q\) は関係式でなければなりません。</p>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_条件式"><a class="anchor" href="#_条件式"></a><a class="link" href="#_条件式">条件式</a></h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>if(P, x, y)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\begin{cases}
+  x &amp; \if P, \\
+  y &amp; \otherwise
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(P\) は関係式でなければなりません。<br>
+\(x\) と \(y\) は、それぞれ実数でも複素数でもかまいません。</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect2">
+<h3 id="_特殊関数"><a class="anchor" href="#_特殊関数"></a><a class="link" href="#_特殊関数">特殊関数</a></h3>
+<div class="sect3">
+<h4 id="_ガンマ関数とベータ関数"><a class="anchor" href="#_ガンマ関数とベータ関数"></a><a class="link" href="#_ガンマ関数とベータ関数">ガンマ関数とベータ関数</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Gamma(x)</code> または <code>Γ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Gamma_function">ガンマ関数</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/GammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Gamma/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>logGamma(x)</code> または <code>logΓ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Gamma_function#Log-gamma_function">対数ガンマ関数</a>。<br>
+\(x ≤ 0\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/LogGamma/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>psi(x)</code> または <code>ψ(x)</code><sup><a href="#key-psi">2</a></sup><br>
+<code>psi(n, x)</code> または <code>ψ(n, x)</code><sup><a href="#key-psi">2</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(ψ(x) = ψ^{(0)}(x)\)<br>
+\(ψ^{(n)}(x) = \dfrac{d^n}{dx^n} ψ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Digamma_function">ディガンマ関数</a>と<a href="https://en.wikipedia.org/wiki/Polygamma_function">ポリガンマ関数</a>。<br>
+\(n\) は非負の整数でなければなりません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/DigammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/PolyGamma/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/PolygammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/PolyGamma2/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Beta(a, b)</code> または <code>Β(a, b)</code><sup><a href="#key-Beta">3</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Beta_function">ベータ関数</a>。<br>
+\(Γ(a)\) と \(Γ(b)\) が定義されていて \(Γ(a + b)\) が定義されていないところでは、\(\mathrm{B}(a, b) = 0\) です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/BetaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Beta/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-Gamma"></a><sup>1</sup> <code>Γ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-psi"></a><sup>2</sup> <code>ψ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>Y</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Y</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-Beta"></a><sup>3</sup> <code>Β</code>（ベータ）は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_不完全ガンマ関数と不完全ベータ関数"><a class="anchor" href="#_不完全ガンマ関数と不完全ベータ関数"></a><a class="link" href="#_不完全ガンマ関数と不完全ベータ関数">不完全ガンマ関数と不完全ベータ関数</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Gamma(a, x)</code> または <code>Γ(a, x)</code><sup><a href="#key-Gamma-incomplete">1</a></sup><br>
+<code>gamma(a, x)</code> または <code>γ(a, x)</code><sup><a href="#key-gamma-incomplete">2</a>,<a href="#gamma-note">3</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(a, x)\)<br>
+\(γ(a, x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">上側不完全ガンマ関数と下側不完全ガンマ関数</a>。<br>
+\(a\) は実数の定数でなければなりません。<br>
+\(a = 0, −1, −2, …\) では \(γ(a, x)\) は定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Gamma2/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Gamma3/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Q(a, x)</code><br>
+<code>P(a, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q(a, x) = \dfrac{Γ(a, x)}{Γ(a)}\)<br>
+\(P(a, x) = \dfrac{γ(a, x)}{Γ(a)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables">正則化された上側不完全ガンマ関数と下側不完全ガンマ関数</a>。<br>
+\(a\) は実数の定数でなければなりません。<br>
+\(Γ(a)\) が定義されていないところでは、\(x ≠ 0\) に対して \(Q(a, x) = 0\)、\(P(a, x) = 1\) です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Q⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">4</a></sup><br>
+<code>P⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">4</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q^{-1}(a, y)\)<br>
+\(P^{-1}(a, y)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≥ 0\) における \(Q(a, x)\) と \(P(a, x)\) の逆関数。<br>
+\(a\) は実数の定数でなければなりません。<br>
+\(a ≤ 0\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/">MFS</a><br>
+<a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Beta(x, a, b)</code> または <code>Β(x, a, b)</code><sup><a href="#key-Beta-incomplete">5</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_x(a, b)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">不完全ベータ関数</a>。<br>
+\(a\) と \(b\) は実数の定数でなければなりません。<br>
+\(a = 0, −1, −2, …\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteBetaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Beta3/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>I(x, a, b)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_x(a, b) = \dfrac{\mathrm{B}_x(a, b)}{\mathrm{B}(a, b)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">正則化された不完全ベータ関数</a>。<br>
+\(a\) と \(b\) は実数の定数でなければなりません。<br>
+\(Γ(a + b)\) が定義されていて \(Γ(a)\) が定義されていないところでは、\(x ≠ 0\) に対して \(I_x(a, b) = 1\) です。<br>
+\(Γ(a + b)\) が定義されていて \(Γ(b)\) が定義されていないところでは、\(x ≠ 1\) に対して \(I_x(a, b) = 0\) です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedBetaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/BetaRegularized/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>I⁻¹(y, a, b)</code><sup><a href="#key-inverse-incomplete">4</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_y^{-1}(a, b)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(0 ≤ x ≤ 1\) における \(I_x(a, b)\) の逆関数。<br>
+\(a\) と \(b\) は実数の定数でなければなりません。<br>
+\(a ≤ 0\) または \(b ≤ 0\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-Gamma-incomplete"></a><sup>1</sup> <code>Γ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-gamma-incomplete"></a><sup>2</sup> <code>γ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>G</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="gamma-note"></a><sup>3</sup> <code>gamma</code> と <code>γ</code> はオイラー＝マスケローニ定数も表すため、<code>γ(x)</code> は \(γ\) と \(x\) の積と解釈されます。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-inverse-incomplete"></a><sup>4</sup> <code>⁻¹</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-Beta-incomplete"></a><sup>5</sup> <code>Β</code>（ベータ）は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_誤差関数とフレネル積分"><a class="anchor" href="#_誤差関数とフレネル積分"></a><a class="link" href="#_誤差関数とフレネル積分">誤差関数とフレネル積分</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>erf(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erf}(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Error_function">誤差関数</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Erf.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Erf/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>erfc(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erfc}(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">相補誤差関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Erfc.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Erfc/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>erfi(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erfi}(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">虚数誤差関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Erfi.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Erfi/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>erf⁻¹(x)</code><sup><a href="#key-inverse-special">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erf}^{-1}(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">逆誤差関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseErf.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/InverseErf/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>erfc⁻¹(x)</code><sup><a href="#key-inverse-special">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{erfc}^{-1}(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">逆相補誤差関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseErfc.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/InverseErfc/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>S(x)</code><br>
+<code>C(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(S(x) = \displaystyle\int_0^x \sin \left( \dfrac{π}{2} t^2 \right) \, dt\)<br>
+\(C(x) = \displaystyle\int_0^x \cos \left( \dfrac{π}{2} t^2 \right) \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Fresnel_integral">フレネル積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/FresnelIntegrals.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/FresnelS/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/FresnelIntegrals.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/FresnelC/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-inverse-special"></a><sup>1</sup> <code>⁻¹</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_指数積分対数積分正弦積分余弦積分"><a class="anchor" href="#_指数積分対数積分正弦積分余弦積分"></a><a class="link" href="#_指数積分対数積分正弦積分余弦積分">指数積分、対数積分、正弦積分、余弦積分</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Ei(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ei}(x) = \displaystyle\int_{−∞}^x \dfrac{e^t}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Exponential_integral">指数積分</a>。<br>
+\(x &gt; 0\) では、積分はコーシーの主値です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialIntegral.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>En(n, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">一般化指数積分。<br>
+\(n\) は実数の定数でなければなりません。<br>
+\(n = 0, −1, −2, …\) では \(E_n(x) = x^{n − 1} Γ(1 − n, x)\) であり、これは \(x &lt; 0\) でも定義されます。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/En-Function.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>li(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{li}(x) = \displaystyle\int_0^x \dfrac{1}{\log t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Logarithmic_integral_function">対数積分</a>。<br>
+\(x &gt; 1\) では、積分はコーシーの主値です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogarithmicIntegral.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/LogIntegral/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Si(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Si}(x) = \displaystyle\int_0^x \dfrac{\sin t}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Sine_integral">正弦積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SineIntegral.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/SinIntegral/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Ci(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ci}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cos t − 1}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral">余弦積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CosineIntegral.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/CosIntegral/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Shi(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Shi}(x) = \displaystyle\int_0^x \dfrac{\sinh t}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_sine_integral">双曲線正弦積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Shi.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/SinhIntegral/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Chi(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Chi}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cosh t − 1}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral">双曲線余弦積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Chi.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/CoshIntegral/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_ベッセル関数とエアリー関数"><a class="anchor" href="#_ベッセル関数とエアリー関数"></a><a class="link" href="#_ベッセル関数とエアリー関数">ベッセル関数とエアリー関数</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>J(n, x)</code><br>
+<code>Y(n, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(J_n(x)\)<br>
+\(Y_n(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Bessel_function">ベッセル関数</a>。<br>
+\(n\) は整数または半整数でなければなりません。<br>
+\(n = −1/2, −3/2, …\) では、\(Y_n(0)\) はその極限値 0 と定義されます。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/BesselFunctionoftheFirstKind.html">MW</a>
+<a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html">MW</a>
+<a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselY/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>I(n, x)</code><br>
+<code>K(n, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_n(x)\)<br>
+\(K_n(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">変形ベッセル関数。<br>
+\(n\) は整数または半整数でなければなりません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ModifiedBesselFunctionoftheFirstKind.html">MW</a>
+<a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html">MW</a>
+<a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselK/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Ai(x)</code><br>
+<code>Bi(x)</code><br>
+<code>Ai'(x)</code><br>
+<code>Bi'(x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ai}(x)\)<br>
+\(\operatorname{Bi}(x)\)<br>
+\(\operatorname{Ai'}(x)\)<br>
+\(\operatorname{Bi'}(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Airy_function">エアリー関数</a>とその導関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/AiryFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/Bessel-TypeFunctions/AiryAi/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/AiryFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/Bessel-TypeFunctions/AiryBi/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/AiryFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/Bessel-TypeFunctions/AiryAiPrime/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/AiryFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/Bessel-TypeFunctions/AiryBiPrime/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_楕円積分"><a class="anchor" href="#_楕円積分"></a><a class="link" href="#_楕円積分">楕円積分</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>K(m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(K(m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind">第 1 種完全楕円積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheFirstKind.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticIntegrals/EllipticK/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>E(m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(E(m) = \displaystyle\int_0^{\frac{π}{2}} \sqrt{1 − m \sin^2 θ} \, dθ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_second_kind">第 2 種完全楕円積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheSecondKind.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticIntegrals/EllipticE/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Pi(n, m)</code> または <code>Π(n, m)</code><sup><a href="#key-Pi">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Π(n \mid m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_third_kind">第 3 種完全楕円積分</a>。<br>
+\(n\) は実数の定数でなければなりません。<br>
+\(n &gt; 1\) では、積分はコーシーの主値です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheThirdKind.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticIntegrals/EllipticPi/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>F(φ, m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(F(φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind">第 1 種不完全楕円積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheFirstKind.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticIntegrals/EllipticF/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>E(φ, m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(E(φ \mid m) = \displaystyle\int_0^φ \sqrt{1 − m \sin^2 θ} \, dθ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind">第 2 種不完全楕円積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheSecondKind.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticIntegrals/EllipticE2/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Pi(n, φ, m)</code> または <code>Π(n, φ, m)</code><sup><a href="#key-Pi">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Π(n;\mkern2mu φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_third_kind">第 3 種不完全楕円積分</a>。<br>
+\(n\) は実数の定数でなければなりません。<br>
+\(n &gt; 1\) では、積分はコーシーの主値です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheThirdKind.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticIntegrals/EllipticPi3/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-Pi"></a><sup>1</sup> <code>Π</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>P</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>P</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_ヤコビの楕円関数"><a class="anchor" href="#_ヤコビの楕円関数"></a><a class="link" href="#_ヤコビの楕円関数">ヤコビの楕円関数</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sn(u, m)</code><br>
+<code>cn(u, m)</code><br>
+<code>dn(u, m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{sn}(u \mid m)\)<br>
+\(\operatorname{cn}(u \mid m)\)<br>
+\(\operatorname{dn}(u \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Jacobi_elliptic_functions">ヤコビの楕円関数</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiSN/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiCN/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiDN/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>ns(u, m)</code><br>
+<code>cs(u, m)</code><br>
+<code>ds(u, m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{ns}(u \mid m) = 1/\!\operatorname{sn}(u \mid m)\)<br>
+\(\operatorname{cs}(u \mid m) = \operatorname{cn}(u \mid m)/\!\operatorname{sn}(u \mid m)\)<br>
+\(\operatorname{ds}(u \mid m) = \operatorname{dn}(u \mid m)/\!\operatorname{sn}(u \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ヤコビの楕円関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiNS/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiCS/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiDS/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>nc(u, m)</code><br>
+<code>sc(u, m)</code><br>
+<code>dc(u, m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{nc}(u \mid m) = 1/\!\operatorname{cn}(u \mid m)\)<br>
+\(\operatorname{sc}(u \mid m) = \operatorname{sn}(u \mid m)/\!\operatorname{cn}(u \mid m)\)<br>
+\(\operatorname{dc}(u \mid m) = \operatorname{dn}(u \mid m)/\!\operatorname{cn}(u \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ヤコビの楕円関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiNC/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiSC/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiDC/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>nd(u, m)</code><br>
+<code>sd(u, m)</code><br>
+<code>cd(u, m)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{nd}(u \mid m) = 1/\!\operatorname{dn}(u \mid m)\)<br>
+\(\operatorname{sd}(u \mid m) = \operatorname{sn}(u \mid m)/\!\operatorname{dn}(u \mid m)\)<br>
+\(\operatorname{cd}(u \mid m) = \operatorname{cn}(u \mid m)/\!\operatorname{dn}(u \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ヤコビの楕円関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiND/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiSD/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/JacobiEllipticFunctions.html">MW</a>
+<a href="https://functions.wolfram.com/EllipticFunctions/JacobiCD/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
+<code>cn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
+<code>dn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{sn}^{-1}(v \mid m)\)<br>
+\(\operatorname{cn}^{-1}(v \mid m)\)<br>
+\(\operatorname{dn}^{-1}(v \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ヤコビの楕円関数の逆関数。<br>
+逆関数の値のうち、0 に最も近いものをとります。0 からの距離が等しい値が二つある場合は、正のほうをとります。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiSN/">MFS</a><br>
+<a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiCN/">MFS</a><br>
+<a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiDN/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>ns⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
+<code>cs⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
+<code>ds⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{ns}^{-1}(v \mid m) = \operatorname{sn}^{-1}(1/v \mid m)\)<br>
+\(\operatorname{cs}^{-1}(v \mid m) = \operatorname{sc}^{-1}(1/v \mid m)\)<br>
+\(\operatorname{ds}^{-1}(v \mid m) = \operatorname{sd}^{-1}(1/v \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ヤコビの楕円関数の逆関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiNS/">MFS</a><br>
+<a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiCS/">MFS</a><br>
+<a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiDS/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>nc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
+<code>sc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
+<code>dc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{nc}^{-1}(v \mid m) = \operatorname{cn}^{-1}(1/v \mid m)\)<br>
+\(\operatorname{sc}^{-1}(v \mid m)\)<br>
+\(\operatorname{dc}^{-1}(v \mid m) = \operatorname{cd}^{-1}(1/v \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ヤコビの楕円関数の逆関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiNC/">MFS</a><br>
+<a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiSC/">MFS</a><br>
+<a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiDC/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>nd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
+<code>sd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
+<code>cd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{nd}^{-1}(v \mid m) = \operatorname{dn}^{-1}(1/v \mid m)\)<br>
+\(\operatorname{sd}^{-1}(v \mid m)\)<br>
+\(\operatorname{cd}^{-1}(v \mid m)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ヤコビの楕円関数の逆関数。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiND/">MFS</a><br>
+<a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiSD/">MFS</a><br>
+<a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiCD/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-inverse-jacobi"></a><sup>1</sup> <code>⁻¹</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_ゼータ関数と多重対数関数"><a class="anchor" href="#_ゼータ関数と多重対数関数"></a><a class="link" href="#_ゼータ関数と多重対数関数">ゼータ関数と多重対数関数</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Li(n, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Li}_n(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Polylogarithm">多重対数関数</a>。<br>
+\(n\) は実数の定数でなければなりません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Polylogarithm.html">MW</a>
+<a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>複素関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>zeta(s)</code> または <code>ζ(s)</code><sup><a href="#key-zeta">1</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(ζ(s)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Riemann_zeta_function">リーマンゼータ関数</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RiemannZetaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="key-zeta"></a><sup>1</sup> <code>ζ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>Z</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Z</kbd></span> で入力します。</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_その他"><a class="anchor" href="#_その他"></a><a class="link" href="#_その他">その他</a></h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">入力</th>
+<th class="tableblock halign-left valign-top">解釈</th>
+<th class="tableblock halign-left valign-top">備考</th>
+<th class="tableblock halign-left valign-top">リンク</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>W(x)</code><br>
+<code>W(k, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(W(x) = W_0(x)\)<br>
+\(W_k(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Lambert_W_function">ランベルトの W 関数</a>。<br>
+\(k\) は 0 または −1 でなければなりません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LambertW-Function.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ProductLog/">MFS</a><br>
+<a href="https://mathworld.wolfram.com/LambertW-Function.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/ProductLog2/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>複素関数</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>sinc(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{sinc}(z) = \begin{cases}
+  1                 &amp; \if z = 0, \\
+  \dfrac{\sin z}{z} &amp; \if z ≠ 0
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Sinc_function">sinc 関数</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SincFunction.html">MW</a>
+<a href="https://functions.wolfram.com/ElementaryFunctions/Sinc/">MFS</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<div id="footer-text">
+最終更新 2026-12-28 11:56:35 +0900
+</div>
+</div>
+
+
+</body>
+</html>

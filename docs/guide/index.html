@@ -622,10 +622,32 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
     margin-bottom: -1em;
   }
 
+  #language-switch,
   #header,
   #content,
   #footnotes {
     padding-inline: 1em;
+  }
+
+  #language-switch {
+    margin-top: 1em;
+    margin-inline: auto;
+    font-family: "Noto Sans", "Noto Sans JP", sans-serif;
+    line-height: 1.6;
+    text-align: right;
+  }
+
+  #language-switch a {
+    font-size: 0.875rem;
+  }
+
+  #language-switch a + a {
+    margin-left: 1em;
+  }
+
+  #language-switch a[aria-current="page"] {
+    color: inherit;
+    text-decoration: none;
   }
 
   #content {
@@ -642,6 +664,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
   }
 
   @media screen and (min-width: 768px) {
+    #language-switch,
     #header,
     #content,
     #footnotes,
@@ -674,6 +697,10 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
   }
 
   @media amzn-kf8, print {
+    #language-switch {
+      display: none;
+    }
+
     #header > h1:first-child {
       margin-top: 1rem;
     }
@@ -725,6 +752,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
   }
 
   @media screen {
+    #language-switch,
     #header,
     #content,
     #footnotes {
@@ -765,8 +793,16 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
     });
   })();
 </script>
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400..600&text=日本語"
+/>
 </head>
 <body class="article toc2 toc-left">
+<nav id="language-switch" aria-label="Language">
+  <a href="index.html" hreflang="en" lang="en" aria-current="page">English</a>
+  <a href="index_ja.html" hreflang="ja" lang="ja">日本語</a>
+</nav>
 <div id="header">
 <h1>Graphest User Guide</h1>
 <div id="toc" class="toc2">
@@ -774,7 +810,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <ul class="sectlevel1">
 <li><a href="#_basics">Basics</a>
 <ul class="sectlevel2">
-<li><a href="#_graphing_a_circle">Graphing a Circle</a></li>
+<li><a href="#_drawing_a_circle">Drawing a Circle</a></li>
 <li><a href="#_editing_a_relation">Editing a Relation</a></li>
 <li><a href="#_reading_a_graph">Reading a Graph</a></li>
 </ul>
@@ -848,7 +884,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <h2 id="_basics"><a class="anchor" href="#_basics"></a><a class="link" href="#_basics">Basics</a></h2>
 <div class="sectionbody">
 <div class="sect2">
-<h3 id="_graphing_a_circle"><a class="anchor" href="#_graphing_a_circle"></a><a class="link" href="#_graphing_a_circle">Graphing a Circle</a></h3>
+<h3 id="_drawing_a_circle"><a class="anchor" href="#_drawing_a_circle"></a><a class="link" href="#_drawing_a_circle">Drawing a Circle</a></h3>
 <div class="paragraph">
 <p>You can express a unit circle centered at the origin in many ways:</p>
 </div>
@@ -3426,7 +3462,7 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-28 10:54:22 +0900
+Last updated 2026-12-28 12:12:00 +0900
 </div>
 </div>
 

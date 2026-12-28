@@ -1,0 +1,1557 @@
+= Graphest ユーザーガイド
+:docinfo: shared,private
+:docinfodir: config
+:lang: ja
+:toc-title: 目次
+:last-update-label: 最終更新
+:sectanchors:
+:sectlinks:
+:stem: latexmath
+:toc: left
+:toclevels: 3
+:experimental:
+:webfonts!:
+
+image::images/farey.png[Graphest で描画したファレイ・テセレーション,656,align=center]
+
+== 基本
+
+=== 円を描く
+
+原点を中心とする単位円は、さまざまな方法で表せます。
+
+* 陰的な関係式
++
+----
+x^2 + y^2 = 1
+----
+
+* 極方程式
++
+----
+r = 1
+----
+
+* 陽的な関係式の組み合わせ
++
+----
+y = sqrt(1 − x^2) ∨ y = −sqrt(1 − x^2)
+----
++
+----
+x = sqrt(1 − y^2) ∨ x = −sqrt(1 − y^2)
+----
+
+* 媒介変数表示
++
+----
+x = cos(t) ∧ y = sin(t)
+----
+
+* 複素関数
++
+----
+x + i y = exp(i t)
+----
+
+Graphest では、これらをいずれも**関係式**と呼びます。
+
+
+=== 関係式の入力
+
+* 関係式には、`y = sin(x)` や `sin(x) < cos(y)` のように、`=`、`<`、`≤`、`>`、`≥` のいずれかを少なくとも一つ含める必要があります。
+** `y = sin(x) ∨ y = cos(x)` のように、<<logical-connectives,論理結合子>>で関係式を組み合わせることもできます。
+
+* `x` と `y` の積は、[red]`xy` ではなく `x y` と入力します。
+** 括弧の前後や、`2x` のような式では、スペースは不要です。
+
+* stem:[x] の正弦は、[red]`sinx` や [red]`sin x` ではなく `sin(x)` と入力します。
+
+* 関係式の一部をまとめるには、`1 / (x + 3)` のように丸括弧 `(` `)` を使います。
+** `[` `]` や `{` `}` など、ほかの種類の括弧はこの目的には使えません。
+
+* 座標を表す変数として `x`、`y`、`r`、`θ` を使えます。
+** 直交座標の各点には、極座標による表し方が無数にあります。例えば、stem:[(x, y) = (1, 0)] は stem:[(r, θ) = (1, 0), (1, ±2π), (1, ±4π), …; (−1, ±π), (−1, ±3π), …] と同じ点です。
+** `r = θ ∧ 0 ≤ θ < 2π` のように、`r` や `θ` の範囲を制限できます。
+
+* 実数のパラメーターとして `t` を使えます。例：
++
+----
+x = t cos(t) ∧ y = t sin(t) ∧ 0 ≤ t < 2π
+----
+
+* 独立な整数のパラメーターとして `m` と `n` を使えます。例：
++
+----
+(x − 0.3m)^2 + (y − 0.3n)^2 < 0.1^2 ∧ |n| ≤ 5 ∧ mod(m + n, 3) = 0
+----
+
+
+=== グラフの読み方
+
+グラフの各ピクセルは、関係式の解を含むかどうかに基づいて塗られます。
+
+[cols="3,7"]
+|===
+|ピクセルの色 |意味
+
+|不透明
+|ピクセルは解を含みます。
+
+|半透明
+|ピクセルは解を含むことも、含まないこともあります。
+
+|透明
+|ピクセルは解を含みません。
+|===
+
+
+== キーボードショートカット
+
+=== 関係式の入力欄
+
+[cols="3a,3a,4"]
+|===
+|macOS のショートカット |Windows のショートカット |動作
+
+|kbd:[⌥ + P] +
+kbd:[⌥ + Q]
+|kbd:[{nbsp}Alt{nbsp} + P] +
+kbd:[{nbsp}Alt{nbsp} + Q]
+|`π` を挿入 +
+`θ` を挿入
+
+|kbd:[⌥ + −]
+|kbd:[{nbsp}Alt{nbsp} + −]
+|`⁻¹`（逆関数）を挿入
+
+|kbd:[⌥ + [] +
+kbd:[⌥ + \]]
+|kbd:[{nbsp}Alt{nbsp} + [] +
+kbd:[{nbsp}Alt{nbsp} + \]]
+|`⌊`（床関数の左括弧）を挿入 +
+`⌋`（床関数の右括弧）を挿入
+
+|kbd:[⌥ + ⇧ + [] +
+kbd:[⌥ + ⇧ + \]]
+|kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + [] +
+kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + \]]
+|`⌈`（天井関数の左括弧）を挿入 +
+`⌉`（天井関数の右括弧）を挿入
+
+|kbd:[⌥ + ,] +
+kbd:[⌥ + .]
+|kbd:[{nbsp}Alt{nbsp} + ,] +
+kbd:[{nbsp}Alt{nbsp} + .]
+|`≤` を挿入 +
+`≥` を挿入
+
+|kbd:[⌥ + 7] +
+kbd:[⌥ + \ ] +
+kbd:[⌥ + 1]
+|kbd:[{nbsp}Alt{nbsp} + 7] +
+kbd:[{nbsp}Alt{nbsp} + \ ] +
+kbd:[{nbsp}Alt{nbsp} + 1]
+|`∧`（論理積）を挿入 +
+`∨`（論理和）を挿入 +
+`¬`（否定）を挿入
+
+|kbd:[{nbsp}Return{nbsp}]
+|kbd:[{nbsp}Enter{nbsp}]
+|グラフビューにフォーカスを移動（関係式にエラーがある場合は、その詳細を表示）
+|===
+
+=== グラフビュー
+
+[cols="3a,3a,4"]
+|===
+|macOS のショートカット |Windows のショートカット |動作
+
+|kbd:[←] +
+kbd:[↑] +
+kbd:[→] +
+kbd:[↓]
+|kbd:[←] +
+kbd:[↑] +
+kbd:[→] +
+kbd:[↓]
+|左に移動 +
+上に移動 +
+右に移動 +
+下に移動
+
+|kbd:[⇧ + ←] +
+kbd:[⇧ + ↑] +
+kbd:[⇧ + →] +
+kbd:[⇧ + ↓]
+|kbd:[{nbsp}Shift{nbsp} + ←] +
+kbd:[{nbsp}Shift{nbsp} + ↑] +
+kbd:[{nbsp}Shift{nbsp} + →] +
+kbd:[{nbsp}Shift{nbsp} + ↓]
+|左に速く移動 +
+上に速く移動 +
+右に速く移動 +
+下に速く移動
+
+|kbd:[=] +
+kbd:[−]
+|kbd:[=] +
+kbd:[−]
+|拡大 +
+縮小
+
+|kbd:[⇧ + =] +
+kbd:[⇧ + −]
+|kbd:[{nbsp}Shift{nbsp} + =] +
+kbd:[{nbsp}Shift{nbsp} + −]
+|速く拡大 +
+速く縮小
+|===
+
+=== アプリ全体のショートカット
+
+[cols="3a,3a,4"]
+|===
+|macOS のショートカット |Windows のショートカット |動作
+
+|kbd:[⌘ + 1] +
+kbd:[⌘ + 2] +
+kbd:[⌘ + 3]
+|kbd:[{nbsp}Ctrl{nbsp} + 1] +
+kbd:[{nbsp}Ctrl{nbsp} + 2] +
+kbd:[{nbsp}Ctrl{nbsp} + 3]
+|座標軸を表示または非表示 +
+主グリッドを表示または非表示 +
+補助グリッドを表示または非表示
+
+|kbd:[⌘ + .]
+|kbd:[{nbsp}Ctrl{nbsp} + .]
+|描画を中止
+|===
+
+== 組み込みの定義
+
+「リンク」列の MW は https://mathworld.wolfram.com/[Wolfram MathWorld]、MFS は https://functions.wolfram.com/[The Mathematical Functions Site] を表します。
+
+=== 定数
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実数
+|`123` +
+`123.5` +
+`.5`
+|123 +
+123.5 +
+0.5
+|
+|
+
+|`e`
+|stem:[e ≈ 2.71828]
+|自然対数の底。
+|https://mathworld.wolfram.com/e.html[MW]
+https://functions.wolfram.com/Constants/E/[MFS]
+
+|`pi` または ``π``^<<key-pi,1>>^
+|stem:[π ≈ 3.14159]
+|円周率。
+|https://mathworld.wolfram.com/Pi.html[MW]
+https://functions.wolfram.com/Constants/Pi/[MFS]
+
+|`gamma` または ``γ``^<<key-gamma,2>>^
+|stem:[γ ≈ 0.577216]
+|link:https://en.wikipedia.org/wiki/Euler%E2%80%93Mascheroni_constant[オイラー＝マスケローニ定数]。
+|https://mathworld.wolfram.com/Euler-MascheroniConstant.html[MW]
+https://functions.wolfram.com/Constants/EulerGamma/[MFS]
+
+4+s|複素数
+|`i`
+|stem:[i = \sqrt{−1}]
+|link:https://en.wikipedia.org/wiki/Imaginary_unit[虚数単位]。
+|https://mathworld.wolfram.com/ImaginaryUnit.html[MW]
+https://functions.wolfram.com/Constants/I/[MFS]
+|===
+
+[.footnotes]
+--
+[[key-pi]]^1^ `π` は、macOS では kbd:[⌥ + P]、Windows では kbd:[{nbsp}Alt{nbsp} + P] で入力します。
+
+[[key-gamma]]^2^ `γ` は、macOS では kbd:[⌥ + G]、Windows では kbd:[{nbsp}Alt{nbsp} + G] で入力します。
+--
+
+=== 変数
+
+[cols="3a,3,4"]
+|===
+|入力 |解釈 |備考
+
+3+s|直交座標
+|`x`
+|stem:[x]
+|水平座標。
+
+|`y`
+|stem:[y]
+|垂直座標。
+
+3+s|極座標
+|`r`
+|stem:[r]
+|動径座標。
+
+|`theta` または ``θ``^<<key-theta,1>>^
+|stem:[θ]
+|偏角座標。
+
+3+s|実数のパラメーター
+|`t`
+|stem:[t]
+|すべての実数を動くパラメーター。
+
+3+s|整数のパラメーター
+|`m`
+|stem:[m]
+|すべての整数を動くパラメーター。
+
+|`n`
+|stem:[n]
+|すべての整数を動くパラメーター。
+|===
+
+[.footnotes]
+--
+[[key-theta]]^1^ `θ` は、macOS では kbd:[⌥ + Q]、Windows では kbd:[{nbsp}Alt{nbsp} + Q] で入力します。
+--
+
+パラメーターを含む関係式 stem:[R] は、stem:[∃t ∈ ℝ, ∃m, n ∈ ℤ : R] と解釈されます。
+
+=== 実関数
+
+==== 四則演算
+
+[cols="3a,3,4"]
+|===
+|入力 |解釈 |備考
+
+|`−x`
+|stem:[−x]
+|
+
+|`x + y`
+|stem:[x + y]
+|
+
+|`x − y`
+|stem:[x − y]
+|
+
+|`x y` または `x * y`
+|stem:[xy = x ⋅ y]
+|
+
+|`x / y`
+|stem:[\dfrac{x}{y}]
+|stem:[y = 0] では定義されません。
+|===
+
+==== 数の構成要素
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+|`abs(x)` または `\|x\|`
+|stem:[\|x\|]
+|stem:[x] の絶対値。
+|https://mathworld.wolfram.com/AbsoluteValue.html[MW]
+https://functions.wolfram.com/ComplexComponents/Abs/[MFS]
+
+|`sgn(x)`
+|stem:[\sgn x = \begin{cases}
+  -1 & \if x < 0, \\
+  0  & \if x = 0, \\
+  1  & \if x > 0
+ \end{cases}]
+|link:https://en.wikipedia.org/wiki/Sign_function[符号関数]。
+|https://mathworld.wolfram.com/Sign.html[MW]
+https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
+|===
+
+==== 冪乗、冪根、対数
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+|`sqrt(x)`
+|stem:[\sqrt{x} = x^{1/2}]
+|stem:[x < 0] では定義されません。
+|https://mathworld.wolfram.com/SquareRoot.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sqrt/[MFS]
+
+|`x^y`
+|stem:[x^y]
+|`x\^y^z` は `x\^(y^z)` と同じです。
+|https://mathworld.wolfram.com/Power.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Power/[MFS]
+
+|`x^^y`
+|stem:[x^y] を一部拡張したもの
+|stem:[x] の立方根は `x^^(1/3)` と入力できます。 +
+`x\^^y^^z` は `x\^^(y^^z)` と同じです。
+|
+
+|`root([a~0~, …, a~n~], k)`
+|
+|多項式 stem:[P(x) = a_0 + a_1 x + ⋯ + a_n x^n] の実根のうち、stem:[k] 番目に小さいもの。重根は重複度の分だけ数えます。 +
+stem:[k = 1, …, m] で定義されます。ここで stem:[m ≤ n] は実根の個数です。 +
+stem:[a_0 = ⋯ = a_n = 0] の場合は定義されません。
+|https://mathworld.wolfram.com/PolynomialRoots.html[MW]
+
+|`exp(x)`
+|stem:[\exp x = e^x]
+|
+|https://mathworld.wolfram.com/ExponentialFunction.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Exp/[MFS]
+
+|`log(x)`
+|stem:[\log x = \log_e x]
+|stem:[x ≤ 0] では定義されません。
+|https://mathworld.wolfram.com/NaturalLogarithm.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Log/[MFS]
+
+|`log(b, x)`
+|stem:[\log_b x = \dfrac{\log x}{\log b}]
+|stem:[x ≤ 0]、stem:[b ≤ 0]、stem:[b = 1] では定義されません。
+|https://mathworld.wolfram.com/Logarithm.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
+|===
+
+===== `x^y` と `x^^y` の比較
+
+stem:[x ≥ 0] では、`x^y` と `x^^y` はどちらも同じ値 stem:[x^y] になります。stem:[x < 0] では、`x^y` は指数が整数の場合にのみ定義されますが、`x^^y` は分母が奇数の有理数の指数に対しても定義されます。これらの演算子の正確な定義は次のとおりです。
+
+* stem:[n] が**整数**のとき、`x^n` と `x^^n` はどちらも次の値になります。
++
+stem:[x^n = \begin{cases}
+  \overbrace{x × ⋯ × x}^{(n \text{ 個})} & \if n > 0, \\
+  1 & \if n = 0 ∧ x ≠ 0, \\
+  1 / x^{-n} & \if n < 0.
+ \end{cases}]
++
+stem:[0^0] は未定義のままとします。
+
+* stem:[y] が**整数でない**とき、両者の結果は異なることがあります。
+
+** `x^y` は、stem:[e^{y \log x}] の主値、またはその stem:[x → 0] での極限になります。
++
+stem:[x^y = \begin{cases}
+  0           & \if x = 0 ∧ y > 0, \\
+  e^{y \log x} & \otherwise.
+ \end{cases}]
++
+
+** stem:[y] が、互いに素な整数 stem:[p] と stem:[q] stem:[(> 0)] を用いて stem:[p/q] と表される有理数で、stem:[q] が奇数のとき、`x^^y` は stem:[(\sqrt[q\]{x})^p] になります。ここで stem:[\sqrt[q\]{x}] は stem:[x] の実数の stem:[q] 乗根です。
+
+** それ以外の場合、`x^^y` は上で説明した `x^y` と同じ結果になります。
+
+==== 三角関数と双曲線関数
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|三角関数
+|`sin(x)`
+|stem:[\sin x]
+|
+|https://mathworld.wolfram.com/Sine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sin/[MFS]
+
+|`cos(x)`
+|stem:[\cos x]
+|
+|https://mathworld.wolfram.com/Cosine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Cos/[MFS]
+
+|`tan(x)`
+|stem:[\tan x = \sin x/\!\cos x]
+|
+|https://mathworld.wolfram.com/Tangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Tan/[MFS]
+
+|`csc(x)` +
+`sec(x)` +
+`cot(x)`
+|stem:[\csc x = 1/\!\sin x] +
+stem:[\sec x = 1/\!\cos x] +
+stem:[\cot x = \cos x/\!\sin x]
+|
+|https://mathworld.wolfram.com/Cosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Csc/[MFS] +
+https://mathworld.wolfram.com/Secant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sec/[MFS] +
+https://mathworld.wolfram.com/Cotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Cot/[MFS]
+
+4+s|逆三角関数
+|``sin⁻¹(x)``^<<key-inverse-real,1>>^
+|stem:[\sin^{−1} x]
+|値域は stem:[[−π/2, π/2\]] です。
+|https://mathworld.wolfram.com/InverseSine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSin/[MFS]
+
+|``cos⁻¹(x)``^<<key-inverse-real,1>>^
+|stem:[\cos^{−1} x]
+|値域は stem:[[0, π\]] です。
+|https://mathworld.wolfram.com/InverseCosine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCos/[MFS]
+
+|``tan⁻¹(x)``^<<key-inverse-real,1>>^
+|stem:[\tan^{−1} x]
+|値域は stem:[(−π/2, π/2)] です。
+|https://mathworld.wolfram.com/InverseTangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcTan/[MFS]
+
+|`atan2(y, x)`
+|
+|link:https://en.wikipedia.org/wiki/Atan2[2 引数の逆正接関数]。 +
+stem:[(x, y) = (0, 0)] では定義されません。 +
+値域は stem:[(−π, π\]] です。
+|https://mathworld.wolfram.com/InverseTangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcTan2/[MFS]
+
+|``csc⁻¹(x)``^<<key-inverse-real,1>>^ +
+``sec⁻¹(x)``^<<key-inverse-real,1>>^ +
+``cot⁻¹(x)``^<<key-inverse-real,1>>^
+|stem:[\csc^{−1} x = \sin^{−1}(1/x)] +
+stem:[\sec^{−1} x = \cos^{−1}(1/x)] +
+stem:[\cot^{−1} x = \tan^{−1}(1/x)]
+|
+|https://mathworld.wolfram.com/InverseCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCsc/[MFS] +
+https://mathworld.wolfram.com/InverseSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSec/[MFS] +
+https://mathworld.wolfram.com/InverseCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCot/[MFS]
+
+4+s|双曲線関数
+|`sinh(x)`
+|stem:[\sinh x]
+|
+|https://mathworld.wolfram.com/HyperbolicSine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sinh/[MFS]
+
+|`cosh(x)`
+|stem:[\cosh x]
+|
+|https://mathworld.wolfram.com/HyperbolicCosine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Cosh/[MFS]
+
+|`tanh(x)`
+|stem:[\tanh x = \sinh x/\!\cosh x]
+|
+|https://mathworld.wolfram.com/HyperbolicTangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
+
+|`csch(x)` +
+`sech(x)` +
+`coth(x)`
+|stem:[\operatorname{csch} x = 1/\!\sinh x] +
+stem:[\operatorname{sech} x = 1/\!\cosh x] +
+stem:[\coth x = \cosh x/\!\sinh x]
+|
+|https://mathworld.wolfram.com/HyperbolicCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Csch/[MFS] +
+https://mathworld.wolfram.com/HyperbolicSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sech/[MFS] +
+https://mathworld.wolfram.com/HyperbolicCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Coth/[MFS]
+
+4+s|逆双曲線関数
+|``sinh⁻¹(x)``^<<key-inverse-real,1>>^
+|stem:[\sinh^{−1} x]
+|
+|https://mathworld.wolfram.com/InverseHyperbolicSine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSinh/[MFS]
+
+|``cosh⁻¹(x)``^<<key-inverse-real,1>>^
+|stem:[\cosh^{−1} x]
+|
+|https://mathworld.wolfram.com/InverseHyperbolicCosine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCosh/[MFS]
+
+|``tanh⁻¹(x)``^<<key-inverse-real,1>>^
+|stem:[\tanh^{−1} x]
+|
+|https://mathworld.wolfram.com/InverseHyperbolicTangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcTanh/[MFS]
+
+|``csch⁻¹(x)``^<<key-inverse-real,1>>^ +
+``sech⁻¹(x)``^<<key-inverse-real,1>>^ +
+``coth⁻¹(x)``^<<key-inverse-real,1>>^
+|stem:[\operatorname{csch}^{−1} x = \sinh^{−1}(1/x)] +
+stem:[\operatorname{sech}^{−1} x = \cosh^{−1}(1/x)] +
+stem:[\coth^{−1} x = \tanh^{−1}(1/x)]
+|
+|https://mathworld.wolfram.com/InverseHyperbolicCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCsch/[MFS] +
+https://mathworld.wolfram.com/InverseHyperbolicSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSech/[MFS] +
+https://mathworld.wolfram.com/InverseHyperbolicCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[MFS]
+|===
+
+[.footnotes]
+--
+[[key-inverse-real]]^1^ `⁻¹` は、macOS では kbd:[⌥ + −]、Windows では kbd:[{nbsp}Alt{nbsp} + −] で入力します。
+--
+
+==== 整除性
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+|`mod(x, y)`
+|stem:[x \bmod y = x - y \left⌊ \dfrac{x}{y} \right⌋]
+|stem:[x] を stem:[y] で割った余り（link:https://en.wikipedia.org/wiki/Modulo_operation[剰余演算]）。 +
+stem:[y = 0] では定義されません。 +
+stem:[y] を固定したときの値域：stem:[\begin{cases}
+  (y, 0\] & \if y < 0, \\
+  [0, y)  & \if y > 0.
+ \end{cases}]
+|https://mathworld.wolfram.com/Mod.html[MW]
+https://functions.wolfram.com/IntegerFunctions/Mod/[MFS]
+
+|`gcd(x~1~, …, x~n~)`
+|stem:[\gcd \set{x_1, …, x_n}]
+|集合 stem:[\set{x_1, …, x_n}] の要素のlink:https://en.wikipedia.org/wiki/Greatest_common_divisor[最大公約数]。 +
+任意の有理数 stem:[x] に対して、stem:[\gcd \set{x, 0}] は stem:[\|x\|] と定義されます。 +
+いずれかの要素が無理数の場合は定義されません。
+|https://mathworld.wolfram.com/GreatestCommonDivisor.html[MW]
+https://functions.wolfram.com/IntegerFunctions/GCD/[MFS]
+
+|`lcm(x~1~, …, x~n~)`
+|stem:[\lcm \set{x_1, …, x_n}]
+|集合 stem:[\set{x_1, …, x_n}] の要素のlink:https://en.wikipedia.org/wiki/Least_common_multiple[最小公倍数]。 +
+任意の有理数 stem:[x] に対して、stem:[\lcm \set{x, 0}] は 0 と定義されます。 +
+いずれかの要素が無理数の場合は定義されません。
+|https://mathworld.wolfram.com/LeastCommonMultiple.html[MW]
+https://functions.wolfram.com/IntegerFunctions/LCM/[MFS]
+|===
+
+==== 最大値と最小値
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+|`max(x~1~, …, x~n~)` +
+`min(x~1~, …, x~n~)`
+|stem:[\max \set{x_1, …, x_n}] +
+stem:[\min \set{x_1, …, x_n}]
+|それぞれ、集合 stem:[\set{x_1, …, x_n}] の最大の要素と最小の要素。
+|https://mathworld.wolfram.com/Maximum.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Max/[MFS] +
+https://mathworld.wolfram.com/Minimum.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Min/[MFS]
+
+|`largest([x~1~, …, x~n~], k)` +
+`smallest([x~1~, …, x~n~], k)`
+|
+|それぞれ、リスト stem:[\list{x_1, …, x_n}] の要素のうち stem:[k] 番目に大きいものと stem:[k] 番目に小さいもの。 +
+stem:[k = 1, …, n] で定義されます。
+|
+|===
+
+==== 丸め
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+|`floor(x)` または ``⌊x⌋``^<<key-floor,1>>^
+|stem:[⌊x⌋]
+|link:https://en.wikipedia.org/wiki/Floor_and_ceiling_functions[床関数]。
+|https://mathworld.wolfram.com/FloorFunction.html[MW]
+https://functions.wolfram.com/IntegerFunctions/Floor/[MFS]
+
+|`ceil(x)` または ``⌈x⌉``^<<key-ceil,2>>^
+|stem:[⌈x⌉]
+|link:https://en.wikipedia.org/wiki/Floor_and_ceiling_functions[天井関数]。
+|https://mathworld.wolfram.com/CeilingFunction.html[MW]
+https://functions.wolfram.com/IntegerFunctions/Ceiling/[MFS]
+|===
+
+[.footnotes]
+--
+[[key-floor]]^1^ `⌊` は macOS では kbd:[⌥ + []、Windows では kbd:[{nbsp}Alt{nbsp} + [] で、`⌋` は macOS では kbd:[⌥ + \]]、Windows では kbd:[{nbsp}Alt{nbsp} + \]] で入力します。
+
+[[key-ceil]]^2^ `⌈` は macOS では kbd:[⌥ + ⇧ + []、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + [] で、`⌉` は macOS では kbd:[⌥ + ⇧ + \]]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + \]] で入力します。
+--
+
+=== 複素関数
+
+すべての引数が実数のときに複素関数を使うには、`x + 0i` のように、いずれかの引数にダミーの虚部を加えます。
+
+==== 四則演算
+
+[cols="3a,3,4"]
+|===
+|入力 |解釈 |備考
+
+|`−z`
+|stem:[−z]
+|
+
+|`z + w`
+|stem:[z + w]
+|
+
+|`z − w`
+|stem:[z − w]
+|
+
+|`z w` または `z * w`
+|stem:[zw = z ⋅ w]
+|
+
+|`z / w`
+|stem:[\dfrac{z}{w}]
+|stem:[w = 0] では定義されません。
+|===
+
+==== 数の構成要素
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実数値
+|`Re(z)`
+|stem:[\Re z]
+|stem:[z] の実部。
+|https://mathworld.wolfram.com/RealPart.html[MW]
+https://functions.wolfram.com/ComplexComponents/Re/[MFS]
+
+|`Im(z)`
+|stem:[\Im z]
+|stem:[z] の虚部。
+|https://mathworld.wolfram.com/ImaginaryPart.html[MW]
+https://functions.wolfram.com/ComplexComponents/Im/[MFS]
+
+|`abs(z)` または `\|z\|`
+|stem:[\|z\|]
+|stem:[z] の絶対値。
+|https://mathworld.wolfram.com/AbsoluteValue.html[MW]
+https://functions.wolfram.com/ComplexComponents/Abs/[MFS]
+
+|`arg(z)`
+|stem:[\arg z]
+|stem:[z] の偏角。 +
+stem:[z = 0] では定義されません。 +
+値域は stem:[(−π, π\]] です。
+|https://mathworld.wolfram.com/ComplexArgument.html[MW]
+https://functions.wolfram.com/ComplexComponents/Arg/[MFS]
+
+4+s|複素数値
+|`~z`
+|stem:[\bar z]
+|stem:[z] の複素共役。
+|https://mathworld.wolfram.com/ComplexConjugate.html[MW]
+https://functions.wolfram.com/ComplexComponents/Conjugate/[MFS]
+
+|`sgn(z)`
+|stem:[\sgn z = \begin{cases}
+  0                & \if z = 0, \\
+  \dfrac{z}{\|z\|} & \if z ≠ 0
+ \end{cases}]
+|stem:[z] の複素符号。
+|https://mathworld.wolfram.com/Sign.html[MW]
+https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
+|===
+
+==== 冪乗、冪根、対数
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+|`sqrt(z)`
+|stem:[\sqrt{z} = z^{1/2}]
+|分枝切断：stem:[(−∞, 0)]（上側から連続）。
+|https://mathworld.wolfram.com/SquareRoot.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sqrt/[MFS]
+
+|`z^w`
+|stem:[z^w = \begin{cases}
+  0           & \if z = 0 ∧ \Re w > 0, \\
+  e^{w \log z} & \if z ≠ 0
+ \end{cases}]
+|stem:[z = 0 ∧ \Re w ≤ 0] を満たす stem:[(z, w)] では定義されません。 +
+整数でない stem:[w] を固定したときの分枝切断：stem:[(−∞, 0)]（上側から連続）。
+|https://mathworld.wolfram.com/Power.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Power/[MFS]
+
+|`exp(z)`
+|stem:[\exp z = e^z]
+|
+|https://mathworld.wolfram.com/ExponentialFunction.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Exp/[MFS]
+
+|`log(z)`
+|stem:[\log z = \log_e z]
+|stem:[z = 0] では定義されません。 +
+分枝切断：stem:[(−∞, 0)]（上側から連続）。
+|https://mathworld.wolfram.com/NaturalLogarithm.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Log/[MFS]
+
+|`log(b, z)`
+|stem:[\log_b z = \dfrac{\log z}{\log b}]
+|stem:[z = 0]、stem:[b = 0]、stem:[b = 1] では定義されません。 +
+stem:[b] を固定したときの分枝切断：stem:[(−∞, 0)]（上側から連続）。 +
+stem:[z] を固定したときの分枝切断：stem:[(−∞, 0)]（上側から連続）。
+|https://mathworld.wolfram.com/Logarithm.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
+|===
+
+==== 三角関数と双曲線関数
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|三角関数
+|`sin(z)`
+|stem:[\sin z]
+|
+|https://mathworld.wolfram.com/Sine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sin/[MFS]
+
+|`cos(z)`
+|stem:[\cos z]
+|
+|https://mathworld.wolfram.com/Cosine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Cos/[MFS]
+
+|`tan(z)`
+|stem:[\tan z = \sin z/\!\cos z]
+|
+|https://mathworld.wolfram.com/Tangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Tan/[MFS]
+
+|`csc(z)` +
+`sec(z)` +
+`cot(z)`
+|stem:[\csc z = 1/\!\sin z] +
+stem:[\sec z = 1/\!\cos z] +
+stem:[\cot z = \cos z/\!\sin z]
+|
+|https://mathworld.wolfram.com/Cosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Csc/[MFS] +
+https://mathworld.wolfram.com/Secant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sec/[MFS] +
+https://mathworld.wolfram.com/Cotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Cot/[MFS]
+
+4+s|逆三角関数
+|``sin⁻¹(z)``^<<key-inverse-complex,1>>^
+|stem:[\sin^{−1} z]
+|分枝切断：stem:[(−∞, −1)]（上側から連続）、stem:[(1, ∞)]（下側から連続）。
+|https://mathworld.wolfram.com/InverseSine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSin/[MFS]
+
+|``cos⁻¹(z)``^<<key-inverse-complex,1>>^
+|stem:[\cos^{−1} z]
+|分枝切断：stem:[(−∞, −1)]（上側から連続）、stem:[(1, ∞)]（下側から連続）。
+|https://mathworld.wolfram.com/InverseCosine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCos/[MFS]
+
+|``tan⁻¹(z)``^<<key-inverse-complex,1>>^
+|stem:[\tan^{−1} z]
+|分枝切断：stem:[(−i∞, −i)]（左側から連続）、stem:[(i, i∞)]（右側から連続）。
+|https://mathworld.wolfram.com/InverseTangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcTan/[MFS]
+
+|``csc⁻¹(z)``^<<key-inverse-complex,1>>^ +
+``sec⁻¹(z)``^<<key-inverse-complex,1>>^ +
+``cot⁻¹(z)``^<<key-inverse-complex,1>>^
+|stem:[\csc^{−1} z = \sin^{−1}(1/z)] +
+stem:[\sec^{−1} z = \cos^{−1}(1/z)] +
+stem:[\cot^{−1} z = \tan^{−1}(1/z)]
+|
+|https://mathworld.wolfram.com/InverseCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCsc/[MFS] +
+https://mathworld.wolfram.com/InverseSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSec/[MFS] +
+https://mathworld.wolfram.com/InverseCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCot/[MFS]
+
+4+s|双曲線関数
+|`sinh(z)`
+|stem:[\sinh z]
+|
+|https://mathworld.wolfram.com/HyperbolicSine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sinh/[MFS]
+
+|`cosh(z)`
+|stem:[\cosh z]
+|
+|https://mathworld.wolfram.com/HyperbolicCosine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Cosh/[MFS]
+
+|`tanh(z)`
+|stem:[\tanh z = \sinh z/\!\cosh z]
+|
+|https://mathworld.wolfram.com/HyperbolicTangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Tanh/[MFS]
+
+|`csch(z)` +
+`sech(z)` +
+`coth(z)`
+|stem:[\operatorname{csch} z = 1/\!\sinh z] +
+stem:[\operatorname{sech} z = 1/\!\cosh z] +
+stem:[\coth z = \cosh z/\!\sinh z]
+|
+|https://mathworld.wolfram.com/HyperbolicCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Csch/[MFS] +
+https://mathworld.wolfram.com/HyperbolicSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sech/[MFS] +
+https://mathworld.wolfram.com/HyperbolicCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Coth/[MFS]
+
+4+s|逆双曲線関数
+|``sinh⁻¹(z)``^<<key-inverse-complex,1>>^
+|stem:[\sinh^{−1} z]
+|分枝切断：stem:[(−i∞, −i)]（左側から連続）、stem:[(i, i∞)]（右側から連続）。
+|https://mathworld.wolfram.com/InverseHyperbolicSine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSinh/[MFS]
+
+|``cosh⁻¹(z)``^<<key-inverse-complex,1>>^
+|stem:[\cosh^{−1} z]
+|分枝切断：stem:[(−∞, 1)]（上側から連続）。
+|https://mathworld.wolfram.com/InverseHyperbolicCosine.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCosh/[MFS]
+
+|``tanh⁻¹(z)``^<<key-inverse-complex,1>>^
+|stem:[\tanh^{−1} z]
+|分枝切断：stem:[(−∞, −1)]（上側から連続）、stem:[(1, ∞)]（下側から連続）。
+|https://mathworld.wolfram.com/InverseHyperbolicTangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcTanh/[MFS]
+
+|``csch⁻¹(z)``^<<key-inverse-complex,1>>^ +
+``sech⁻¹(z)``^<<key-inverse-complex,1>>^ +
+``coth⁻¹(z)``^<<key-inverse-complex,1>>^
+|stem:[\operatorname{csch}^{−1} z = \sinh^{−1}(1/z)] +
+stem:[\operatorname{sech}^{−1} z = \cosh^{−1}(1/z)] +
+stem:[\coth^{−1} z = \tanh^{−1}(1/z)]
+|
+|https://mathworld.wolfram.com/InverseHyperbolicCosecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCsch/[MFS] +
+https://mathworld.wolfram.com/InverseHyperbolicSecant.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcSech/[MFS] +
+https://mathworld.wolfram.com/InverseHyperbolicCotangent.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[MFS]
+|===
+
+[.footnotes]
+--
+[[key-inverse-complex]]^1^ `⁻¹` は、macOS では kbd:[⌥ + −]、Windows では kbd:[{nbsp}Alt{nbsp} + −] で入力します。
+--
+
+[#relations]
+=== 関係式
+
+==== 等式と不等式
+
+[cols="3a,3,4"]
+|===
+|入力 |解釈 |備考
+
+|`x = y`
+|stem:[x = y]
+|stem:[x] と stem:[y] は、それぞれ実数でも複素数でもかまいません。
+
+|`x < y`
+|stem:[x < y]
+|stem:[x] と stem:[y] は実数でなければなりません。
+
+|`x \<= y` または ``x ≤ y``^<<key-le,1>>^
+|stem:[x ≤ y]
+|stem:[x] と stem:[y] は実数でなければなりません。
+
+|`x > y`
+|stem:[x > y]
+|stem:[x] と stem:[y] は実数でなければなりません。
+
+|`x >= y` または ``x ≥ y``^<<key-ge,2>>^
+|stem:[x ≥ y]
+|stem:[x] と stem:[y] は実数でなければなりません。
+|===
+
+[.footnotes]
+--
+[[key-le]]^1^ `≤` は、macOS では kbd:[⌥ + ,]、Windows では kbd:[{nbsp}Alt{nbsp} + ,] で入力します。
+
+[[key-ge]]^2^ `≥` は、macOS では kbd:[⌥ + .]、Windows では kbd:[{nbsp}Alt{nbsp} + .] で入力します。
+--
+
+これらの演算子はつなげて書けます。例えば、`0 ≤ θ < 2π` は `0 ≤ θ ∧ θ < 2π` と同じです。
+
+[#logical-connectives]
+==== 論理結合子
+
+[cols="3a,3,4"]
+|===
+|入力 |解釈 |備考
+
+|`P && Q` または ``P ∧ Q``^<<key-and,1>>^
+|stem:[P ∧ Q]
+|link:https://en.wikipedia.org/wiki/Logical_conjunction[論理積]（AND）。
+
+|`P \|\| Q` または ``P ∨ Q``^<<key-or,2>>^
+|stem:[P ∨ Q]
+|link:https://en.wikipedia.org/wiki/Logical_disjunction[論理和]（OR）。
+
+|`!P` または ``¬P``^<<key-not,3>>^
+|stem:[¬P]
+|link:https://en.wikipedia.org/wiki/Negation[否定]（NOT）。
+|===
+
+[.footnotes]
+--
+[[key-and]]^1^ `∧` は、macOS では kbd:[⌥ + 7]、Windows では kbd:[{nbsp}Alt{nbsp} + 7] で入力します。
+
+[[key-or]]^2^ `∨` は、macOS では kbd:[⌥ + \ ]、Windows では kbd:[{nbsp}Alt{nbsp} + \ ] で入力します。
+
+[[key-not]]^3^ `¬` は、macOS では kbd:[⌥ + 1]、Windows では kbd:[{nbsp}Alt{nbsp} + 1] で入力します。
+--
+
+stem:[P] と stem:[Q] は関係式でなければなりません。
+
+=== 条件式
+
+[cols="3a,3,4"]
+|===
+|入力 |解釈 |備考
+
+|`if(P, x, y)`
+|stem:[\begin{cases}
+  x & \if P, \\
+  y & \otherwise
+ \end{cases}]
+|stem:[P] は関係式でなければなりません。 +
+stem:[x] と stem:[y] は、それぞれ実数でも複素数でもかまいません。
+|===
+
+=== 特殊関数
+
+==== ガンマ関数とベータ関数
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実関数
+|`Gamma(x)` または ``Γ(x)``^<<key-Gamma,1>>^
+|stem:[Γ(x)]
+|link:https://en.wikipedia.org/wiki/Gamma_function[ガンマ関数]。
+|https://mathworld.wolfram.com/GammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Gamma/[MFS]
+
+|`logGamma(x)` または ``logΓ(x)``^<<key-Gamma,1>>^
+|stem:[\log Γ(x)]
+|link:https://en.wikipedia.org/wiki/Gamma_function#Log-gamma_function[対数ガンマ関数]。 +
+stem:[x ≤ 0] では定義されません。
+|https://mathworld.wolfram.com/LogGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/LogGamma/[MFS]
+
+|`psi(x)` または ``ψ(x)``^<<key-psi,2>>^ +
+`psi(n, x)` または ``ψ(n, x)``^<<key-psi,2>>^
+|stem:[ψ(x) = ψ^{(0)}(x)] +
+stem:[ψ^{(n)}(x) = \dfrac{d^n}{dx^n} ψ(x)]
+|link:https://en.wikipedia.org/wiki/Digamma_function[ディガンマ関数]とlink:https://en.wikipedia.org/wiki/Polygamma_function[ポリガンマ関数]。 +
+stem:[n] は非負の整数でなければなりません。
+|https://mathworld.wolfram.com/DigammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/PolyGamma/[MFS] +
+https://mathworld.wolfram.com/PolygammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/PolyGamma2/[MFS]
+
+|`Beta(a, b)` または ``Β(a, b)``^<<key-Beta,3>>^
+|stem:[\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}]
+|link:https://en.wikipedia.org/wiki/Beta_function[ベータ関数]。 +
+stem:[Γ(a)] と stem:[Γ(b)] が定義されていて stem:[Γ(a + b)] が定義されていないところでは、stem:[\mathrm{B}(a, b) = 0] です。
+|https://mathworld.wolfram.com/BetaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Beta/[MFS]
+|===
+
+[.footnotes]
+--
+[[key-Gamma]]^1^ `Γ` は、macOS では kbd:[⌥ + ⇧ + G]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + G] で入力します。
+
+[[key-psi]]^2^ `ψ` は、macOS では kbd:[⌥ + Y]、Windows では kbd:[{nbsp}Alt{nbsp} + Y] で入力します。
+
+[[key-Beta]]^3^ `Β`（ベータ）は、macOS では kbd:[⌥ + ⇧ + B]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] で入力します。
+--
+
+==== 不完全ガンマ関数と不完全ベータ関数
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実関数
+|`Gamma(a, x)` または ``Γ(a, x)``^<<key-Gamma-incomplete,1>>^ +
+`gamma(a, x)` または ``γ(a, x)``^<<key-gamma-incomplete,2>>,<<gamma-note,3>>^
+|stem:[Γ(a, x)] +
+stem:[γ(a, x)]
+|link:https://en.wikipedia.org/wiki/Incomplete_gamma_function[上側不完全ガンマ関数と下側不完全ガンマ関数]。 +
+stem:[a] は実数の定数でなければなりません。 +
+stem:[a = 0, −1, −2, …] では stem:[γ(a, x)] は定義されません。
+|https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Gamma2/[MFS] +
+https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Gamma3/[MFS]
+
+|`Q(a, x)` +
+`P(a, x)`
+|stem:[Q(a, x) = \dfrac{Γ(a, x)}{Γ(a)}] +
+stem:[P(a, x) = \dfrac{γ(a, x)}{Γ(a)}]
+|link:https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[正則化された上側不完全ガンマ関数と下側不完全ガンマ関数]。 +
+stem:[a] は実数の定数でなければなりません。 +
+stem:[Γ(a)] が定義されていないところでは、stem:[x ≠ 0] に対して stem:[Q(a, x) = 0]、stem:[P(a, x) = 1] です。
+|https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/GammaRegularized/[MFS] +
+https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/[MFS]
+
+|``Q⁻¹(a, y)``^<<key-inverse-incomplete,4>>^ +
+``P⁻¹(a, y)``^<<key-inverse-incomplete,4>>^
+|stem:[Q^{-1}(a, y)] +
+stem:[P^{-1}(a, y)]
+|stem:[x ≥ 0] における stem:[Q(a, x)] と stem:[P(a, x)] の逆関数。 +
+stem:[a] は実数の定数でなければなりません。 +
+stem:[a ≤ 0] では定義されません。
+|https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/[MFS] +
+https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/[MFS]
+
+|`Beta(x, a, b)` または ``Β(x, a, b)``^<<key-Beta-incomplete,5>>^
+|stem:[\mathrm{B}_x(a, b)]
+|link:https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[不完全ベータ関数]。 +
+stem:[a] と stem:[b] は実数の定数でなければなりません。 +
+stem:[a = 0, −1, −2, …] では定義されません。
+|https://mathworld.wolfram.com/IncompleteBetaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Beta3/[MFS]
+
+|`I(x, a, b)`
+|stem:[I_x(a, b) = \dfrac{\mathrm{B}_x(a, b)}{\mathrm{B}(a, b)}]
+|link:https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[正則化された不完全ベータ関数]。 +
+stem:[a] と stem:[b] は実数の定数でなければなりません。 +
+stem:[Γ(a + b)] が定義されていて stem:[Γ(a)] が定義されていないところでは、stem:[x ≠ 0] に対して stem:[I_x(a, b) = 1] です。 +
+stem:[Γ(a + b)] が定義されていて stem:[Γ(b)] が定義されていないところでは、stem:[x ≠ 1] に対して stem:[I_x(a, b) = 0] です。
+|https://mathworld.wolfram.com/RegularizedBetaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/BetaRegularized/[MFS]
+
+|``I⁻¹(y, a, b)``^<<key-inverse-incomplete,4>>^
+|stem:[I_y^{-1}(a, b)]
+|stem:[0 ≤ x ≤ 1] における stem:[I_x(a, b)] の逆関数。 +
+stem:[a] と stem:[b] は実数の定数でなければなりません。 +
+stem:[a ≤ 0] または stem:[b ≤ 0] では定義されません。
+|https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/[MFS]
+|===
+
+[.footnotes]
+--
+[[key-Gamma-incomplete]]^1^ `Γ` は、macOS では kbd:[⌥ + ⇧ + G]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + G] で入力します。
+
+[[key-gamma-incomplete]]^2^ `γ` は、macOS では kbd:[⌥ + G]、Windows では kbd:[{nbsp}Alt{nbsp} + G] で入力します。
+
+[[gamma-note]]^3^ `gamma` と `γ` はオイラー＝マスケローニ定数も表すため、`γ(x)` は stem:[γ] と stem:[x] の積と解釈されます。
+
+[[key-inverse-incomplete]]^4^ `⁻¹` は、macOS では kbd:[⌥ + −]、Windows では kbd:[{nbsp}Alt{nbsp} + −] で入力します。
+
+[[key-Beta-incomplete]]^5^ `Β`（ベータ）は、macOS では kbd:[⌥ + ⇧ + B]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] で入力します。
+--
+
+==== 誤差関数とフレネル積分
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実関数
+|`erf(x)`
+|stem:[\operatorname{erf}(x)]
+|link:https://en.wikipedia.org/wiki/Error_function[誤差関数]。
+|https://mathworld.wolfram.com/Erf.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Erf/[MFS]
+
+|`erfc(x)`
+|stem:[\operatorname{erfc}(x)]
+|相補誤差関数。
+|https://mathworld.wolfram.com/Erfc.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Erfc/[MFS]
+
+|`erfi(x)`
+|stem:[\operatorname{erfi}(x)]
+|虚数誤差関数。
+|https://mathworld.wolfram.com/Erfi.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Erfi/[MFS]
+
+|``erf⁻¹(x)``^<<key-inverse-special,1>>^
+|stem:[\operatorname{erf}^{-1}(x)]
+|逆誤差関数。
+|https://mathworld.wolfram.com/InverseErf.html[MW]
+https://functions.wolfram.com/GammaBetaErf/InverseErf/[MFS]
+
+|``erfc⁻¹(x)``^<<key-inverse-special,1>>^
+|stem:[\operatorname{erfc}^{-1}(x)]
+|逆相補誤差関数。
+|https://mathworld.wolfram.com/InverseErfc.html[MW]
+https://functions.wolfram.com/GammaBetaErf/InverseErfc/[MFS]
+
+|`S(x)` +
+`C(x)`
+|stem:[S(x) = \displaystyle\int_0^x \sin \left( \dfrac{π}{2} t^2 \right) \, dt] +
+stem:[C(x) = \displaystyle\int_0^x \cos \left( \dfrac{π}{2} t^2 \right) \, dt]
+|link:https://en.wikipedia.org/wiki/Fresnel_integral[フレネル積分]。
+|https://mathworld.wolfram.com/FresnelIntegrals.html[MW]
+https://functions.wolfram.com/GammaBetaErf/FresnelS/[MFS] +
+https://mathworld.wolfram.com/FresnelIntegrals.html[MW]
+https://functions.wolfram.com/GammaBetaErf/FresnelC/[MFS]
+|===
+
+[.footnotes]
+--
+[[key-inverse-special]]^1^ `⁻¹` は、macOS では kbd:[⌥ + −]、Windows では kbd:[{nbsp}Alt{nbsp} + −] で入力します。
+--
+
+==== 指数積分、対数積分、正弦積分、余弦積分
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実関数
+|`Ei(x)`
+|stem:[\operatorname{Ei}(x) = \displaystyle\int_{−∞}^x \dfrac{e^t}{t} \, dt]
+|link:https://en.wikipedia.org/wiki/Exponential_integral[指数積分]。 +
+stem:[x > 0] では、積分はコーシーの主値です。
+|https://mathworld.wolfram.com/ExponentialIntegral.html[MW]
+https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[MFS]
+
+|`En(n, x)`
+|stem:[E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt]
+|一般化指数積分。 +
+stem:[n] は実数の定数でなければなりません。 +
+stem:[n = 0, −1, −2, …] では stem:[E_n(x) = x^{n − 1} Γ(1 − n, x)] であり、これは stem:[x < 0] でも定義されます。
+|https://mathworld.wolfram.com/En-Function.html[MW]
+https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
+
+|`li(x)`
+|stem:[\operatorname{li}(x) = \displaystyle\int_0^x \dfrac{1}{\log t} \, dt]
+|link:https://en.wikipedia.org/wiki/Logarithmic_integral_function[対数積分]。 +
+stem:[x > 1] では、積分はコーシーの主値です。
+|https://mathworld.wolfram.com/LogarithmicIntegral.html[MW]
+https://functions.wolfram.com/GammaBetaErf/LogIntegral/[MFS]
+
+|`Si(x)`
+|stem:[\operatorname{Si}(x) = \displaystyle\int_0^x \dfrac{\sin t}{t} \, dt]
+|link:https://en.wikipedia.org/wiki/Trigonometric_integral#Sine_integral[正弦積分]。
+|https://mathworld.wolfram.com/SineIntegral.html[MW]
+https://functions.wolfram.com/GammaBetaErf/SinIntegral/[MFS]
+
+|`Ci(x)`
+|stem:[\operatorname{Ci}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cos t − 1}{t} \, dt]
+|link:https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral[余弦積分]。
+|https://mathworld.wolfram.com/CosineIntegral.html[MW]
+https://functions.wolfram.com/GammaBetaErf/CosIntegral/[MFS]
+
+|`Shi(x)`
+|stem:[\operatorname{Shi}(x) = \displaystyle\int_0^x \dfrac{\sinh t}{t} \, dt]
+|link:https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_sine_integral[双曲線正弦積分]。
+|https://mathworld.wolfram.com/Shi.html[MW]
+https://functions.wolfram.com/GammaBetaErf/SinhIntegral/[MFS]
+
+|`Chi(x)`
+|stem:[\operatorname{Chi}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cosh t − 1}{t} \, dt]
+|link:https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral[双曲線余弦積分]。
+|https://mathworld.wolfram.com/Chi.html[MW]
+https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[MFS]
+|===
+
+==== ベッセル関数とエアリー関数
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実関数
+|`J(n, x)` +
+`Y(n, x)`
+|stem:[J_n(x)] +
+stem:[Y_n(x)]
+|link:https://en.wikipedia.org/wiki/Bessel_function[ベッセル関数]。 +
+stem:[n] は整数または半整数でなければなりません。 +
+stem:[n = −1/2, −3/2, …] では、stem:[Y_n(0)] はその極限値 0 と定義されます。
+|https://mathworld.wolfram.com/BesselFunctionoftheFirstKind.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/[MFS] +
+https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/BesselY/[MFS]
+
+|`I(n, x)` +
+`K(n, x)`
+|stem:[I_n(x)] +
+stem:[K_n(x)]
+|変形ベッセル関数。 +
+stem:[n] は整数または半整数でなければなりません。
+|https://mathworld.wolfram.com/ModifiedBesselFunctionoftheFirstKind.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/[MFS] +
+https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/BesselK/[MFS]
+
+|`Ai(x)` +
+`Bi(x)` +
+`Ai'(x)` +
+`Bi'(x)`
+|stem:[\operatorname{Ai}(x)] +
+stem:[\operatorname{Bi}(x)] +
+stem:[\operatorname{Ai'}(x)] +
+stem:[\operatorname{Bi'}(x)]
+|link:https://en.wikipedia.org/wiki/Airy_function[エアリー関数]とその導関数。
+|https://mathworld.wolfram.com/AiryFunctions.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/AiryAi/[MFS] +
+https://mathworld.wolfram.com/AiryFunctions.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/AiryBi/[MFS] +
+https://mathworld.wolfram.com/AiryFunctions.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/AiryAiPrime/[MFS] +
+https://mathworld.wolfram.com/AiryFunctions.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/AiryBiPrime/[MFS]
+|===
+
+==== 楕円積分
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実関数
+|`K(m)`
+|stem:[K(m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ]
+|link:https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind[第 1 種完全楕円積分]。
+|https://mathworld.wolfram.com/CompleteEllipticIntegraloftheFirstKind.html[MW]
+https://functions.wolfram.com/EllipticIntegrals/EllipticK/[MFS]
+
+|`E(m)`
+|stem:[E(m) = \displaystyle\int_0^{\frac{π}{2}} \sqrt{1 − m \sin^2 θ} \, dθ]
+|link:https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_second_kind[第 2 種完全楕円積分]。
+|https://mathworld.wolfram.com/CompleteEllipticIntegraloftheSecondKind.html[MW]
+https://functions.wolfram.com/EllipticIntegrals/EllipticE/[MFS]
+
+|`Pi(n, m)` または ``Π(n, m)``^<<key-Pi,1>>^
+|stem:[Π(n \mid m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ]
+|link:https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_third_kind[第 3 種完全楕円積分]。 +
+stem:[n] は実数の定数でなければなりません。 +
+stem:[n > 1] では、積分はコーシーの主値です。
+|https://mathworld.wolfram.com/CompleteEllipticIntegraloftheThirdKind.html[MW]
+https://functions.wolfram.com/EllipticIntegrals/EllipticPi/[MFS]
+
+|`F(φ, m)`
+|stem:[F(φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ]
+|link:https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind[第 1 種不完全楕円積分]。
+|https://mathworld.wolfram.com/EllipticIntegraloftheFirstKind.html[MW]
+https://functions.wolfram.com/EllipticIntegrals/EllipticF/[MFS]
+
+|`E(φ, m)`
+|stem:[E(φ \mid m) = \displaystyle\int_0^φ \sqrt{1 − m \sin^2 θ} \, dθ]
+|link:https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind[第 2 種不完全楕円積分]。
+|https://mathworld.wolfram.com/EllipticIntegraloftheSecondKind.html[MW]
+https://functions.wolfram.com/EllipticIntegrals/EllipticE2/[MFS]
+
+|`Pi(n, φ, m)` または ``Π(n, φ, m)``^<<key-Pi,1>>^
+|stem:[Π(n;\mkern2mu φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ]
+|link:https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_third_kind[第 3 種不完全楕円積分]。 +
+stem:[n] は実数の定数でなければなりません。 +
+stem:[n > 1] では、積分はコーシーの主値です。
+|https://mathworld.wolfram.com/EllipticIntegraloftheThirdKind.html[MW]
+https://functions.wolfram.com/EllipticIntegrals/EllipticPi3/[MFS]
+|===
+
+[.footnotes]
+--
+[[key-Pi]]^1^ `Π` は、macOS では kbd:[⌥ + ⇧ + P]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + P] で入力します。
+--
+
+==== ヤコビの楕円関数
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実関数
+|`sn(u, m)` +
+`cn(u, m)` +
+`dn(u, m)`
+|stem:[\operatorname{sn}(u \mid m)] +
+stem:[\operatorname{cn}(u \mid m)] +
+stem:[\operatorname{dn}(u \mid m)]
+|link:https://en.wikipedia.org/wiki/Jacobi_elliptic_functions[ヤコビの楕円関数]。
+|https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiSN/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiCN/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiDN/[MFS]
+
+|`ns(u, m)` +
+`cs(u, m)` +
+`ds(u, m)`
+|stem:[\operatorname{ns}(u \mid m) = 1/\!\operatorname{sn}(u \mid m)] +
+stem:[\operatorname{cs}(u \mid m) = \operatorname{cn}(u \mid m)/\!\operatorname{sn}(u \mid m)] +
+stem:[\operatorname{ds}(u \mid m) = \operatorname{dn}(u \mid m)/\!\operatorname{sn}(u \mid m)]
+|ヤコビの楕円関数。
+|https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiNS/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiCS/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiDS/[MFS]
+
+|`nc(u, m)` +
+`sc(u, m)` +
+`dc(u, m)`
+|stem:[\operatorname{nc}(u \mid m) = 1/\!\operatorname{cn}(u \mid m)] +
+stem:[\operatorname{sc}(u \mid m) = \operatorname{sn}(u \mid m)/\!\operatorname{cn}(u \mid m)] +
+stem:[\operatorname{dc}(u \mid m) = \operatorname{dn}(u \mid m)/\!\operatorname{cn}(u \mid m)]
+|ヤコビの楕円関数。
+|https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiNC/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiSC/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiDC/[MFS]
+
+|`nd(u, m)` +
+`sd(u, m)` +
+`cd(u, m)`
+|stem:[\operatorname{nd}(u \mid m) = 1/\!\operatorname{dn}(u \mid m)] +
+stem:[\operatorname{sd}(u \mid m) = \operatorname{sn}(u \mid m)/\!\operatorname{dn}(u \mid m)] +
+stem:[\operatorname{cd}(u \mid m) = \operatorname{cn}(u \mid m)/\!\operatorname{dn}(u \mid m)]
+|ヤコビの楕円関数。
+|https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiND/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiSD/[MFS] +
+https://mathworld.wolfram.com/JacobiEllipticFunctions.html[MW]
+https://functions.wolfram.com/EllipticFunctions/JacobiCD/[MFS]
+
+|``sn⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``cn⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``dn⁻¹(v, m)``^<<key-inverse-jacobi,1>>^
+|stem:[\operatorname{sn}^{-1}(v \mid m)] +
+stem:[\operatorname{cn}^{-1}(v \mid m)] +
+stem:[\operatorname{dn}^{-1}(v \mid m)]
+|ヤコビの楕円関数の逆関数。 +
+逆関数の値のうち、0 に最も近いものをとります。0 からの距離が等しい値が二つある場合は、正のほうをとります。
+|https://functions.wolfram.com/EllipticFunctions/InverseJacobiSN/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiCN/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiDN/[MFS]
+
+|``ns⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``cs⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``ds⁻¹(v, m)``^<<key-inverse-jacobi,1>>^
+|stem:[\operatorname{ns}^{-1}(v \mid m) = \operatorname{sn}^{-1}(1/v \mid m)] +
+stem:[\operatorname{cs}^{-1}(v \mid m) = \operatorname{sc}^{-1}(1/v \mid m)] +
+stem:[\operatorname{ds}^{-1}(v \mid m) = \operatorname{sd}^{-1}(1/v \mid m)]
+|ヤコビの楕円関数の逆関数。
+|https://functions.wolfram.com/EllipticFunctions/InverseJacobiNS/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiCS/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiDS/[MFS]
+
+|``nc⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``sc⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``dc⁻¹(v, m)``^<<key-inverse-jacobi,1>>^
+|stem:[\operatorname{nc}^{-1}(v \mid m) = \operatorname{cn}^{-1}(1/v \mid m)] +
+stem:[\operatorname{sc}^{-1}(v \mid m)] +
+stem:[\operatorname{dc}^{-1}(v \mid m) = \operatorname{cd}^{-1}(1/v \mid m)]
+|ヤコビの楕円関数の逆関数。
+|https://functions.wolfram.com/EllipticFunctions/InverseJacobiNC/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiSC/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiDC/[MFS]
+
+|``nd⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``sd⁻¹(v, m)``^<<key-inverse-jacobi,1>>^ +
+``cd⁻¹(v, m)``^<<key-inverse-jacobi,1>>^
+|stem:[\operatorname{nd}^{-1}(v \mid m) = \operatorname{dn}^{-1}(1/v \mid m)] +
+stem:[\operatorname{sd}^{-1}(v \mid m)] +
+stem:[\operatorname{cd}^{-1}(v \mid m)]
+|ヤコビの楕円関数の逆関数。
+|https://functions.wolfram.com/EllipticFunctions/InverseJacobiND/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiSD/[MFS] +
+https://functions.wolfram.com/EllipticFunctions/InverseJacobiCD/[MFS]
+|===
+
+[.footnotes]
+--
+[[key-inverse-jacobi]]^1^ `⁻¹` は、macOS では kbd:[⌥ + −]、Windows では kbd:[{nbsp}Alt{nbsp} + −] で入力します。
+--
+
+==== ゼータ関数と多重対数関数
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実関数
+|`Li(n, x)`
+|stem:[\operatorname{Li}_n(x)]
+|link:https://en.wikipedia.org/wiki/Polylogarithm[多重対数関数]。 +
+stem:[n] は実数の定数でなければなりません。
+|https://mathworld.wolfram.com/Polylogarithm.html[MW]
+https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]
+
+4+s|複素関数
+|`zeta(s)` または ``ζ(s)``^<<key-zeta,1>>^
+|stem:[ζ(s)]
+|link:https://en.wikipedia.org/wiki/Riemann_zeta_function[リーマンゼータ関数]。
+|https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
+https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
+|===
+
+[.footnotes]
+--
+[[key-zeta]]^1^ `ζ` は、macOS では kbd:[⌥ + Z]、Windows では kbd:[{nbsp}Alt{nbsp} + Z] で入力します。
+--
+
+==== その他
+
+[cols="3a,3,3,1"]
+|===
+|入力 |解釈 |備考 |リンク
+
+4+s|実関数
+|`W(x)` +
+`W(k, x)`
+|stem:[W(x) = W_0(x)] +
+stem:[W_k(x)]
+|link:https://en.wikipedia.org/wiki/Lambert_W_function[ランベルトの W 関数]。 +
+stem:[k] は 0 または −1 でなければなりません。
+|https://mathworld.wolfram.com/LambertW-Function.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ProductLog/[MFS] +
+https://mathworld.wolfram.com/LambertW-Function.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/ProductLog2/[MFS]
+
+4+s|複素関数
+|`sinc(z)`
+|stem:[\operatorname{sinc}(z) = \begin{cases}
+  1                 & \if z = 0, \\
+  \dfrac{\sin z}{z} & \if z ≠ 0
+ \end{cases}]
+|link:https://en.wikipedia.org/wiki/Sinc_function[sinc 関数]。
+|https://mathworld.wolfram.com/SincFunction.html[MW]
+https://functions.wolfram.com/ElementaryFunctions/Sinc/[MFS]
+|===

@@ -188,10 +188,32 @@
     margin-bottom: -1em;
   }
 
+  #language-switch,
   #header,
   #content,
   #footnotes {
     padding-inline: 1em;
+  }
+
+  #language-switch {
+    margin-top: 1em;
+    margin-inline: auto;
+    font-family: "Noto Sans", "Noto Sans JP", sans-serif;
+    line-height: 1.6;
+    text-align: right;
+  }
+
+  #language-switch a {
+    font-size: 0.875rem;
+  }
+
+  #language-switch a + a {
+    margin-left: 1em;
+  }
+
+  #language-switch a[aria-current="page"] {
+    color: inherit;
+    text-decoration: none;
   }
 
   #content {
@@ -208,6 +230,7 @@
   }
 
   @media screen and (min-width: 768px) {
+    #language-switch,
     #header,
     #content,
     #footnotes,
@@ -240,6 +263,10 @@
   }
 
   @media amzn-kf8, print {
+    #language-switch {
+      display: none;
+    }
+
     #header > h1:first-child {
       margin-top: 1rem;
     }
@@ -291,6 +318,7 @@
   }
 
   @media screen {
+    #language-switch,
     #header,
     #content,
     #footnotes {
