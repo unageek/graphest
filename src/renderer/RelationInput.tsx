@@ -626,6 +626,7 @@ const altKeySymbols: Map<string, string> = new Map([
   ["Comma", "≤"],
   ["Period", "≥"],
   ["Digit1", "¬"],
+  ["Digit2", "√"],
   ["Digit7", "∧"],
   ["Backslash", "∨"],
   ["BracketLeft", "⌊"],

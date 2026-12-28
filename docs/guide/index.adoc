@@ -32,7 +32,7 @@ r = 1
 * Combinations of explicit relations
 +
 ----
-y = sqrt(1 − x^2) ∨ y = −sqrt(1 − x^2)
+y = √(1 − x^2) ∨ y = −√(1 − x^2)
 ----
 
 * Parametric equation
@@ -113,6 +113,10 @@ kbd:[⌥ + Q]
 kbd:[{nbsp}Alt{nbsp} + Q]
 |Insert `π` +
 Insert `θ`
+
+|kbd:[⌥ + 2]
+|kbd:[{nbsp}Alt{nbsp} + 2]
+|Insert `√` (square root)
 
 |kbd:[⌥ + −]
 |kbd:[{nbsp}Alt{nbsp} + −]
@@ -379,7 +383,7 @@ https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 |===
 |Input |Interpreted as |Notes |Links
 
-|`sqrt(x)`
+|`sqrt(x)` or ``√(x)``^<<key-sqrt,1>>^
 |stem:[\sqrt{x} = x^{1/2}]
 |Undefined for stem:[x < 0].
 |https://mathworld.wolfram.com/SquareRoot.html[MW]
@@ -422,6 +426,11 @@ https://functions.wolfram.com/ElementaryFunctions/Log/[MFS]
 |https://mathworld.wolfram.com/Logarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
 |===
+
+[.footnotes]
+--
+[[key-sqrt]]^1^ Type `√` with kbd:[⌥ + 2] on macOS or kbd:[{nbsp}Alt{nbsp} + 2] on Windows.
+--
 
 ===== Comparison of `x^y` and `x^^y`
 
@@ -774,7 +783,7 @@ https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 |===
 |Input |Interpreted as |Notes |Links
 
-|`sqrt(z)`
+|`sqrt(z)` or `√(z)`
 |stem:[\sqrt{z} = z^{1/2}]
 |Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/SquareRoot.html[MW]

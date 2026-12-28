@@ -453,6 +453,7 @@ fn builtin_context() -> Context {
         .def("sinh", Def::unary(Sinh))
         .def("csch", Def::recip_of_unary(Sinh))
         .def("sqrt", Def::unary(Sqrt))
+        .def("√", Def::unary(Sqrt))
         .def("tan", Def::unary(Tan))
         .def("cot", Def::unary(Cot))
         .def("tanh", Def::unary(Tanh))

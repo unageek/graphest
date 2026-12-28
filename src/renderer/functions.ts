@@ -117,6 +117,7 @@ const FUNCTION_ARITIES = new Map<string, [number, number]>([
   ["γ", [2, 2]],
   ["ζ", [1, 1]],
   ["ψ", [1, 2]],
+  ["√", [1, 1]],
 ]);
 
 /**

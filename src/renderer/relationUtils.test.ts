@@ -37,6 +37,7 @@ test("getDecorations highlights the function name with the parentheses", () => {
   expect(highlighted("sin(x)", 4)).toStrictEqual(["sin"]);
   expect(highlighted("sin (x)", 5)).toStrictEqual(["sin"]);
   expect(highlighted("sin()", 4)).toStrictEqual(["sin"]);
+  expect(highlighted("√(x)", 2)).toStrictEqual(["√"]);
   expect(highlighted("sin(|x|)", 5)).toStrictEqual([]);
   expect(highlighted("sin(x, y)", 4)).toStrictEqual([]);
   expect(highlighted("x(x − 1)", 2)).toStrictEqual([]);

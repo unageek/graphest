@@ -150,9 +150,10 @@ fn identifier_tail(i: InputWithContext<'_>) -> ParseResult<'_, &str> {
 }
 
 fn identifier(i: InputWithContext<'_>) -> ParseResult<'_, &str> {
-    map(recognize(pair(identifier_head, identifier_tail)), |i| {
-        i.source
-    })
+    map(
+        alt((tag("√"), recognize(pair(identifier_head, identifier_tail)))),
+        |i: InputWithContext| i.source,
+    )
     .parse(i)
 }
 
@@ -772,6 +773,8 @@ mod tests {
         test("sinh(x)", "(Sinh x)");
         test("csch(x)", "(Div 1 (Sinh x))");
         test("sqrt(x)", "(Sqrt x)");
+        test("√(x)", "(Sqrt x)");
+        assert!(super::parse_expr("√x", &[Context::builtin(), &ctx]).is_err());
         test("tan(x)", "(Tan x)");
         test("cot(x)", "(Cot x)");
         test("tanh(x)", "(Tanh x)");

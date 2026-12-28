@@ -38,19 +38,19 @@ x^2 + y^2 = 1 ∨ y = -cos(x)
   - 📄 Parabolic Waves.gqs
 
     ```text
-    |sin(sqrt(x^2 + y^2))| = |cos(x)|
+    |sin(√(x^2 + y^2))| = |cos(x)|
     ```
 
   - 📄 Prime Bars.gqs
 
     ```text
-    gcd(⌊x⌋, Γ(⌊sqrt(2⌊x⌋) + 1/2⌋)) ≤ 1 < x - 1
+    gcd(⌊x⌋, Γ(⌊√(2⌊x⌋) + 1/2⌋)) ≤ 1 < x - 1
     ```
 
   - 📄 Pythagorean Pairs.gqs
 
     ```text
-    ⌊x⌋^2 + ⌊y⌋^2 = ⌊sqrt(⌊x⌋^2 + ⌊y⌋^2)⌋^2
+    ⌊x⌋^2 + ⌊y⌋^2 = ⌊√(⌊x⌋^2 + ⌊y⌋^2)⌋^2
     ```
 
   - 📄 Pythagorean Triples.gqs
@@ -125,7 +125,7 @@ x^2 + y^2 = 1 ∨ y = -cos(x)
   - 📄 decimal squares.gqs
 
     ```text
-    mod(if(30 max(|mod(y,1) - 1/2|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 1/2| - 1/4) < 1, 892, if(30 max(|mod(y,1) - 1/10|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 1/10| - 1/4) < 1, 365, if(30 max(|mod(y,1) - 9/10|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 9/10| - 1/4) < 1, 941, if(30 max(|mod(x,0.8) + 0.1 - 4/5|, |mod(y,1) - 7/10| + |mod(x,0.8) + 0.1 - 4/5| - 1/8) < 1, 927, if(30 max(|mod(x,0.8) + 0.1 - 1/5|, |mod(y,1) - 7/10| + |mod(x,0.8) + 0.1 - 1/5| - 1/8) < 1, 881, if(30 max(|mod(x,0.8) + 0.1 - 1/5|, |mod(y,1) - 3/10| + |mod(x,0.8) + 0.1 - 1/5| - 1/8) < 1, 325, if(30 max(|mod(x,0.8) + 0.1 - 4/5|, |mod(y,1) - 3/10| + |mod(x,0.8) + 0.1 - 4/5| - 1/8) < 1, 1019, sqrt(-1)))))))) 2^-⌊mod(⌊y⌋^2 / 10^-⌈1.25x⌉, 10)⌋, 2) ≥ 1 ∧ x < 0 < ⌊y⌋^2 ≥ 10^-⌈1.25x⌉
+    mod(if(30 max(|mod(y,1) - 1/2|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 1/2| - 1/4) < 1, 892, if(30 max(|mod(y,1) - 1/10|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 1/10| - 1/4) < 1, 365, if(30 max(|mod(y,1) - 9/10|, |mod(x,0.8)+0.1 - 1/2| + |mod(y,1) - 9/10| - 1/4) < 1, 941, if(30 max(|mod(x,0.8) + 0.1 - 4/5|, |mod(y,1) - 7/10| + |mod(x,0.8) + 0.1 - 4/5| - 1/8) < 1, 927, if(30 max(|mod(x,0.8) + 0.1 - 1/5|, |mod(y,1) - 7/10| + |mod(x,0.8) + 0.1 - 1/5| - 1/8) < 1, 881, if(30 max(|mod(x,0.8) + 0.1 - 1/5|, |mod(y,1) - 3/10| + |mod(x,0.8) + 0.1 - 1/5| - 1/8) < 1, 325, if(30 max(|mod(x,0.8) + 0.1 - 4/5|, |mod(y,1) - 3/10| + |mod(x,0.8) + 0.1 - 4/5| - 1/8) < 1, 1019, 0/0))))))) 2^-⌊mod(⌊y⌋^2 / 10^-⌈1.25x⌉, 10)⌋, 2) ≥ 1 ∧ x < 0 < ⌊y⌋^2 ≥ 10^-⌈1.25x⌉
     ```
 
 - 📂 Single Relation/Enumerations/Trees/
@@ -139,13 +139,13 @@ x^2 + y^2 = 1 ∨ y = -cos(x)
   - 📄 Simply Spherical.gqs
 
     ```text
-    sin(20x) - cos(20y) + 2 > 4 if((x+1)^2 + (y-1)^2 < 25, (3/4 - 1/15 sqrt((x+4)^2 + (y-3)^2)), (0.65 + 1/π tan⁻¹(6 (sqrt((x-1)^2/30 + (y+1)^2/9) - 1))))
+    sin(20x) - cos(20y) + 2 > 4 if((x+1)^2 + (y-1)^2 < 25, (3/4 - 1/15 √((x+4)^2 + (y-3)^2)), (0.65 + 1/π tan⁻¹(6 (√((x-1)^2/30 + (y+1)^2/9) - 1))))
     ```
 
   - 📄 Tube.gqs
 
     ```text
-    cos(5x) + cos(5/2 (x - sqrt(3) y)) + cos(5/2 (x + sqrt(3) y)) > 1 + if((x^2 + 2y^2 - 1600) (x^2 + 3 (y-2)^2 - 700) ≤ 0, 3/2 sin(1/4 sqrt((x+3)^2 + 2 (y-3)^2)), 2 tan⁻¹(1/8 sqrt(4 (x-2)^2 + 10 (y+4)^2) - 9)^2)
+    cos(5x) + cos(5/2 (x - √(3) y)) + cos(5/2 (x + √(3) y)) > 1 + if((x^2 + 2y^2 - 1600) (x^2 + 3 (y-2)^2 - 700) ≤ 0, 3/2 sin(1/4 √((x+3)^2 + 2 (y-3)^2)), 2 tan⁻¹(1/8 √(4 (x-2)^2 + 10 (y+4)^2) - 9)^2)
     ```
 
 - 📂 Single Relation/Linelike/
@@ -183,7 +183,7 @@ x^2 + y^2 = 1 ∨ y = -cos(x)
   - 📄 Sharp Threesome.gqs
 
     ```text
-    sin(sqrt((x+5)^2 + y^2)) cos(8 tan⁻¹(y / (x+5))) sin(sqrt((x-5)^2 + (y-5)^2)) cos(8 tan⁻¹((y-5) / (x-5))) sin(sqrt(x^2 + (y+5)^2)) cos(8 tan⁻¹((y+5) / x)) > 0
+    sin(√((x+5)^2 + y^2)) cos(8 tan⁻¹(y / (x+5))) sin(√((x-5)^2 + (y-5)^2)) cos(8 tan⁻¹((y-5) / (x-5))) sin(√(x^2 + (y+5)^2)) cos(8 tan⁻¹((y+5) / x)) > 0
     ```
 
   - 📄 The Disco Hall.gqs
@@ -197,23 +197,23 @@ x^2 + y^2 = 1 ∨ y = -cos(x)
 - Fig. 15 (b) “the patterned star”
 
   ```text
-  0.15 > |smallest([cos(8y), cos(4(y-sqrt(3)x)), cos(4(y+sqrt(3)x))], 2) - cos(⌊3/π mod(atan2(y,x),2π) - 0.5⌋) - 0.1| ∧ smallest([|2x|, |x-sqrt(3)y|, |x+sqrt(3)y|], 2) < 10
+  0.15 > |smallest([cos(8y), cos(4(y-√(3)x)), cos(4(y+√(3)x))], 2) - cos(⌊3/π mod(atan2(y,x),2π) - 0.5⌋) - 0.1| ∧ smallest([|2x|, |x-√(3)y|, |x+√(3)y|], 2) < 10
   ```
 
 ## Examples taken from [GrafEq Reviews](http://www.peda.com/grafeq/reviews.html)
 
 ```text
-y = sqrt(x)^2
+y = √(x)^2
 ```
 
 ```text
-y = sqrt(x-1) / sqrt(x-3)
+y = √(x-1) / √(x-3)
 ```
 
 The graph must be empty:
 
 ```text
-y = sqrt(x-3) sqrt(1-x)
+y = √(x-3) √(1-x)
 ```
 
 ## Examples taken from [Cool Graphs of Implicit Equations](https://web.archive.org/web/20160221140058/http://www.xamuel.com/graphs-of-implicit-equations/)
@@ -255,11 +255,11 @@ y = x ∨ y = x + 0.00001
 ```
 
 ```text
-y < sqrt(x) ∧ y < sqrt(-x)
+y < √(x) ∧ y < √(-x)
 ```
 
 ```text
-y < sqrt(x) ∨ y < sqrt(-x)
+y < √(x) ∨ y < √(-x)
 ```
 
 ```text
