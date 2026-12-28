@@ -34,7 +34,7 @@ impl ComplexConstant {
 
     /// Returns the complex conjugate.
     pub(crate) fn conj(&self) -> Self {
-        Self::new(self.re.clone(), Expr::negative(self.im.clone()))
+        Self::new(self.re.clone(), -self.im.clone())
     }
 
     /// Returns `true` if the real or imaginary part is certainly defined and nonzero.
@@ -65,22 +65,19 @@ impl ComplexConstant {
     }
 }
 
-impl Add for ComplexConstant {
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self {
-        Self::new(
-            Expr::sum(vec![self.re, rhs.re]),
-            Expr::sum(vec![self.im, rhs.im]),
-        )
-    }
-}
-
 impl Neg for ComplexConstant {
     type Output = Self;
 
     fn neg(self) -> Self {
-        Self::new(Expr::negative(self.re), Expr::negative(self.im))
+        Self::new(-self.re, -self.im)
+    }
+}
+
+impl Add for ComplexConstant {
+    type Output = Self;
+
+    fn add(self, rhs: Self) -> Self {
+        Self::new(self.re + rhs.re, self.im + rhs.im)
     }
 }
 
@@ -99,13 +96,7 @@ impl Mul for ComplexConstant {
         let Self { re: a, im: b } = self;
         let Self { re: c, im: d } = rhs;
         // (a + i b) (c + i d) = (a c - b d) + i (a d + b c).
-        Self::new(
-            Expr::sum(vec![
-                Expr::product(vec![a.clone(), c.clone()]),
-                Expr::product(vec![Expr::minus_one(), b.clone(), d.clone()]),
-            ]),
-            Expr::sum(vec![Expr::product(vec![a, d]), Expr::product(vec![b, c])]),
-        )
+        Self::new(a.clone() * c.clone() - b.clone() * d.clone(), a * d + b * c)
     }
 }
 
@@ -117,32 +108,17 @@ impl Div for ComplexConstant {
         let Self { re: c, im: d } = rhs;
         if d.is_certainly_zero() {
             // (a + i b) / c = a / c + i b / c avoids c^2, which does not cancel out with c.
-            return Self::new(a.over(c.clone()), b.over(c));
+            return Self::new(a / c.clone(), b / c);
         }
         if c.is_certainly_zero() {
             // (a + i b) / (i d) = b / d - i a / d avoids d^2, which does not cancel out with d.
-            return Self::new(b.over(d.clone()), Expr::negative(a).over(d));
+            return Self::new(b / d.clone(), -a / d);
         }
         // (a + i b) / (c + i d) = ((a c + b d) + i (b c - a d)) / (c^2 + d^2).
-        let n = Expr::reciprocal(Expr::sum(vec![
-            Expr::product(vec![c.clone(), c.clone()]),
-            Expr::product(vec![d.clone(), d.clone()]),
-        ]));
+        let n = c.clone() * c.clone() + d.clone() * d.clone();
         Self::new(
-            Expr::product(vec![
-                Expr::sum(vec![
-                    Expr::product(vec![a.clone(), c.clone()]),
-                    Expr::product(vec![b.clone(), d.clone()]),
-                ]),
-                n.clone(),
-            ]),
-            Expr::product(vec![
-                Expr::sum(vec![
-                    Expr::product(vec![b, c]),
-                    Expr::product(vec![Expr::minus_one(), a, d]),
-                ]),
-                n,
-            ]),
+            (a.clone() * c.clone() + b.clone() * d.clone()) / n.clone(),
+            (b * c - a * d) / n,
         )
     }
 }
@@ -463,7 +439,7 @@ impl Polynomial {
             .collect::<Vec<_>>();
         for (i, a) in self.indeterminates.iter().enumerate() {
             if !a.totally_defined && self.terms.iter().all(|(_, e)| e[i] == 0) {
-                xs.push(Expr::product(vec![Expr::zero(), a.clone()]));
+                xs.push(Expr::zero() * a.clone());
             }
         }
         Expr::sum(xs)
@@ -498,16 +474,6 @@ impl Polynomial {
     }
 }
 
-impl Add for &Polynomial {
-    type Output = Polynomial;
-
-    fn add(self, rhs: Self) -> Polynomial {
-        let xs = union(&self.indeterminates, &rhs.indeterminates);
-        let terms = self.terms_in(&xs).into_iter().chain(rhs.terms_in(&xs));
-        Polynomial::from_terms(xs, terms)
-    }
-}
-
 impl Neg for &Polynomial {
     type Output = Polynomial;
 
@@ -516,6 +482,16 @@ impl Neg for &Polynomial {
             self.indeterminates.clone(),
             self.terms.iter().map(|(c, e)| (-c.clone(), e.clone())),
         )
+    }
+}
+
+impl Add for &Polynomial {
+    type Output = Polynomial;
+
+    fn add(self, rhs: Self) -> Polynomial {
+        let xs = union(&self.indeterminates, &rhs.indeterminates);
+        let terms = self.terms_in(&xs).into_iter().chain(rhs.terms_in(&xs));
+        Polynomial::from_terms(xs, terms)
     }
 }
 
@@ -600,7 +576,7 @@ mod tests {
 
         // ln 2 is not exact.
         let ln2 = Expr::constant(Real::from(Rational::from(2)).ln());
-        let ln2_x = Expr::product(vec![ln2, Expr::var("x")]);
+        let ln2_x = ln2 * Expr::var("x");
         let mut any = |_: &Expr| true;
         assert!(Polynomial::from_expr(&ln2_x, &mut HashMap::new(), &mut any).is_some());
         let sin_ln2_x = Expr::unary(UnaryOp::Sin, ln2_x);

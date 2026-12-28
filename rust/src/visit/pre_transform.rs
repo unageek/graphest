@@ -39,7 +39,7 @@ impl VisitMut for PreTransform {
         match &*e {
             unary!(Neg, x) => {
                 // (Neg x) → (Times -1 x)
-                *e = Expr::negative(x.clone());
+                *e = -x.clone();
             }
             unary!(Sqrt, x) => {
                 // (Sqrt x) → (Pow x 1/2)
@@ -76,7 +76,7 @@ impl VisitMut for PreTransform {
             }
             binary!(Div, x, y) => {
                 // (Div x y) → (Times x (Pow y -1))
-                *e = x.clone().over(y.clone());
+                *e = x.clone() / y.clone();
             }
             binary!(PowRational, nullary!(E), x) if real_without_vars(x) => {
                 // (PowRational E x) → (Pow E x), since e > 0
@@ -88,7 +88,7 @@ impl VisitMut for PreTransform {
             }
             binary!(Sub, x, y) => {
                 // (Sub x y) → (Plus x (Times -1 y))
-                *e = x.clone().minus(y.clone());
+                *e = x.clone() - y.clone();
             }
             _ => (),
         }

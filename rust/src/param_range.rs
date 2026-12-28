@@ -102,7 +102,7 @@ fn integer_param_period(e: &Expr, param: VarSet) -> Option<Integer> {
         match x {
             nary!(NaryOp::Plus, _) => match (n_quasi_periods.get(x), t_quasi_periods.get(x)) {
                 (Some((a, _)), Some((b, _))) if b.is_certainly_nonzero() => {
-                    let r = simplified(Expr::negative(a).over(b));
+                    let r = simplified(-a / b);
                     if !rs.contains(&r) {
                         rs.push(r);
                     }
@@ -277,9 +277,9 @@ impl QuasiPeriods {
             return Some(p);
         }
         // If p / q = a / b, where a and b are integers, b p = a q is a multiple of both p and q.
-        let ratio = simplified(p.clone().over(q));
+        let ratio = simplified(p.clone() / q);
         let b = Rational::from(ratio.eval()?.rational()?.denom());
-        Some(simplified(Expr::product(vec![Expr::constant(b.into()), p])))
+        Some(simplified(Expr::constant(b.into()) * p))
     }
 
     /// Returns (a, p) such that (e /. S(h)) = e + a h for any h ∈ p ℤ,
@@ -347,7 +347,7 @@ impl QuasiPeriods {
                 .iter()
                 .try_fold((Expr::zero(), Expr::zero()), |(a, p), x| {
                     let (b, q) = self.get(x)?;
-                    let a = simplified(Expr::sum(vec![a, b]));
+                    let a = simplified(a + b);
                     Some((a, Self::common_period(p, q)?))
                 }),
             nary!(Times, xs) => match xs.iter().filter(|x| !x.vars.is_empty()).exactly_one() {
@@ -383,7 +383,7 @@ impl QuasiPeriods {
             return None;
         }
         // f(x + a h) = f(x) if a h is a multiple of `period`.
-        let q = simplified(period.over(a));
+        let q = simplified(period / a);
         Some((Expr::zero(), Self::common_period(p, q)?))
     }
 }
@@ -399,21 +399,18 @@ fn jacobi_period(op: BinaryOp, m: &Expr) -> Option<Expr> {
             JacobiCS | JacobiDN | JacobiSC => 2,
             _ => 4,
         };
-        Some(Expr::product(vec![
-            Expr::constant(Rational::from(c).into()),
-            Expr::unary(EllipticK, m.clone()),
-        ]))
+        Some(Expr::constant(Rational::from(c).into()) * Expr::unary(EllipticK, m.clone()))
     } else if x.inf() > 1.0 {
         // pq(u | m) is expressed with a function of √m u and 1/m; see DLMF §22.17(i).
         let c = match op {
             JacobiCN | JacobiDS | JacobiSD => 2,
             _ => 4,
         };
-        Some(Expr::product(vec![
-            Expr::constant(Rational::from(c).into()),
-            Expr::unary(EllipticK, Expr::reciprocal(m.clone())),
-            Expr::reciprocal(Expr::binary(Pow, m.clone(), Expr::one_half())),
-        ]))
+        Some(
+            Expr::constant(Rational::from(c).into())
+                * Expr::unary(EllipticK, Expr::reciprocal(m.clone()))
+                / Expr::binary(Pow, m.clone(), Expr::one_half()),
+        )
     } else {
         None
     }

@@ -37,7 +37,7 @@ impl VisitMut for ExpandBoole {
                     modified = true;
                 }
                 unary!(Not, x) => {
-                    *e = Expr::one().minus(Expr::unary(Boole, x.clone()));
+                    *e = Expr::one() - Expr::unary(Boole, x.clone());
                     modified = true;
                 }
                 binary!(op @ (Eq | Le | Lt), x, y) => {

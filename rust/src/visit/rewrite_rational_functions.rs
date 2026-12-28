@@ -181,7 +181,7 @@ impl RewriteRationalFunctions {
         // |s| - 1 < 0
         let s_is_small = Expr::unary(
             BooleLtZero,
-            Expr::sum(vec![Expr::unary(Abs, s.expr().clone()), Expr::minus_one()]),
+            Expr::unary(Abs, s.expr().clone()) - Expr::one(),
         );
         if let Parameter::Complex(_) = s {
             f = f.map_coefficients(|a| self.sigma_polynomials.collect(a));
@@ -685,12 +685,8 @@ impl ComplexParameter {
         if !alpha_conj_beta.im.is_certainly_nonzero() {
             return None;
         }
-        let mut s = Expr::sum(
-            [(&alpha, t1), (&beta, t2)]
-                .into_iter()
-                .map(|(c, t)| Expr::product(vec![c.to_expr(!c.im.is_certainly_zero()), t.clone()]))
-                .collect(),
-        );
+        let term = |c: &ComplexConstant, t: &Expr| c.to_expr(!c.im.is_certainly_zero()) * t.clone();
+        let mut s = term(&alpha, t1) + term(&beta, t2);
         simplify(&mut s);
         let conj_s = Expr::unary(Conj, s.clone());
         let sigma = Expr::binary(
@@ -743,15 +739,15 @@ impl Decomposition {
             return s.clone();
         }
         let lambda = self.lambda.to_expr(true);
-        let mu_sigma = Expr::product(vec![self.mu.to_expr(true), sigma.clone()]);
+        let mu_sigma = self.mu.to_expr(true) * sigma.clone();
         let c = self.c.to_expr(true);
         let a = match (self.lambda.is_certainly_zero(), self.mu.is_certainly_zero()) {
             (true, true) => return c,
             (false, true) => lambda,
             (true, false) => mu_sigma,
-            (false, false) => Expr::sum(vec![lambda, mu_sigma]),
+            (false, false) => lambda + mu_sigma,
         };
-        Expr::sum(vec![Expr::product(vec![a, s.clone()]), c])
+        a * s.clone() + c
     }
 
     /// Returns `true` if (λ, μ, c) is certainly (1, 0, 0).

@@ -104,9 +104,9 @@ impl RewriteFractions<'_> {
                     continue;
                 };
                 let complex = z.ty == ValueType::Complex || w.ty == ValueType::Complex;
-                let z_winv = Expr::product(vec![z, winv.clone()]);
-                let r_winv = Expr::product(vec![r.to_expr(complex), winv.clone()]);
-                let q_plus_r_winv = Expr::sum(vec![q.to_expr(complex), r_winv]);
+                let z_winv = z * winv.clone();
+                let r_winv = r.to_expr(complex) * winv.clone();
+                let q_plus_r_winv = q.to_expr(complex) + r_winv;
                 let inter = Expr::binary(Intersect, z_winv, q_plus_r_winv);
 
                 let mut factors = (0..xs.len())
@@ -143,7 +143,7 @@ impl RewriteFractions<'_> {
             };
             // b 0 = 0 holds only if b is defined.
             b.totally_defined
-                .then(|| Expr::product(vec![b, Expr::ternary(IfThenElse, cond.clone(), t, f)]))
+                .then(|| b * Expr::ternary(IfThenElse, cond.clone(), t, f))
         });
         Polynomial::from_expr(&e, &mut self.polynomials, &mut |_| true)
     }

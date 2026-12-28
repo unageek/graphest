@@ -307,7 +307,7 @@ fn expanded_reciprocal(z: Expr) -> Expr {
     Expr::binary(
         Complex,
         Expr::binary(ReRecip, x.clone(), y.clone()),
-        Expr::negative(Expr::binary(ReRecip, y, x)),
+        -Expr::binary(ReRecip, y, x),
     )
 }
 
@@ -447,7 +447,7 @@ impl ExpandComplexFunctions {
                 let abs_c = self.abs(Expr::sum(cs));
                 let plus_minus = |x: Expr, y: Expr| {
                     let unit = DecInterval::set_dec(interval!(-1.0, 1.0).unwrap(), Decoration::Def);
-                    Expr::sum(vec![x, Expr::product(vec![Expr::constant(unit.into()), y])])
+                    x + Expr::constant(unit.into()) * y
                 };
                 let bound = Expr::binary(
                     Intersect,
@@ -494,7 +494,7 @@ impl ExpandComplexFunctions {
 
     /// Returns z w, where `z` and `w` have been expanded.
     fn multiply(&mut self, z: Expr, w: Expr) -> Expr {
-        let mut e = Expr::product(vec![z, w]);
+        let mut e = z * w;
         self.expand(&mut e);
         e
     }
@@ -539,30 +539,24 @@ impl ExpandComplexFunctions {
                 *e = Expr::binary(Atan2, Expr::zero(), x.clone());
             }
             unary!(Conj, binary!(Complex, x, y)) => {
-                *e = Expr::binary(Complex, x.clone(), Expr::negative(y.clone()));
+                *e = Expr::binary(Complex, x.clone(), -y.clone());
             }
             unary!(Conj, x) => {
                 assert_eq!(x.ty, Real);
                 *e = x.clone();
             }
             unary!(Im, binary!(Complex, x, y)) => {
-                *e = Expr::sum(vec![
-                    // Keep `x` to preserve the domain.
-                    Expr::product(vec![Expr::zero(), x.clone()]),
-                    y.clone(),
-                ]);
+                // Keep `x` to preserve the domain.
+                *e = Expr::zero() * x.clone() + y.clone();
             }
             unary!(Im, x) => {
                 assert_eq!(x.ty, Real);
                 // Keep `x` to preserve the domain.
-                *e = Expr::product(vec![Expr::zero(), x.clone()]);
+                *e = Expr::zero() * x.clone();
             }
             unary!(Re, binary!(Complex, x, y)) => {
-                *e = Expr::sum(vec![
-                    x.clone(),
-                    // Keep `y` to preserve the domain.
-                    Expr::product(vec![Expr::zero(), y.clone()]),
-                ]);
+                // Keep `y` to preserve the domain.
+                *e = x.clone() + Expr::zero() * y.clone();
             }
             unary!(Re, x) => {
                 assert_eq!(x.ty, Real);
@@ -573,15 +567,15 @@ impl ExpandComplexFunctions {
                 let f = |x, y| Expr::binary(ReSignNonnegative, x, y);
                 *e = Expr::binary(
                     Complex,
-                    f(x.clone(), y.clone()).minus(f(Expr::negative(x.clone()), y.clone())),
-                    f(y.clone(), x.clone()).minus(f(Expr::negative(y.clone()), x.clone())),
+                    f(x.clone(), y.clone()) - f(-x.clone(), y.clone()),
+                    f(y.clone(), x.clone()) - f(-y.clone(), x.clone()),
                 );
             }
             unary!(Sign, x) => {
                 assert_eq!(x.ty, Real);
                 // sgn(x) = f(x, 0) - f(-x, 0).
                 let f = |x, y| Expr::binary(ReSignNonnegative, x, y);
-                *e = f(x.clone(), Expr::zero()).minus(f(Expr::negative(x.clone()), Expr::zero()));
+                *e = f(x.clone(), Expr::zero()) - f(-x.clone(), Expr::zero());
             }
             unary!(UndefinedFor(UndefinedDomain::NONE), x) => {
                 // UndefinedFor(NONE)(x) → x
@@ -600,7 +594,7 @@ impl ExpandComplexFunctions {
                 let parts = |z: &Expr| match z {
                     binary!(Complex, x, y) => (x.clone(), y.clone()),
                     // Keep `z` to preserve the domain.
-                    _ => (z.clone(), Expr::product(vec![Expr::zero(), z.clone()])),
+                    _ => (z.clone(), Expr::zero() * z.clone()),
                 };
                 let ((x, y), (u, v)) = (parts(z), parts(w));
                 *e = Expr::binary(
@@ -662,29 +656,17 @@ impl ExpandComplexFunctions {
                 for (u, v) in parts {
                     // (x + i y) (u + i v) = (x u - y v) + i (y u + x v).
                     (x, y) = match (y, v) {
-                        (None, None) => (Expr::product(vec![x, u]), None),
-                        (None, Some(v)) => (
-                            Expr::product(vec![x.clone(), u]),
-                            Some(Expr::product(vec![x, v])),
-                        ),
-                        (Some(y), None) => (
-                            Expr::product(vec![x, u.clone()]),
-                            Some(Expr::product(vec![y, u])),
-                        ),
+                        (None, None) => (x * u, None),
+                        (None, Some(v)) => (x.clone() * u, Some(x * v)),
+                        (Some(y), None) => (x * u.clone(), Some(y * u)),
                         (Some(y), Some(v)) => (
-                            Expr::sum(vec![
-                                Expr::product(vec![x.clone(), u.clone()]),
-                                Expr::product(vec![Expr::minus_one(), y.clone(), v.clone()]),
-                            ]),
-                            Some(Expr::sum(vec![
-                                Expr::product(vec![y, u]),
-                                Expr::product(vec![x, v]),
-                            ])),
+                            x.clone() * u.clone() - y.clone() * v.clone(),
+                            Some(y * u + x * v),
                         ),
                     };
                 }
                 // If the product is real, keep its domain in the imaginary part.
-                let y = y.unwrap_or_else(|| Expr::product(vec![Expr::zero(), x.clone()]));
+                let y = y.unwrap_or_else(|| Expr::zero() * x.clone());
                 *e = Expr::binary(Complex, x, y);
             }
             _ => (),

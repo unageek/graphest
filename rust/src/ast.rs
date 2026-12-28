@@ -7,7 +7,7 @@ use std::{
     fmt,
     hash::{Hash, Hasher},
     mem::take,
-    ops::{BitOr, Deref, DerefMut, DerefPure, Range},
+    ops::{Add, BitOr, Deref, DerefMut, DerefPure, Div, Mul, Neg, Range, Sub},
     rc::{Rc, Weak},
 };
 
@@ -513,11 +513,6 @@ impl Expr {
         Self::new(ExprKind::Nary(op, xs))
     }
 
-    /// Creates the negative of `x`, which is written as −1 `x`.
-    pub fn negative(x: Expr) -> Self {
-        Self::product(vec![Self::minus_one(), x])
-    }
-
     /// Creates a new expression of kind [`ExprKind::Nullary`].
     pub fn nullary(op: NullaryOp) -> Self {
         Self::new(ExprKind::Nullary(op))
@@ -591,7 +586,7 @@ impl Expr {
         Self::new(ExprKind::Unary(op, x))
     }
 
-    /// Creates a constant node with an undefined value.
+    /// Creates a constant node with an undefined value ¿.
     pub fn undefined() -> Self {
         Self::constant(Real::undefined())
     }
@@ -713,11 +708,6 @@ impl Expr {
         Rc::strong_count(&self.0) > 1
     }
 
-    /// Creates the difference `self` − `x`.
-    pub fn minus(self, x: Expr) -> Self {
-        Self::sum(vec![self, Self::negative(x)])
-    }
-
     /// Returns the address of the node, which identifies the node while it is alive.
     pub fn node_address(&self) -> usize {
         Rc::as_ptr(&self.0).addr()
@@ -726,11 +716,6 @@ impl Expr {
     /// Returns the number of nodes in `self`, counting each shared node once.
     pub fn node_count(&self) -> usize {
         self.subexprs().count()
-    }
-
-    /// Creates the quotient `self` / `x`, which is written as `self` `x`^−1.
-    pub fn over(self, x: Expr) -> Self {
-        Self::product(vec![self, Self::reciprocal(x)])
     }
 
     /// Returns `true` if `self` and `other` are the same node.
@@ -1367,6 +1352,14 @@ impl Expr {
     }
 }
 
+impl Add for Expr {
+    type Output = Self;
+
+    fn add(self, rhs: Self) -> Self {
+        Self::sum(vec![self, rhs])
+    }
+}
+
 impl Default for Expr {
     fn default() -> Self {
         thread_local! {
@@ -1416,6 +1409,15 @@ impl DerefMut for Expr {
 // that needs `deref_mut` dereferences into a fresh temporary, and the copy is equal.
 unsafe impl DerefPure for Expr {}
 
+impl Div for Expr {
+    type Output = Self;
+
+    /// Creates the quotient `self` / `rhs`, which is written as `self` `rhs`^−1.
+    fn div(self, rhs: Self) -> Self {
+        Self::product(vec![self, Self::reciprocal(rhs)])
+    }
+}
+
 impl fmt::Debug for Expr {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)
@@ -1433,6 +1435,32 @@ impl Eq for Expr {}
 impl Hash for Expr {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.internal_hash.hash(state);
+    }
+}
+
+impl Mul for Expr {
+    type Output = Self;
+
+    fn mul(self, rhs: Self) -> Self {
+        Self::product(vec![self, rhs])
+    }
+}
+
+impl Neg for Expr {
+    type Output = Self;
+
+    /// Creates the negative of `self`, which is written as −1 `self`.
+    fn neg(self) -> Self {
+        Self::product(vec![Self::minus_one(), self])
+    }
+}
+
+impl Sub for Expr {
+    type Output = Self;
+
+    /// Creates the difference `self` − `rhs`, which is written as `self` + −1 `rhs`.
+    fn sub(self, rhs: Self) -> Self {
+        Self::sum(vec![self, -rhs])
     }
 }
 

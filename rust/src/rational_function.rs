@@ -127,7 +127,7 @@ impl Mul for &PolynomialFunction {
                                 !drop_zeros
                                     || !p[i].is_certainly_zero() && !q[k - i].is_certainly_zero()
                             })
-                            .map(|i| Expr::product(vec![p[i].clone(), q[k - i].clone()]))
+                            .map(|i| p[i].clone() * q[k - i].clone())
                             .collect(),
                     )
                 })
@@ -298,12 +298,12 @@ pub fn build_horner_form(x: &Expr, mut terms: Vec<(u32, Expr)>) -> Expr {
     };
     let (mut k, mut h) = terms.pop().unwrap();
     while let Some((k1, a)) = terms.pop() {
-        h = Expr::sum(vec![a, Expr::product(vec![pow(k - k1), h])]);
+        h = a + pow(k - k1) * h;
         k = k1;
     }
     match k {
         0 => h,
-        _ => Expr::product(vec![pow(k), h]),
+        _ => pow(k) * h,
     }
 }
 

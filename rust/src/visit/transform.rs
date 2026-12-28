@@ -201,13 +201,8 @@ fn simplify_trig_argument(e: &mut Expr) -> bool {
                     if c.rational_pi().is_some() {
                         *e = Expr::unary(
                             *op,
-                            Expr::sum(vec![
-                                Expr::constant(c),
-                                Expr::product(vec![
-                                    Expr::constant(take(a)),
-                                    Expr::sum(ys.drain(1..).collect()),
-                                ]),
-                            ]),
+                            Expr::constant(c)
+                                + Expr::constant(take(a)) * Expr::sum(ys.drain(1..).collect()),
                         );
                         return true;
                     }
@@ -237,12 +232,12 @@ fn simplify_atan2(e: &mut Expr) -> bool {
     // whereas the latter is a constant for each sign of u.
     *e = Expr::ternary(
         IfThenElse,
-        Expr::unary(BooleLtZero, Expr::negative(u.clone())),
+        Expr::unary(BooleLtZero, -u.clone()),
         Expr::binary(Atan2, b.clone(), a.clone()),
         Expr::ternary(
             IfThenElse,
             Expr::unary(BooleLtZero, u),
-            Expr::binary(Atan2, Expr::negative(b), Expr::negative(a)),
+            Expr::binary(Atan2, -b, -a),
             Expr::undefined(),
         ),
     );
@@ -364,7 +359,7 @@ fn simplify_re_recip(e: &mut Expr) -> bool {
     }
     // ReRecip(a u, b u) → ReRecip(a, b) u^-1
     // The latter has a single occurrence of u.
-    *e = Expr::binary(ReRecip, a, b).over(u);
+    *e = Expr::binary(ReRecip, a, b) / u;
     true
 }
 
@@ -383,19 +378,14 @@ fn simplify_sqrt_part(e: &mut Expr) -> bool {
     // For unbounded u > 0, the former can be enclosed by a range containing 0,
     // since a u and b u vary independently in it, whereas the latter is not.
     let term = |a, b, u| {
-        Expr::product(vec![
-            Expr::binary(*op, a, b),
-            Expr::binary(
+        Expr::binary(*op, a, b)
+            * Expr::binary(
                 Pow,
                 Expr::nary(MaxN, vec![u, Expr::zero()]),
                 Expr::constant(Rational::from((1, 2)).into()),
-            ),
-        ])
+            )
     };
-    *e = Expr::sum(vec![
-        term(a.clone(), b.clone(), u.clone()),
-        term(Expr::negative(a), Expr::negative(b), Expr::negative(u)),
-    ]);
+    *e = term(a.clone(), b.clone(), u.clone()) + term(-a, -b, -u);
     true
 }
 
@@ -503,7 +493,7 @@ pub(super) fn simplify_sum(e: &mut Expr) -> bool {
         }
         let (a, u) = split_coefficient(take(x));
         let (b, _) = split_coefficient(take(y));
-        Some(Expr::product(vec![Expr::sum(vec![a, b]), u]))
+        Some((a + b) * u)
     });
     let mut modified = xs.len() < len;
 
@@ -530,7 +520,7 @@ pub(super) fn simplify_sum(e: &mut Expr) -> bool {
         }
         xs.remove(i);
         let nary!(Plus, ys) = &s else { unreachable!() };
-        xs.extend(ys.iter().cloned().map(Expr::negative));
+        xs.extend(ys.iter().map(|y| -y.clone()));
         modified = true;
     }
 

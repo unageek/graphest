@@ -32,7 +32,7 @@ impl VisitMut for NormalizeRelationalExprs {
         match e {
             binary!(op @ (Eq | Le | Lt), x, y) => {
                 // (op x y) → (op (Plus x (Times -1 y)) 0)
-                *e = Expr::binary(*op, take(x).minus(take(y)), Expr::zero())
+                *e = Expr::binary(*op, take(x) - take(y), Expr::zero())
             }
             binary!(op @ (Ge | Gt), x, y) => {
                 // (op x y) → (inv-op (Plus y (Times -1 x)) 0)
@@ -41,7 +41,7 @@ impl VisitMut for NormalizeRelationalExprs {
                     Gt => Lt,
                     _ => unreachable!(),
                 };
-                *e = Expr::binary(inv_op, take(y).minus(take(x)), Expr::zero())
+                *e = Expr::binary(inv_op, take(y) - take(x), Expr::zero())
             }
             _ => (),
         }

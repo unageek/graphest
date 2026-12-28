@@ -61,10 +61,7 @@ impl VisitMut for FactorIntegerParams {
 
         let nary!(Times, zs) = y else { unreachable!() };
         let [a, n] = &mut zs[..] else { unreachable!() };
-        *y = Expr::product(vec![
-            take(a),
-            Expr::sum(vec![Expr::constant(c.into()), take(n)]),
-        ]);
+        *y = take(a) * (Expr::constant(c.into()) + take(n));
         xs.remove(0);
         if let [x] = &mut xs[..] {
             *e = take(x);
