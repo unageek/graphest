@@ -1035,14 +1035,39 @@ stem:[P] と stem:[Q] は関係式でなければなりません。
 |===
 |入力 |解釈 |備考
 
+|`if(P, x)`
+|stem:[\begin{cases}
+  x & \if P
+ \end{cases}]
+|stem:[P] が成り立たない場合は定義されません。
+
 |`if(P, x, y)`
 |stem:[\begin{cases}
   x & \if P, \\
   y & \otherwise
  \end{cases}]
-|stem:[P] は関係式でなければなりません。 +
-stem:[x] と stem:[y] は、それぞれ実数でも複素数でもかまいません。
+|
+
+|`if(P~1~, x~1~, …, P~n~, x~n~)`
+|stem:[\begin{cases}
+  x_1 & \if P_1, \\
+  & \vdots \\
+  x_n & \if P_n
+ \end{cases}]
+|条件が成り立つ最初の値をとります。 +
+どの条件も成り立たない場合は定義されません。
+
+|`if(P~1~, x~1~, …, P~n~, x~n~, y)`
+|stem:[\begin{cases}
+  x_1 & \if P_1, \\
+  & \vdots \\
+  x_n & \if P_n, \\
+  y & \otherwise
+ \end{cases}]
+|条件が成り立つ最初の値をとります。
 |===
+
+条件 stem:[P]、stem:[P_1]、…、stem:[P_n] は関係式でなければなりません。値 stem:[x]、stem:[y]、stem:[x_1]、…、stem:[x_n] は、それぞれ実数でも複素数でもかまいません。
 
 === 特殊関数
 

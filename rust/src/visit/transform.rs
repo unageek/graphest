@@ -747,14 +747,14 @@ mod tests {
         // The constants are kept symbolic, so that like terms can be collected.
         test(
             "atan2(x, x)",
-            "(IfThenElse (BooleLtZero (Times -1 x)) (Atan2 1 1) (IfThenElse (BooleLtZero x) (Atan2 -1 -1) @))",
+            "(IfThenElse (BooleLtZero (Times -1 x)) (Atan2 1 1) (IfThenElse (BooleLtZero x) (Atan2 -1 -1) ¿))",
         );
         test(
             "atan2(-2x, x)",
-            "(IfThenElse (BooleLtZero (Times -1 x)) (Atan2 -2 1) (IfThenElse (BooleLtZero x) (Atan2 2 -1) @))",
+            "(IfThenElse (BooleLtZero (Times -1 x)) (Atan2 -2 1) (IfThenElse (BooleLtZero x) (Atan2 2 -1) ¿))",
         );
-        test("atan2(sqrt(x), sqrt(x))", "(IfThenElse (BooleLtZero (Times -1 (Pow x 0.5))) (Atan2 1 1) (IfThenElse (BooleLtZero (Pow x 0.5)) (Atan2 -1 -1) @))");
-        test("atan2(e x, x)", "(IfThenElse (BooleLtZero (Times -1 x)) (Atan2 E 1) (IfThenElse (BooleLtZero x) (Atan2 (Times -1 E) -1) @))");
+        test("atan2(sqrt(x), sqrt(x))", "(IfThenElse (BooleLtZero (Times -1 (Pow x 0.5))) (Atan2 1 1) (IfThenElse (BooleLtZero (Pow x 0.5)) (Atan2 -1 -1) ¿))");
+        test("atan2(e x, x)", "(IfThenElse (BooleLtZero (Times -1 x)) (Atan2 E 1) (IfThenElse (BooleLtZero x) (Atan2 (Times -1 E) -1) ¿))");
         test("atan2(2, 1)", "(Atan2 2 1)");
         test("atan2(y, x)", "(Atan2 y x)");
 
@@ -951,7 +951,7 @@ mod tests {
         test("sin(e) x - sin(e) x", "0");
         test(
             "atan2(2 x, x) + atan2(2 x, x)",
-            "(Times 2 (IfThenElse (BooleLtZero (Times -1 x)) (Atan2 2 1) (IfThenElse (BooleLtZero x) (Atan2 -2 -1) @)))",
+            "(Times 2 (IfThenElse (BooleLtZero (Times -1 x)) (Atan2 2 1) (IfThenElse (BooleLtZero x) (Atan2 -2 -1) ¿)))",
         );
         // The factors without variables are part of the coefficients.
         test("e x + π x", "(Times x (Plus @ E))");
@@ -998,7 +998,7 @@ mod tests {
         // Undefined constants are all the same.
         test(
             "if(x < 0, sqrt(-1), x) - if(x < 0, sqrt(-1), x)",
-            "(Times 0 (IfThenElse (Boole (Lt x 0)) @ x))",
+            "(Times 0 (IfThenElse (Boole (Lt x 0)) ¿ x))",
         );
         // Constants are not moved into conditionals, so that like terms can be collected.
         test("if(x < 0, 0, sin(x)) - if(x < 0, 0, sin(x))", "0");

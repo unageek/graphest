@@ -2668,17 +2668,52 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>if(P, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\begin{cases}
+  x &amp; \if P
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(P\) が成り立たない場合は定義されません。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>if(P, x, y)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\begin{cases}
   x &amp; \if P, \\
   y &amp; \otherwise
  \end{cases}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(P\) は関係式でなければなりません。<br>
-\(x\) と \(y\) は、それぞれ実数でも複素数でもかまいません。</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>if(P<sub>1</sub>, x<sub>1</sub>, …, P<sub>n</sub>, x<sub>n</sub>)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\begin{cases}
+  x_1 &amp; \if P_1, \\
+  &amp; \vdots \\
+  x_n &amp; \if P_n
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">条件が成り立つ最初の値をとります。<br>
+どの条件も成り立たない場合は定義されません。</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>if(P<sub>1</sub>, x<sub>1</sub>, …, P<sub>n</sub>, x<sub>n</sub>, y)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\begin{cases}
+  x_1 &amp; \if P_1, \\
+  &amp; \vdots \\
+  x_n &amp; \if P_n, \\
+  y &amp; \otherwise
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">条件が成り立つ最初の値をとります。</p></td>
 </tr>
 </tbody>
 </table>
+<div class="paragraph">
+<p>条件 \(P\)、\(P_1\)、…、\(P_n\) は関係式でなければなりません。値 \(x\)、\(y\)、\(x_1\)、…、\(x_n\) は、それぞれ実数でも複素数でもかまいません。</p>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_特殊関数"><a class="anchor" href="#_特殊関数"></a><a class="link" href="#_特殊関数">特殊関数</a></h3>
@@ -3492,7 +3527,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div id="footer">
 <div id="footer-text">
-最終更新 2026-12-28 12:51:22 +0900
+最終更新 2026-12-28 14:06:20 +0900
 </div>
 </div>
 

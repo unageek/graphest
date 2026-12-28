@@ -868,7 +868,7 @@ mod tests {
         // The value is x for x ≥ 0.
         test(
             "if(x < 0, sqrt(-1), x) = y",
-            "(Eq (Plus (Times -1 y) (IfThenElse (Boole (Lt x 0)) @ x)) 0)",
+            "(Eq (Plus (Times -1 y) (IfThenElse (Boole (Lt x 0)) ¿ x)) 0)",
         );
         test("log(-abs(x)) = y || x = y", "(Eq (Plus x (Times -1 y)) 0)");
         test("log(-abs(x)) = y && x = y", "False");

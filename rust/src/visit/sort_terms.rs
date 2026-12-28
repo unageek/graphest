@@ -261,8 +261,8 @@ mod tests {
         test("x + 1", "(Plus 1 x)");
         test("x + 2x", "(Plus x (Times 2 x))");
         test("2x + x", "(Plus x (Times 2 x))");
-        test_undefined("x + u x", "(Plus x (Times @ x))");
-        test_undefined("u x + x", "(Plus x (Times @ x))");
+        test_undefined("x + u x", "(Plus x (Times ¿ x))");
+        test_undefined("u x + x", "(Plus x (Times ¿ x))");
         test("2 x", "(Times 2 x)");
         test("x 2", "(Times 2 x)");
         test("x x^2", "(Times x (Pow x 2))");

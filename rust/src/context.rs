@@ -12,6 +12,17 @@ use std::{
     str::{CharIndices, Chars},
 };
 
+/// How a function of arity n is applied to more than n arguments.
+#[derive(Clone, Debug)]
+pub enum Associativity {
+    /// The function cannot be applied to more than n arguments.
+    None,
+    /// f(x₁, …, xₘ) = f(f(x₁, …, xₘ₋ₙ₊₁), xₘ₋ₙ₊₂, …, xₘ), where n ≥ 2.
+    Left,
+    /// f(x₁, …, xₘ) = f(x₁, …, xₙ₋₁, f(xₙ, …, xₘ)), where n ≥ 2.
+    Right,
+}
+
 /// A definition of a constant or a function in terms of the AST.
 #[derive(Clone, Debug)]
 pub enum Def {
@@ -20,10 +31,10 @@ pub enum Def {
     },
     Function {
         arity: usize,
+        associativity: Associativity,
         body: Expr,
         /// The body used instead of `body` if any of the arguments is complex.
         complex_body: Option<Expr>,
-        left_associative: bool,
     },
 }
 
@@ -79,9 +90,9 @@ impl Def {
     fn unary(op: UnaryOp) -> Self {
         Self::Function {
             arity: 1,
+            associativity: Associativity::None,
             body: Expr::unary(op, Expr::var("#0")),
             complex_body: None,
-            left_associative: false,
         }
     }
 
@@ -89,9 +100,9 @@ impl Def {
     pub fn binary(op: BinaryOp) -> Self {
         Self::Function {
             arity: 2,
+            associativity: Associativity::None,
             body: Expr::binary(op, Expr::var("#0"), Expr::var("#1")),
             complex_body: None,
-            left_associative: false,
         }
     }
 
@@ -99,9 +110,9 @@ impl Def {
     fn ternary(op: TernaryOp) -> Self {
         Self::Function {
             arity: 3,
+            associativity: Associativity::None,
             body: Expr::ternary(op, Expr::var("#0"), Expr::var("#1"), Expr::var("#2")),
             complex_body: None,
-            left_associative: false,
         }
     }
 
@@ -109,13 +120,13 @@ impl Def {
     fn recip_of_binary(op: BinaryOp) -> Self {
         Self::Function {
             arity: 2,
+            associativity: Associativity::None,
             body: Expr::binary(
                 BinaryOp::Div,
                 Expr::one(),
                 Expr::binary(op, Expr::var("#0"), Expr::var("#1")),
             ),
             complex_body: None,
-            left_associative: false,
         }
     }
 
@@ -123,9 +134,9 @@ impl Def {
     fn recip_of_unary(op: UnaryOp) -> Self {
         Self::Function {
             arity: 1,
+            associativity: Associativity::None,
             body: Expr::binary(BinaryOp::Div, Expr::one(), Expr::unary(op, Expr::var("#0"))),
             complex_body: None,
-            left_associative: false,
         }
     }
 
@@ -133,13 +144,13 @@ impl Def {
     fn binary_of_recip(op: BinaryOp) -> Self {
         Self::Function {
             arity: 2,
+            associativity: Associativity::None,
             body: Expr::binary(
                 op,
                 Expr::binary(BinaryOp::Div, Expr::one(), Expr::var("#0")),
                 Expr::var("#1"),
             ),
             complex_body: None,
-            left_associative: false,
         }
     }
 
@@ -147,26 +158,26 @@ impl Def {
     fn unary_of_recip(op: UnaryOp) -> Self {
         Self::Function {
             arity: 1,
+            associativity: Associativity::None,
             body: Expr::unary(
                 op,
                 Expr::binary(BinaryOp::Div, Expr::one(), Expr::var("#0")),
             ),
             complex_body: None,
-            left_associative: false,
         }
     }
 
-    /// Marks the binary function as left-associative and returns `self`.
+    /// Marks the function as left-associative and returns `self`.
     ///
-    /// Panics if `self` is not a function of arity 2.
+    /// Panics if `self` is not a function of arity 2 or more.
     fn left_associative(mut self) -> Self {
         match self {
             Def::Function {
-                arity: 2,
-                ref mut left_associative,
+                arity: 2..,
+                ref mut associativity,
                 ..
             } => {
-                *left_associative = true;
+                *associativity = Associativity::Left;
             }
             _ => panic!(),
         }
@@ -508,9 +519,9 @@ fn builtin_context() -> Context {
             "W",
             Def::Function {
                 arity: 1,
+                associativity: Associativity::None,
                 body: { Expr::binary(LambertW, Expr::zero(), Expr::var("#0")) },
                 complex_body: None,
-                left_associative: false,
             },
         )
         .def("W", Def::binary(LambertW))
@@ -540,7 +551,24 @@ fn builtin_context() -> Context {
         .def(
             "if",
             Def::Function {
+                arity: 2,
+                associativity: Associativity::None,
+                body: {
+                    Expr::ternary(
+                        IfThenElse,
+                        Expr::unary(Boole, Expr::var("#0")),
+                        Expr::var("#1"),
+                        Expr::undefined(),
+                    )
+                },
+                complex_body: None,
+            },
+        )
+        .def(
+            "if",
+            Def::Function {
                 arity: 3,
+                associativity: Associativity::Right,
                 body: {
                     Expr::ternary(
                         IfThenElse,
@@ -550,7 +578,6 @@ fn builtin_context() -> Context {
                     )
                 },
                 complex_body: None,
-                left_associative: false,
             },
         )
         .def("I⁻¹", Def::ternary(InverseBetaIncRegularized))
@@ -563,19 +590,30 @@ impl Context {
     }
 
     /// Precondition: `name` is a function symbol.
-    pub fn apply(&self, name: &str, args: Vec<Expr>) -> Expr {
+    pub fn apply(&self, name: &str, mut args: Vec<Expr>) -> Expr {
         for d in self.defs.get(name).unwrap() {
             match *d {
                 Def::Function { arity, .. } if args.len() == arity => {
                     return d.apply(args);
                 }
                 Def::Function {
-                    left_associative, ..
-                } if left_associative && args.len() >= 2 => {
-                    return args
-                        .into_iter()
-                        .reduce(|xs, y| d.apply(vec![xs, y]))
-                        .unwrap();
+                    arity,
+                    associativity: Associativity::Left,
+                    ..
+                } if args.len() > arity => {
+                    let rest = args.split_off(args.len() - (arity - 1));
+                    let mut args = vec![self.apply(name, args)];
+                    args.extend(rest);
+                    return d.apply(args);
+                }
+                Def::Function {
+                    arity,
+                    associativity: Associativity::Right,
+                    ..
+                } if args.len() > arity => {
+                    let rest = args.split_off(arity - 1);
+                    args.push(self.apply(name, rest));
+                    return d.apply(args);
                 }
                 _ => (),
             }

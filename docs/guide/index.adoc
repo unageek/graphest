@@ -1032,14 +1032,39 @@ stem:[P] and stem:[Q] must be relations.
 |===
 |Input |Interpreted as |Notes
 
+|`if(P, x)`
+|stem:[\begin{cases}
+  x & \if P
+ \end{cases}]
+|Undefined if stem:[P] does not hold.
+
 |`if(P, x, y)`
 |stem:[\begin{cases}
   x & \if P, \\
   y & \otherwise
  \end{cases}]
-|stem:[P] must be a relation. +
-stem:[x] and stem:[y] can each be real or complex.
+|
+
+|`if(P~1~, x~1~, …, P~n~, x~n~)`
+|stem:[\begin{cases}
+  x_1 & \if P_1, \\
+  & \vdots \\
+  x_n & \if P_n
+ \end{cases}]
+|The first value whose condition holds is taken. +
+Undefined if none of the conditions hold.
+
+|`if(P~1~, x~1~, …, P~n~, x~n~, y)`
+|stem:[\begin{cases}
+  x_1 & \if P_1, \\
+  & \vdots \\
+  x_n & \if P_n, \\
+  y & \otherwise
+ \end{cases}]
+|The first value whose condition holds is taken.
 |===
+
+The conditions stem:[P], stem:[P_1], …, stem:[P_n] must be relations. The values stem:[x], stem:[y], stem:[x_1], …, stem:[x_n] can each be real or complex.
 
 === Special Functions
 

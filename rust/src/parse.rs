@@ -840,7 +840,16 @@ mod tests {
         test("I⁻¹(y, a, b)", "(InverseBetaIncRegularized y a b)");
         test("Pi(n, x, m)", "(EllipticPiInc n x m)");
         test("Π(n, x, m)", "(EllipticPiInc n x m)");
+        test("if(x = 0, y)", "(IfThenElse (Boole (Eq x 0)) y ¿)");
         test("if(x = 0, y, z)", "(IfThenElse (Boole (Eq x 0)) y z)");
+        test(
+            "if(x = 0, y, x = 1, z)",
+            "(IfThenElse (Boole (Eq x 0)) y (IfThenElse (Boole (Eq x 1)) z ¿))",
+        );
+        test(
+            "if(x = 0, y, x = 1, z, k)",
+            "(IfThenElse (Boole (Eq x 0)) y (IfThenElse (Boole (Eq x 1)) z k))",
+        );
         test("largest([x, y, z], k)", "(RankedMax (List x y z) k)");
         test("smallest([x, y, z], k)", "(RankedMin (List x y z) k)");
         test("root([x, y, z], k)", "(Root (List x y z) k)");

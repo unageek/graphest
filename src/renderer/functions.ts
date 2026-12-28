@@ -70,7 +70,7 @@ const FUNCTION_ARITIES = new Map<string, [number, number]>([
   ["floor", [1, 1]],
   ["gamma", [2, 2]],
   ["gcd", [2, Infinity]],
-  ["if", [3, 3]],
+  ["if", [2, Infinity]],
   ["largest", [2, 2]],
   ["lcm", [2, Infinity]],
   ["li", [1, 1]],

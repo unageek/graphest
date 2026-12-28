@@ -608,7 +608,7 @@ impl Expr {
 
     /// Formats the AST in a fashion similar to an S-expression.
     ///
-    /// A real constant is formatted either as a decimal number
+    /// A real constant is formatted as a decimal number, as `¿` if it is undefined,
     /// or as a set of hexadecimal interval literals, so it is not necessarily human-readable.
     ///
     /// The representation can change across versions;
@@ -619,8 +619,8 @@ impl Expr {
 
     /// Formats the AST in a fashion similar to an S-expression.
     ///
-    /// When a real constant is convertible to a [`f64`] number with [`TupperIntervalSet::to_f64`],
-    /// it is formatted as a decimal number; otherwise, as an `@`.
+    /// A real constant is formatted as a decimal number if it is convertible to a [`f64`] number
+    /// with [`TupperIntervalSet::to_f64`], as `¿` if it is undefined, and as `@` otherwise.
     ///
     /// [`TupperIntervalSet::to_f64`]: crate::interval_set::TupperIntervalSet::to_f64
     pub fn dump_short(&self) -> impl fmt::Display + '_ {
@@ -1549,6 +1549,8 @@ impl<'a> fmt::Display for Dump<'a> {
             constant!(a) => {
                 if let Some(a) = a.to_f64() {
                     write!(f, "{}", a)
+                } else if a.interval_set().is_empty() {
+                    write!(f, "¿")
                 } else {
                     match self.kind {
                         DumpKind::Short => write!(f, "@"),

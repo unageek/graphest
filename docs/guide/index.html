@@ -2633,17 +2633,52 @@ Branch cuts for a fixed \(z\): \((−∞, 0)\), continuous from above.</p></td>
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>if(P, x)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\begin{cases}
+  x &amp; \if P
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined if \(P\) does not hold.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>if(P, x, y)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\begin{cases}
   x &amp; \if P, \\
   y &amp; \otherwise
  \end{cases}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(P\) must be a relation.<br>
-\(x\) and \(y\) can each be real or complex.</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>if(P<sub>1</sub>, x<sub>1</sub>, …, P<sub>n</sub>, x<sub>n</sub>)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\begin{cases}
+  x_1 &amp; \if P_1, \\
+  &amp; \vdots \\
+  x_n &amp; \if P_n
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The first value whose condition holds is taken.<br>
+Undefined if none of the conditions hold.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>if(P<sub>1</sub>, x<sub>1</sub>, …, P<sub>n</sub>, x<sub>n</sub>, y)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\begin{cases}
+  x_1 &amp; \if P_1, \\
+  &amp; \vdots \\
+  x_n &amp; \if P_n, \\
+  y &amp; \otherwise
+ \end{cases}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The first value whose condition holds is taken.</p></td>
 </tr>
 </tbody>
 </table>
+<div class="paragraph">
+<p>The conditions \(P\), \(P_1\), …, \(P_n\) must be relations. The values \(x\), \(y\), \(x_1\), …, \(x_n\) can each be real or complex.</p>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_special_functions"><a class="anchor" href="#_special_functions"></a><a class="link" href="#_special_functions">Special Functions</a></h3>
@@ -3457,7 +3492,7 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-28 12:51:22 +0900
+Last updated 2026-12-28 14:06:20 +0900
 </div>
 </div>
 
