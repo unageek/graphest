@@ -167,17 +167,17 @@ macro_rules! acb_fn_reals {
 
 macro_rules! acb_fn_parts {
     ($f:ident, $f_acb:ident) => {
-        /// Returns enclosures of the real and imaginary parts of the function at `re_x + i im_x`.
-        fn $f(re_x: Interval, im_x: Interval) -> (Interval, Interval) {
+        /// Returns an enclosure of u + i v = f(x + i y) as (u, v) for the function f.
+        fn $f(x: Interval, y: Interval) -> (Interval, Interval) {
             use crate::arb::{Acb, Arb};
-            let re_x = Arb::from_interval(re_x);
-            let im_x = Arb::from_interval(im_x);
-            let mut x = Acb::from_parts(re_x, im_x);
-            let mut y = Acb::new();
+            let x = Arb::from_interval(x);
+            let y = Arb::from_interval(y);
+            let mut z = Acb::from_parts(x, y);
+            let mut w = Acb::new();
             unsafe {
-                graphest_flint_sys::$f_acb(y.as_mut_ptr(), x.as_mut_ptr(), ARB_PREC);
+                graphest_flint_sys::$f_acb(w.as_mut_ptr(), z.as_mut_ptr(), ARB_PREC);
             }
-            (y.real().to_interval(), y.imag().to_interval())
+            (w.real().to_interval(), w.imag().to_interval())
         }
     };
 }
@@ -222,7 +222,9 @@ mod lambert;
 mod trig;
 mod zeta;
 
-pub(crate) use {exp_log::ln, hyperbolic::asinh, trig::atan2};
+pub(crate) use {
+    exp_log::ln, hyperbolic::asinh, integrals::complex_integral_upper_half, trig::atan2,
+};
 
 /// An enclosure of the range of a function, which consists of one or two intervals.
 trait IntoPieces {
@@ -536,6 +538,8 @@ mod tests {
 
     #[test]
     fn arb_ops_sanity() {
+        use crate::ast::BinaryComplexOp::*;
+
         let xs = [
             TupperIntervalSet::from(const_dec_interval!(0.0, 0.0)),
             TupperIntervalSet::from(const_dec_interval!(0.0, 1.0)),
@@ -602,6 +606,10 @@ mod tests {
 
         for a in &xs {
             for b in &xs {
+                for f in [Chi, Ci, Ei, Li, Shi] {
+                    a.im2(b, f, None);
+                    a.re2(b, f, None);
+                }
                 a.beta(b, None);
                 a.jacobi_cd(b, None);
                 a.jacobi_cs(b, None);

@@ -30,6 +30,11 @@ pub enum BinaryComplexOp {
     Asech,
     Asinh,
     Atanh,
+    Chi,
+    Ci,
+    Ei,
+    Li,
+    Shi,
     Sinc,
     Sqrt,
     /// The identity function except that it is undefined at 0.
@@ -1039,6 +1044,7 @@ impl Expr {
                 Add | Hypot
                     | Im2(BinaryComplexOp::Acosh
                         | BinaryComplexOp::Asinh
+                        | BinaryComplexOp::Shi
                         | BinaryComplexOp::Sinc
                         | BinaryComplexOp::Sqrt)
                     | Intersect
@@ -1050,6 +1056,7 @@ impl Expr {
                     | Mul
                     | Re2(BinaryComplexOp::Acosh
                         | BinaryComplexOp::Asinh
+                        | BinaryComplexOp::Shi
                         | BinaryComplexOp::Sinc
                         | BinaryComplexOp::Sqrt)
                     | ReSignNonnegative
@@ -1149,14 +1156,20 @@ impl Expr {
                     | Asinh
                     | Atan
                     | Atanh
+                    | Chi
+                    | Ci
                     | Conj
                     | Cos
                     | Cosh
                     | Cot
                     | Coth
+                    | Ei
                     | Exp
+                    | Li
                     | Ln
                     | Neg
+                    | Shi
+                    | Si
                     | Sign
                     | Sin
                     | Sinc

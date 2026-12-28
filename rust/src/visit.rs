@@ -634,7 +634,13 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | GammaIncLower
                     | GammaIncLowerRegularized
                     | GammaIncRegularized
-                    | Im2(BinaryComplexOp::Sinc | BinaryComplexOp::Zeta)
+                    | Im2(BinaryComplexOp::Chi
+                        | BinaryComplexOp::Ci
+                        | BinaryComplexOp::Ei
+                        | BinaryComplexOp::Li
+                        | BinaryComplexOp::Shi
+                        | BinaryComplexOp::Sinc
+                        | BinaryComplexOp::Zeta)
                     | InverseGammaIncLowerRegularized
                     | InverseGammaIncRegularized
                     | InverseJacobiCD
@@ -655,7 +661,13 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | LambertW
                     | PolyGamma
                     | PolyLog
-                    | Re2(BinaryComplexOp::Sinc | BinaryComplexOp::Zeta),
+                    | Re2(BinaryComplexOp::Chi
+                        | BinaryComplexOp::Ci
+                        | BinaryComplexOp::Ei
+                        | BinaryComplexOp::Li
+                        | BinaryComplexOp::Shi
+                        | BinaryComplexOp::Sinc
+                        | BinaryComplexOp::Zeta),
                 _,
                 _
             ) | ternary!(

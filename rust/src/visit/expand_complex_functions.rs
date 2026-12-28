@@ -165,6 +165,11 @@ impl ExpandComplexFunctions {
             (Acosh, parts(BinaryComplexOp::Acosh)),
             (Asinh, parts(BinaryComplexOp::Asinh)),
             (Atanh, parts(BinaryComplexOp::Atanh)),
+            (Chi, parts(BinaryComplexOp::Chi)),
+            (Ci, parts(BinaryComplexOp::Ci)),
+            (Ei, parts(BinaryComplexOp::Ei)),
+            (Li, parts(BinaryComplexOp::Li)),
+            (Shi, parts(BinaryComplexOp::Shi)),
             (Sinc, parts(BinaryComplexOp::Sinc)),
             (Sqrt, parts(BinaryComplexOp::Sqrt)),
             (
@@ -176,6 +181,7 @@ impl ExpandComplexFunctions {
         v.def_unary(Asin, "-i sinh⁻¹(i (x + i y))");
         v.def_unary(Acos, "π/2 - sin⁻¹(x + i y)");
         v.def_unary(Atan, "-i tanh⁻¹(i (x + i y))");
+        v.def_unary(Si, "-i Shi(i (x + i y))");
 
         // The parts of 1/z are enclosed independently, thus f(u + i v), where u + i v is
         // the expansion of 1/z, is enclosed by a wider range than f(1/z) evaluated from z.

@@ -23,6 +23,11 @@ t!(t_8601af661d7b48d5941f662bf5b757d9, "y = cd⁻¹(x, 2)");
 t!(t_e2432ca1dca74defb99c089a7d232eeb, "y = ceil(x)");
 t!(t_3c8809b76d304630b6bb047ed44c3c84, "y = Chi(x)");
 t!(t_2f00a24bfa8c4d4ab2f74382299d1029, "y = Ci(x)");
+t!(
+    t_d84e7661be694c76a35307248b2e6140,
+    "x + i y = Ci(m/4 + i t) ∧ |m| ≤ 16",
+    @bounds(-5.013, 4.987, -5.021, 4.979),
+);
 t!(t_67059959dbb94e4db6d7d57d99c843e4, "y = cn(x, 2)");
 t!(t_4e6cef6277de458aa116679f52721b31, "y = cos(x)");
 t!(t_ed14cf332fd64c8398d072b14dd93d54, "y = cosh(x)");
@@ -41,6 +46,11 @@ t!(
 );
 t!(t_112860d06058472a874953bb188d5cc2, "y = E(2, x)");
 t!(t_db337020ebbb4d4f82d930d38c09ee7c, "y = Ei(x)");
+t!(
+    t_5379fc92e17b422daf2c5386400f9179,
+    "x + i y = Ei(t + i n π/8) ∧ |n| ≤ 8",
+    @bounds(-5.013, 4.987, -5.021, 4.979),
+);
 t!(t_5dcc09e13c7f4c2fb51d8b8c77d816d2, "y = En(-1, x)");
 t!(t_e9ffca0c24054ec49b3eda439b0352f7, "y = En(0, x)");
 t!(t_8498a48a2d9844ecb4262a9c41fc8b97, "y = En(1/2, x)");
@@ -114,6 +124,11 @@ t!(
 );
 t!(t_4f6d9c9c7b8d484993cb265a88322897, "y = K(x)");
 t!(t_a1781b46eb8c45f58d656f455677c84c, "y = li(x)");
+t!(
+    t_116de024b4ed468f82abc0d65f916a05,
+    "x + i y = li(t + i n/4)",
+    @bounds(-5.013, 4.987, -5.021, 4.979),
+);
 t!(t_084fa3d6b68a49ef9c8e5180c6470242, "y = Li(-21/2, x)");
 t!(t_142e2c12e2c6430c870c7fb8e91ae805, "y = Li(-2, x)");
 t!(t_257da47601a140f6818f2d9514330694, "y = Li(-1, x)");
@@ -157,6 +172,11 @@ t!(
 t!(t_15e48b4aa9864b56bc295596008ced2f, "y = sgn(x)");
 t!(t_c6e28ae9902e4517885c39c5c776e26a, "y = Shi(x)");
 t!(t_1a93bd43905e4d7eb041e4fe75175534, "y = Si(x)");
+t!(
+    t_034e6e8470e5429a926c55ca507a7f21,
+    "x + i y = Si(m/4 + i t) ∧ |m| ≤ 16",
+    @bounds(-5.013, 4.987, -5.021, 4.979),
+);
 t!(t_b9fb18d5692e4ae6ab6e011ee31e32e6, "y = sin(x)");
 t!(t_2167a4da30594e209d49215d180c6edb, "y = sinc(x)");
 t!(t_9e4c167f00254e9396f3f0e04b32096b, "Re(sinc(x + i y)) = 0");

@@ -2,7 +2,7 @@
 
 use super::*;
 #[cfg(feature = "arb")]
-use crate::arb_interval_set_ops::{asinh, atan2, ln};
+use crate::arb_interval_set_ops::{asinh, atan2, complex_integral_upper_half, ln};
 use crate::ast::{BinaryComplexOp, TernaryComplexOp};
 
 impl TupperIntervalSet {
@@ -16,6 +16,11 @@ impl TupperIntervalSet {
             Asech => self.im_branch(y, &ASECH, site),
             Asinh => self.im_branch(y, &ASINH, site),
             Atanh => self.im_branch(y, &ATANH, site),
+            Chi => self.im_branch(y, &CHI, site),
+            Ci => self.im_branch(y, &CI, site),
+            Ei => self.im_branch(y, &EI, site),
+            Li => self.im_branch(y, &LI, site),
+            Shi => self.im_branch(y, &SHI, site),
             Sinc => self.im_sinc(y),
             Sqrt => self.im_branch(y, &SQRT, site),
             UndefinedAt0 => self.map2(y, None, |x, y| (undefined_at_0(y, x), None)),
@@ -47,6 +52,11 @@ impl TupperIntervalSet {
             Asech => self.re_branch(y, &ASECH, site),
             Asinh => self.re_branch(y, &ASINH, site),
             Atanh => self.re_branch(y, &ATANH, site),
+            Chi => self.re_branch(y, &CHI, site),
+            Ci => self.re_branch(y, &CI, site),
+            Ei => self.re_branch(y, &EI, site),
+            Li => self.re_branch(y, &LI, site),
+            Shi => self.re_branch(y, &SHI, site),
             Sinc => self.re_sinc(y),
             Sqrt => self.re_branch(y, &SQRT, site),
             UndefinedAt0 => self.map2(y, None, |x, y| (undefined_at_0(x, y), None)),
@@ -93,7 +103,7 @@ impl TupperIntervalSet {
     fn im_branch(&self, y: &Self, f: &PrincipalBranch, site: Option<Site>) -> Self {
         match f.axis {
             Axis::Imaginary => y.map2(self, None, |y, x| (f.even_part(y, x), None)),
-            Axis::Real => self.map2(y, site, |x, y| f.odd_part(x, y)),
+            Axis::Real => self.odd_part(y, f, site),
         }
     }
 
@@ -156,10 +166,28 @@ impl TupperIntervalSet {
         rs
     }
 
+    /// Evaluates the odd part of `f` at (t, s), where t is `self`.
+    fn odd_part(&self, s: &Self, f: &PrincipalBranch, site: Option<Site>) -> Self {
+        let mut rs = Self::new();
+        for t in self {
+            for s in s {
+                if let Some(g) = t.g.union(s.g) {
+                    let ([z0, z1, z2], dec) = f.odd_part(t.dec_interval(), s.dec_interval());
+                    insert_intervals(&mut rs, nonempty_pieces(z0, z1, dec), g, site);
+                    if !z2.is_empty() {
+                        insert_on_branch(&mut rs, DecInterval::set_dec(z2, dec), g, site, 1);
+                    }
+                }
+            }
+        }
+        rs.normalize(false);
+        rs
+    }
+
     /// Evaluates Re(f(x + i y)), where x is `self`.
     fn re_branch(&self, y: &Self, f: &PrincipalBranch, site: Option<Site>) -> Self {
         match f.axis {
-            Axis::Imaginary => y.map2(self, site, |y, x| f.odd_part(y, x)),
+            Axis::Imaginary => y.odd_part(self, f, site),
             Axis::Real => self.map2(y, None, |x, y| (f.even_part(x, y), None)),
         }
     }
@@ -246,12 +274,13 @@ where
     }
 }
 
-/// The principal branch f of a multivalued function, whose branch cuts are on `axis`.
+/// A function f, such as the principal branch of a multivalued function, whose branch cuts,
+/// if any, are on `axis`.
 ///
-/// Let t and s be real numbers, and let z = t + i s if `axis` is real and z = s + i t otherwise.
-/// Re(f(z)) if `axis` is real and Im(f(z)) otherwise is called the even part of f. It is even in s
-/// and continuous across the branch cuts. The other part is called the odd part of f.
-/// It is odd in s unless z is on the branch cuts.
+/// Let t, s ∈ ℝ, and let z = t + i s if `axis` is real and z = s + i t otherwise.
+/// The even part of f is Re(f(z)) if `axis` is real and Im(f(z)) otherwise, which is even in s
+/// and continuous across the branch cuts. The odd part of f is the other part, which is odd in s
+/// unless z is on the branch cuts.
 struct PrincipalBranch {
     axis: Axis,
     /// Returns an enclosure of the even part at (t, s), where s ≥ 0.
@@ -261,10 +290,13 @@ struct PrincipalBranch {
     /// The interiors of these ranges of t are the branch cuts, except for the points
     /// in `undefined_at`.
     cuts: &'static [Interval],
-    /// For t in this range, f is continuous at s = 0 from s < 0.
+    /// For t in this range but not in `zero_on_axis`, f is continuous at s = 0 from s < 0.
     continuous_from_neg: Interval,
-    /// For t in this range, which is the rest of ℝ, f is continuous at s = 0 from s > 0.
+    /// For t in this range but not in `zero_on_axis`, f is continuous at s = 0 from s > 0.
     continuous_from_pos: Interval,
+    /// For t in this range, the odd part of f is 0 at s = 0, that is, f is the mean of the limits
+    /// from both sides on the branch cuts. The union of the three ranges is ℝ.
+    zero_on_axis: Interval,
     /// The values of t for which f is undefined at s = 0.
     undefined_at: &'static [f64],
 }
@@ -287,29 +319,53 @@ impl PrincipalBranch {
         t.is_singleton() && self.undefined_at.contains(&t.inf())
     }
 
-    /// Returns an enclosure of the odd part over `t` × `s`, split at s = 0,
-    /// or at a point where f is undefined if `s` = {0} and `t` contains such a point inside.
-    fn odd_part(&self, t: DecInterval, s: DecInterval) -> (DecInterval, Option<DecInterval>) {
+    /// Returns enclosures of the odd part over `t` × `s`, the first of which is for branch 0
+    /// and the others for branch 1, and its decoration.
+    ///
+    /// The first two are for s < 0 and for s > 0, each of which includes s = 0 where f is
+    /// continuous from that side. The value at s = 0 where f is continuous from neither side is
+    /// included in the second one if that is empty without it or contains it, and is the last one
+    /// otherwise.
+    ///
+    /// If `s` = {0}, the first two are for t > p and for t < p instead, where p is a point in `t`
+    /// at which the odd part can jump.
+    fn odd_part(&self, t: DecInterval, s: DecInterval) -> ([Interval; 3], Decoration) {
+        let dec = decoration_except_at(self.undefined_at, t, s);
+        let t = t.interval().unwrap();
         let (c, d) = (s.inf(), s.sup());
-        let on_cut = |range: Interval| {
-            s.contains(0.0)
-                && self.cuts.iter().any(|cut| {
-                    let cut = cut.intersection(range);
-                    t.inf() < cut.sup() && t.sup() > cut.inf()
-                })
+        let on_axis = c <= 0.0 && d >= 0.0;
+
+        // The ranges can share an endpoint, at which `zero_on_axis` takes precedence.
+        let t_zero = t.intersection(self.zero_on_axis);
+        let (t_neg, t_pos) = if t_zero == t {
+            (Interval::EMPTY, Interval::EMPTY)
+        } else {
+            (
+                t.intersection(self.continuous_from_neg),
+                t.intersection(self.continuous_from_pos),
+            )
         };
-        let on_neg = on_cut(self.continuous_from_neg);
-        let on_pos = on_cut(self.continuous_from_pos);
-        let dec = if on_neg && d > 0.0 || on_pos && c < 0.0 {
+
+        let on_cut = |t: Interval| {
+            on_axis
+                && self
+                    .cuts
+                    .iter()
+                    .any(|cut| t.inf() < cut.sup() && t.sup() > cut.inf())
+        };
+        let [on_neg, on_pos, on_zero] = [t_neg, t_pos, t_zero].map(on_cut);
+        let dec = if on_neg && d > 0.0
+            || on_pos && c < 0.0
+            || on_zero && (c < 0.0 || d > 0.0 || on_neg || on_pos)
+        {
             Decoration::Def
-        } else if on_neg || on_pos {
+        } else if on_neg || on_pos || on_zero {
             Decoration::Dac
         } else {
             Decoration::Com
         }
-        .min(decoration_except_at(self.undefined_at, t, s));
+        .min(dec);
 
-        let t = t.interval().unwrap();
         let odd_on_axis = |t: Interval| {
             if t.is_empty() || self.is_undefined_on(t) {
                 Interval::EMPTY
@@ -317,38 +373,52 @@ impl PrincipalBranch {
                 (self.odd)(t, I_ZERO)
             }
         };
+        let zero = if on_axis && !t_zero.is_empty() && !self.is_undefined_on(t) {
+            I_ZERO
+        } else {
+            Interval::EMPTY
+        };
         if c == 0.0 && d == 0.0 {
-            // The odd part can jump at the points where f is undefined.
-            if let Some(&p) = self
+            let odd_in = |range: Interval| {
+                let z0 = -odd_on_axis(t_neg.intersection(range));
+                let z1 = odd_on_axis(t_pos.intersection(range));
+                z0.convex_hull(z1)
+            };
+            let (z0, z1) = if !zero.is_empty() {
+                (zero, odd_in(t))
+            } else if let Some(&p) = self
                 .undefined_at
                 .iter()
                 .find(|&&p| t.inf() < p && p < t.sup())
             {
-                let on_axis = |t: Interval| {
-                    let z0 = -odd_on_axis(t.intersection(self.continuous_from_neg));
-                    let z1 = odd_on_axis(t.intersection(self.continuous_from_pos));
-                    z0.convex_hull(z1)
-                };
-                let z0 = on_axis(interval!(t.inf(), p).unwrap());
-                let z1 = on_axis(interval!(p, t.sup()).unwrap());
-                return nonempty_pieces(z0, z1, dec);
-            }
+                (
+                    odd_in(interval!(p, t.sup()).unwrap()),
+                    odd_in(interval!(t.inf(), p).unwrap()),
+                )
+            } else {
+                (odd_in(t), Interval::EMPTY)
+            };
+            return ([z0, z1, Interval::EMPTY], dec);
         }
         let z0 = if c < 0.0 {
             -(self.odd)(t, interval!((-d).max(0.0), -c).unwrap())
         } else if c == 0.0 {
-            -odd_on_axis(t.intersection(self.continuous_from_neg))
+            -odd_on_axis(t_neg)
         } else {
             Interval::EMPTY
         };
         let z1 = if d > 0.0 {
             (self.odd)(t, interval!(c.max(0.0), d).unwrap())
         } else if d == 0.0 {
-            odd_on_axis(t.intersection(self.continuous_from_pos))
+            odd_on_axis(t_pos)
         } else {
             Interval::EMPTY
         };
-        nonempty_pieces(z0, z1, dec)
+        if z1.is_empty() || !zero.disjoint(z1) {
+            ([z0, z1.convex_hull(zero), Interval::EMPTY], dec)
+        } else {
+            ([z0, z1, zero], dec)
+        }
     }
 }
 
@@ -361,6 +431,7 @@ const ACOSH: PrincipalBranch = PrincipalBranch {
     cuts: &[const_interval!(f64::NEG_INFINITY, 1.0)],
     continuous_from_neg: Interval::EMPTY,
     continuous_from_pos: Interval::ENTIRE,
+    zero_on_axis: Interval::EMPTY,
     undefined_at: &[],
 };
 
@@ -372,6 +443,7 @@ const ACOTH: PrincipalBranch = PrincipalBranch {
     cuts: &[const_interval!(-1.0, 1.0)],
     continuous_from_neg: NEGATIVE,
     continuous_from_pos: POSITIVE,
+    zero_on_axis: Interval::EMPTY,
     undefined_at: &[-1.0, 0.0, 1.0],
 };
 
@@ -384,6 +456,7 @@ const ACSCH: PrincipalBranch = PrincipalBranch {
     cuts: &[const_interval!(-1.0, 1.0)],
     continuous_from_neg: POSITIVE,
     continuous_from_pos: NEGATIVE,
+    zero_on_axis: Interval::EMPTY,
     undefined_at: &[0.0],
 };
 
@@ -396,6 +469,7 @@ const ASECH: PrincipalBranch = PrincipalBranch {
     cuts: &[NEGATIVE, const_interval!(1.0, f64::INFINITY)],
     continuous_from_neg: Interval::ENTIRE,
     continuous_from_pos: Interval::EMPTY,
+    zero_on_axis: Interval::EMPTY,
     undefined_at: &[0.0],
 };
 
@@ -411,6 +485,7 @@ const ASINH: PrincipalBranch = PrincipalBranch {
     ],
     continuous_from_neg: NEGATIVE,
     continuous_from_pos: POSITIVE,
+    zero_on_axis: Interval::EMPTY,
     undefined_at: &[],
 };
 
@@ -422,7 +497,52 @@ const ATANH: PrincipalBranch = PrincipalBranch {
     cuts: ASINH.cuts,
     continuous_from_neg: POSITIVE,
     continuous_from_pos: NEGATIVE,
+    zero_on_axis: Interval::EMPTY,
     undefined_at: &[-1.0, 1.0],
+};
+
+const CHI: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    even: |x, y| complex_integral_upper_half(BinaryComplexOp::Chi, x, y).0,
+    odd: |x, y| complex_integral_upper_half(BinaryComplexOp::Chi, x, y).1,
+    cuts: &[NEGATIVE],
+    continuous_from_neg: Interval::EMPTY,
+    continuous_from_pos: Interval::ENTIRE,
+    zero_on_axis: Interval::EMPTY,
+    undefined_at: &[0.0],
+};
+
+const CI: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    even: |x, y| complex_integral_upper_half(BinaryComplexOp::Ci, x, y).0,
+    odd: |x, y| complex_integral_upper_half(BinaryComplexOp::Ci, x, y).1,
+    cuts: &[NEGATIVE],
+    continuous_from_neg: Interval::EMPTY,
+    continuous_from_pos: Interval::ENTIRE,
+    zero_on_axis: Interval::EMPTY,
+    undefined_at: &[0.0],
+};
+
+const EI: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    even: |x, y| complex_integral_upper_half(BinaryComplexOp::Ei, x, y).0,
+    odd: |x, y| complex_integral_upper_half(BinaryComplexOp::Ei, x, y).1,
+    cuts: &[NEGATIVE],
+    continuous_from_neg: Interval::EMPTY,
+    continuous_from_pos: Interval::EMPTY,
+    zero_on_axis: Interval::ENTIRE,
+    undefined_at: &[0.0],
+};
+
+const LI: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    even: |x, y| complex_integral_upper_half(BinaryComplexOp::Li, x, y).0,
+    odd: |x, y| complex_integral_upper_half(BinaryComplexOp::Li, x, y).1,
+    cuts: &[const_interval!(f64::NEG_INFINITY, 1.0)],
+    continuous_from_neg: Interval::EMPTY,
+    continuous_from_pos: NEGATIVE,
+    zero_on_axis: POSITIVE,
+    undefined_at: &[1.0],
 };
 
 const MAX_TO_INF: Interval = const_interval!(f64::MAX, f64::INFINITY);
@@ -430,6 +550,17 @@ const MAX_TO_INF: Interval = const_interval!(f64::MAX, f64::INFINITY);
 const NEGATIVE: Interval = const_interval!(f64::NEG_INFINITY, 0.0);
 
 const POSITIVE: Interval = const_interval!(0.0, f64::INFINITY);
+
+const SHI: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    even: |x, y| complex_integral_upper_half(BinaryComplexOp::Shi, x, y).0,
+    odd: |x, y| complex_integral_upper_half(BinaryComplexOp::Shi, x, y).1,
+    cuts: &[],
+    continuous_from_neg: Interval::EMPTY,
+    continuous_from_pos: Interval::ENTIRE,
+    zero_on_axis: Interval::EMPTY,
+    undefined_at: &[],
+};
 
 const SQRT: PrincipalBranch = PrincipalBranch {
     axis: Axis::Real,
@@ -439,6 +570,7 @@ const SQRT: PrincipalBranch = PrincipalBranch {
     cuts: &[NEGATIVE],
     continuous_from_neg: Interval::EMPTY,
     continuous_from_pos: Interval::ENTIRE,
+    zero_on_axis: Interval::EMPTY,
     undefined_at: &[],
 };
 
@@ -462,6 +594,15 @@ fn asinh(x: Interval) -> Interval {
 #[cfg(not(feature = "arb"))]
 fn atan2(y: Interval, x: Interval) -> Interval {
     y.atan2(x)
+}
+
+#[cfg(not(feature = "arb"))]
+fn complex_integral_upper_half(
+    _: BinaryComplexOp,
+    _: Interval,
+    _: Interval,
+) -> (Interval, Interval) {
+    panic!("the function is only available when the feature `arb` is enabled")
 }
 
 /// Returns the decoration of f(`x` + i `y`), where f is a function that is continuous

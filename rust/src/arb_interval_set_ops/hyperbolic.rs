@@ -160,7 +160,7 @@ fn sinh_at(x: f64) -> Interval {
     }
 }
 
-arb_fn!(arb_tanh(x), arb_tanh(x, x, ARB_PREC), M_ONE_TO_ONE);
+arb_fn!(pub(super) arb_tanh(x), arb_tanh(x, x, ARB_PREC), M_ONE_TO_ONE);
 
 #[cfg(test)]
 mod tests {

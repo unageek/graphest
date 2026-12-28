@@ -503,8 +503,8 @@ fn zeta_jet(s: Interval, n: usize) -> [Interval; 3] {
 
 acb_fn_parts!(acb_zeta_parts, acb_zeta);
 
-/// Returns enclosures of the real and imaginary parts of ζ(x + i y).
-/// The real part can consist of two intervals.
+/// Returns an enclosure of u + i v = ζ(x + i y) as (u, v).
+/// The enclosure of u can consist of two intervals.
 fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
     thread_local! {
         static CACHE: Cache<(Interval, Interval), ([Interval; 2], Interval)> = const { std::cell::RefCell::new(Vec::new()) };
@@ -576,7 +576,7 @@ fn acb_zeta_is_too_slow(x: Interval, y: Interval) -> bool {
     }
 }
 
-/// Returns enclosures of the real and imaginary parts of ζ(`x` + i `y`).
+/// Returns an enclosure of u + i v = ζ(x + i y) as (u, v).
 fn acb_zeta_point_parts(x: f64, y: f64) -> (Interval, Interval) {
     use crate::arb::{Acb, Arb};
     // Arb loses precision near 0, e.g., it gives no bits of Im(ζ(s)) for s = -2^-67 + 2^-67 i
@@ -596,10 +596,10 @@ fn acb_zeta_point_parts(x: f64, y: f64) -> (Interval, Interval) {
     )
 }
 
-/// Returns enclosures of the real and imaginary parts of ζ over `x` + i `y` by
+/// Returns an enclosure of u + i v = ζ(x + i y) as (u, v) by
 /// ζ(s) ∈ ∑_{k < n} ζ^(k)(m)/k! (s - m)^k + ζ^(n)(B)/n! (s - m)^n, where n = `order`,
-/// m is the midpoint of the box B, and ζ^(n)(B) denotes the enclosure of ζ^(n) over B.
-/// The remainder in the integral form lies in the convex hull of the last term,
+/// m is the midpoint of the box B = `x` + i `y`, and ζ^(n)(B) denotes the enclosure of ζ^(n)
+/// over B. The remainder in the integral form lies in the convex hull of the last term,
 /// which the result contains, as Acb boxes are convex.
 ///
 /// For narrow boxes, this is much tighter than Arb's enclosure over the box,

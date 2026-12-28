@@ -479,8 +479,8 @@ fn split_at_cut(
     nonempty_pieces(z0, z1, dec)
 }
 
-/// Returns enclosures of the real and imaginary parts of wₙ(`x` + i `y`), where n ≥ 0,
-/// `y` ≥ 0, and wₙ is defined for Im(z) ≥ 0 by:
+/// Returns an enclosure of u + i v = wₙ(x + i y) as (u, v), where n ≥ 0, y ≥ 0,
+/// and wₙ is defined for Im(z) ≥ 0 by:
 ///
 ///   wₙ(z) = | Wₖ(z)                if n = 2 k,
 ///           | conj(W₋ₖ(-conj(z)))  if n = 2 k - 1.
@@ -488,7 +488,7 @@ fn split_at_cut(
 /// Every value of Wₖ is obtained from that of some wₙ, since W₋ₖ(conj(z)) = conj(Wₖ(z))
 /// if z is not on the branch cut.
 ///
-/// Let z = x + i y and wₙ(z) = w = u + i v. Then w e^w = (-1)^n z, v ≥ 0,
+/// Let z = x + i y and w = u + i v. Then w e^w = (-1)^n z, v ≥ 0,
 /// and v + arg(w) = arg(z) + n π. Differentiating the first equation gives
 /// dw/dz = (-1)^n / (e^w (1 + w)) (DLMF 4.13.4), whose argument is -θ
 /// for θ = v + arg(1 + w) - n π. Thus:
@@ -552,7 +552,7 @@ mod tests {
     use crate::arb_interval_set_ops::tests::iv;
     use inari::dec_interval;
 
-    /// Returns Re(Wₖ(x + i y)) and Im(Wₖ(x + i y)).
+    /// Returns an enclosure of u + i v = Wₖ(x + i y) as [u, v].
     fn complex_lambert_w(k: Interval, x: Interval, y: Interval) -> [TupperIntervalSet; 2] {
         let k = TupperIntervalSet::from(DecInterval::new(k));
         let x = TupperIntervalSet::from(DecInterval::new(x));

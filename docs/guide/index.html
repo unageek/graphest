@@ -2992,16 +2992,6 @@ Undefined for \(a ≤ 0\) or \(b ≤ 0\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Ei(x)</code></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ei}(x) = \displaystyle\int_{−∞}^x \dfrac{e^t}{t} \, dt\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Exponential_integral">exponential integral</a>.<br>
-For \(x &gt; 0\), the integral is the Cauchy principal value.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialIntegral.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/">MFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>En(n, x)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt\)</p></td>
@@ -3012,53 +3002,82 @@ For \(n = 0, −1, −2, …\), \(E_n(x) = x^{n − 1} Γ(1 − n, x)\), which i
 <a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/">MFS</a></p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-integrals">1</a></sup></strong></p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>li(x)</code></p>
+<p><code>Ei(z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{li}(x) = \displaystyle\int_0^x \dfrac{1}{\log t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ei}(z) = γ + \dfrac{\log z − \log(1/z)}{2} + \displaystyle\int_0^z \dfrac{e^t − 1}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Exponential_integral">exponential integral</a>.<br>
+Undefined for \(z = 0\).<br>
+Branch cuts: \((−∞, 0)\), the mean of the limits from above and below.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialIntegral.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>li(z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{li}(z) = \begin{cases}
+  0                         &amp; \if z = 0, \\
+  \operatorname{Ei}(\log z) &amp; \if z ≠ 0
+ \end{cases}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Logarithmic_integral_function">logarithmic integral</a>.<br>
-For \(x &gt; 1\), the integral is the Cauchy principal value.</p></td>
+Undefined for \(z = 1\).<br>
+Branch cuts: \((−∞, 0)\), continuous from above; \((0, 1)\), the mean of the limits from above and below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogarithmicIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/LogIntegral/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Si(x)</code></p>
+<p><code>Si(z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Si}(x) = \displaystyle\int_0^x \dfrac{\sin t}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Si}(z) = \displaystyle\int_0^z \dfrac{\sin t}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Sine_integral">sine integral</a>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SineIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/SinIntegral/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Ci(x)</code></p>
+<p><code>Ci(z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ci}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cos t − 1}{t} \, dt\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral">cosine integral</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ci}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cos t − 1}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral">cosine integral</a>.<br>
+Undefined for \(z = 0\).<br>
+Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CosineIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CosIntegral/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Shi(x)</code></p>
+<p><code>Shi(z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Shi}(x) = \displaystyle\int_0^x \dfrac{\sinh t}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Shi}(z) = \displaystyle\int_0^z \dfrac{\sinh t}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_sine_integral">hyperbolic sine integral</a>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Shi.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/SinhIntegral/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Chi(x)</code></p>
+<p><code>Chi(z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Chi}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cosh t − 1}{t} \, dt\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral">hyperbolic cosine integral</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Chi}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cosh t − 1}{t} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral">hyperbolic cosine integral</a>.<br>
+Undefined for \(z = 0\).<br>
+Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Chi.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CoshIntegral/">MFS</a></p></td>
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="real-note-integrals"></a><sup>1</sup> Complex functions are interpreted as real functions when all arguments are real.</p>
+</div>
+</div>
+</div>
 </div>
 <div class="sect3">
 <h4 id="_bessel_and_airy_functions"><a class="anchor" href="#_bessel_and_airy_functions"></a><a class="link" href="#_bessel_and_airy_functions">Bessel and Airy Functions</a></h4>
@@ -3500,7 +3519,7 @@ Branch cuts: for \(k = 0\), \((−∞, −1/e)\), continuous from above; for \(k
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-28 22:55:05 +0900
+Last updated 2026-12-29 02:08:24 +0900
 </div>
 </div>
 

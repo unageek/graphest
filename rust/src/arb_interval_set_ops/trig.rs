@@ -277,7 +277,7 @@ fn sinc(x: Interval) -> Interval {
 
 acb_fn_parts!(acb_sinc_parts, acb_sinc);
 
-/// Returns enclosures of the real and imaginary parts of sinc(x + i y).
+/// Returns an enclosure of u + i v = sinc(x + i y) as (u, v).
 fn complex_sinc(x: Interval, y: Interval) -> (Interval, Interval) {
     thread_local! {
         static CACHE: Cache<(Interval, Interval), (Interval, Interval)> = const { std::cell::RefCell::new(Vec::new()) };
@@ -291,7 +291,7 @@ fn complex_sinc(x: Interval, y: Interval) -> (Interval, Interval) {
     })
 }
 
-/// Returns enclosures of the real and imaginary parts of sinc(x + i y)
+/// Returns an enclosure of u + i v = sinc(x + i y) as (u, v),
 /// computed with the series sinc(z) = ∑_{k ≥ 0} (-w)^k/(2k + 1)!, where w = z^2,
 /// or [`None`] if |z|^2 is not small enough.
 fn sinc_series(x: Interval, y: Interval) -> Option<(Interval, Interval)> {
@@ -309,15 +309,15 @@ fn sinc_series(x: Interval, y: Interval) -> Option<(Interval, Interval)> {
         let d = (2 * k * (2 * k + 1)) as f64;
         interval!(d, d).unwrap()
     };
-    // u ≥ |w|^n/(2n + 1)!.
+    // t ≥ |w|^n/(2n + 1)!.
     let mut n = 0;
-    let mut u = ONE;
-    while u.sup() > TOL {
+    let mut t = ONE;
+    while t.sup() > TOL {
         n += 1;
-        u = u * abs_w / denom(n);
+        t = t * abs_w / denom(n);
     }
     // |∑_{k ≥ n} (-w)^k/(2k + 1)!| ≤ |w|^n/(2n + 1)! / (1 - |w|/((2n + 2)(2n + 3))).
-    let tail = (u / (ONE - abs_w / denom(n + 1))).sup();
+    let tail = (t / (ONE - abs_w / denom(n + 1))).sup();
     let w_re = x.sqr() - y.sqr();
     let w_im = TWO * x * y;
     let mut re = ONE;

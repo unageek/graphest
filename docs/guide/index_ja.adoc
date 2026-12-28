@@ -1257,13 +1257,6 @@ https://functions.wolfram.com/GammaBetaErf/FresnelC/[MFS]
 |入力 |解釈 |備考 |リンク
 
 4+s|実関数
-|`Ei(x)`
-|stem:[\operatorname{Ei}(x) = \displaystyle\int_{−∞}^x \dfrac{e^t}{t} \, dt]
-|link:https://en.wikipedia.org/wiki/Exponential_integral[指数積分]。 +
-stem:[x > 0] では、積分はコーシーの主値です。
-|https://mathworld.wolfram.com/ExponentialIntegral.html[MW]
-https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[MFS]
-
 |`En(n, x)`
 |stem:[E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt]
 |一般化指数積分。 +
@@ -1272,37 +1265,59 @@ stem:[n = 0, −1, −2, …] では stem:[E_n(x) = x^{n − 1} Γ(1 − n, x)] 
 |https://mathworld.wolfram.com/En-Function.html[MW]
 https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 
-|`li(x)`
-|stem:[\operatorname{li}(x) = \displaystyle\int_0^x \dfrac{1}{\log t} \, dt]
+4+s|複素関数^<<real-note-integrals,1>>^
+|`Ei(z)`
+|stem:[\operatorname{Ei}(z) = γ + \dfrac{\log z − \log(1/z)}{2} + \displaystyle\int_0^z \dfrac{e^t − 1}{t} \, dt]
+|link:https://en.wikipedia.org/wiki/Exponential_integral[指数積分]。 +
+stem:[z = 0] では定義されません。 +
+分岐切断: stem:[(−∞, 0)] (上側と下側からの極限の平均)。
+|https://mathworld.wolfram.com/ExponentialIntegral.html[MW]
+https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[MFS]
+
+|`li(z)`
+|stem:[\operatorname{li}(z) = \begin{cases}
+  0                         & \if z = 0, \\
+  \operatorname{Ei}(\log z) & \if z ≠ 0
+ \end{cases}]
 |link:https://en.wikipedia.org/wiki/Logarithmic_integral_function[対数積分]。 +
-stem:[x > 1] では、積分はコーシーの主値です。
+stem:[z = 1] では定義されません。 +
+分岐切断: stem:[(−∞, 0)] (上側から連続)、stem:[(0, 1)] (上側と下側からの極限の平均)。
 |https://mathworld.wolfram.com/LogarithmicIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogIntegral/[MFS]
 
-|`Si(x)`
-|stem:[\operatorname{Si}(x) = \displaystyle\int_0^x \dfrac{\sin t}{t} \, dt]
+|`Si(z)`
+|stem:[\operatorname{Si}(z) = \displaystyle\int_0^z \dfrac{\sin t}{t} \, dt]
 |link:https://en.wikipedia.org/wiki/Trigonometric_integral#Sine_integral[正弦積分]。
 |https://mathworld.wolfram.com/SineIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/SinIntegral/[MFS]
 
-|`Ci(x)`
-|stem:[\operatorname{Ci}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cos t − 1}{t} \, dt]
-|link:https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral[余弦積分]。
+|`Ci(z)`
+|stem:[\operatorname{Ci}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cos t − 1}{t} \, dt]
+|link:https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral[余弦積分]。 +
+stem:[z = 0] では定義されません。 +
+分岐切断: stem:[(−∞, 0)] (上側から連続)。
 |https://mathworld.wolfram.com/CosineIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CosIntegral/[MFS]
 
-|`Shi(x)`
-|stem:[\operatorname{Shi}(x) = \displaystyle\int_0^x \dfrac{\sinh t}{t} \, dt]
+|`Shi(z)`
+|stem:[\operatorname{Shi}(z) = \displaystyle\int_0^z \dfrac{\sinh t}{t} \, dt]
 |link:https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_sine_integral[双曲線正弦積分]。
 |https://mathworld.wolfram.com/Shi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/SinhIntegral/[MFS]
 
-|`Chi(x)`
-|stem:[\operatorname{Chi}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cosh t − 1}{t} \, dt]
-|link:https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral[双曲線余弦積分]。
+|`Chi(z)`
+|stem:[\operatorname{Chi}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cosh t − 1}{t} \, dt]
+|link:https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral[双曲線余弦積分]。 +
+stem:[z = 0] では定義されません。 +
+分岐切断: stem:[(−∞, 0)] (上側から連続)。
 |https://mathworld.wolfram.com/Chi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[MFS]
 |===
+
+[.footnotes]
+--
+[[real-note-integrals]]^1^ 複素関数は、すべての引数が実数のとき、実関数として解釈されます。
+--
 
 ==== ベッセル関数とエアリー関数
 
@@ -1544,7 +1559,7 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 
 [.footnotes]
 --
-[[real-note-zeta]]^1^ 複素関数は、すべての引数が実数のとき、実関数と解釈されます。
+[[real-note-zeta]]^1^ 複素関数は、すべての引数が実数のとき、実関数として解釈されます。
 
 [[key-zeta]]^2^ `ζ` は、macOS では kbd:[⌥ + Z]、Windows では kbd:[{nbsp}Alt{nbsp} + Z] で入力します。
 --
@@ -1581,5 +1596,5 @@ https://functions.wolfram.com/ElementaryFunctions/Sinc/[MFS]
 
 [.footnotes]
 --
-[[real-note-misc]]^1^ 複素関数は、すべての引数が実数のとき、実関数と解釈されます。
+[[real-note-misc]]^1^ 複素関数は、すべての引数が実数のとき、実関数として解釈されます。
 --

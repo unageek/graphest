@@ -117,20 +117,28 @@ fn insert_intervals(
                     g,
                 ));
             } else {
-                for (branch, r) in [r0, r1].into_iter().enumerate() {
-                    let g = match site {
-                        // `site` can be in the domain of `g` if it is shared by expressions.
-                        Some(site) => {
-                            g.union(BranchMap::new().inserted(site, Branch::new(branch as u8)))
-                        }
-                        _ => Some(g),
-                    };
-                    if let Some(g) = g {
-                        rs.insert(TupperInterval::new(r, g));
-                    }
-                }
+                insert_on_branch(rs, r0, g, site, 0);
+                insert_on_branch(rs, r1, g, site, 1);
             }
         }
+    }
+}
+
+/// Inserts `r` as the branch `branch` at `site`, unless `g` has another branch at `site`.
+fn insert_on_branch(
+    rs: &mut TupperIntervalSet,
+    r: DecInterval,
+    g: BranchMap,
+    site: Option<Site>,
+    branch: u8,
+) {
+    let g = match site {
+        // `site` can be in the domain of `g` if it is shared by expressions.
+        Some(site) => g.union(BranchMap::new().inserted(site, Branch::new(branch))),
+        _ => Some(g),
+    };
+    if let Some(g) = g {
+        rs.insert(TupperInterval::new(r, g));
     }
 }
 

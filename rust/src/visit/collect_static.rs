@@ -121,6 +121,10 @@ impl<'a> AssignSite<'a> {
                         | BinaryComplexOp::Acoth
                         | BinaryComplexOp::Asech
                         | BinaryComplexOp::Atanh
+                        | BinaryComplexOp::Chi
+                        | BinaryComplexOp::Ci
+                        | BinaryComplexOp::Ei
+                        | BinaryComplexOp::Li
                         | BinaryComplexOp::Sqrt)
                     | JacobiCD
                     | JacobiCS
@@ -174,11 +178,18 @@ impl<'a> CutRule<'a> {
         use {BinaryOp::*, TernaryOp::*};
         match e {
             binary!(Atan2, y, x) => Self::Atan2Like(y, Some(x)),
-            // Im(cosh⁻¹(x + i y)) and Im(√(x + i y)), which are continuous at y = 0 from y > 0,
-            // and continuous in x for y = 0.
-            binary!(Im2(BinaryComplexOp::Acosh | BinaryComplexOp::Sqrt), _, y) => {
-                Self::Atan2Like(y, None)
-            }
+            // Im(cosh⁻¹(x + i y)), Im(Ei(x + i y)) and Im(√(x + i y)), which are continuous in x
+            // for y = 0.
+            binary!(
+                Im2(BinaryComplexOp::Acosh | BinaryComplexOp::Ei | BinaryComplexOp::Sqrt),
+                _,
+                y
+            ) => Self::Atan2Like(y, None),
+            binary!(
+                Im2(BinaryComplexOp::Chi | BinaryComplexOp::Ci | BinaryComplexOp::Li),
+                x,
+                y
+            ) => Self::Atan2Like(y, Some(x)),
             // W₀(x + i y) is continuous in x for y = 0, unlike the other branches.
             ternary!(
                 Im3(TernaryComplexOp::LambertW) | Re3(TernaryComplexOp::LambertW),
@@ -523,6 +534,16 @@ mod tests {
                 "(Im3(LambertW) 1 x y)",
                 "(Re3(LambertW) 0 (Plus 1 x) y)",
                 "(Re3(LambertW) 1 x y)",
+            ]],
+        );
+        test(
+            "Chi(x + i y) + Ci(x + i y) + Ei(x + i y + 1) + li(x + i y) + log(x + i y)",
+            &[&[
+                "(Atan2 y x)",
+                "(Im2(Chi) x y)",
+                "(Im2(Ci) x y)",
+                "(Im2(Ei) (Plus 1 x) y)",
+                "(Im2(Li) x y)",
             ]],
         );
         // Im(sech⁻¹(x + i y)) is continuous at y = 0 from y < 0.
