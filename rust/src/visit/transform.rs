@@ -305,7 +305,7 @@ fn simplify_integer_power(e: &mut Expr) -> bool {
     }
 }
 
-/// Transforms `e`, which is a Jacobi elliptic function pq(u, m), into its closed form
+/// Transforms `e`, which is a Jacobi elliptic function pq(u | m), into its closed form
 /// if m is 0 or 1 (DLMF Tables 22.5.3 and 22.5.4). Returns `true` if `e` is modified.
 fn simplify_jacobi(e: &mut Expr) -> bool {
     use {BinaryOp::*, UnaryOp::*};
@@ -315,32 +315,32 @@ fn simplify_jacobi(e: &mut Expr) -> bool {
     let f = |op| Expr::unary(op, u.clone());
     *e = match m.to_f64() {
         Some(0.0) => match op {
-            // cd(u, 0), cn(u, 0) → cos(u)
+            // cd(u | 0), cn(u | 0) → cos(u)
             JacobiCD | JacobiCN => f(Cos),
-            // cs(u, 0) → cot(u)
+            // cs(u | 0) → cot(u)
             JacobiCS => f(Cot),
-            // dc(u, 0) → cos(u)^-1
+            // dc(u | 0) → cos(u)^-1
             JacobiDC => Expr::reciprocal(f(Cos)),
-            // dn(u, 0) → 1 /; u is totally defined
+            // dn(u | 0) → 1 /; u is totally defined
             JacobiDN if u.totally_defined => Expr::one(),
-            // ds(u, 0) → sin(u)^-1
+            // ds(u | 0) → sin(u)^-1
             JacobiDS => Expr::reciprocal(f(Sin)),
-            // sc(u, 0) → tan(u)
+            // sc(u | 0) → tan(u)
             JacobiSC => f(Tan),
-            // sd(u, 0), sn(u, 0) → sin(u)
+            // sd(u | 0), sn(u | 0) → sin(u)
             JacobiSD | JacobiSN => f(Sin),
             _ => return false,
         },
         Some(1.0) => match op {
-            // cd(u, 1), dc(u, 1) → 1 /; u is totally defined
+            // cd(u | 1), dc(u | 1) → 1 /; u is totally defined
             JacobiCD | JacobiDC if u.totally_defined => Expr::one(),
-            // cn(u, 1), dn(u, 1) → cosh(u)^-1
+            // cn(u | 1), dn(u | 1) → cosh(u)^-1
             JacobiCN | JacobiDN => Expr::reciprocal(f(Cosh)),
-            // cs(u, 1), ds(u, 1) → sinh(u)^-1
+            // cs(u | 1), ds(u | 1) → sinh(u)^-1
             JacobiCS | JacobiDS => Expr::reciprocal(f(Sinh)),
-            // sc(u, 1), sd(u, 1) → sinh(u)
+            // sc(u | 1), sd(u | 1) → sinh(u)
             JacobiSC | JacobiSD => f(Sinh),
-            // sn(u, 1) → tanh(u)
+            // sn(u | 1) → tanh(u)
             JacobiSN => f(Tanh),
             _ => return false,
         },

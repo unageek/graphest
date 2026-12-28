@@ -3,9 +3,9 @@ use crate::arb::{Acb, Arb};
 use smallvec::SmallVec;
 
 impl TupperIntervalSet {
-    // pq⁻¹(x, m) is the solution u of pq(u, m) = x that is the closest to 0, or the positive one
-    // in the case of a tie. cd⁻¹(1, 1) and dn⁻¹(1, 0) are left undefined, since cd(u, 1) = 1 and
-    // dn(u, 0) = 1 for any u.
+    // pq⁻¹(x | m) is the solution u of pq(u | m) = x that is the closest to 0, or the positive one
+    // in the case of a tie. cd⁻¹(1 | 1) and dn⁻¹(1 | 0) are left undefined, since cd(u | 1) = 1 and
+    // dn(u | 0) = 1 for any u.
     //
     // The integrals below are those in DLMF §22.15(ii), which are given for 0 ≤ m ≤ 1, or the same
     // ones with the limits swapped. They hold for any m for which the radicand is positive between
@@ -16,13 +16,13 @@ impl TupperIntervalSet {
         {
             let mut y = Interval::EMPTY;
             if m.inf() < 1.0 {
-                // cd⁻¹(x, m) = ∫_x^1 dt/√((1 - t²)(1 - m t²)) for m < 1.
+                // cd⁻¹(x | m) = ∫_x^1 dt/√((1 - t²)(1 - m t²)) for m < 1.
                 let x = x.intersection(M_ONE_TO_ONE);
                 let m = m.intersection(N_INF_TO_ONE);
                 y = y.convex_hull(inverse_jacobi(x, m, Letter::C, Letter::D, false, true));
             }
             if m.sup() > 1.0 {
-                // cd⁻¹(x, m) = ∫_1^x dt/√((t² - 1)(m t² - 1)) for m > 1 and x ≥ 1.
+                // cd⁻¹(x | m) = ∫_1^x dt/√((t² - 1)(m t² - 1)) for m > 1 and x ≥ 1.
                 // For m > 1 and x ≤ -1, the integral is over [1, +∞) ∪ (-∞, x].
                 let m = m.intersection(ONE_TO_INF);
                 for x in [x.intersection(N_INF_TO_M_ONE), x.intersection(ONE_TO_INF)] {
@@ -37,7 +37,7 @@ impl TupperIntervalSet {
     impl_arb_op!(
         inverse_jacobi_cn(x, m),
         {
-            // cn⁻¹(x, m) = ∫_x^1 dt/√((1 - t²)(1 - m (1 - t²)))
+            // cn⁻¹(x | m) = ∫_x^1 dt/√((1 - t²)(1 - m (1 - t²)))
             let x_min = if m.inf() < 1.0 { -1.0 } else { 0.0 };
             let x = x.intersection(interval!(x_min, 1.0).unwrap());
             inverse_jacobi(x, m, Letter::C, Letter::N, false, true)
@@ -50,13 +50,13 @@ impl TupperIntervalSet {
         {
             let mut y = Interval::EMPTY;
             if m.inf() < 0.0 {
-                // dn⁻¹(x, m) = ∫_1^x dt/√((t² - 1)(1 - m - t²)) for m < 0.
+                // dn⁻¹(x | m) = ∫_1^x dt/√((t² - 1)(1 - m - t²)) for m < 0.
                 let x = x.intersection(ONE_TO_INF);
                 let m = m.intersection(N_INF_TO_ZERO);
                 y = y.convex_hull(inverse_jacobi(x, m, Letter::D, Letter::N, true, true));
             }
             if m.sup() > 0.0 {
-                // dn⁻¹(x, m) = ∫_x^1 dt/√((1 - t²)(t² - 1 + m)) for m > 0.
+                // dn⁻¹(x | m) = ∫_x^1 dt/√((1 - t²)(t² - 1 + m)) for m > 0.
                 let x_min = if m.sup() > 1.0 { -1.0 } else { 0.0 };
                 let x = x.intersection(interval!(x_min, 1.0).unwrap());
                 let m = m.intersection(ZERO_TO_INF);
@@ -73,7 +73,7 @@ impl TupperIntervalSet {
 
     impl_arb_op!(
         inverse_jacobi_sc(x, m),
-        // sc⁻¹(x, m) = ∫_0^x dt/√((1 + t²)(1 + (1 - m) t²))
+        // sc⁻¹(x | m) = ∫_0^x dt/√((1 + t²)(1 + (1 - m) t²))
         odd_from_nonneg(x, |x| {
             inverse_jacobi(x, m, Letter::S, Letter::C, true, true)
         }),
@@ -82,7 +82,7 @@ impl TupperIntervalSet {
 
     impl_arb_op!(
         inverse_jacobi_sd(x, m),
-        // sd⁻¹(x, m) = ∫_0^x dt/√((1 - (1 - m) t²)(1 + m t²))
+        // sd⁻¹(x | m) = ∫_0^x dt/√((1 - (1 - m) t²)(1 + m t²))
         odd_from_nonneg(x, |x| {
             inverse_jacobi(x, m, Letter::S, Letter::D, true, false)
         }),
@@ -91,7 +91,7 @@ impl TupperIntervalSet {
 
     impl_arb_op!(
         inverse_jacobi_sn(x, m),
-        // sn⁻¹(x, m) = ∫_0^x dt/√((1 - t²)(1 - m t²))
+        // sn⁻¹(x | m) = ∫_0^x dt/√((1 - t²)(1 - m t²))
         odd_from_nonneg(x, |x| {
             inverse_jacobi(x, m, Letter::S, Letter::N, true, true)
         }),
@@ -139,10 +139,10 @@ impl TupperIntervalSet {
 /// where (v, m') = (u, m) for m ≤ 1, and (√m u, 1/m) for m ≥ 1.
 #[derive(Clone, Copy, PartialEq)]
 enum Amplitude {
-    /// χ = am(k' v, m''), where k' = √(1 - m') and m'' = m'/(m' - 1), for which
-    /// sin χ = k' sd(v, m') and cos χ = cd(v, m') (DLMF 22.17.5–22.17.7).
+    /// χ = am(k' v | m''), where k' = √(1 - m') and m'' = m'/(m' - 1), for which
+    /// sin χ = k' sd(v | m') and cos χ = cd(v | m') (DLMF 22.17.5–22.17.7).
     Chi,
-    /// φ = am(v, m'), for which sin φ = sn(v, m') and cos φ = cn(v, m')
+    /// φ = am(v | m'), for which sin φ = sn(v | m') and cos φ = cn(v | m')
     /// (DLMF 22.16.12 and 22.16.13).
     Phi,
 }
@@ -170,16 +170,16 @@ enum Letter {
     S,
 }
 
-/// Returns an enclosure of am(r, m) over r ∈ `r` and m ∈ `m` with m < 1, which is tight at the
+/// Returns an enclosure of am(r | m) over r ∈ `r` and m ∈ `m` with m < 1, which is tight at the
 /// lower end if `lower` is `true` and at the upper end if `upper` is `true`, where `r` and `m` are
-/// narrow real balls, and `x` approximates am(r, m).
+/// narrow real balls, and `x` approximates am(r | m).
 fn am(r: &Arb, m: &Acb, mut x: f64, lower: bool, upper: bool) -> Interval {
     use graphest_flint_sys::{arb_gt, arb_lt, arb_sub};
-    // am(·, m) is the inverse of F(·, m) (DLMF 22.16.10 and 22.16.11), which is increasing.
+    // am(· | m) is the inverse of F(· | m) (DLMF 22.16.10 and 22.16.11), which is increasing.
     let mut fx = elliptic_f(x, m);
-    // Refines x by Newton's method, where 1/F'(φ, m) = √(1 - m sin²φ).
-    // The residual F(x, m) - r is computed before rounding, since am can magnify
-    // the rounding errors of F(x, m) and r by up to r dn(r, m) / am(r, m), which is large
+    // Refines x by Newton's method, where 1/F'(φ | m) = √(1 - m sin²φ).
+    // The residual F(x | m) - r is computed before rounding, since am can magnify
+    // the rounding errors of F(x | m) and r by up to r dn(r | m) / am(r | m), which is large
     // for large -m.
     let m_approx = m.real().to_interval().mid();
     let mut residual = Arb::new();
@@ -195,7 +195,7 @@ fn am(r: &Arb, m: &Acb, mut x: f64, lower: bool, upper: bool) -> Interval {
         fx = elliptic_f(x, m);
     }
 
-    // Moves away from x in the direction `dir` until `cmp`(F(φ, m), r) is verified if `tight`
+    // Moves away from x in the direction `dir` until `cmp`(F(φ | m), r) is verified if `tight`
     // is `true`, and to `dir` ∞ otherwise.
     let search = |tight: bool, dir: f64, cmp: unsafe extern "C" fn(_, _) -> _| {
         if !tight {
@@ -223,8 +223,8 @@ fn div(n: Interval, d: Interval) -> ([Interval; 2], bool) {
     (d.mul_rev_to_pair(n), !d.contains(0.0))
 }
 
-/// Returns an enclosure of F(`phi`, m) over m ∈ `m`, which is accurate to about 60 bits
-/// if |`phi`| ≲ π/4 and `m` is a narrow real ball.
+/// Returns an enclosure of F(φ | m) over m ∈ `m`, which is accurate to about 60 bits
+/// if |φ| ≲ π/4 and `m` is a narrow real ball.
 fn elliptic_f(phi: f64, m: &Acb) -> Arb {
     use graphest_flint_sys::acb_elliptic_f;
     let phi = Acb::from(Arb::from_interval(i(phi)));
@@ -235,7 +235,7 @@ fn elliptic_f(phi: f64, m: &Acb) -> Arb {
     y.real()
 }
 
-/// Returns an enclosure of pq⁻¹(x, m) over the part of `x` × `m` where it is defined, given
+/// Returns an enclosure of pq⁻¹(x | m) over the part of `x` × `m` where it is defined, given
 /// whether it is increasing in x and in m on that part. It is decreasing otherwise.
 fn inverse_jacobi(
     x: Interval,
@@ -277,9 +277,9 @@ fn inverse_jacobi(
     )
 }
 
-/// Returns an enclosure of pq⁻¹(`x`, `m`), or of its limit if (`x`, `m`) is on the boundary of the
-/// domain. If (`x`, `m`) is outside the domain, the supremum of the result is an upper bound of
-/// pq⁻¹ over the box with the corner (`x`, `m`), on which cs², ds² and ns² are not less than
+/// Returns an enclosure of pq⁻¹(x | m), or of its limit if (x, m) is on the boundary of the
+/// domain. If (x, m) is outside the domain, the supremum of the result is an upper bound of
+/// pq⁻¹ over the box with the corner (x, m), on which cs², ds² and ns² are not less than
 /// `min_squares`.
 fn inverse_jacobi_corner(
     x: f64,
@@ -289,10 +289,10 @@ fn inverse_jacobi_corner(
     min_squares: [(Letter, f64); 3],
 ) -> Interval {
     use {graphest_flint_sys::*, Letter::*};
-    // K denotes the least u > 0 at which cs(u, m) or ds(u, m) is 0.
+    // K denotes the least u > 0 at which cs(u | m) or ds(u | m) is 0.
     if x < 0.0 {
-        // If p ≠ s and pq(·, m) takes negative values, then pq(2K - u, m) = -pq(u, m), and
-        // pq(K, m) is 0 or ∞.
+        // If p ≠ s and pq(· | m) takes negative values, then pq(2K - u | m) = -pq(u | m), and
+        // pq(K | m) is 0 or ∞.
         let pq_k = if q == D && m > 1.0 {
             f64::INFINITY
         } else {
@@ -349,8 +349,8 @@ fn inverse_jacobi_corner(
         if [&cs2, &ds2, &ns2].into_iter().any(is_pos_inf) {
             return ZERO;
         }
-        // u = R_F(cs²(u, m), ds²(u, m), ns²(u, m)) for 0 ≤ u ≤ K (DLMF 19.25.31), which holds for
-        // any real m.
+        // u = R_F(cs²(u | m), ds²(u | m), ns²(u | m)) for 0 ≤ u ≤ K (DLMF 19.25.31), which holds
+        // for any real m.
         let [cs2, ds2, ns2] = [cs2, ds2, ns2].map(Acb::from);
         let mut u = Acb::new();
         unsafe {
@@ -368,7 +368,7 @@ fn inverse_jacobi_corner(
     .intersection(ZERO_TO_INF)
 }
 
-/// Evaluates pq(u, m) for u in `us` and m in `ms`.
+/// Evaluates pq(u | m) for u in `us` and m in `ms`.
 fn jacobi(
     us: &TupperIntervalSet,
     ms: &TupperIntervalSet,
@@ -436,9 +436,9 @@ fn jacobi_part(u: Interval, m: Interval, p: Letter, q: Letter) -> ([Interval; 2]
     }
 
     let recip = m.sup() > 1.0;
-    // cos φ is cn(u, m) for m ≤ 1, and dn(u, m) for m ≥ 1 (DLMF 22.17.4). `swap` exchanges C and D
-    // for m ≥ 1, so that (C, N) always means cos φ. Accordingly, `cn`, `dn` and `sd` below stand
-    // for dn(u, m), cn(u, m) and sc(u, m) for m ≥ 1.
+    // cos φ is cn(u | m) for m ≤ 1, and dn(u | m) for m ≥ 1 (DLMF 22.17.4). `swap` exchanges C and
+    // D for m ≥ 1, so that (C, N) always means cos φ. Accordingly, `cn`, `dn` and `sd` below stand
+    // for dn(u | m), cn(u | m) and sc(u | m) for m ≥ 1.
     let swap = |p| match p {
         C if recip => D,
         D if recip => C,
@@ -447,7 +447,7 @@ fn jacobi_part(u: Interval, m: Interval, p: Letter, q: Letter) -> ([Interval; 2]
     let m_diff = if recip { m - ONE } else { ONE - m };
     let sn_cn = || {
         let (s, c) = sin_cos(u, m, Phi);
-        // sin φ = sn(v, m') = √m sn(u, m) for m ≥ 1 (DLMF 22.17.2).
+        // sin φ = sn(v | m') = √m sn(u | m) for m ≥ 1 (DLMF 22.17.2).
         (if recip { s / m.sqrt() } else { s }, c)
     };
     let dn = |(sn, cn): (Interval, Interval)| {
@@ -459,7 +459,7 @@ fn jacobi_part(u: Interval, m: Interval, p: Letter, q: Letter) -> ([Interval; 2]
             .sqrt()
     };
     let sd = || {
-        // sd(u, m) = sin χ / √(1 - m) for m ≤ 1, and sc(u, m) = sd(v, m')/√m = sin χ / √(m - 1)
+        // sd(u | m) = sin χ / √(1 - m) for m ≤ 1, and sc(u | m) = sd(v | m')/√m = sin χ / √(m - 1)
         // for m ≥ 1 (DLMF 22.17.2 and 22.17.3).
         let y = sin_cos(u, m, Chi).0 / m_diff.sqrt();
         if m.is_singleton() {
@@ -513,7 +513,7 @@ fn reduced_amplitude(
         return None;
     }
     if m == 1.0 {
-        // am(u, 1) = gd(u) = tan⁻¹(sinh u) (DLMF 22.16.5 and 4.23.40).
+        // am(u | 1) = gd(u) = tan⁻¹(sinh u) (DLMF 22.16.5 and 4.23.40).
         return Some((0, i(u).sinh().atan()));
     }
 
@@ -556,7 +556,7 @@ fn reduced_amplitude(
     }
 
     let k1_approx = k1.to_interval().mid();
-    // Returns x, μ and an approximation of tan am(x, μ), where α - n π/2 = am(x, μ).
+    // Returns x, μ and an approximation of tan am(x | μ), where α - n π/2 = am(x | μ).
     let reduce = |n: i64| {
         let mut x = Arb::new();
         let (mu, k1_mu) = unsafe {
@@ -587,15 +587,15 @@ fn reduced_amplitude(
     Some((n, am(&x, &mu_acb, t.atan(), lower, upper)))
 }
 
-/// Returns an approximation of sc(`u`, m) = tan am(`u`, m), where |`u`| < K(m) and
-/// `k1` = √(1 - m) > 0 are finite. It determines am(`u`, m), since |am(`u`, m)| < π/2.
+/// Returns an approximation of sc(u | m) = tan am(u | m), where |u| < K(m) and
+/// `k1` = √(1 - m) > 0 are finite. It determines am(u | m), since |am(u | m)| < π/2.
 fn sc_approx(u: f64, k1: f64) -> f64 {
     if k1 > 1.0 {
-        // sc(u, m) = sc(√(1 - m) u, m/(m - 1)) / √(1 - m) (DLMF 22.17.5–22.17.7),
+        // sc(u | m) = sc(√(1 - m) u | m/(m - 1)) / √(1 - m) (DLMF 22.17.5–22.17.7),
         // where √(1 - m/(m - 1)) = 1/√(1 - m).
         sc_approx(k1 * u, 1.0 / k1) / k1
     } else if k1 < 2.0_f64.powi(-13) {
-        // For m close to 1, the method in the next branch is inaccurate, since am(u, m)
+        // For m close to 1, the method in the next branch is inaccurate, since am(u | m)
         // can be close to ±π/2. The relative error of this approximation is about (1 - m) |u| / 4.
         let s = u.sinh();
         s / (1.0 - (0.5 * k1 * s).powi(2))
@@ -621,7 +621,7 @@ fn sc_approx(u: f64, k1: f64) -> f64 {
 /// and `m` ⊆ [-∞, 1] or `m` ⊆ [1, +∞].
 fn sin_cos(u: Interval, m: Interval, a: Amplitude) -> (Interval, Interval) {
     if u.inf() < 0.0 {
-        // α is odd in u, since F(φ, m) is odd in φ.
+        // α is odd in u, since F(φ | m) is odd in φ.
         let u_neg = interval!((-u.sup()).max(0.0), -u.inf()).unwrap();
         let (s, c) = sin_cos(u_neg, m, a);
         if u.sup() <= 0.0 {
@@ -1053,7 +1053,7 @@ mod tests {
         test_tight(f, i(1.0), i(0.5), "[1.381196923306613225381243]");
         test_tight(f, i(2.0), i(3.0), "[-0.9999953570018183203889720]");
         test_tight(f, i(750.0), i(1.0), "[1]");
-        // dc(u, 2) has a zero, where cd(u, 2) has a pole.
+        // dc(u | 2) has a zero, where cd(u | 2) has a pole.
         test_tight(
             f,
             const_interval!(1.25, 1.375),
@@ -1116,7 +1116,7 @@ mod tests {
         test_tight(f, i(2.0), i(-3.0), "[0.1521884498893784527104455]");
         test_tight(f, i(-1.0), i(1.0), "[-1.175201193643801456882382]");
         test_tight(f, i(2.0), i(3.0), "[-0.002154769249369399889547224]");
-        // √(1 - m) varies by a factor of 32, but sd(3, m) hardly does.
+        // √(1 - m) varies by a factor of 32, but sd(3 | m) hardly does.
         let y = eval(
             f,
             i(3.0),

@@ -85,19 +85,19 @@ fn elliptic_e_point(m: f64) -> Interval {
     })
 }
 
-/// Returns an enclosure of E(`phi`, `m`), where `phi` ≥ 0.
+/// Returns an enclosure of E(φ | m), where φ ≥ 0.
 fn elliptic_e_inc_point(phi: f64, m: f64) -> Interval {
     if phi == 0.0 {
         ZERO
     } else if phi == f64::INFINITY || m == f64::NEG_INFINITY {
-        // E(φ, m) → +∞ as φ → +∞, and as m → -∞ for φ > 0.
+        // E(φ | m) → +∞ as φ → +∞, and as m → -∞ for φ > 0.
         MAX_TO_INF
     } else {
         acb_elliptic_inc(phi, m, EllipticIntegralKind::Second)
     }
 }
 
-/// Returns an enclosure of E(φ, m) over the part of `phi` × `m` where it is defined,
+/// Returns an enclosure of E(φ | m) over the part of `phi` × `m` where it is defined,
 /// where `phi` ⊆ [0, +∞].
 fn elliptic_e_inc_nonneg(phi: Interval, m: Interval) -> Interval {
     use Ternary::*;
@@ -112,10 +112,10 @@ fn elliptic_e_inc_nonneg(phi: Interval, m: Interval) -> Interval {
     if a == b && c == d {
         return elliptic_e_inc_point(a, c);
     }
-    // E(φ, m) is increasing in φ, since ∂E/∂φ = √(1 - m sin²φ) ≥ 0, and decreasing in m,
+    // E(φ | m) is increasing in φ, since ∂E/∂φ = √(1 - m sin²φ) ≥ 0, and decreasing in m,
     // since ∂E/∂m = -∫₀^φ sin²θ/(2√(1 - m sin²θ)) dθ. It is defined for m ≤ μ(φ), where μ is
-    // nonincreasing, and E(φ, μ(φ)) is increasing in φ. So E attains the infimum at (a, min(d, μ(a)))
-    // and the supremum at (φ', c), where φ' is the largest φ ≤ b with μ(φ) ≥ c.
+    // nonincreasing, and E(φ | μ(φ)) is increasing in φ. So E attains the infimum at
+    // (a, min(d, μ(a))) and the supremum at (φ', c), where φ' is the largest φ ≤ b with μ(φ) ≥ c.
     // Where the domain test is uncertain, both candidates are taken.
     let inf_d = (dom(a, d) != False).then(|| elliptic_e_inc_point(a, d).inf());
     let inf_mu =
@@ -135,22 +135,22 @@ fn elliptic_e_inc_nonneg(phi: Interval, m: Interval) -> Interval {
     interval!(inf, sup).unwrap_or(Interval::EMPTY)
 }
 
-/// Returns an enclosure of F(`phi`, `m`), where `phi` ≥ 0.
+/// Returns an enclosure of F(φ | m), where φ ≥ 0.
 fn elliptic_f_point(phi: f64, m: f64) -> Interval {
     if phi == 0.0 {
         ZERO
     } else if phi == f64::INFINITY {
-        // F(φ, m) → +∞ as φ → +∞.
+        // F(φ | m) → +∞ as φ → +∞.
         MAX_TO_INF
     } else if m == f64::NEG_INFINITY {
-        // F(φ, m) → 0 as m → -∞.
+        // F(φ | m) → 0 as m → -∞.
         ZERO
     } else {
         acb_elliptic_inc(phi, m, EllipticIntegralKind::First)
     }
 }
 
-/// Returns an enclosure of F(φ, m) over the part of `phi` × `m` where it is defined,
+/// Returns an enclosure of F(φ | m) over the part of `phi` × `m` where it is defined,
 /// where `phi` ⊆ [0, +∞].
 fn elliptic_f_nonneg(phi: Interval, m: Interval) -> Interval {
     use Ternary::*;
@@ -165,9 +165,9 @@ fn elliptic_f_nonneg(phi: Interval, m: Interval) -> Interval {
     if a == b && c == d {
         return elliptic_f_point(a, c);
     }
-    // F(φ, m) is increasing in φ, since ∂F/∂φ = 1/√(1 - m sin²φ) > 0, and in m,
+    // F(φ | m) is increasing in φ, since ∂F/∂φ = 1/√(1 - m sin²φ) > 0, and in m,
     // since ∂F/∂m = ∫₀^φ sin²θ/(2(1 - m sin²θ)^(3/2)) dθ. It is defined for m ≤ μ(φ), or m < μ(φ) = 1
-    // for φ ≥ π/2, where μ is nonincreasing, and F(φ, μ(φ)), or its limit, is increasing in φ.
+    // for φ ≥ π/2, where μ is nonincreasing, and F(φ | μ(φ)), or its limit, is increasing in φ.
     // So F attains the infimum at (a, c) and the supremum at (φ', min(d, μ(φ'))),
     // where φ' is the largest φ ≤ b with μ(φ) ≥ c.
     // Where the domain test is uncertain, all candidates are taken.
@@ -186,13 +186,13 @@ fn elliptic_f_nonneg(phi: Interval, m: Interval) -> Interval {
     interval!(inf, sup).unwrap_or(Interval::EMPTY)
 }
 
-/// Returns an enclosure of Π(n, `phi`, `m`), where n ∈ `n` and `phi` ≥ 0.
+/// Returns an enclosure of Π(n; φ | m), where n ∈ `n` and φ ≥ 0.
 fn elliptic_pi_point(n: Interval, phi: f64, m: f64) -> Interval {
     if phi == 0.0 || m == f64::NEG_INFINITY {
-        // Π(n, φ, m) → 0 as m → -∞.
+        // Π(n; φ | m) → 0 as m → -∞.
         ZERO
     } else if phi == f64::INFINITY {
-        // Π(n, φ, m) → +∞ as φ → +∞ for n < 1.
+        // Π(n; φ | m) → +∞ as φ → +∞ for n < 1.
         if n.sup() < 1.0 {
             MAX_TO_INF
         } else {
@@ -203,7 +203,7 @@ fn elliptic_pi_point(n: Interval, phi: f64, m: f64) -> Interval {
     }
 }
 
-/// Returns an enclosure of Π(n, φ, m) over the part of `phi` × `m` where it is defined,
+/// Returns an enclosure of Π(n; φ | m) over the part of `phi` × `m` where it is defined,
 /// where n ∈ `n` and `phi` ⊆ [0, +∞].
 fn elliptic_pi_nonneg(n: Interval, phi: Interval, m: Interval) -> Interval {
     let a = phi.inf();
@@ -221,7 +221,7 @@ fn elliptic_pi_nonneg(n: Interval, phi: Interval, m: Interval) -> Interval {
     } else if n == ONE {
         let y = elliptic_pi_increasing(n, a, b.min(FRAC_PI_2_RD), c, d);
         if b > FRAC_PI_2_RD && c <= 1.0 {
-            // Π(1, φ, m) → +∞ as φ → π/2⁻ for m ≤ 1.
+            // Π(1; φ | m) → +∞ as φ → π/2⁻ for m ≤ 1.
             y.convex_hull(MAX_TO_INF)
         } else {
             y
@@ -233,7 +233,7 @@ fn elliptic_pi_nonneg(n: Interval, phi: Interval, m: Interval) -> Interval {
         if phi.wid() >= std::f64::consts::PI {
             return Interval::ENTIRE;
         }
-        // Since the integrand has period π, Π(n, jπ + r, m) = 2j Π(n, m) + Π(n, r, m).
+        // Since the integrand has period π, Π(n; jπ + r | m) = 2j Π(n | m) + Π(n; r | m).
         // So `phi` is divided at (j + 1/2)π, and each part is reduced to |r| ≤ π/2, up to rounding.
         let j = |phi: f64| {
             if phi <= FRAC_PI_2_RD {
@@ -257,7 +257,7 @@ fn elliptic_pi_nonneg(n: Interval, phi: Interval, m: Interval) -> Interval {
     }
 }
 
-/// Returns an enclosure of Π(n, φ, m) over the part of [`a`, `b`] × [`c`, `d`] where it is
+/// Returns an enclosure of Π(n; φ | m) over the part of [`a`, `b`] × [`c`, `d`] where it is
 /// defined, where n ∈ `n`, `a` ≥ 0, and 1 - n sin²θ > 0 for θ ∈ [0, `b`).
 fn elliptic_pi_increasing(n: Interval, a: f64, b: f64, c: f64, d: f64) -> Interval {
     use Ternary::*;
@@ -267,7 +267,7 @@ fn elliptic_pi_increasing(n: Interval, a: f64, b: f64, c: f64, d: f64) -> Interv
         return Interval::EMPTY;
     }
     let inf = elliptic_pi_point(n, a, c).inf();
-    // Π(n, φ, m) is increasing in φ and m, as the integrand and its derivative in m are positive.
+    // Π(n; φ | m) is increasing in φ and m, as the integrand and its derivative in m are positive.
     // So it attains the infimum at (a, c), and the supremum at (b, d) or on the boundary
     // of the domain m = μ(φ) for m ∈ [μ(b), μ(a)], where μ is as in `elliptic_max_m`.
     let sup_d = (dom(b, d) != False).then(|| elliptic_pi_point(n, b, d).sup());
@@ -289,7 +289,7 @@ fn elliptic_pi_increasing(n: Interval, a: f64, b: f64, c: f64, d: f64) -> Interv
     interval!(inf, sup).unwrap_or(Interval::EMPTY)
 }
 
-/// Returns an enclosure of Π(n, φ, m) over the part of `phi` × [`c`, `d`] where it is defined,
+/// Returns an enclosure of Π(n; φ | m) over the part of `phi` × [`c`, `d`] where it is defined,
 /// where n ∈ `n` > 1, and |φ - `j`π| ≤ π/2 for φ ∈ `phi`, up to rounding.
 fn elliptic_pi_reduced(n: Interval, j: f64, phi: Interval, c: f64, d: f64) -> Interval {
     let r = phi - i(j) * Interval::PI;
@@ -301,7 +301,7 @@ fn elliptic_pi_reduced(n: Interval, j: f64, phi: Interval, c: f64, d: f64) -> In
     if j == 0.0 {
         return elliptic_pi_half_period(n, r.intersection(ZERO_TO_INF), c, d);
     }
-    // For φ > π/2, Π(n, φ, m) is defined only for m < 1.
+    // For φ > π/2, Π(n; φ | m) is defined only for m < 1.
     if c >= 1.0 {
         return Interval::EMPTY;
     }
@@ -310,13 +310,13 @@ fn elliptic_pi_reduced(n: Interval, j: f64, phi: Interval, c: f64, d: f64) -> In
         + odd_from_nonneg(r, |r| elliptic_pi_half_period(n, r, c, d))
 }
 
-/// Returns an enclosure of Π(n, ψ, m) over the part of `psi` × [`c`, `d`] where it is defined,
+/// Returns an enclosure of Π(n; ψ | m) over the part of `psi` × [`c`, `d`] where it is defined,
 /// where n ∈ `n` > 1, `psi` ⊆ [0, π - θ) and θ = sin⁻¹(1/√n).
 fn elliptic_pi_half_period(n: Interval, psi: Interval, c: f64, d: f64) -> Interval {
     if psi.is_empty() {
         return Interval::EMPTY;
     }
-    // Π(n, ψ, m) tends to +∞ as ψ → θ, at which the integrand has a pole.
+    // Π(n; ψ | m) tends to +∞ as ψ → θ, at which the integrand has a pole.
     let theta = elliptic_pi_first_pole(n);
     let a = psi.inf();
     let b = psi.sup();
@@ -324,7 +324,7 @@ fn elliptic_pi_half_period(n: Interval, psi: Interval, c: f64, d: f64) -> Interv
         elliptic_inc_point_domain(theta.inf(), c, EllipticIntegralKind::Third(n)) != Ternary::False;
     if pole_in_domain && a <= theta.sup() && b >= theta.inf() {
         // An endpoint of `psi` in the enclosure of θ can lie on either side of the pole.
-        // Below the pole, Π(n, ψ, m) is increasing in ψ and m.
+        // Below the pole, Π(n; ψ | m) is increasing in ψ and m.
         let y_below = if a < theta.sup() {
             elliptic_pi_point(n, a, c)
         } else {
@@ -351,7 +351,7 @@ fn elliptic_pi_half_period(n: Interval, psi: Interval, c: f64, d: f64) -> Interv
     }
 }
 
-/// Returns an enclosure of Π(n, ψ, m) over the part of [`a`, `b`] × [`c`, `d`] where it is defined
+/// Returns an enclosure of Π(n; ψ | m) over the part of [`a`, `b`] × [`c`, `d`] where it is defined
 /// and ψ > θ, where n ∈ `n` > 1, `b` < π - θ and θ = sin⁻¹(1/√n) ∈ `theta`.
 fn elliptic_pi_above_pole(
     n: Interval,
@@ -361,10 +361,10 @@ fn elliptic_pi_above_pole(
     c: f64,
     d: f64,
 ) -> Interval {
-    // Π(n, ψ, m) is decreasing in ψ, as 1 - n sin²ψ < 0. So for each m, it attains the supremum
+    // Π(n; ψ | m) is decreasing in ψ, as 1 - n sin²ψ < 0. So for each m, it attains the supremum
     // at ψ = a, or tends to +∞ as ψ → θ⁺ if a ≤ θ, and the infimum at ψ = b, or on the boundary
     // of the domain m = μ(ψ) if b is outside it, where μ is as in `elliptic_max_m`.
-    // Along the boundary, which lies above the pole for m < n, Π(n, ψ, m) is increasing
+    // Along the boundary, which lies above the pole for m < n, Π(n; ψ | m) is increasing
     // in m ∈ [1, n), so its infimum is at m = max(c, μ(b)), provided that m ≤ d,
     // and that m ≤ μ(a) if a > θ, or m < n otherwise.
     // If b is in the enclosure of θ, it can lie below the pole, where the evaluation at ψ = b
@@ -393,20 +393,20 @@ fn elliptic_pi_above_pole(
     interval!(inf_b.min(inf_boundary), sup).unwrap_or(Interval::EMPTY)
 }
 
-/// Returns an enclosure of Π(n, `psi`, m) over the part of m ∈ [`c`, `d`] where it is defined,
-/// evaluated with the decomposition in DLMF 19.7.8, where n ∈ `n` > 1, θ < `psi` < π - θ
+/// Returns an enclosure of Π(n; ψ | m) over the part of m ∈ [`c`, `d`] where it is defined,
+/// evaluated with the decomposition in DLMF 19.7.8, where n ∈ `n` > 1, θ < ψ < π - θ
 /// and θ = sin⁻¹(1/√n).
 fn elliptic_pi_decomposed(n: Interval, psi: f64, c: f64, d: f64) -> Interval {
-    // Π(n, ψ, m) = F(ψ, m) - Π(m/n, ψ, m) + G(ψ, m) for ψ ≤ π/2 (DLMF 19.7.8), where
+    // Π(n; ψ | m) = F(ψ | m) - Π(m/n; ψ | m) + G(ψ, m) for ψ ≤ π/2 (DLMF 19.7.8), where
     // G(ψ, m) = √s R_C(x, y) = (1/p) ln((√x + √(s p²))/√(-y)) (DLMF 19.2.20), since y < 0,
     // with s = csc²ψ, p = √((n - 1)(1 - m/n)), x = (s - 1)(s - m) and y = (s - n)(s - m/n).
     // The argument of ln is evaluated as (√(n(s - 1)u) + √(s(n - 1)v))/√(n - s), where
     // u = (s - m)/(ns - m) = 1 - s(n - 1)/(ns - m) and v = (n - m)/(ns - m) = 1 - n(s - 1)/(ns - m).
     // The latter forms, in which m occurs once, stay bounded over unbounded ranges of m, but lose
     // accuracy as m → s or n, where u or v tends to 0. So both forms are evaluated and intersected.
-    // For ψ > π/2, the last term is -G(π - ψ, m) instead, by Π(n, m) = K(m) - Π(m/n, m)
+    // For ψ > π/2, the last term is -G(π - ψ, m) instead, by Π(n | m) = K(m) - Π(m/n | m)
     // (DLMF 19.6.5), whereas the formula, which depends on ψ only through s, gives G(π - ψ, m).
-    // In the domain, m ≤ μ(ψ) < n, so Π(m/n, ψ, m) is increasing in m and m/n.
+    // In the domain, m ≤ μ(ψ) < n, so Π(m/n; ψ | m) is increasing in m and m/n.
     let s = ONE / i(psi).sin().sqr();
     let d = d.min(elliptic_max_m(psi).sup());
     let Ok(m) = interval!(c, d) else {
@@ -430,13 +430,13 @@ fn elliptic_pi_decomposed(n: Interval, psi: f64, c: f64, d: f64) -> Interval {
     elliptic_f_nonneg(i(psi), m) - pi + g
 }
 
-/// Returns an enclosure of Π(n, m) over m ∈ `m`, excluding m ≥ 1, where n ∈ `n`.
+/// Returns an enclosure of Π(n | m) over m ∈ `m`, excluding m ≥ 1, where n ∈ `n`.
 fn elliptic_pi_complete(n: Interval, m: Interval) -> Interval {
     let m = m.intersection(N_INF_TO_ONE);
     if m.is_empty() {
         Interval::EMPTY
     } else if n.sup() < 1.0 {
-        // Π(n, m) is increasing in m, and tends to 0 as m → -∞ and to +∞ as m → 1⁻.
+        // Π(n | m) is increasing in m, and tends to 0 as m → -∞ and to +∞ as m → 1⁻.
         monotone_over(m, true, |m| {
             if m == f64::NEG_INFINITY {
                 ZERO
@@ -453,15 +453,15 @@ fn elliptic_pi_complete(n: Interval, m: Interval) -> Interval {
     }
 }
 
-/// Returns an enclosure of Π(n, m) over m ∈ [`c`, `d`] ⊆ [-∞, 1], where n ∈ `n` > 1.
+/// Returns an enclosure of Π(n | m) over m ∈ [`c`, `d`] ⊆ [-∞, 1], where n ∈ `n` > 1.
 fn elliptic_pi_complete_above_1(n: Interval, c: f64, d: f64) -> Interval {
     if c == d && c < 1.0 {
         return arb_elliptic_pi(n, i(c));
     }
-    // Π(n, m) = K(m) - Π(m/n, m) (DLMF 19.6.5), where Π(m/n, m) ≤ K(m) for m ≤ 0
-    // and Π(m/n, m) ≥ K(m) for m ≥ 0. So Π(n, m) ≥ 0 for m ≤ 0, and Π(n, m) ≤ 0 for m ≥ 0.
+    // Π(n | m) = K(m) - Π(m/n | m) (DLMF 19.6.5), where Π(m/n | m) ≤ K(m) for m ≤ 0
+    // and Π(m/n | m) ≥ K(m) for m ≥ 0. So Π(n | m) ≥ 0 for m ≤ 0, and Π(n | m) ≤ 0 for m ≥ 0.
     let y_neg = if c < 0.0 {
-        // K(m) is increasing in m, and Π(m/n, m) is increasing in m and m/n < 1.
+        // K(m) is increasing in m, and Π(m/n | m) is increasing in m and m/n < 1.
         // Both tend to 0 as m → -∞.
         let d = d.min(0.0);
         let k = |m: f64| {
@@ -483,8 +483,8 @@ fn elliptic_pi_complete_above_1(n: Interval, c: f64, d: f64) -> Interval {
         Interval::EMPTY
     };
     let y_nonneg = if d >= 0.0 {
-        // For 0 ≤ m < 1, Π(n, m) is decreasing in m,
-        // as ∂Π(n, m)/∂m = (E(m) - (1 - m)Π(n, m))/(2(1 - m)(m - n)) < 0 (DLMF 19.4.4).
+        // For 0 ≤ m < 1, Π(n | m) is decreasing in m,
+        // as ∂Π(n | m)/∂m = (E(m) - (1 - m)Π(n | m))/(2(1 - m)(m - n)) < 0 (DLMF 19.4.4).
         // It tends to -∞ as m → 1⁻.
         monotone_over(interval!(c.max(0.0), d).unwrap(), false, |m| {
             if m == 1.0 {
@@ -499,9 +499,9 @@ fn elliptic_pi_complete_above_1(n: Interval, c: f64, d: f64) -> Interval {
     y_neg.convex_hull(y_nonneg)
 }
 
-/// Returns whether Π(n, m) is defined on `m`, where n ∈ `n`.
+/// Returns whether Π(n | m) is defined on `m`, where n ∈ `n`.
 fn elliptic_pi_complete_domain(n: Interval, m: Interval) -> Ternary {
-    // Π(1, m) diverges.
+    // Π(1 | m) diverges.
     let n_ok = if n == ONE {
         Ternary::False
     } else if n.contains(1.0) {
@@ -512,11 +512,11 @@ fn elliptic_pi_complete_domain(n: Interval, m: Interval) -> Ternary {
     n_ok & lt!(m, 1.0)
 }
 
-/// Returns an enclosure of Π(n, m) over n ∈ `n` and m ∈ `m`, where n ≠ 1 and m < 1.
+/// Returns an enclosure of Π(n | m) over n ∈ `n` and m ∈ `m`, where n ≠ 1 and m < 1.
 fn arb_elliptic_pi(n: Interval, m: Interval) -> Interval {
     use crate::arb::{Acb, Arb};
-    // Arb loses precision for large |n|, and for n > 1 as m → 0, where Π(n, m) → 0:
-    // e.g., Π(2, 10^-300) takes 2048 bits to get accurate to a few ulps. So we retry with higher
+    // Arb loses precision for large |n|, and for n > 1 as m → 0, where Π(n | m) → 0:
+    // e.g., Π(2 | 10^-300) takes 2048 bits to get accurate to a few ulps. So we retry with higher
     // precision, but only if n and m are points, as the result may never get that accurate otherwise.
     let max_prec = if n.is_singleton() && m.is_singleton() {
         32 * ARB_PREC
@@ -536,15 +536,15 @@ fn arb_elliptic_pi(n: Interval, m: Interval) -> Interval {
 }
 
 /// Returns an enclosure of θ = sin⁻¹(1/√n), the smallest positive pole of the integrand
-/// of Π(n, φ, m), where n ∈ `n` > 1.
+/// of Π(n; φ | m), where n ∈ `n` > 1.
 fn elliptic_pi_first_pole(n: Interval) -> Interval {
     (ONE / n.sqrt()).asin()
 }
 
-/// Returns `false` if `phi` ⊆ [0, +∞) contains no pole of the integrand of Π(n, φ, m),
+/// Returns `false` if `phi` ⊆ [0, +∞) contains no pole of the integrand of Π(n; φ | m),
 /// where n ∈ `n` > 1.
 fn elliptic_pi_may_contain_pole(n: Interval, phi: Interval) -> bool {
-    // The integrand of Π(n, φ, m) has simple poles where sin²θ = 1/n, around which the Cauchy
+    // The integrand of Π(n; φ | m) has simple poles where sin²θ = 1/n, around which the Cauchy
     // principal value tends to +∞ at θ + kπ and to -∞ at (k + 1)π - θ for each integer k ≥ 0,
     // where θ = sin⁻¹(1/√n) ∈ (0, π/2). `phi` contains at most one of each if it is narrower than π.
     // Beyond 10^15, the enclosures of the poles get wider than 0.1, so we do not bother.
@@ -568,7 +568,7 @@ fn elliptic_pi_may_contain_pole(n: Interval, phi: Interval) -> bool {
 }
 
 /// Returns an enclosure of μ(`phi`), where `phi` ≥ 0, μ(φ) = 1/sin²φ for φ < π/2 and μ(φ) = 1
-/// for φ ≥ π/2, so that Π(n, φ, m) is defined only for m ≤ μ(φ).
+/// for φ ≥ π/2, so that Π(n; φ | m) is defined only for m ≤ μ(φ).
 fn elliptic_max_m(phi: f64) -> Interval {
     if phi == 0.0 {
         MAX_TO_INF
@@ -579,16 +579,16 @@ fn elliptic_max_m(phi: f64) -> Interval {
     }
 }
 
-/// Returns an enclosure of Π(n, φ, m) over m ∈ `m` ⊆ [1, +∞] at the largest φ ≥ 0 at which it is
+/// Returns an enclosure of Π(n; φ | m) over m ∈ `m` ⊆ [1, +∞] at the largest φ ≥ 0 at which it is
 /// defined, or of its limit as φ tends to it from below, where n ∈ `n`.
 fn elliptic_pi_at_max_phi(n: Interval, m: Interval) -> Interval {
     // The largest φ satisfies m sin²φ = 1, or φ → π/2⁻ for m = 1. With sin β = √m sin φ = 1,
-    // Π(n, φ, m) = Π(n/m, 1/m)/√m (DLMF 19.7.4).
+    // Π(n; φ | m) = Π(n/m | 1/m)/√m (DLMF 19.7.4).
     let a = m.inf();
     let b = m.sup();
     if n.sup() <= 1.0 || a > n.sup() {
-        // Since n/m ≤ 1, Π(n/m, 1/m) is positive, increasing in n/m and 1/m, and tends to +∞
-        // as 1/m → 1⁻. Also, Π(n/m, 1/m)/√m → 0 as m → +∞.
+        // Since n/m ≤ 1, Π(n/m | 1/m) is positive, increasing in n/m and 1/m, and tends to +∞
+        // as 1/m → 1⁻. Also, Π(n/m | 1/m)/√m → 0 as m → +∞.
         let at = |n_over_m: f64, m: f64| {
             if m == 1.0 {
                 MAX_TO_INF
@@ -601,9 +601,9 @@ fn elliptic_pi_at_max_phi(n: Interval, m: Interval) -> Interval {
         let n_over_m = n / m;
         interval!(at(n_over_m.inf(), b).inf(), at(n_over_m.sup(), a).sup()).unwrap()
     } else if n.inf() > 1.0 && b < n.inf() {
-        // For 1 ≤ m < n, Π(n/m, 1/m) = K(1/m) - Π(1/n, 1/m) (DLMF 19.6.5)
+        // For 1 ≤ m < n, Π(n/m | 1/m) = K(1/m) - Π(1/n | 1/m) (DLMF 19.6.5)
         // = -∫₀^(π/2) sin²θ/((n - sin²θ)√(1 - sin²θ/m)) dθ, which is negative, increasing in m,
-        // and tends to -∞ as m → 1⁺. So is Π(n/m, 1/m)/√m.
+        // and tends to -∞ as m → 1⁺. So is Π(n/m | 1/m)/√m.
         monotone_over(m, true, |m| {
             if m == 1.0 {
                 N_INF_TO_MIN
@@ -623,8 +623,8 @@ acb_fn_reals!(
     ZERO_TO_INF
 );
 
-/// The kind of an incomplete elliptic integral: F(φ, m) of the first kind, E(φ, m) of the second
-/// kind, or Π(n, φ, m) of the third kind with n in the enclosure.
+/// The kind of an incomplete elliptic integral: F(φ | m) of the first kind, E(φ | m) of the second
+/// kind, or Π(n; φ | m) of the third kind with n in the enclosure.
 #[derive(Clone, Copy, PartialEq)]
 enum EllipticIntegralKind {
     First,
@@ -632,8 +632,8 @@ enum EllipticIntegralKind {
     Third(Interval),
 }
 
-/// Returns an enclosure of F(`phi`, `m`), E(`phi`, `m`) or Π(n, `phi`, `m`), as `kind` specifies,
-/// where `phi` and `m` must be finite.
+/// Returns an enclosure of F(φ | m), E(φ | m) or Π(n; φ | m), as `kind` specifies,
+/// where φ and m must be finite.
 fn acb_elliptic_inc(phi: f64, m: f64, kind: EllipticIntegralKind) -> Interval {
     use crate::arb::{Acb, Arb};
     use graphest_flint_sys::{acb_elliptic_e_inc, acb_elliptic_f, acb_elliptic_pi_inc};
@@ -641,7 +641,7 @@ fn acb_elliptic_inc(phi: f64, m: f64, kind: EllipticIntegralKind) -> Interval {
     // at 64-bit precision, it gives NaN for |φ| ≳ 10^18, and |φ| close to f64::MAX takes more than 1024 bits.
     // It also loses precision near φ = ±π/2 when m is close to 1. So we retry with higher precision.
     // Starting at a precision of at least log2|φ| + 16 skips the attempts that fail
-    // to reduce φ, which can take long, e.g., about 5 ms for E(10^308, 1/2).
+    // to reduce φ, which can take long, e.g., about 5 ms for E(10^308 | 1/2).
     let mut prec = ARB_PREC;
     while (prec as f64) < phi.abs().log2() + 16.0 {
         prec *= 2;
@@ -683,7 +683,7 @@ fn acb_elliptic_inc(phi: f64, m: f64, kind: EllipticIntegralKind) -> Interval {
     })
 }
 
-/// Returns an enclosure of E(φ, m) or F(φ, m), as `kind` specifies, where m sin²φ = 1
+/// Returns an enclosure of E(φ | m) or F(φ | m), as `kind` specifies, where m sin²φ = 1
 /// and 0 < φ < π/2, given a function that sets enclosures of sin φ and cos²φ at a precision.
 fn elliptic_inc_boundary(
     kind: EllipticIntegralKind,
@@ -703,8 +703,9 @@ fn elliptic_inc_boundary(
     }
     eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
         sin_cos2(&mut s, &mut c2, prec);
-        // Since 1 - m sin²φ = 0, F(φ, m) = s R_F(c², 0, 1) and E(φ, m) = F(φ, m) - (s/3) R_D(c², 0, 1),
-        // where s = sin φ and c² = cos²φ (DLMF §19.25(i)), and R_D(x, y, z) = R_J(x, y, z, z).
+        // Since 1 - m sin²φ = 0, F(φ | m) = s R_F(c², 0, 1) and
+        // E(φ | m) = F(φ | m) - (s/3) R_D(c², 0, 1), where s = sin φ and c² = cos²φ
+        // (DLMF §19.25(i)), and R_D(x, y, z) = R_J(x, y, z, z).
         unsafe {
             acb_set_arb(x.as_mut_ptr(), c2.as_ptr());
             acb_elliptic_rf(
@@ -738,12 +739,12 @@ fn elliptic_inc_boundary(
     })
 }
 
-/// Returns an enclosure of E(φ, m) or F(φ, m), as `kind` specifies, at the largest m
+/// Returns an enclosure of E(φ | m) or F(φ | m), as `kind` specifies, at the largest m
 /// at which it is defined at φ = `phi` > 0, or of its limit as m tends to it from below.
 fn elliptic_inc_at_max_m(phi: f64, kind: EllipticIntegralKind) -> Interval {
     use graphest_flint_sys::{arb_sin_cos, arb_sqr};
     if phi > FRAC_PI_2_RD {
-        // The largest m is 1, and F(φ, m) → +∞ as m → 1⁻.
+        // The largest m is 1, and F(φ | m) → +∞ as m → 1⁻.
         match kind {
             EllipticIntegralKind::First => MAX_TO_INF,
             EllipticIntegralKind::Second => elliptic_e_inc_point(phi, 1.0),
@@ -759,13 +760,13 @@ fn elliptic_inc_at_max_m(phi: f64, kind: EllipticIntegralKind) -> Interval {
     }
 }
 
-/// Returns an enclosure of E(φ, m) or F(φ, m), as `kind` specifies, at the largest φ ≥ 0
+/// Returns an enclosure of E(φ | m) or F(φ | m), as `kind` specifies, at the largest φ ≥ 0
 /// at which it is defined at m = `m`, or of its limit as φ tends to it from below,
 /// where `m` must be finite, and `m` > 1 for E and `m` ≥ 1 for F.
 fn elliptic_inc_at_max_phi(m: f64, kind: EllipticIntegralKind) -> Interval {
     use graphest_flint_sys::{arb_div, arb_rsqrt, arb_sub_ui};
     if m == 1.0 {
-        // The largest φ is π/2, and F(φ, 1) → +∞ as φ → π/2⁻.
+        // The largest φ is π/2, and F(φ | 1) → +∞ as φ → π/2⁻.
         MAX_TO_INF
     } else {
         // The largest φ satisfies sin φ = 1/√m, and thus cos²φ = (m - 1)/m.
@@ -778,9 +779,10 @@ fn elliptic_inc_at_max_phi(m: f64, kind: EllipticIntegralKind) -> Interval {
     }
 }
 
-/// Returns whether E(φ, m), F(φ, m) or Π(n, φ, m), as `kind` specifies, is defined on `phi` × `m`.
+/// Returns whether E(φ | m), F(φ | m) or Π(n; φ | m), as `kind` specifies, is defined
+/// on `phi` × `m`.
 fn elliptic_inc_domain(phi: Interval, m: Interval, kind: EllipticIntegralKind) -> Ternary {
-    // Apart from the poles of Π(n, φ, m) for n > 1, the domain shrinks as |φ| or m grows.
+    // Apart from the poles of Π(n; φ | m) for n > 1, the domain shrinks as |φ| or m grows.
     let p = phi.abs();
     let no_poles = match kind {
         EllipticIntegralKind::Third(n) if n.inf() > 1.0 => !elliptic_pi_may_contain_pole(n, p),
@@ -793,17 +795,17 @@ fn elliptic_inc_domain(phi: Interval, m: Interval, kind: EllipticIntegralKind) -
     ))
 }
 
-/// Returns whether E(`phi`, `m`), F(`phi`, `m`) or Π(n, `phi`, `m`), as `kind` specifies,
-/// is defined, where `phi` ≥ 0, except at the poles of Π(n, φ, m) for n > 1.
+/// Returns whether E(φ | m), F(φ | m) or Π(n; φ | m), as `kind` specifies,
+/// is defined, where φ ≥ 0, except at the poles of Π(n; φ | m) for n > 1.
 fn elliptic_inc_point_domain(phi: f64, m: f64, kind: EllipticIntegralKind) -> Ternary {
     if kind == EllipticIntegralKind::Third(ONE) && phi > FRAC_PI_2_RD {
-        // Π(1, φ, m) → +∞ as φ → π/2⁻.
+        // Π(1; φ | m) → +∞ as φ → π/2⁻.
         return Ternary::False;
     }
     if m < 1.0 || phi == 0.0 {
         Ternary::True
     } else if m == 1.0 {
-        // F(φ, 1) = tanh⁻¹(sin φ) for |φ| < π/2, and F(φ, m) → ±∞ as m → 1⁻ for |φ| ≥ π/2.
+        // F(φ | 1) = tanh⁻¹(sin φ) for |φ| < π/2, and F(φ | m) → ±∞ as m → 1⁻ for |φ| ≥ π/2.
         Ternary::from(kind == EllipticIntegralKind::Second || phi <= FRAC_PI_2_RD)
     } else if phi > FRAC_PI_2_RD || m == f64::INFINITY {
         Ternary::False
@@ -975,7 +977,7 @@ mod tests {
             Dac,
         );
 
-        // m = 1, where F(φ, 1) = tanh⁻¹(sin φ) for |φ| < π/2.
+        // m = 1, where F(φ | 1) = tanh⁻¹(sin φ) for |φ| < π/2.
         check(
             f,
             (1.0, 1.0),
@@ -1302,7 +1304,7 @@ mod tests {
             Trv,
         );
 
-        // For n > 1, Π(n, m) is the Cauchy principal value.
+        // For n > 1, Π(n | m) is the Cauchy principal value.
         check(
             2.0,
             (0.3, 0.3),
@@ -1329,7 +1331,7 @@ mod tests {
             Dac,
         );
 
-        // Π(1, m) diverges, and Π(n, m) is undefined for m ≥ 1.
+        // Π(1 | m) diverges, and Π(n | m) is undefined for m ≥ 1.
         assert!(eval(1.0, (0.3, 0.3)).is_empty());
         assert!(eval(0.5, (1.0, 2.0)).is_empty());
     }
@@ -1364,7 +1366,7 @@ mod tests {
                 assert_eq!(y.d, d);
             };
 
-        // n < 1, where Π(n, φ, m) is increasing in φ and m.
+        // n < 1, where Π(n; φ | m) is increasing in φ and m.
         check(
             0.5,
             (1.0, 1.0),
@@ -1395,7 +1397,7 @@ mod tests {
         );
         assert!(eval(0.5, (1.0, 1.0), (2.0, 2.0)).is_empty());
 
-        // n = 1, where Π(1, φ, m) → +∞ as φ → π/2⁻.
+        // n = 1, where Π(1; φ | m) → +∞ as φ → π/2⁻.
         check(
             1.0,
             (1.0, 1.0),
@@ -1412,7 +1414,7 @@ mod tests {
         );
         assert!(eval(1.0, (2.0, 2.0), (0.3, 0.3)).is_empty());
 
-        // n > 1, where Π(n, φ, m) is the Cauchy principal value beyond the first pole.
+        // n > 1, where Π(n; φ | m) is the Cauchy principal value beyond the first pole.
         for (phi, y) in [
             (0.5, const_interval!(0.6218761071697494, 0.6218761071697495)),
             (1.0, const_interval!(0.7355901752098629, 0.735590175209863)),
@@ -1424,7 +1426,8 @@ mod tests {
         ] {
             check(2.0, (phi, phi), (0.3, 0.3), y, Dac);
         }
-        // Beyond π/2, Arb adds 2Π(n, m), which needs `elliptic_pi_n_gt_1.patch` for 1 - m = (1 - n)².
+        // Beyond π/2, Arb adds 2Π(n | m), which needs `elliptic_pi_n_gt_1.patch`
+        // for 1 - m = (1 - n)².
         check(
             1.5,
             (2.0, 2.0),
@@ -1432,7 +1435,7 @@ mod tests {
             const_interval!(-3.071287378573856, -3.0712873785738557),
             Dac,
         );
-        // Π(2, φ, m) tends to +∞ at π/4 and to -∞ at 3π/4.
+        // Π(2; φ | m) tends to +∞ at π/4 and to -∞ at 3π/4.
         check_loose(
             2.0,
             (0.7, 0.9),
@@ -1460,7 +1463,7 @@ mod tests {
             1e-2,
             Dac,
         );
-        // In the second period, where Π(2, φ, m) = 2 Π(2, m) + Π(2, φ - π, m).
+        // In the second period, where Π(2; φ | m) = 2 Π(2 | m) + Π(2; φ - π | m).
         check_loose(
             2.0,
             (3.3, 3.4),
@@ -1486,7 +1489,7 @@ mod tests {
             1e-12,
             Trv,
         );
-        // Over an unbounded range of m, where Π(n, φ, m) → 0 as m → -∞.
+        // Over an unbounded range of m, where Π(n; φ | m) → 0 as m → -∞.
         check_loose(
             2.0,
             (4.0, 4.0),
@@ -1495,7 +1498,7 @@ mod tests {
             0.5,
             Dac,
         );
-        // For m = 1, Π(2, φ, 1) is defined for φ < π/2, and tends to -∞ as φ → π/2⁻.
+        // For m = 1, Π(2; φ | 1) is defined for φ < π/2, and tends to -∞ as φ → π/2⁻.
         check_loose(
             2.0,
             (1.56, 1.5733),
@@ -1586,7 +1589,7 @@ mod tests {
             1e-6,
             Trv,
         );
-        // For m = n, the pole is on the boundary of the domain, and Π(n, φ, n) → +∞ there.
+        // For m = n, the pole is on the boundary of the domain, and Π(n; φ | n) → +∞ there.
         check_loose(
             1.5,
             (0.95, 0.96),
