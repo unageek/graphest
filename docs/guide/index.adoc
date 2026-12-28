@@ -254,7 +254,7 @@ https://functions.wolfram.com/Constants/E/[MFS]
 
 |`pi` or ``π``^<<key-pi,1>>^
 |stem:[π ≈ 3.14159]
-|
+|The circumference-to-diameter ratio of a circle.
 |https://mathworld.wolfram.com/Pi.html[MW]
 https://functions.wolfram.com/Constants/Pi/[MFS]
 
@@ -267,7 +267,7 @@ https://functions.wolfram.com/Constants/EulerGamma/[MFS]
 4+s|Complex Numbers
 |`i`
 |stem:[i = \sqrt{−1}]
-|The imaginary unit.
+|The https://en.wikipedia.org/wiki/Imaginary_unit[imaginary unit].
 |https://mathworld.wolfram.com/ImaginaryUnit.html[MW]
 https://functions.wolfram.com/Constants/I/[MFS]
 |===
@@ -1062,7 +1062,7 @@ https://functions.wolfram.com/GammaBetaErf/Gamma/[MFS]
 
 |`logGamma(x)` or ``logΓ(x)``^<<key-Gamma,1>>^
 |stem:[\log Γ(x)]
-|The https://en.wikipedia.org/wiki/Gamma_function[log-gamma function]. +
+|The https://en.wikipedia.org/wiki/Gamma_function#Log-gamma_function[log-gamma function]. +
 Undefined for stem:[x ≤ 0].
 |https://mathworld.wolfram.com/LogGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogGamma/[MFS]
@@ -1243,7 +1243,7 @@ https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[MFS]
 
 |`En(n, x)`
 |stem:[E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt]
-|The https://en.wikipedia.org/wiki/Exponential_integral#Generalization[generalized exponential integral]. +
+|The generalized exponential integral. +
 stem:[n] must be a real constant. +
 For stem:[n = 0, −1, −2, …], stem:[E_n(x) = x^{n − 1} Γ(1 − n, x)], which is also defined for stem:[x < 0].
 |https://mathworld.wolfram.com/En-Function.html[MW]
@@ -1258,25 +1258,25 @@ https://functions.wolfram.com/GammaBetaErf/LogIntegral/[MFS]
 
 |`Si(x)`
 |stem:[\operatorname{Si}(x) = \displaystyle\int_0^x \dfrac{\sin t}{t} \, dt]
-|The https://en.wikipedia.org/wiki/Trigonometric_integral[sine integral].
+|The https://en.wikipedia.org/wiki/Trigonometric_integral#Sine_integral[sine integral].
 |https://mathworld.wolfram.com/SineIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/SinIntegral/[MFS]
 
 |`Ci(x)`
 |stem:[\operatorname{Ci}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cos t − 1}{t} \, dt]
-|The cosine integral.
+|The https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral[cosine integral].
 |https://mathworld.wolfram.com/CosineIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CosIntegral/[MFS]
 
 |`Shi(x)`
 |stem:[\operatorname{Shi}(x) = \displaystyle\int_0^x \dfrac{\sinh t}{t} \, dt]
-|The hyperbolic sine integral.
+|The https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_sine_integral[hyperbolic sine integral].
 |https://mathworld.wolfram.com/Shi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/SinhIntegral/[MFS]
 
 |`Chi(x)`
 |stem:[\operatorname{Chi}(x) = γ + \log x + \displaystyle\int_0^x \dfrac{\cosh t − 1}{t} \, dt]
-|The hyperbolic cosine integral.
+|The https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral[hyperbolic cosine integral].
 |https://mathworld.wolfram.com/Chi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[MFS]
 |===
