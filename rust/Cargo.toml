@@ -1,6 +1,6 @@
 [package]
 name = "graphest"
-version = "2.6.1"
+version = "2.6.2"
 authors = ["Masashi Mizuno"]
 edition = "2021"
 repository = "https://github.com/unageek/graphest"
