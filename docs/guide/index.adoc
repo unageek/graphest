@@ -105,7 +105,7 @@ Each pixel of a graph is painted based on whether it contains a solution of the 
 
 == Keyboard Shortcuts
 
-=== Relation Input
+=== Relation Editor
 
 [cols="3a,3a,4"]
 |===
