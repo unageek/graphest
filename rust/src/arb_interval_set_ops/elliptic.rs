@@ -26,7 +26,7 @@ impl TupperIntervalSet {
     );
 
     impl_arb_op!(
-        elliptic_f(phi, m),
+        elliptic_f_inc(phi, m),
         odd_from_nonneg(phi, |phi| elliptic_f_nonneg(phi, m)),
         elliptic_inc_domain(phi, m, EllipticIntegralKind::First)
     );
@@ -908,7 +908,7 @@ mod tests {
         const INF: f64 = f64::INFINITY;
         type Op = fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet;
         let e: Op = TupperIntervalSet::elliptic_e_inc;
-        let f: Op = TupperIntervalSet::elliptic_f;
+        let f: Op = TupperIntervalSet::elliptic_f_inc;
         let eval = |op: Op, phi: (f64, f64), m: (f64, f64)| {
             let phi = TupperIntervalSet::from(dec_interval!(phi.0, phi.1).unwrap());
             let m = TupperIntervalSet::from(dec_interval!(m.0, m.1).unwrap());

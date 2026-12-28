@@ -320,7 +320,7 @@ fn functions() -> Vec<Function> {
             inputs: with_second(&[-10.0, 0.5, 0.9, 0.999999], any),
         },
         Function {
-            name: "elliptic_f",
+            name: "elliptic_f_inc",
             range: Interval::ENTIRE,
             eval: elliptic_inc(acb_elliptic_f),
             inputs: with_second(&[-10.0, 0.5, 0.9, 0.999999], any),

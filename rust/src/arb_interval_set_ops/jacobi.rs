@@ -176,7 +176,7 @@ enum Letter {
 fn am(r: &Arb, m: &Acb, mut x: f64, lower: bool, upper: bool) -> Interval {
     use graphest_flint_sys::{arb_gt, arb_lt, arb_sub};
     // am(· | m) is the inverse of F(· | m) (DLMF 22.16.10 and 22.16.11), which is increasing.
-    let mut fx = elliptic_f(x, m);
+    let mut fx = elliptic_f_inc(x, m);
     // Refines x by Newton's method, where 1/F'(φ | m) = √(1 - m sin²φ).
     // The residual F(x | m) - r is computed before rounding, since am can magnify
     // the rounding errors of F(x | m) and r by up to r dn(r | m) / am(r | m), which is large
@@ -192,7 +192,7 @@ fn am(r: &Arb, m: &Acb, mut x: f64, lower: bool, upper: bool) -> Interval {
             break;
         }
         x -= dx;
-        fx = elliptic_f(x, m);
+        fx = elliptic_f_inc(x, m);
     }
 
     // Moves away from x in the direction `dir` until `cmp`(F(φ | m), r) is verified if `tight`
@@ -208,7 +208,7 @@ fn am(r: &Arb, m: &Acb, mut x: f64, lower: bool, upper: bool) -> Interval {
         let mut d = f64::EPSILON * x.abs().max(f64::MIN_POSITIVE);
         loop {
             let phi = x + dir * d;
-            if phi.is_infinite() || verified(&elliptic_f(phi, m)) {
+            if phi.is_infinite() || verified(&elliptic_f_inc(phi, m)) {
                 return phi;
             }
             d *= 2.0;
@@ -225,7 +225,7 @@ fn div(n: Interval, d: Interval) -> ([Interval; 2], bool) {
 
 /// Returns an enclosure of F(φ | m) over m ∈ `m`, which is accurate to about 60 bits
 /// if |φ| ≲ π/4 and `m` is a narrow real ball.
-fn elliptic_f(phi: f64, m: &Acb) -> Arb {
+fn elliptic_f_inc(phi: f64, m: &Acb) -> Arb {
     use graphest_flint_sys::acb_elliptic_f;
     let phi = Acb::from(Arb::from_interval(i(phi)));
     let mut y = Acb::new();

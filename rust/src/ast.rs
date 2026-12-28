@@ -191,7 +191,7 @@ pub enum BinaryOp {
     Complex,
     Div,
     EllipticEInc,
-    EllipticF,
+    EllipticFInc,
     EllipticPi,
     Eq,
     ExpIntegralE,
@@ -865,7 +865,7 @@ impl Expr {
             binary!(BesselY, n, x) => Some(val(n)?.bessel_y(val(x)?)),
             binary!(Beta, a, b) => Some(val(a)?.beta(val(b)?)),
             binary!(EllipticEInc, phi, m) => Some(val(phi)?.elliptic_e_inc(val(m)?)),
-            binary!(EllipticF, phi, m) => Some(val(phi)?.elliptic_f(val(m)?)),
+            binary!(EllipticFInc, phi, m) => Some(val(phi)?.elliptic_f_inc(val(m)?)),
             binary!(EllipticPi, n, m) => Some(val(n)?.elliptic_pi(val(m)?)),
             binary!(ExpIntegralE, n, x) => Some(val(n)?.exp_integral_e(val(x)?)),
             binary!(GammaInc, a, x) => Some(val(a)?.gamma_inc(val(x)?)),
@@ -1261,7 +1261,7 @@ impl Expr {
                     | Beta
                     | Div
                     | EllipticEInc
-                    | EllipticF
+                    | EllipticFInc
                     | EllipticPi
                     | ExpIntegralE
                     | GammaInc

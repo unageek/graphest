@@ -475,7 +475,7 @@ fn builtin_context() -> Context {
         .def("Β", Def::binary(Beta))
         .def("/", Def::binary(Div))
         .def("E", Def::binary(EllipticEInc))
-        .def("F", Def::binary(EllipticF))
+        .def("F", Def::binary(EllipticFInc))
         .def("Pi", Def::binary(EllipticPi))
         .def("Π", Def::binary(EllipticPi))
         .def("=", Def::binary(Eq))

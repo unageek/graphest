@@ -787,7 +787,7 @@ mod tests {
         test("Beta(a, b)", "(Beta a b)");
         test("Β(a, b)", "(Beta a b)");
         test("E(x, m)", "(EllipticEInc x m)");
-        test("F(x, m)", "(EllipticF x m)");
+        test("F(x, m)", "(EllipticFInc x m)");
         test("Pi(n, m)", "(EllipticPi n m)");
         test("Π(n, m)", "(EllipticPi n m)");
         test("En(n, x)", "(ExpIntegralE n x)");

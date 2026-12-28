@@ -627,7 +627,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | BesselY
                     | Beta
                     | EllipticEInc
-                    | EllipticF
+                    | EllipticFInc
                     | EllipticPi
                     | ExpIntegralE
                     | GammaInc

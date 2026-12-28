@@ -1479,7 +1479,7 @@ impl TupperIntervalSet {
     requires_arb!(ei(x));
     requires_arb!(elliptic_e(x));
     requires_arb!(elliptic_e_inc(phi, m));
-    requires_arb!(elliptic_f(phi, m));
+    requires_arb!(elliptic_f_inc(phi, m));
     requires_arb!(elliptic_k(x));
     requires_arb!(elliptic_pi(n, m));
     requires_arb!(elliptic_pi_inc(n, phi, m));

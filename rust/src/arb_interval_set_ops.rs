@@ -577,7 +577,7 @@ mod tests {
 
         let fs = [
             TupperIntervalSet::elliptic_e_inc,
-            TupperIntervalSet::elliptic_f,
+            TupperIntervalSet::elliptic_f_inc,
             TupperIntervalSet::im_sinc,
             TupperIntervalSet::im_zeta,
             TupperIntervalSet::inverse_jacobi_cd,

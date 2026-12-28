@@ -331,7 +331,7 @@ impl<'a> CollectStatic<'a> {
                         Beta => ScalarBinaryOp::Beta,
                         Div => ScalarBinaryOp::Div,
                         EllipticEInc => ScalarBinaryOp::EllipticEInc,
-                        EllipticF => ScalarBinaryOp::EllipticF,
+                        EllipticFInc => ScalarBinaryOp::EllipticFInc,
                         EllipticPi => ScalarBinaryOp::EllipticPi,
                         ExpIntegralE => ScalarBinaryOp::ExpIntegralE,
                         GammaInc => ScalarBinaryOp::GammaInc,
