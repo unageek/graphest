@@ -821,9 +821,9 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     };
     // Simplified, since the subtraction leaves zeros, such as 0 in z^3 + (−1) 0,
     // which keep |z^3 + (−1) 0| from being expanded into |z|^3.
-    let a = simplified(Expr::difference(al, ar));
-    let b = simplified(Expr::difference(bl, br));
-    let u = simplified(Expr::difference(cr, cl));
+    let a = simplified(al.minus(ar));
+    let b = simplified(bl.minus(br));
+    let u = simplified(cr.minus(cl));
 
     let i = Expr::i();
     let abs = |x| Expr::unary(Abs, x);
@@ -855,14 +855,14 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     }
 
     let is_zero = |x| expanded(abs(x)).is_some_and(|x| x.is_certainly_zero());
-    if is_zero(Expr::difference(b.clone(), times(i.clone(), a.clone()))) {
+    if is_zero(b.clone().minus(times(i.clone(), a.clone()))) {
         // a x + b y = a (x + i y) = u.
-        let w = times(u, Expr::reciprocal(a));
+        let w = u.over(a);
         return Some((w.clone(), w));
     }
     if is_zero(plus(b.clone(), times(i.clone(), a.clone()))) {
         // a x + b y = a (x − i y) = u.
-        let w = conj(times(u, Expr::reciprocal(a)));
+        let w = conj(u.over(a));
         return Some((w.clone(), w));
     }
 
@@ -885,14 +885,11 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     let q = times(Expr::one_half(), plus(a, times(i, b)));
     let sgn_sqr = |u| Expr::binary(Pow, Expr::unary(Sign, u), Expr::two());
     let polar = if d_positive {
-        times(u.clone(), Expr::difference(p, times(q, sgn_sqr(conj(u)))))
+        times(u.clone(), p.minus(times(q, sgn_sqr(conj(u)))))
     } else {
-        times(conj(u.clone()), Expr::difference(times(p, sgn_sqr(u)), q))
+        times(conj(u.clone()), times(p, sgn_sqr(u)).minus(q))
     };
-    Some((
-        times(cramer, Expr::reciprocal(d.clone())),
-        times(polar, Expr::reciprocal(d)),
-    ))
+    Some((cramer.over(d.clone()), polar.over(d)))
 }
 
 /// Rewrites each equation or inequality `L op R` in the conjunction `e` to an equivalent one
@@ -951,12 +948,12 @@ fn isolate_variables(e: &mut Expr) {
                 let Some(([ar], br)) = affine_parts(r, [name], b_vars, &mut cache) else {
                     continue;
                 };
-                let a = Expr::difference(al, ar);
+                let a = al.minus(ar);
                 if !a.is_certainly_nonzero() {
                     continue;
                 }
-                let minus_b = Expr::difference(br, bl);
-                let c = Expr::product(vec![minus_b, Expr::reciprocal(a.clone())]);
+                let minus_b = br.minus(bl);
+                let c = minus_b.over(a.clone());
                 *e = match op {
                     Eq => Expr::binary(Eq, var, c),
                     _ if a.is_certainly_positive() => Expr::binary(*op, var, c),

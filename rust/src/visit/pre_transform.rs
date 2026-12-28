@@ -76,7 +76,7 @@ impl VisitMut for PreTransform {
             }
             binary!(Div, x, y) => {
                 // (Div x y) → (Times x (Pow y -1))
-                *e = Expr::product(vec![x.clone(), Expr::reciprocal(y.clone())]);
+                *e = x.clone().over(y.clone());
             }
             binary!(PowRational, nullary!(E), x) if real_without_vars(x) => {
                 // (PowRational E x) → (Pow E x), since e > 0
@@ -88,7 +88,7 @@ impl VisitMut for PreTransform {
             }
             binary!(Sub, x, y) => {
                 // (Sub x y) → (Plus x (Times -1 y))
-                *e = Expr::difference(x.clone(), y.clone());
+                *e = x.clone().minus(y.clone());
             }
             _ => (),
         }

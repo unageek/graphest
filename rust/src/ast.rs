@@ -493,11 +493,6 @@ impl Expr {
         Self::new(ExprKind::Constant(Box::new(x)))
     }
 
-    /// Creates the difference `x` − `y`.
-    pub fn difference(x: Expr, y: Expr) -> Self {
-        Self::sum(vec![x, Self::negative(y)])
-    }
-
     /// Creates a new expression of kind [`ExprKind::Error`].
     pub fn error() -> Self {
         Self::new(ExprKind::Error)
@@ -718,6 +713,11 @@ impl Expr {
         Rc::strong_count(&self.0) > 1
     }
 
+    /// Creates the difference `self` − `x`.
+    pub fn minus(self, x: Expr) -> Self {
+        Self::sum(vec![self, Self::negative(x)])
+    }
+
     /// Returns the address of the node, which identifies the node while it is alive.
     pub fn node_address(&self) -> usize {
         Rc::as_ptr(&self.0).addr()
@@ -726,6 +726,11 @@ impl Expr {
     /// Returns the number of nodes in `self`, counting each shared node once.
     pub fn node_count(&self) -> usize {
         self.subexprs().count()
+    }
+
+    /// Creates the quotient `self` / `x`, which is written as `self` `x`^−1.
+    pub fn over(self, x: Expr) -> Self {
+        Self::product(vec![self, Self::reciprocal(x)])
     }
 
     /// Returns `true` if `self` and `other` are the same node.

@@ -364,7 +364,7 @@ fn simplify_re_recip(e: &mut Expr) -> bool {
     }
     // ReRecip(a u, b u) → ReRecip(a, b) u^-1
     // The latter has a single occurrence of u.
-    *e = Expr::product(vec![Expr::binary(ReRecip, a, b), Expr::reciprocal(u)]);
+    *e = Expr::binary(ReRecip, a, b).over(u);
     true
 }
 

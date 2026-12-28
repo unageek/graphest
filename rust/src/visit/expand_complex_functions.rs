@@ -570,25 +570,18 @@ impl ExpandComplexFunctions {
             }
             unary!(Sign, binary!(Complex, x, y)) => {
                 // sgn(x + i y) = f(x, y) - f(-x, y) + i (f(y, x) - f(-y, x)), where f is `ReSignNonnegative`.
+                let f = |x, y| Expr::binary(ReSignNonnegative, x, y);
                 *e = Expr::binary(
                     Complex,
-                    Expr::difference(
-                        Expr::binary(ReSignNonnegative, x.clone(), y.clone()),
-                        Expr::binary(ReSignNonnegative, Expr::negative(x.clone()), y.clone()),
-                    ),
-                    Expr::difference(
-                        Expr::binary(ReSignNonnegative, y.clone(), x.clone()),
-                        Expr::binary(ReSignNonnegative, Expr::negative(y.clone()), x.clone()),
-                    ),
+                    f(x.clone(), y.clone()).minus(f(Expr::negative(x.clone()), y.clone())),
+                    f(y.clone(), x.clone()).minus(f(Expr::negative(y.clone()), x.clone())),
                 );
             }
             unary!(Sign, x) => {
                 assert_eq!(x.ty, Real);
                 // sgn(x) = f(x, 0) - f(-x, 0).
-                *e = Expr::difference(
-                    Expr::binary(ReSignNonnegative, x.clone(), Expr::zero()),
-                    Expr::binary(ReSignNonnegative, Expr::negative(x.clone()), Expr::zero()),
-                );
+                let f = |x, y| Expr::binary(ReSignNonnegative, x, y);
+                *e = f(x.clone(), Expr::zero()).minus(f(Expr::negative(x.clone()), Expr::zero()));
             }
             unary!(UndefinedFor(UndefinedDomain::NONE), x) => {
                 // UndefinedFor(NONE)(x) → x

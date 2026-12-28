@@ -117,17 +117,11 @@ impl Div for ComplexConstant {
         let Self { re: c, im: d } = rhs;
         if d.is_certainly_zero() {
             // (a + i b) / c = a / c + i b / c avoids c^2, which does not cancel out with c.
-            return Self::new(
-                Expr::product(vec![a, Expr::reciprocal(c.clone())]),
-                Expr::product(vec![b, Expr::reciprocal(c)]),
-            );
+            return Self::new(a.over(c.clone()), b.over(c));
         }
         if c.is_certainly_zero() {
             // (a + i b) / (i d) = b / d - i a / d avoids d^2, which does not cancel out with d.
-            return Self::new(
-                Expr::product(vec![b, Expr::reciprocal(d.clone())]),
-                Expr::product(vec![Expr::minus_one(), a, Expr::reciprocal(d)]),
-            );
+            return Self::new(b.over(d.clone()), Expr::negative(a).over(d));
         }
         // (a + i b) / (c + i d) = ((a c + b d) + i (b c - a d)) / (c^2 + d^2).
         let n = Expr::reciprocal(Expr::sum(vec![
