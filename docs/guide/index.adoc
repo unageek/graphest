@@ -1064,7 +1064,7 @@ Undefined if none of the conditions hold.
 |The first value whose condition holds is taken.
 |===
 
-The conditions stem:[P], stem:[P_1], …, stem:[P_n] must be relations. The values stem:[x], stem:[y], stem:[x_1], …, stem:[x_n] can each be real or complex.
+The conditions stem:[P], stem:[P_1], …, stem:[P_n] must be relations. The values stem:[x], stem:[x_1], …, stem:[x_n], stem:[y] can each be real or complex.
 
 === Special Functions
 
