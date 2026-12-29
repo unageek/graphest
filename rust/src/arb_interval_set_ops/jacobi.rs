@@ -1,5 +1,8 @@
 use super::*;
-use crate::arb::{Acb, Arb};
+use crate::{
+    arb::{Acb, Arb},
+    ast::JacobiLetter as Letter,
+};
 use smallvec::SmallVec;
 use std::array::from_fn;
 
@@ -99,40 +102,53 @@ impl TupperIntervalSet {
         lt!(x.abs(), 1.0) & le!(m * x.sqr(), 1.0) | le!(x.abs(), 1.0) & lt!(m, 1.0)
     );
 
-    pub fn jacobi_cd(&self, m: &Self, site: Option<Site>) -> Self {
-        jacobi(self, m, Letter::C, Letter::D, site)
-    }
+    /// Evaluates pq(u | m), where u is `self`.
+    pub fn jacobi(&self, m: &Self, p: Letter, q: Letter, site: Option<Site>) -> Self {
+        if p == Letter::N {
+            // cn, dn, and sn have no poles for real u and m.
+            return self.jacobi(m, q, p, None).recip(site);
+        }
 
-    pub fn jacobi_cn(&self, m: &Self) -> Self {
-        jacobi(self, m, Letter::C, Letter::N, None)
-    }
-
-    pub fn jacobi_cs(&self, m: &Self, site: Option<Site>) -> Self {
-        jacobi(self, m, Letter::C, Letter::S, site)
-    }
-
-    pub fn jacobi_dc(&self, m: &Self, site: Option<Site>) -> Self {
-        jacobi(self, m, Letter::D, Letter::C, site)
-    }
-
-    pub fn jacobi_dn(&self, m: &Self) -> Self {
-        jacobi(self, m, Letter::D, Letter::N, None)
-    }
-
-    pub fn jacobi_ds(&self, m: &Self, site: Option<Site>) -> Self {
-        jacobi(self, m, Letter::D, Letter::S, site)
-    }
-
-    pub fn jacobi_sc(&self, m: &Self, site: Option<Site>) -> Self {
-        jacobi(self, m, Letter::S, Letter::C, site)
-    }
-
-    pub fn jacobi_sd(&self, m: &Self, site: Option<Site>) -> Self {
-        jacobi(self, m, Letter::S, Letter::D, site)
-    }
-
-    pub fn jacobi_sn(&self, m: &Self) -> Self {
-        jacobi(self, m, Letter::S, Letter::N, None)
+        let mut rs = Self::new();
+        for u in self {
+            for m in m {
+                let Some(g) = u.g.union(m.g) else {
+                    continue;
+                };
+                let part = |range| jacobi_part(u.x, m.x.intersection(range), p, q);
+                let mut parts = SmallVec::<[([Interval; 2], bool); 2]>::new();
+                if m.x.inf() < 1.0 || m.x == ONE {
+                    parts.push(part(N_INF_TO_ONE));
+                }
+                if m.x.sup() > 1.0 {
+                    parts.push(part(ONE_TO_INF));
+                }
+                if parts.iter().all(|&(_, defined)| defined) {
+                    // pq is continuous on `u` × `m`, so the hull is taken.
+                    let y = parts
+                        .iter()
+                        .fold(Interval::EMPTY, |y, (ys, _)| y.convex_hull(ys[0]));
+                    let dec = Decoration::Dac.min(u.d).min(m.d);
+                    rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), g));
+                    continue;
+                }
+                for (ys, _) in parts {
+                    // The two sides of the poles, where pq is negative and positive,
+                    // are told apart.
+                    let site = site.filter(|_| ys.iter().all(|y| !y.is_empty()));
+                    for (k, y) in ys.into_iter().enumerate() {
+                        let g = match site {
+                            Some(site) => g.inserted(site, Branch::new(k as u8)),
+                            _ => g,
+                        };
+                        let y = DecInterval::set_dec(y, Decoration::Trv);
+                        rs.insert(TupperInterval::new(y, g));
+                    }
+                }
+            }
+        }
+        rs.normalize(false);
+        rs
     }
 }
 
@@ -159,16 +175,6 @@ impl Amplitude {
             Self::Phi => Self::Chi,
         }
     }
-}
-
-/// A letter in the name pq of a Jacobi elliptic function, where pq = pn/qn and nn = 1
-/// (DLMF 22.2.10).
-#[derive(Clone, Copy, PartialEq)]
-enum Letter {
-    C,
-    D,
-    N,
-    S,
 }
 
 /// Returns an enclosure of am(r | m) over r ∈ `r` and m ∈ `m` with m < 1, which is tight at the
@@ -367,55 +373,6 @@ fn inverse_jacobi_corner(
         u.real().to_interval()
     })
     .intersection(ZERO_TO_INF)
-}
-
-/// Evaluates pq(u | m) for u in `us` and m in `ms`.
-fn jacobi(
-    us: &TupperIntervalSet,
-    ms: &TupperIntervalSet,
-    p: Letter,
-    q: Letter,
-    site: Option<Site>,
-) -> TupperIntervalSet {
-    let mut rs = TupperIntervalSet::new();
-    for u in us {
-        for m in ms {
-            let Some(g) = u.g.union(m.g) else {
-                continue;
-            };
-            let part = |range| jacobi_part(u.x, m.x.intersection(range), p, q);
-            let mut parts = SmallVec::<[([Interval; 2], bool); 2]>::new();
-            if m.x.inf() < 1.0 || m.x == ONE {
-                parts.push(part(N_INF_TO_ONE));
-            }
-            if m.x.sup() > 1.0 {
-                parts.push(part(ONE_TO_INF));
-            }
-            if parts.iter().all(|&(_, defined)| defined) {
-                // pq is continuous on `u` × `m`, so the hull is taken.
-                let y = parts
-                    .iter()
-                    .fold(Interval::EMPTY, |y, (ys, _)| y.convex_hull(ys[0]));
-                let dec = Decoration::Dac.min(u.d).min(m.d);
-                rs.insert(TupperInterval::new(DecInterval::set_dec(y, dec), g));
-                continue;
-            }
-            for (ys, _) in parts {
-                // The two sides of the poles, where pq is negative and positive, are told apart.
-                let site = site.filter(|_| ys.iter().all(|y| !y.is_empty()));
-                for (k, y) in ys.into_iter().enumerate() {
-                    let g = match site {
-                        Some(site) => g.inserted(site, Branch::new(k as u8)),
-                        _ => g,
-                    };
-                    let y = DecInterval::set_dec(y, Decoration::Trv);
-                    rs.insert(TupperInterval::new(y, g));
-                }
-            }
-        }
-    }
-    rs.normalize(false);
-    rs
 }
 
 /// Returns enclosures of the parts of pq over `u` × `m`, the negative one first if there are two,
@@ -669,6 +626,7 @@ fn sin_cos(u: Interval, m: Interval, a: Amplitude) -> (Interval, Interval) {
 mod tests {
     use super::*;
     use crate::arb_interval_set_ops::tests::assert_tight;
+    use Letter::*;
 
     type F = fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet;
 
@@ -948,7 +906,7 @@ mod tests {
 
     #[test]
     fn jacobi_cd() {
-        let f: F = |u, m| u.jacobi_cd(m, None);
+        let f: F = |u, m| u.jacobi(m, C, D, None);
         let m = 1.0 - 2.0f64.powi(-10);
         test_tight(f, i(1.0), i(m), "[0.9993259661158270954151656]");
         test_tight(f, i(-3.0), i(m), "[0.9522148677264283964199448]");
@@ -974,7 +932,7 @@ mod tests {
             "[0.7240097216593705400505330, 2.382904016806988428346192]",
         );
         test_pole(
-            TupperIntervalSet::jacobi_cd,
+            |u, m, site| u.jacobi(m, C, D, site),
             const_interval!(1.25, 1.375),
             i(2.0),
             [
@@ -983,7 +941,7 @@ mod tests {
             ],
         );
         test_pole(
-            TupperIntervalSet::jacobi_cd,
+            |u, m, site| u.jacobi(m, C, D, site),
             i(1.0),
             const_interval!(2.0, f64::INFINITY),
             ["[-inf, -1]", "[1, +inf]"],
@@ -992,7 +950,7 @@ mod tests {
 
     #[test]
     fn jacobi_cn() {
-        let f = TupperIntervalSet::jacobi_cn;
+        let f: F = |u, m| u.jacobi(m, C, N, None);
         test_tight(f, i(1.0), i(0.5), "[0.5959765676721406740210599]");
         test_tight(f, i(-1.0), i(0.5), "[0.5959765676721406740210599]");
         test_tight(f, i(2.0), i(3.0), "[0.9999976785143824864541559]");
@@ -1033,12 +991,12 @@ mod tests {
 
     #[test]
     fn jacobi_cs() {
-        let f: F = |u, m| u.jacobi_cs(m, None);
+        let f: F = |u, m| u.jacobi(m, C, S, None);
         test_tight(f, i(1.0), i(0.5), "[0.7421858197515208646250531]");
         test_tight(f, i(2.0), i(3.0), "[464.0889706925202167221893]");
         test_tight(f, i(-1.0), i(1.0), "[-0.8509181282393215451338428]");
         test_pole(
-            TupperIntervalSet::jacobi_cs,
+            |u, m, site| u.jacobi(m, C, S, site),
             const_interval!(-0.125, 0.125),
             i(0.5),
             [
@@ -1050,7 +1008,7 @@ mod tests {
 
     #[test]
     fn jacobi_dc() {
-        let f: F = |u, m| u.jacobi_dc(m, None);
+        let f: F = |u, m| u.jacobi(m, D, C, None);
         test_tight(f, i(1.0), i(0.5), "[1.381196923306613225381243]");
         test_tight(f, i(2.0), i(3.0), "[-0.9999953570018183203889720]");
         test_tight(f, i(750.0), i(1.0), "[1]");
@@ -1065,7 +1023,7 @@ mod tests {
 
     #[test]
     fn jacobi_dn() {
-        let f = TupperIntervalSet::jacobi_dn;
+        let f: F = |u, m| u.jacobi(m, D, N, None);
         test_tight(f, i(1.0), i(0.5), "[0.8231610016315962694466316]");
         test_tight(f, i(-1.0), i(0.5), "[0.8231610016315962694466316]");
         test_tight(f, i(2.0), i(3.0), "[-0.9999930355269794603440386]");
@@ -1092,7 +1050,7 @@ mod tests {
 
     #[test]
     fn jacobi_ds() {
-        let f: F = |u, m| u.jacobi_ds(m, None);
+        let f: F = |u, m| u.jacobi(m, D, S, None);
         test_tight(f, i(1.0), i(0.5), "[1.025104770762597230816659]");
         test_tight(f, i(2.0), i(3.0), "[-464.0868159282731537885303]");
         test_tight(f, i(2.0), i(-3.0), "[6.570800876984239999445152]");
@@ -1101,7 +1059,7 @@ mod tests {
 
     #[test]
     fn jacobi_sc() {
-        let f: F = |u, m| u.jacobi_sc(m, None);
+        let f: F = |u, m| u.jacobi(m, S, C, None);
         test_tight(f, i(1.0), i(0.5), "[1.347371471385418948368912]");
         test_tight(f, i(2.0), i(3.0), "[0.002154759244779693128283195]");
         test_tight(f, i(2.0), i(-3.0), "[-0.1597692315290353553877487]");
@@ -1110,7 +1068,7 @@ mod tests {
 
     #[test]
     fn jacobi_sd() {
-        let f: F = |u, m| u.jacobi_sd(m, None);
+        let f: F = |u, m| u.jacobi(m, S, D, None);
         let m = 1.0 - 2.0f64.powi(-10);
         test_tight(f, i(1.0), i(m), "[1.174715356751943998389491]");
         test_tight(f, i(-3.0), i(m), "[-9.773726514338235976197620]");
@@ -1128,7 +1086,7 @@ mod tests {
 
     #[test]
     fn jacobi_sn() {
-        let f = TupperIntervalSet::jacobi_sn;
+        let f: F = |u, m| u.jacobi(m, S, N, None);
         test_tight(f, i(1.0), i(0.5), "[0.8030018248956438876393973]");
         test_tight(f, i(-1.0), i(0.5), "[-0.8030018248956438876393973]");
         test_tight(f, i(1e-10), i(0.5), "[9.999999999999999999975000e-11]");

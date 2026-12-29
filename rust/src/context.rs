@@ -1,5 +1,5 @@
 use crate::{
-    ast::{BinaryOp, Expr, NullaryOp, TernaryOp, UnaryOp, ValueType},
+    ast::{BinaryOp, Expr, JacobiLetter, NullaryOp, TernaryOp, UnaryOp, ValueType},
     parse::ParseMemo,
     real::Real,
     vars::VarSet,
@@ -271,7 +271,7 @@ thread_local! {
 
 /// Returns the context with the builtin definitions; see [`Context::builtin`].
 fn builtin_context() -> Context {
-    use {BinaryOp::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
+    use {BinaryOp::*, JacobiLetter::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
 
     Context::new()
         .def("false", Def::bool_constant(false))
@@ -459,8 +459,8 @@ fn builtin_context() -> Context {
         .def("tanh", Def::unary(Tanh))
         .def(
             "coth",
-            // For complex z, `Coth` is defined at the zeros of coth(z) unlike 1/tanh(z).
-            // None of the zeros is real.
+            // coth(z) is 0 at the poles of tanh(z), where 1/tanh(z) is undefined.
+            // tanh(z) has no poles for real z, so 1/tanh(z) is used for it.
             Def::recip_of_unary(Tanh).with_complex_body(Expr::unary(Coth, Expr::var("#0"))),
         )
         .def("zeta", Def::unary(Zeta))
@@ -504,18 +504,42 @@ fn builtin_context() -> Context {
         .def("ds⁻¹", Def::binary_of_recip(InverseJacobiSD))
         .def("sn⁻¹", Def::binary(InverseJacobiSN))
         .def("ns⁻¹", Def::binary_of_recip(InverseJacobiSN))
-        .def("cd", Def::binary(JacobiCD))
-        .def("cn", Def::binary(JacobiCN))
-        .def("nc", Def::recip_of_binary(JacobiCN))
-        .def("cs", Def::binary(JacobiCS))
-        .def("dc", Def::binary(JacobiDC))
-        .def("dn", Def::binary(JacobiDN))
-        .def("nd", Def::recip_of_binary(JacobiDN))
-        .def("ds", Def::binary(JacobiDS))
-        .def("sc", Def::binary(JacobiSC))
-        .def("sd", Def::binary(JacobiSD))
-        .def("sn", Def::binary(JacobiSN))
-        .def("ns", Def::recip_of_binary(JacobiSN))
+        .def("cd", Def::binary(Jacobi(C, D)))
+        .def("cn", Def::binary(Jacobi(C, N)))
+        .def(
+            "nc",
+            // nc(z | m) is 0 at the poles of cn(z | m), where 1/cn(z | m) is undefined.
+            // cn(z | m) has no poles for real z and m, so 1/cn(z | m) is used for them,
+            // which shares the evaluation with cn(z | m). The same is true for nd and ns.
+            Def::recip_of_binary(Jacobi(C, N)).with_complex_body(Expr::binary(
+                Jacobi(N, C),
+                Expr::var("#0"),
+                Expr::var("#1"),
+            )),
+        )
+        .def("cs", Def::binary(Jacobi(C, S)))
+        .def("dc", Def::binary(Jacobi(D, C)))
+        .def("dn", Def::binary(Jacobi(D, N)))
+        .def(
+            "nd",
+            Def::recip_of_binary(Jacobi(D, N)).with_complex_body(Expr::binary(
+                Jacobi(N, D),
+                Expr::var("#0"),
+                Expr::var("#1"),
+            )),
+        )
+        .def("ds", Def::binary(Jacobi(D, S)))
+        .def("sc", Def::binary(Jacobi(S, C)))
+        .def("sd", Def::binary(Jacobi(S, D)))
+        .def("sn", Def::binary(Jacobi(S, N)))
+        .def(
+            "ns",
+            Def::recip_of_binary(Jacobi(S, N)).with_complex_body(Expr::binary(
+                Jacobi(N, S),
+                Expr::var("#0"),
+                Expr::var("#1"),
+            )),
+        )
         .def(
             "W",
             Def::Function {

@@ -45,38 +45,9 @@ impl TupperIntervalSet {
         gt!(x, -1.0) & lt!(x, 1.0)
     );
 
-    impl_arb_op!(cosh(x), {
-        let a = x.inf();
-        let b = x.sup();
-        // cosh is decreasing on (-∞, 0] and increasing on [0, ∞), and cosh(0) = 1.
-        if a <= 0.0 && b >= 0.0 {
-            interval!(1.0, cosh_at(b.max(-a)).sup()).unwrap()
-        } else {
-            (a > -SINH_OVERFLOW_X
-                && b < SINH_OVERFLOW_X
-                && exp_ball_is_tight(a, b)
-                // For narrow balls, Arb bounds the variation by the radius times cosh(x)
-                // instead of |sinh(x)|, which overestimates it by the factor coth|x|,
-                // at most coth(1) < 1.5 for |x| ≥ 1.
-                && (a == b || x.mig() >= 1.0))
-                .then(|| arb_cosh(x))
-                // The ball can overflow where the range does not.
-                .filter(|y| y.is_common_interval())
-                .unwrap_or_else(|| monotone_over(x, a > 0.0, cosh_at))
-        }
-    });
+    impl_arb_op!(cosh(x), cosh(x));
 
-    impl_arb_op!(sinh(x), {
-        let a = x.inf();
-        let b = x.sup();
-        let y = (a > -SINH_OVERFLOW_X && b < SINH_OVERFLOW_X && exp_ball_is_tight(a, b))
-            .then(|| arb_sinh(x))
-            // The ball can overflow where the range does not, e.g., for [709.78, 710.4758600739439].
-            .filter(|y| y.is_common_interval())
-            .unwrap_or_else(|| monotone_over(x, true, sinh_at));
-        // sinh is increasing, and sinh(0) = 0.
-        clamp_increasing(a, b, y, 0.0, 0.0)
-    });
+    impl_arb_op!(sinh(x), sinh(x));
 
     impl_arb_op!(
         tanh(x),
@@ -138,6 +109,28 @@ fn arb_atanh_accurate(x: Interval) -> Interval {
 
 arb_fn!(arb_cosh(x), arb_cosh(x, x, ARB_PREC), ONE_TO_INF);
 
+/// Returns an enclosure of cosh(`x`), which is cheaper than [`Interval::cosh`].
+pub(crate) fn cosh(x: Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    // cosh is decreasing on (-∞, 0] and increasing on [0, ∞), and cosh(0) = 1.
+    if a <= 0.0 && b >= 0.0 {
+        interval!(1.0, cosh_at(b.max(-a)).sup()).unwrap()
+    } else {
+        (a > -SINH_OVERFLOW_X
+            && b < SINH_OVERFLOW_X
+            && exp_ball_is_tight(a, b)
+            // For narrow balls, Arb bounds the variation by the radius times cosh(x)
+            // instead of |sinh(x)|, which overestimates it by the factor coth|x|,
+            // at most coth(1) < 1.5 for |x| ≥ 1.
+            && (a == b || x.mig() >= 1.0))
+            .then(|| arb_cosh(x))
+            // The ball can overflow where the range does not.
+            .filter(|y| y.is_common_interval())
+            .unwrap_or_else(|| monotone_over(x, a > 0.0, cosh_at))
+    }
+}
+
 /// Returns an enclosure of cosh(`x`), where `x` is not NaN.
 fn cosh_at(x: f64) -> Interval {
     if x.abs() >= SINH_OVERFLOW_X {
@@ -148,6 +141,19 @@ fn cosh_at(x: f64) -> Interval {
 }
 
 arb_fn!(arb_sinh(x), arb_sinh(x, x, ARB_PREC), Interval::ENTIRE);
+
+/// Returns an enclosure of sinh(`x`), which is cheaper than [`Interval::sinh`].
+pub(crate) fn sinh(x: Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    let y = (a > -SINH_OVERFLOW_X && b < SINH_OVERFLOW_X && exp_ball_is_tight(a, b))
+        .then(|| arb_sinh(x))
+        // The ball can overflow where the range does not, e.g., for [709.78, 710.4758600739439].
+        .filter(|y| y.is_common_interval())
+        .unwrap_or_else(|| monotone_over(x, true, sinh_at));
+    // sinh is increasing, and sinh(0) = 0.
+    clamp_increasing(a, b, y, 0.0, 0.0)
+}
 
 /// Returns an enclosure of sinh(`x`), where `x` is not NaN.
 fn sinh_at(x: f64) -> Interval {

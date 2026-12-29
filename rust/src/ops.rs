@@ -1,5 +1,5 @@
 use crate::{
-    ast::{BinaryComplexOp, TernaryComplexOp, UndefinedDomain},
+    ast::{BinaryComplexOp, JacobiLetter, TernaryComplexOp, UndefinedDomain},
     interval_set::{DecSignSet, Site, TupperIntervalSet},
     vars::{VarIndex, VarSet, VarType},
 };
@@ -125,15 +125,7 @@ pub enum ScalarBinaryOp {
     InverseJacobiSC,
     InverseJacobiSD,
     InverseJacobiSN,
-    JacobiCD,
-    JacobiCN,
-    JacobiCS,
-    JacobiDC,
-    JacobiDN,
-    JacobiDS,
-    JacobiSC,
-    JacobiSD,
-    JacobiSN,
+    Jacobi(JacobiLetter, JacobiLetter),
     LambertW,
     Lcm,
     Log,
@@ -166,6 +158,14 @@ pub enum ScalarTernaryOp {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[allow(clippy::enum_variant_names)]
+pub enum ScalarQuaternaryOp {
+    AbsJacobi(JacobiLetter, JacobiLetter),
+    ImJacobi(JacobiLetter, JacobiLetter),
+    ReJacobi(JacobiLetter, JacobiLetter),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RankedMinMaxOp {
     RankedMax,
     RankedMin,
@@ -186,6 +186,13 @@ pub enum StaticTermKind {
     Unary(ScalarUnaryOp, StoreIndex),
     Binary(ScalarBinaryOp, StoreIndex, StoreIndex),
     Ternary(ScalarTernaryOp, StoreIndex, StoreIndex, StoreIndex),
+    Quaternary(
+        ScalarQuaternaryOp,
+        StoreIndex,
+        StoreIndex,
+        StoreIndex,
+        StoreIndex,
+    ),
     Pown(StoreIndex, i32),
     Rootn(StoreIndex, u32),
     RankedMinMax(RankedMinMaxOp, Vec<StoreIndex>, StoreIndex),
@@ -211,8 +218,8 @@ impl StaticTerm {
     /// Panics if the term is of the kind [`StaticTermKind::Var`].
     pub fn put_eval(&self, terms: &[Self], ts: &mut OptionalValueStore<TupperIntervalSet>) {
         use {
-            RankedMinMaxOp::*, ScalarBinaryOp::*, ScalarTernaryOp::*, ScalarUnaryOp::*,
-            StaticTermKind::*,
+            RankedMinMaxOp::*, ScalarBinaryOp::*, ScalarQuaternaryOp::*, ScalarTernaryOp::*,
+            ScalarUnaryOp::*, StaticTermKind::*,
         };
 
         if ts.get(self.store_index).is_some() {
@@ -256,6 +263,13 @@ impl StaticTerm {
                 }
                 if ts.get(*z).is_none() {
                     terms[z.get()].put_eval(terms, ts);
+                }
+            }
+            Quaternary(_, x, y, z, w) => {
+                for x in [x, y, z, w] {
+                    if ts.get(*x).is_none() {
+                        terms[x.get()].put_eval(terms, ts);
+                    }
                 }
             }
             RankedMinMax(_, xs, n) | Root(xs, n) => {
@@ -427,51 +441,12 @@ impl StaticTerm {
                 ts,
                 ts.get(*x).unwrap().inverse_jacobi_sn(ts.get(*m).unwrap()),
             ),
-            Binary(JacobiCD, u, m) => self.put(
+            Binary(Jacobi(p, q), u, m) => self.put(
                 ts,
                 ts.get(*u)
                     .unwrap()
-                    .jacobi_cd(ts.get(*m).unwrap(), self.site),
+                    .jacobi(ts.get(*m).unwrap(), *p, *q, self.site),
             ),
-            Binary(JacobiCN, u, m) => {
-                self.put(ts, ts.get(*u).unwrap().jacobi_cn(ts.get(*m).unwrap()))
-            }
-            Binary(JacobiCS, u, m) => self.put(
-                ts,
-                ts.get(*u)
-                    .unwrap()
-                    .jacobi_cs(ts.get(*m).unwrap(), self.site),
-            ),
-            Binary(JacobiDC, u, m) => self.put(
-                ts,
-                ts.get(*u)
-                    .unwrap()
-                    .jacobi_dc(ts.get(*m).unwrap(), self.site),
-            ),
-            Binary(JacobiDN, u, m) => {
-                self.put(ts, ts.get(*u).unwrap().jacobi_dn(ts.get(*m).unwrap()))
-            }
-            Binary(JacobiDS, u, m) => self.put(
-                ts,
-                ts.get(*u)
-                    .unwrap()
-                    .jacobi_ds(ts.get(*m).unwrap(), self.site),
-            ),
-            Binary(JacobiSC, u, m) => self.put(
-                ts,
-                ts.get(*u)
-                    .unwrap()
-                    .jacobi_sc(ts.get(*m).unwrap(), self.site),
-            ),
-            Binary(JacobiSD, u, m) => self.put(
-                ts,
-                ts.get(*u)
-                    .unwrap()
-                    .jacobi_sd(ts.get(*m).unwrap(), self.site),
-            ),
-            Binary(JacobiSN, u, m) => {
-                self.put(ts, ts.get(*u).unwrap().jacobi_sn(ts.get(*m).unwrap()))
-            }
             Binary(LambertW, k, x) => {
                 self.put(ts, ts.get(*k).unwrap().lambert_w(ts.get(*x).unwrap()))
             }
@@ -579,6 +554,15 @@ impl StaticTerm {
                     .unwrap()
                     .re3(ts.get(*y).unwrap(), ts.get(*z).unwrap(), *f, self.site),
             ),
+            Quaternary(op, x, y, a, b) => {
+                let [x, y, a, b] = [x, y, a, b].map(|x| ts.get(*x).unwrap());
+                let z = match *op {
+                    AbsJacobi(p, q) => x.abs_jacobi(y, a, b, p, q),
+                    ImJacobi(p, q) => x.im_jacobi(y, a, b, p, q, self.site),
+                    ReJacobi(p, q) => x.re_jacobi(y, a, b, p, q, self.site),
+                };
+                self.put(ts, z);
+            }
             Pown(x, n) => self.put(ts, ts.get(*x).unwrap().pown(*n, self.site)),
             Rootn(x, n) => self.put(ts, ts.get(*x).unwrap().rootn(*n)),
             RankedMinMax(op, xs, n) => {

@@ -1,3 +1,5 @@
+#[cfg(not(feature = "arb"))]
+use crate::ast::JacobiLetter;
 use crate::{
     ast::UndefinedDomain,
     interval_set::{
@@ -243,6 +245,10 @@ pub(crate) fn nonempty_pieces(
     } else {
         (z0, Some(z1))
     }
+}
+
+fn point(x: f64) -> Interval {
+    interval!(x, x).unwrap()
 }
 
 fn ternary_to_intervals(t: Ternary) -> (DecInterval, Option<DecInterval>) {
@@ -1445,22 +1451,10 @@ impl TupperIntervalSet {
 }
 
 macro_rules! requires_arb {
-    ($op:ident($x:ident $(,$y:ident)*)) => {
+    ($op:ident($x:ident $(,$y:ident)* $(; $($p:ident: $pt:ty),*)?)) => {
         #[cfg(not(feature = "arb"))]
         #[allow(unused_variables)]
-        pub fn $op(&self $(,$y: &Self)*) -> Self {
-            panic!(concat!(
-                "function `",
-                stringify!($op),
-                "` is only available when the feature `arb` is enabled"
-            ))
-        }
-    };
-
-    ($op:ident($x:ident $(,$y:ident)*), site) => {
-        #[cfg(not(feature = "arb"))]
-        #[allow(unused_variables)]
-        pub fn $op(&self $(,$y: &Self)*, site: Option<Site>) -> Self {
+        pub fn $op(&self $(,$y: &Self)* $($(,$p: $pt)*)?) -> Self {
             panic!(concat!(
                 "function `",
                 stringify!($op),
@@ -1471,6 +1465,7 @@ macro_rules! requires_arb {
 }
 
 impl TupperIntervalSet {
+    requires_arb!(abs_jacobi(x, y, a, b; p: JacobiLetter, q: JacobiLetter));
     requires_arb!(airy_ai(x));
     requires_arb!(airy_ai_prime(x));
     requires_arb!(airy_bi(x));
@@ -1479,7 +1474,7 @@ impl TupperIntervalSet {
     requires_arb!(bessel_j(n, x));
     requires_arb!(bessel_k(n, x));
     requires_arb!(bessel_y(n, x));
-    requires_arb!(beta(a, b), site);
+    requires_arb!(beta(a, b; site: Option<Site>));
     requires_arb!(beta_inc(x, a, b));
     requires_arb!(beta_inc_regularized(x, a, b));
     requires_arb!(chi(x));
@@ -1499,7 +1494,8 @@ impl TupperIntervalSet {
     requires_arb!(gamma_inc_lower(a, x));
     requires_arb!(gamma_inc_lower_regularized(a, x));
     requires_arb!(gamma_inc_regularized(a, x));
-    requires_arb!(im_lambert_w(k, x, y), site);
+    requires_arb!(im_jacobi(x, y, a, b; p: JacobiLetter, q: JacobiLetter, site: Option<Site>));
+    requires_arb!(im_lambert_w(k, x, y; site: Option<Site>));
     requires_arb!(im_zeta(re_x, im_x));
     requires_arb!(inverse_erf(x));
     requires_arb!(inverse_erfc(x));
@@ -1512,21 +1508,14 @@ impl TupperIntervalSet {
     requires_arb!(inverse_jacobi_sc(x, m));
     requires_arb!(inverse_jacobi_sd(x, m));
     requires_arb!(inverse_jacobi_sn(x, m));
-    requires_arb!(jacobi_cd(u, m), site);
-    requires_arb!(jacobi_cn(u, m));
-    requires_arb!(jacobi_cs(u, m), site);
-    requires_arb!(jacobi_dc(u, m), site);
-    requires_arb!(jacobi_dn(u, m));
-    requires_arb!(jacobi_ds(u, m), site);
-    requires_arb!(jacobi_sc(u, m), site);
-    requires_arb!(jacobi_sd(u, m), site);
-    requires_arb!(jacobi_sn(u, m));
+    requires_arb!(jacobi(u, m; p: JacobiLetter, q: JacobiLetter, site: Option<Site>));
     requires_arb!(lambert_w(k, x));
     requires_arb!(li(x));
     requires_arb!(ln_gamma(x));
-    requires_arb!(polygamma(n, x), site);
-    requires_arb!(polylog(n, x), site);
-    requires_arb!(re_lambert_w(k, x, y), site);
+    requires_arb!(polygamma(n, x; site: Option<Site>));
+    requires_arb!(polylog(n, x; site: Option<Site>));
+    requires_arb!(re_jacobi(x, y, a, b; p: JacobiLetter, q: JacobiLetter, site: Option<Site>));
+    requires_arb!(re_lambert_w(k, x, y; site: Option<Site>));
     requires_arb!(re_zeta(re_x, im_x));
     requires_arb!(shi(x));
     requires_arb!(si(x));

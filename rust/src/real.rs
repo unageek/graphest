@@ -1,5 +1,5 @@
 use crate::{
-    ast::{BinaryComplexOp, TernaryComplexOp, UndefinedDomain},
+    ast::{BinaryComplexOp, JacobiLetter, TernaryComplexOp, UndefinedDomain},
     interval_set::TupperIntervalSet,
     rational_ops,
 };
@@ -238,6 +238,10 @@ macro_rules! impl_op {
 impl Real {
     impl_op!(abs(x), x.abs(), Some(x.abs()), Some(x.abs()));
 
+    pub fn abs_jacobi(self, y: Self, a: Self, b: Self, p: JacobiLetter, q: JacobiLetter) -> Self {
+        self.x.abs_jacobi(&y.x, &a.x, &b.x, p, q).into()
+    }
+
     pub fn acos(self) -> Self {
         let y_q = match self.q {
             Some((x, RealUnit::One)) => rational_ops::acos_pi(x).map(|q| (q, RealUnit::Pi)),
@@ -410,6 +414,10 @@ impl Real {
         self.x.im3(&p.x, &q.x, f, None).into()
     }
 
+    pub fn im_jacobi(self, y: Self, a: Self, b: Self, p: JacobiLetter, q: JacobiLetter) -> Self {
+        self.x.im_jacobi(&y.x, &a.x, &b.x, p, q, None).into()
+    }
+
     impl_op!(inverse_erf(x));
     impl_op!(inverse_erfc(x));
     impl_op!(inverse_beta_inc_regularized(y, a, b));
@@ -421,15 +429,11 @@ impl Real {
     impl_op!(inverse_jacobi_sc(x, m));
     impl_op!(inverse_jacobi_sd(x, m));
     impl_op!(inverse_jacobi_sn(x, m));
-    impl_op!(jacobi_cd(u, m), u.jacobi_cd(&m, None));
-    impl_op!(jacobi_cn(u, m));
-    impl_op!(jacobi_cs(u, m), u.jacobi_cs(&m, None));
-    impl_op!(jacobi_dc(u, m), u.jacobi_dc(&m, None));
-    impl_op!(jacobi_dn(u, m));
-    impl_op!(jacobi_ds(u, m), u.jacobi_ds(&m, None));
-    impl_op!(jacobi_sc(u, m), u.jacobi_sc(&m, None));
-    impl_op!(jacobi_sd(u, m), u.jacobi_sd(&m, None));
-    impl_op!(jacobi_sn(u, m));
+
+    pub fn jacobi(self, m: Self, p: JacobiLetter, q: JacobiLetter) -> Self {
+        self.x.jacobi(&m.x, p, q, None).into()
+    }
+
     impl_op!(
         intersect(x, y),
         x.intersect(&y),
@@ -566,6 +570,10 @@ impl Real {
 
     pub fn re3(self, p: Self, q: Self, f: TernaryComplexOp) -> Self {
         self.x.re3(&p.x, &q.x, f, None).into()
+    }
+
+    pub fn re_jacobi(self, y: Self, a: Self, b: Self, p: JacobiLetter, q: JacobiLetter) -> Self {
+        self.x.re_jacobi(&y.x, &a.x, &b.x, p, q, None).into()
     }
 
     impl_op!(re_ln(x, y), x.re_ln(&y), rational_ops::re_ln(x, y), None);

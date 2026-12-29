@@ -814,18 +814,21 @@ mod tests {
         test("ds⁻¹(x, m)", "(InverseJacobiSD (Div 1 x) m)");
         test("sn⁻¹(x, m)", "(InverseJacobiSN x m)");
         test("ns⁻¹(x, m)", "(InverseJacobiSN (Div 1 x) m)");
-        test("cd(x, m)", "(JacobiCD x m)");
-        test("cn(x, m)", "(JacobiCN x m)");
-        test("nc(x, m)", "(Div 1 (JacobiCN x m))");
-        test("cs(x, m)", "(JacobiCS x m)");
-        test("dc(x, m)", "(JacobiDC x m)");
-        test("dn(x, m)", "(JacobiDN x m)");
-        test("nd(x, m)", "(Div 1 (JacobiDN x m))");
-        test("ds(x, m)", "(JacobiDS x m)");
-        test("sc(x, m)", "(JacobiSC x m)");
-        test("sd(x, m)", "(JacobiSD x m)");
-        test("sn(x, m)", "(JacobiSN x m)");
-        test("ns(x, m)", "(Div 1 (JacobiSN x m))");
+        test("cd(x, m)", "(Jacobi(C, D) x m)");
+        test("cn(x, m)", "(Jacobi(C, N) x m)");
+        test("nc(x, m)", "(Div 1 (Jacobi(C, N) x m))");
+        test("cs(x, m)", "(Jacobi(C, S) x m)");
+        test("dc(x, m)", "(Jacobi(D, C) x m)");
+        test("dn(x, m)", "(Jacobi(D, N) x m)");
+        test("nd(x, m)", "(Div 1 (Jacobi(D, N) x m))");
+        test("ds(x, m)", "(Jacobi(D, S) x m)");
+        test("sc(x, m)", "(Jacobi(S, C) x m)");
+        test("sd(x, m)", "(Jacobi(S, D) x m)");
+        test("sn(x, m)", "(Jacobi(S, N) x m)");
+        test("ns(x, m)", "(Div 1 (Jacobi(S, N) x m))");
+        test("nc(i x, m)", "(Jacobi(N, C) (Mul (Complex 0 1) x) m)");
+        test("nd(i x, m)", "(Jacobi(N, D) (Mul (Complex 0 1) x) m)");
+        test("ns(i x, m)", "(Jacobi(N, S) (Mul (Complex 0 1) x) m)");
         test("W(x)", "(LambertW 0 x)");
         test("W(k, x)", "(LambertW k x)");
         test("log(b, x)", "(Log b x)");
@@ -949,6 +952,12 @@ mod tests {
                     collect_bars(source, x, bars);
                     collect_bars(source, y, bars);
                     collect_bars(source, z, bars);
+                }
+                ExprKind::Quaternary(_, x, y, z, w) => {
+                    collect_bars(source, x, bars);
+                    collect_bars(source, y, bars);
+                    collect_bars(source, z, bars);
+                    collect_bars(source, w, bars);
                 }
                 ExprKind::Nary(_, xs) => {
                     for x in xs {

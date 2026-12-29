@@ -1,6 +1,6 @@
 use crate::{
     ast::{BinaryOp, Expr, NaryOp, UndefinedDomain},
-    binary, bool_constant, constant, nary, nullary, pown,
+    binary, bool_constant, constant, nary, nullary, pown, quaternary,
     real::Real,
     rootn, ternary, unary, var,
     visit::{monomial, strip_undefined_for, traverse_expr_mut, VisitCache, VisitMut},
@@ -183,7 +183,7 @@ fn cmp_seqs<'a>(
 
 /// Compares the operations of `x` and `y`, which have the same number of operands:
 /// Boolean constants, unary operations, [`ExprKind::Pown`] by the exponents,
-/// [`ExprKind::Rootn`] by the indices, binary, ternary, and then n-ary operations,
+/// [`ExprKind::Rootn`] by the indices, binary, ternary, quaternary, and then n-ary operations,
 /// the operations of each kind in the order of declaration, which is alphabetical.
 ///
 /// [`ExprKind::Pown`]: crate::ast::ExprKind::Pown
@@ -196,8 +196,9 @@ fn cmp_operations(x: &Expr, y: &Expr) -> Ordering {
         rootn!(_, _) => 3,
         binary!(_, _, _) => 4,
         ternary!(_, _, _, _) => 5,
-        nary!(_, _) => 6,
-        _ => 7,
+        quaternary!(_, _, _, _, _) => 6,
+        nary!(_, _) => 7,
+        _ => 8,
     };
     match (x, y) {
         (bool_constant!(a), bool_constant!(b)) => a.cmp(b),
@@ -206,6 +207,7 @@ fn cmp_operations(x: &Expr, y: &Expr) -> Ordering {
         (rootn!(_, m), rootn!(_, n)) => m.cmp(n),
         (binary!(f, _, _), binary!(g, _, _)) => f.cmp(g),
         (ternary!(f, _, _, _), ternary!(g, _, _, _)) => f.cmp(g),
+        (quaternary!(f, _, _, _, _), quaternary!(g, _, _, _, _)) => f.cmp(g),
         (nary!(f, _), nary!(g, _)) => f.cmp(g),
         _ => kind(x).cmp(&kind(y)),
     }

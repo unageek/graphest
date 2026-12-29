@@ -225,10 +225,10 @@ mod zeta;
 
 pub(crate) use {
     erf_fresnel::complex_erf_fresnel,
-    exp_log::ln,
-    hyperbolic::asinh,
+    exp_log::{exp, ln},
+    hyperbolic::{asinh, cosh, sinh},
     integrals::complex_integral_upper_half,
-    trig::{atan2, complex_sinc},
+    trig::{atan2, complex_sinc, cos, sin},
 };
 
 /// An enclosure of the range of a function, which consists of one or two intervals.
@@ -512,9 +512,9 @@ fn exp_ball_is_tight(a: f64, b: f64) -> bool {
 ///
 /// The real and imaginary parts of a complex function are evaluated by separate operations
 /// on the same arguments, so caching the result of the first one saves the second evaluation.
-type Cache<K, T> = RefCell<Vec<(K, T)>>;
+pub(crate) type Cache<K, T> = RefCell<Vec<(K, T)>>;
 
-fn cached<K: Copy + PartialEq, T: Clone>(
+pub(crate) fn cached<K: Copy + PartialEq, T: Clone>(
     cache: &'static LocalKey<Cache<K, T>>,
     x: K,
     f: impl FnOnce() -> T,
@@ -544,7 +544,7 @@ mod tests {
 
     #[test]
     fn arb_ops_sanity() {
-        use crate::ast::BinaryComplexOp::*;
+        use crate::ast::{BinaryComplexOp::*, JacobiLetter::*};
 
         let xs = [
             TupperIntervalSet::from(const_dec_interval!(0.0, 0.0)),
@@ -595,9 +595,6 @@ mod tests {
             TupperIntervalSet::inverse_jacobi_sc,
             TupperIntervalSet::inverse_jacobi_sd,
             TupperIntervalSet::inverse_jacobi_sn,
-            TupperIntervalSet::jacobi_cn,
-            TupperIntervalSet::jacobi_dn,
-            TupperIntervalSet::jacobi_sn,
             TupperIntervalSet::re_zeta,
         ];
         for f in &fs {
@@ -615,12 +612,9 @@ mod tests {
                     a.re2(b, f, None);
                 }
                 a.beta(b, None);
-                a.jacobi_cd(b, None);
-                a.jacobi_cs(b, None);
-                a.jacobi_dc(b, None);
-                a.jacobi_ds(b, None);
-                a.jacobi_sc(b, None);
-                a.jacobi_sd(b, None);
+                for pq in [C, D, N, S].into_iter().permutations(2) {
+                    a.jacobi(b, pq[0], pq[1], None);
+                }
             }
         }
 

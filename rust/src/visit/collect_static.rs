@@ -1,15 +1,16 @@
 use crate::{
     ast::{
-        BinaryComplexOp, BinaryOp, Expr, NaryOp, TernaryComplexOp, TernaryOp, UnaryOp, ValueType,
+        BinaryComplexOp, BinaryOp, Expr, JacobiLetter, NaryOp, QuaternaryOp, TernaryComplexOp,
+        TernaryOp, UnaryOp, ValueType,
     },
     binary, bool_constant, constant, error,
     interval_set::Site,
     nary, nullary,
     ops::{
-        FormIndex, RankedMinMaxOp, RelOp, ScalarBinaryOp, ScalarTernaryOp, ScalarUnaryOp,
-        StaticForm, StaticFormKind, StaticTerm, StaticTermKind, StoreIndex,
+        FormIndex, RankedMinMaxOp, RelOp, ScalarBinaryOp, ScalarQuaternaryOp, ScalarTernaryOp,
+        ScalarUnaryOp, StaticForm, StaticFormKind, StaticTerm, StaticTermKind, StoreIndex,
     },
-    pown, rootn, ternary, unary, uninit, var,
+    pown, quaternary, rootn, ternary, unary, uninit, var,
     vars::{VarIndex, VarSet},
 };
 use std::collections::{HashMap, HashSet};
@@ -97,7 +98,7 @@ impl<'a> AssignSite<'a> {
 
     /// Returns `true` if the expression can perform branch cut on evaluation.
     fn expr_can_perform_cut(e: &Expr) -> bool {
-        use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
+        use {BinaryOp::*, QuaternaryOp::*, TernaryOp::*, UnaryOp::*};
         match e {
             unary!(
                 BooleEqZero
@@ -126,12 +127,7 @@ impl<'a> AssignSite<'a> {
                         | BinaryComplexOp::Ei
                         | BinaryComplexOp::Li
                         | BinaryComplexOp::Sqrt)
-                    | JacobiCD
-                    | JacobiCS
-                    | JacobiDC
-                    | JacobiDS
-                    | JacobiSC
-                    | JacobiSD
+                    | Jacobi(_, JacobiLetter::C | JacobiLetter::D | JacobiLetter::S)
                     | Lcm
                     | Log
                     | Mod
@@ -152,6 +148,7 @@ impl<'a> AssignSite<'a> {
                 n.to_f64().is_some_and(|n| n <= 0.0 && n % 2.0 == 0.0)
             }
             ternary!(Im3(_) | Re3(_), _, _, _) => true,
+            quaternary!(ImJacobi(_, _) | ReJacobi(_, _), _, _, _, _) => true,
             pown!(_, n) if n % 2 == -1 => true,
             _ => false,
         }
@@ -376,15 +373,7 @@ impl<'a> CollectStatic<'a> {
                         InverseJacobiSC => ScalarBinaryOp::InverseJacobiSC,
                         InverseJacobiSD => ScalarBinaryOp::InverseJacobiSD,
                         InverseJacobiSN => ScalarBinaryOp::InverseJacobiSN,
-                        JacobiCD => ScalarBinaryOp::JacobiCD,
-                        JacobiCN => ScalarBinaryOp::JacobiCN,
-                        JacobiCS => ScalarBinaryOp::JacobiCS,
-                        JacobiDC => ScalarBinaryOp::JacobiDC,
-                        JacobiDN => ScalarBinaryOp::JacobiDN,
-                        JacobiDS => ScalarBinaryOp::JacobiDS,
-                        JacobiSC => ScalarBinaryOp::JacobiSC,
-                        JacobiSD => ScalarBinaryOp::JacobiSD,
-                        JacobiSN => ScalarBinaryOp::JacobiSN,
+                        Jacobi(p, q) => ScalarBinaryOp::Jacobi(*p, *q),
                         LambertW => ScalarBinaryOp::LambertW,
                         Lcm => ScalarBinaryOp::Lcm,
                         Log => ScalarBinaryOp::Log,
@@ -425,6 +414,17 @@ impl<'a> CollectStatic<'a> {
                         self.store_index(z),
                     )
                 }),
+                quaternary!(op, x, y, z, w) => Some(StaticTermKind::Quaternary(
+                    match op {
+                        QuaternaryOp::AbsJacobi(p, q) => ScalarQuaternaryOp::AbsJacobi(*p, *q),
+                        QuaternaryOp::ImJacobi(p, q) => ScalarQuaternaryOp::ImJacobi(*p, *q),
+                        QuaternaryOp::ReJacobi(p, q) => ScalarQuaternaryOp::ReJacobi(*p, *q),
+                    },
+                    self.store_index(x),
+                    self.store_index(y),
+                    self.store_index(z),
+                    self.store_index(w),
+                )),
                 nary!(AndN | List | MaxN | MinN | OrN | Plus | Times, _) => None,
                 pown!(x, n) => Some(StaticTermKind::Pown(self.store_index(x), *n)),
                 rootn!(x, n) => Some(StaticTermKind::Rootn(self.store_index(x), *n)),

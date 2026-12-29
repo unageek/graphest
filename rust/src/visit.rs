@@ -1,8 +1,11 @@
 use crate::{
-    ast::{BinaryOp, Expr, NaryOp, TernaryOp, UnaryOp, UndefinedDomain, ValueType},
+    ast::{
+        BinaryOp, Expr, JacobiLetter, NaryOp, QuaternaryOp, TernaryOp, UnaryOp, UndefinedDomain,
+        ValueType,
+    },
     binary, bool_constant, constant, error, nary, nullary,
     ops::StoreIndex,
-    pown,
+    pown, quaternary,
     real::Real,
     rootn, ternary, unary, uninit, var,
     vars::VarSet,
@@ -133,6 +136,12 @@ pub(crate) fn traverse_expr_mut<V: VisitMut>(v: &mut V, e: &mut Expr) {
             v.visit_expr_mut(x);
             v.visit_expr_mut(y);
             v.visit_expr_mut(z);
+        }
+        quaternary!(_, x, y, z, w) => {
+            v.visit_expr_mut(x);
+            v.visit_expr_mut(y);
+            v.visit_expr_mut(z);
+            v.visit_expr_mut(w);
         }
         nary!(_, xs) => {
             for x in xs {
@@ -398,7 +407,7 @@ impl Mul for RangeSign {
 /// Returns what follows about the sign of `x` from its value if constant,
 /// and from its structure otherwise. `x` must be real.
 fn structural_sign(x: &Expr) -> RangeSign {
-    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+    use {BinaryOp::*, NaryOp::*, QuaternaryOp::*, UnaryOp::*};
     if x.constant {
         if let Some(a) = x.eval() {
             let a = a.interval_set();
@@ -442,6 +451,7 @@ fn structural_sign(x: &Expr) -> RangeSign {
                 None => RangeSign::UNKNOWN,
             }
         }
+        quaternary!(AbsJacobi(_, _), _, _, _, _) => RangeSign::NONNEGATIVE,
         nary!(Times, xs) => xs
             .iter()
             .map(structural_sign)
@@ -564,6 +574,54 @@ fn make_power(x: &Expr, a: Rational, required: UndefinedDomain) -> Option<Expr> 
     })
 }
 
+/// Transforms `e`, which is a Jacobi elliptic function pq(u | m), into its closed form
+/// if m is 0 or 1 (DLMF Tables 22.5.3 and 22.5.4). Returns `true` if `e` is modified.
+fn simplify_jacobi(e: &mut Expr) -> bool {
+    use {JacobiLetter::*, UnaryOp::*};
+    let binary!(BinaryOp::Jacobi(p, q), u, constant!(m)) = &*e else {
+        return false;
+    };
+    let f = |op| Expr::unary(op, u.clone());
+    *e = match m.to_f64() {
+        Some(0.0) => match (p, q) {
+            // cd(u | 0), cn(u | 0) → cos(u)
+            (C, D | N) => f(Cos),
+            // cs(u | 0) → cot(u)
+            (C, S) => f(Cot),
+            // dc(u | 0), nc(u | 0) → cos(u)^-1
+            (D | N, C) => Expr::reciprocal(f(Cos)),
+            // dn(u | 0), nd(u | 0) → 1, where u is totally defined
+            (D, N) | (N, D) if u.totally_defined => Expr::one(),
+            // ds(u | 0), ns(u | 0) → sin(u)^-1
+            (D | N, S) => Expr::reciprocal(f(Sin)),
+            // sc(u | 0) → tan(u)
+            (S, C) => f(Tan),
+            // sd(u | 0), sn(u | 0) → sin(u)
+            (S, D | N) => f(Sin),
+            _ => return false,
+        },
+        Some(1.0) => match (p, q) {
+            // cd(u | 1), dc(u | 1) → 1, where u is totally defined
+            (C, D) | (D, C) if u.totally_defined => Expr::one(),
+            // cn(u | 1), dn(u | 1) → cosh(u)^-1
+            (C | D, N) => Expr::reciprocal(f(Cosh)),
+            // cs(u | 1), ds(u | 1) → sinh(u)^-1
+            (C | D, S) => Expr::reciprocal(f(Sinh)),
+            // nc(u | 1), nd(u | 1) → cosh(u)
+            (N, C | D) => f(Cosh),
+            // ns(u | 1) → coth(u)
+            (N, S) => f(Coth),
+            // sc(u | 1), sd(u | 1) → sinh(u)
+            (S, C | D) => f(Sinh),
+            // sn(u | 1) → tanh(u)
+            (S, N) => f(Tanh),
+            _ => return false,
+        },
+        _ => return false,
+    };
+    true
+}
+
 /// Expands complex-valued expressions into their real and imaginary parts
 /// after applying the following transformations in order:
 ///
@@ -595,7 +653,7 @@ pub fn find_unknown_type_expr(e: &Expr) -> Option<&Expr> {
 #[cfg(not(feature = "arb"))]
 pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
     use crate::ast::{BinaryComplexOp, TernaryComplexOp};
-    use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
+    use {BinaryOp::*, QuaternaryOp::*, TernaryOp::*, UnaryOp::*};
     e.subexprs().find(|e| {
         matches!(
             e,
@@ -653,15 +711,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | InverseJacobiSC
                     | InverseJacobiSD
                     | InverseJacobiSN
-                    | JacobiCD
-                    | JacobiCN
-                    | JacobiCS
-                    | JacobiDC
-                    | JacobiDN
-                    | JacobiDS
-                    | JacobiSC
-                    | JacobiSD
-                    | JacobiSN
+                    | Jacobi(_, _)
                     | LambertW
                     | PolyGamma
                     | PolyLog
@@ -685,6 +735,12 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | Im3(TernaryComplexOp::LambertW)
                     | InverseBetaIncRegularized
                     | Re3(TernaryComplexOp::LambertW),
+                _,
+                _,
+                _
+            ) | quaternary!(
+                AbsJacobi(_, _) | ImJacobi(_, _) | ReJacobi(_, _),
+                _,
                 _,
                 _,
                 _

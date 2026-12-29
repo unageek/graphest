@@ -1,7 +1,7 @@
 use crate::{
     ast::{BinaryOp, Expr, NaryOp, NullaryOp, UnaryOp, UndefinedDomain, ValueType},
     binary, nullary, unary,
-    visit::{traverse_expr_mut, VisitCache, VisitMut},
+    visit::{simplify_jacobi, traverse_expr_mut, VisitCache, VisitMut},
 };
 
 /// Does the following tasks:
@@ -14,6 +14,9 @@ use crate::{
 /// - Replace e^x with exp(x) if x has variables or is complex, and e^^x, which is only real-valued,
 ///   with exp(x) if x has variables and with e^x otherwise, where e is [`NullaryOp::E`];
 ///   see also [`transform`].
+/// - Replace the Jacobi elliptic functions with their closed forms if m is 0 or 1.
+///   [`transform`] does the same for real functions after m has been simplified,
+///   but complex functions have been expanded into their real and imaginary parts by then.
 /// - Do some ad-hoc transformations, mainly for demonstrational purposes.
 ///
 /// [`transform`]: crate::visit::transform()
@@ -78,6 +81,9 @@ impl VisitMut for PreTransform {
                 // (Div x y) → (Times x (Pow y -1))
                 *e = x.clone() / y.clone();
             }
+            binary!(Jacobi(_, _), _, _) => {
+                simplify_jacobi(e);
+            }
             binary!(PowRational, nullary!(E), x) if real_without_vars(x) => {
                 // (PowRational E x) → (Pow E x), since e > 0
                 *e = Expr::binary(Pow, Expr::nullary(E), x.clone());
@@ -118,5 +124,6 @@ mod tests {
         test("e^x", "(Exp x)");
         test("e^^x", "(Exp x)");
         test("exp(i)", "(Exp (Complex 0 1))");
+        test("sn(i x, 0)", "(Sin (Times (Complex 0 1) x))");
     }
 }

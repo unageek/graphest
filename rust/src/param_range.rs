@@ -1,6 +1,8 @@
 use crate::{
-    ast::{BinaryOp, Expr, NaryOp, TernaryComplexOp, TernaryOp, UnaryOp},
-    binary, constant, error, nary, pown, rational_ops,
+    ast::{
+        BinaryOp, Expr, JacobiLetter, NaryOp, QuaternaryOp, TernaryComplexOp, TernaryOp, UnaryOp,
+    },
+    binary, constant, error, nary, pown, quaternary, rational_ops,
     real::Real,
     rootn, ternary, unary, uninit, var,
     vars::VarSet,
@@ -300,7 +302,7 @@ impl QuasiPeriods {
     }
 
     fn get_impl(&mut self, e: &Expr) -> Option<(Expr, Expr)> {
-        use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
+        use {BinaryOp::*, NaryOp::*, QuaternaryOp::*, TernaryOp::*, UnaryOp::*};
 
         match e {
             var!(_) => {
@@ -313,19 +315,9 @@ impl QuasiPeriods {
             }
             unary!(Cos | Sin, x) => self.get_impl_periodic(x, Expr::tau()),
             unary!(Cot | Tan, x) => self.get_impl_periodic(x, Expr::pi()),
-            binary!(
-                op @ (JacobiCD
-                | JacobiCN
-                | JacobiCS
-                | JacobiDC
-                | JacobiDN
-                | JacobiDS
-                | JacobiSC
-                | JacobiSD
-                | JacobiSN),
-                u,
-                m
-            ) if let Some(period) = jacobi_period(*op, m) => self.get_impl_periodic(u, period),
+            binary!(Jacobi(p, q), u, m) if let Some(period) = jacobi_period(*p, *q, m) => {
+                self.get_impl_periodic(u, period)
+            }
             binary!(Mod | ModCentered, x, y) if y.constant => self.get_impl_periodic(x, y.clone()),
             binary!(Pow | PowRational, constant!(a), x) if a.to_f64() == Some(-1.0) => {
                 self.get_impl_periodic(x, Expr::two())
@@ -342,6 +334,26 @@ impl QuasiPeriods {
             ) => {
                 // These functions have the period π in y, although cos(y) and sin(y) have 2π.
                 Self::combine([self.get(s), self.get_impl_periodic(y, Expr::pi())])
+            }
+            quaternary!(
+                AbsJacobi(p, q) | ImJacobi(p, q) | ReJacobi(p, q),
+                x,
+                y,
+                m,
+                constant!(b)
+            ) if b.to_f64() == Some(0.0) => {
+                // pq(i z | m) is p'q'(z | 1 - m) up to a constant factor, where p'q' is pq with
+                // c and n exchanged (DLMF Table 22.6.1).
+                let [p1, q1] = [p, q].map(|l| l.exchange(JacobiLetter::C, JacobiLetter::N));
+                let mut get = |x, period| match period {
+                    Some(period) => self.get_impl_periodic(x, period),
+                    None => self.get(x),
+                };
+                Self::combine([
+                    get(x, jacobi_period(*p, *q, m)),
+                    get(y, jacobi_period(p1, q1, &(Expr::one() - m.clone()))),
+                    get(m, None),
+                ])
             }
             nary!(Plus, xs) => xs
                 .iter()
@@ -388,22 +400,22 @@ impl QuasiPeriods {
     }
 }
 
-/// Returns the period in u of the Jacobi elliptic function pq(u | m) denoted by `op`,
+/// Returns the real period in u of the Jacobi elliptic function pq(u | m),
 /// or [`None`] if m is not constant or m = 1 cannot be ruled out.
-fn jacobi_period(op: BinaryOp, m: &Expr) -> Option<Expr> {
-    use {BinaryOp::*, UnaryOp::*};
+fn jacobi_period(p: JacobiLetter, q: JacobiLetter, m: &Expr) -> Option<Expr> {
+    use {BinaryOp::*, JacobiLetter::*, UnaryOp::*};
     let x = interval(m.eval()?);
     if x.sup() < 1.0 {
         // DLMF Table 22.4.3
-        let c = match op {
-            JacobiCS | JacobiDN | JacobiSC => 2,
+        let c = match (p, q) {
+            (C, S) | (S, C) | (D, N) | (N, D) => 2,
             _ => 4,
         };
         Some(Expr::constant(Rational::from(c).into()) * Expr::unary(EllipticK, m.clone()))
     } else if x.inf() > 1.0 {
         // pq(u | m) is expressed with a function of √m u and 1/m; see DLMF §22.17(i).
-        let c = match op {
-            JacobiCN | JacobiDS | JacobiSD => 2,
+        let c = match (p, q) {
+            (C, N) | (N, C) | (D, S) | (S, D) => 2,
             _ => 4,
         };
         Some(
@@ -694,17 +706,19 @@ mod tests {
             interval!(0.0, Interval::PI.sup()).unwrap()
         );
 
+        // The periods of pq(t | m) for m < 1 and m > 1, and those of pq(i t | m) for m > 0
+        // and m < 0, divided by the quarter periods.
         #[cfg(feature = "arb")]
-        for (pq, p, q) in [
-            ("cd", 4.0, 4.0),
-            ("cn", 4.0, 2.0),
-            ("cs", 2.0, 4.0),
-            ("dc", 4.0, 4.0),
-            ("dn", 2.0, 4.0),
-            ("ds", 4.0, 2.0),
-            ("sc", 2.0, 4.0),
-            ("sd", 4.0, 2.0),
-            ("sn", 4.0, 4.0),
+        for (pq, p, q, p1, q1) in [
+            ("cd", 4.0, 4.0, 2.0, 4.0),
+            ("cn", 4.0, 2.0, 4.0, 2.0),
+            ("cs", 2.0, 4.0, 4.0, 4.0),
+            ("dc", 4.0, 4.0, 2.0, 4.0),
+            ("dn", 2.0, 4.0, 4.0, 4.0),
+            ("ds", 4.0, 2.0, 4.0, 2.0),
+            ("sc", 2.0, 4.0, 4.0, 4.0),
+            ("sd", 4.0, 2.0, 4.0, 2.0),
+            ("sn", 4.0, 4.0, 2.0, 4.0),
         ] {
             assert_eq!(
                 f(&format!("x = {pq}(K(0.9) t, 0.9)")),
@@ -714,9 +728,33 @@ mod tests {
                 f(&format!("x = {pq}(K(1/2)/sqrt(2) t, 2)")),
                 interval!(0.0, q).unwrap()
             );
+            assert_eq!(
+                f(&format!("x + i y = {pq}(K(0.9) t + i, 0.9)")),
+                interval!(0.0, p).unwrap()
+            );
+            assert_eq!(
+                f(&format!("x + i y = {pq}(1 + i K(0.9) t, 0.1)")),
+                interval!(0.0, p1).unwrap()
+            );
+            assert_eq!(
+                f(&format!("x + i y = {pq}(1 + i K(1/2)/sqrt(2) t, -1)")),
+                interval!(0.0, q1).unwrap()
+            );
         }
-        // The enclosure of m contains 1.
         #[cfg(feature = "arb")]
-        assert_eq!(f("x = sn(t, 1 - 10^-20)"), Interval::ENTIRE);
+        {
+            // The enclosure of m contains 1.
+            assert_eq!(f("x = sn(t, 1 - 10^-20)"), Interval::ENTIRE);
+            // The periods are not real in general.
+            assert_eq!(f("x + i y = sn(t, 1/2 + i)"), Interval::ENTIRE);
+            // The functions are not periodic in m.
+            assert_eq!(f("x + i y = sn(1 + i, t)"), Interval::ENTIRE);
+            assert_eq!(f("x + i y = sn(1 + i, i t)"), Interval::ENTIRE);
+            // The periods in x and y are both 4 K(-1).
+            assert_eq!(
+                f("x + i y = sn((1 + i) K(-1) t, -1)"),
+                interval!(0.0, 4.0).unwrap()
+            );
+        }
     }
 }

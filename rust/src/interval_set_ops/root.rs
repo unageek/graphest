@@ -1,4 +1,4 @@
-use super::{insert_intervals, ranks, I_ONE, I_ZERO};
+use super::{insert_intervals, point, ranks, I_ONE, I_ZERO};
 use crate::interval_set::{BranchMap, Site, TupperInterval, TupperIntervalSet};
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::Itertools;
@@ -654,10 +654,6 @@ fn midpoint(a: f64, b: f64) -> Option<f64> {
         return None;
     }
     Some(from_key((i >> 1) + (j >> 1) + (i & j & 1)))
-}
-
-fn point(x: f64) -> Interval {
-    interval!(x, x).unwrap()
 }
 
 /// Returns the number of sign changes in `b` ignoring zeros, or `None` if the sign of

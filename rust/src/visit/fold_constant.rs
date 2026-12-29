@@ -1,6 +1,6 @@
 use crate::{
     ast::{BinaryOp, Expr, NaryOp, NullaryOp, UnaryOp, ValueType},
-    binary, bool_constant, constant, nary, nullary,
+    binary, bool_constant, constant, nary, nullary, quaternary,
     real::Real,
     ternary, unary,
     visit::{transform_vec, traverse_expr_mut, VisitCache, VisitMut},
@@ -134,6 +134,9 @@ fn is_undefined_by_operand(e: &Expr) -> bool {
     let f = match e {
         binary!(op, x, y) => Expr::binary(*op, probe(x), probe(y)),
         ternary!(op, x, y, z) => Expr::ternary(*op, probe(x), probe(y), probe(z)),
+        quaternary!(op, x, y, z, w) => {
+            Expr::quaternary(*op, probe(x), probe(y), probe(z), probe(w))
+        }
         nary!(op, xs) => Expr::nary(*op, xs.iter().map(probe).collect()),
         _ => return false,
     };

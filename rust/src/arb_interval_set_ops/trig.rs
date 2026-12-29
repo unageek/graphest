@@ -46,14 +46,7 @@ impl TupperIntervalSet {
             .unwrap_or_else(|| self.atan2_impl(rhs, site))
     }
 
-    impl_arb_op!(cos(x), {
-        let y = arb_cos(x);
-        if y.wid() < USE_ENDPOINTS_FOR_SIN_COS_BELOW && !x.is_singleton() {
-            cos_from_endpoints(x)
-        } else {
-            y
-        }
-    });
+    impl_arb_op!(cos(x), cos(x));
 
     pub fn cot(&self, site: Option<Site>) -> Self {
         self.map_if_continuous(
@@ -67,20 +60,7 @@ impl TupperIntervalSet {
         .unwrap_or_else(|| self.cot_impl(site))
     }
 
-    impl_arb_op!(sin(x), {
-        let y = arb_sin(x);
-        let y = if y.wid() < USE_ENDPOINTS_FOR_SIN_COS_BELOW && !x.is_singleton() {
-            sin_from_endpoints(x)
-        } else {
-            y
-        };
-        if x.mag() <= Interval::PI.inf() {
-            // sin(x) has the same sign as x on [-π, π].
-            y.intersection(sign_range(x))
-        } else {
-            y
-        }
-    });
+    impl_arb_op!(sin(x), sin(x));
 
     impl_arb_op!(sinc(x), sinc(x));
 
@@ -180,6 +160,16 @@ fn atan2_is_continuous(y: Interval, x: Interval) -> bool {
 
 arb_fn!(arb_cos(x), arb_cos(x, x, ARB_PREC), M_ONE_TO_ONE);
 
+/// Returns an enclosure of cos(`x`), which is cheaper than [`Interval::cos`].
+pub(crate) fn cos(x: Interval) -> Interval {
+    let y = arb_cos(x);
+    if y.wid() < USE_ENDPOINTS_FOR_SIN_COS_BELOW && !x.is_singleton() {
+        cos_from_endpoints(x)
+    } else {
+        y
+    }
+}
+
 /// Returns an enclosure of cos(`x`) computed from enclosures at the endpoints,
 /// in the same way as [`Interval::cos`].
 fn cos_from_endpoints(x: Interval) -> Interval {
@@ -208,6 +198,22 @@ fn cos_from_endpoints(x: Interval) -> Interval {
 arb_fn!(arb_cot(x), arb_cot(x, x, ARB_PREC), Interval::ENTIRE);
 
 arb_fn!(arb_sin(x), arb_sin(x, x, ARB_PREC), M_ONE_TO_ONE);
+
+/// Returns an enclosure of sin(`x`), which is cheaper than [`Interval::sin`].
+pub(crate) fn sin(x: Interval) -> Interval {
+    let y = arb_sin(x);
+    let y = if y.wid() < USE_ENDPOINTS_FOR_SIN_COS_BELOW && !x.is_singleton() {
+        sin_from_endpoints(x)
+    } else {
+        y
+    };
+    if x.mag() <= Interval::PI.inf() {
+        // sin(x) has the same sign as x on [-π, π].
+        y.intersection(sign_range(x))
+    } else {
+        y
+    }
+}
 
 /// Returns an enclosure of sin(`x`) computed from enclosures at the endpoints,
 /// in the same way as [`Interval::sin`].

@@ -8,8 +8,8 @@ use crate::{
     ternary, unary,
     visit::{
         is_atomic_fractional_power, is_structurally_nonnegative, is_structurally_nonpositive,
-        make_power, monomial, rational_power, rational_power_raw, split_coefficient, transform_vec,
-        traverse_expr_mut, VisitCache, VisitMut,
+        make_power, monomial, rational_power, rational_power_raw, simplify_jacobi,
+        split_coefficient, transform_vec, traverse_expr_mut, VisitCache, VisitMut,
     },
 };
 use inari::Decoration;
@@ -44,6 +44,15 @@ impl VisitMut for Transform {
         self.modified |= match &*e {
             unary!(Abs, _) => simplify_abs(e),
             unary!(Cos | Cot | Sin | Tan, _) => simplify_trig_argument(e),
+            unary!(EllipticK, constant!(m)) if m.to_f64() == Some(-1.0) => {
+                // K(-1) → K(1/2) / √2 (DLMF 19.7.2)
+                // The periods of pq(z | -1) in Re(z) and Im(z) are integer multiples of K(-1)
+                // and K(1/2) / √2, respectively. This rule simplifies their ratio
+                // to a rational number, which gives a common multiple of them.
+                let sqrt_2 = Expr::binary(Pow, Expr::two(), Expr::one_half());
+                *e = Expr::unary(EllipticK, Expr::one_half()) / sqrt_2;
+                true
+            }
             unary!(Exp, x) if x.ty == ValueType::Real && x.constant && x.exact => {
                 // exp(x) → e^x, so that it matches the powers of e written so
                 *e = Expr::binary(Pow, Expr::nullary(NullaryOp::E), x.clone());
@@ -70,19 +79,7 @@ impl VisitMut for Transform {
                 *e = x.clone();
                 true
             }
-            binary!(
-                JacobiCD
-                    | JacobiCN
-                    | JacobiCS
-                    | JacobiDC
-                    | JacobiDN
-                    | JacobiDS
-                    | JacobiSC
-                    | JacobiSD
-                    | JacobiSN,
-                _,
-                _
-            ) => simplify_jacobi(e),
+            binary!(Jacobi(_, _), _, _) => simplify_jacobi(e),
             binary!(Log, b, x)
                 if b.ty == ValueType::Real
                     && x.ty == ValueType::Real
@@ -297,50 +294,6 @@ fn simplify_integer_power(e: &mut Expr) -> bool {
         }
         _ => false,
     }
-}
-
-/// Transforms `e`, which is a Jacobi elliptic function pq(u | m), into its closed form
-/// if m is 0 or 1 (DLMF Tables 22.5.3 and 22.5.4). Returns `true` if `e` is modified.
-fn simplify_jacobi(e: &mut Expr) -> bool {
-    use {BinaryOp::*, UnaryOp::*};
-    let binary!(op, u, constant!(m)) = &*e else {
-        return false;
-    };
-    let f = |op| Expr::unary(op, u.clone());
-    *e = match m.to_f64() {
-        Some(0.0) => match op {
-            // cd(u | 0), cn(u | 0) → cos(u)
-            JacobiCD | JacobiCN => f(Cos),
-            // cs(u | 0) → cot(u)
-            JacobiCS => f(Cot),
-            // dc(u | 0) → cos(u)^-1
-            JacobiDC => Expr::reciprocal(f(Cos)),
-            // dn(u | 0) → 1, where u is totally defined
-            JacobiDN if u.totally_defined => Expr::one(),
-            // ds(u | 0) → sin(u)^-1
-            JacobiDS => Expr::reciprocal(f(Sin)),
-            // sc(u | 0) → tan(u)
-            JacobiSC => f(Tan),
-            // sd(u | 0), sn(u | 0) → sin(u)
-            JacobiSD | JacobiSN => f(Sin),
-            _ => return false,
-        },
-        Some(1.0) => match op {
-            // cd(u | 1), dc(u | 1) → 1, where u is totally defined
-            JacobiCD | JacobiDC if u.totally_defined => Expr::one(),
-            // cn(u | 1), dn(u | 1) → cosh(u)^-1
-            JacobiCN | JacobiDN => Expr::reciprocal(f(Cosh)),
-            // cs(u | 1), ds(u | 1) → sinh(u)^-1
-            JacobiCS | JacobiDS => Expr::reciprocal(f(Sinh)),
-            // sc(u | 1), sd(u | 1) → sinh(u)
-            JacobiSC | JacobiSD => f(Sinh),
-            // sn(u | 1) → tanh(u)
-            JacobiSN => f(Tanh),
-            _ => return false,
-        },
-        _ => return false,
-    };
-    true
 }
 
 /// Transforms `e`, which is ReRecip(x, y), if x and y are proportional and have variables.
@@ -779,13 +732,15 @@ mod tests {
         test("cs(x, 0)", "(Cot x)");
         test("dc(x, 0)", "(Pow (Cos x) -1)");
         test("dn(x, 0)", "1");
-        test("dn(sqrt(x), 0)", "(JacobiDN (Pow x 0.5) 0)");
+        test("dn(sqrt(x), 0)", "(Jacobi(D, N) (Pow x 0.5) 0)");
         test("ds(x, 0)", "(Pow (Sin x) -1)");
         test("sc(x, 0)", "(Tan x)");
         test("sd(x, 0)", "(Sin x)");
         test("sn(x, 0)", "(Sin x)");
+        test("nc(i x, 0)", "(Pow (Cos (Times (Complex 0 1) x)) -1)");
+        test("ns(i x, 0)", "(Pow (Sin (Times (Complex 0 1) x)) -1)");
         test("cd(x, 1)", "1");
-        test("cd(sqrt(x), 1)", "(JacobiCD (Pow x 0.5) 1)");
+        test("cd(sqrt(x), 1)", "(Jacobi(C, D) (Pow x 0.5) 1)");
         test("cn(x, 1)", "(Pow (Cosh x) -1)");
         test("cs(x, 1)", "(Pow (Sinh x) -1)");
         test("dc(x, 1)", "1");
@@ -794,6 +749,8 @@ mod tests {
         test("sc(x, 1)", "(Sinh x)");
         test("sd(x, 1)", "(Sinh x)");
         test("sn(x, 1)", "(Tanh x)");
+        test("nc(i x, 1)", "(Cosh (Times (Complex 0 1) x))");
+        test("ns(i x, 1)", "(Coth (Times (Complex 0 1) x))");
 
         test("sin(4(π + x))", "(Sin (Plus @ (Times 4 x)))");
         test("cos(4(π + x))", "(Cos (Plus @ (Times 4 x)))");

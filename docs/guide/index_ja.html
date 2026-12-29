@@ -3331,7 +3331,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>複素関数<sup><a href="#real-note-jacobi">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
@@ -3402,25 +3402,28 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <a href="https://functions.wolfram.com/EllipticFunctions/JacobiCD/">MFS</a></p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>sn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>cn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>dn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+<p><code>sn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>cn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>dn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{sn}^{-1}(v \mid m)\)<br>
 \(\operatorname{cn}^{-1}(v \mid m)\)<br>
 \(\operatorname{dn}^{-1}(v \mid m)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">ヤコビの楕円関数の逆関数。<br>
-逆関数の値のうち、0 に最も近いものをとります。0 からの距離が等しい値が二つある場合は、正のほうをとります。</p></td>
+逆関数の値のうち、絶対値の最も小さなものをとります。そのような値が 2 つある場合は、正のほうをとります。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiSN/">MFS</a><br>
 <a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiCN/">MFS</a><br>
 <a href="https://functions.wolfram.com/EllipticFunctions/InverseJacobiDN/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>ns⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>cs⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>ds⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+<p><code>ns⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>cs⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>ds⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{ns}^{-1}(v \mid m) = \operatorname{sn}^{-1}(1/v \mid m)\)<br>
 \(\operatorname{cs}^{-1}(v \mid m) = \operatorname{sc}^{-1}(1/v \mid m)\)<br>
@@ -3432,9 +3435,9 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>nc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>sc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>dc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+<p><code>nc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>sc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>dc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{nc}^{-1}(v \mid m) = \operatorname{cn}^{-1}(1/v \mid m)\)<br>
 \(\operatorname{sc}^{-1}(v \mid m)\)<br>
@@ -3446,9 +3449,9 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>nd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>sd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>cd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+<p><code>nd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>sd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>cd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{nd}^{-1}(v \mid m) = \operatorname{dn}^{-1}(1/v \mid m)\)<br>
 \(\operatorname{sd}^{-1}(v \mid m)\)<br>
@@ -3463,7 +3466,10 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-inverse-jacobi"></a><sup>1</sup> <code>⁻¹</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> で入力します。</p>
+<p><a id="real-note-jacobi"></a><sup>1</sup> 複素関数は、すべての引数が実数のとき、実関数として解釈されます。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-inverse-jacobi"></a><sup>2</sup> <code>⁻¹</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> で入力します。</p>
 </div>
 </div>
 </div>
@@ -3589,7 +3595,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div id="footer">
 <div id="footer-text">
-最終更新 2026-12-29 08:32:32 +0900
+最終更新 2026-12-29 18:29:10 +0900
 </div>
 </div>
 

@@ -1,7 +1,7 @@
 use crate::{
     ast::{
-        BinaryComplexOp, BinaryOp, Expr, NaryOp, TernaryComplexOp, TernaryOp, UnaryOp,
-        UndefinedDomain, ValueType,
+        BinaryComplexOp, BinaryOp, Expr, NaryOp, QuaternaryOp, TernaryComplexOp, TernaryOp,
+        UnaryOp, UndefinedDomain, ValueType,
     },
     binary, constant,
     context::{Context, Def, VarProps},
@@ -281,6 +281,18 @@ impl VisitMut for ExpandComplexFunctions {
                 let (x, y) = complex_parts(&z);
                 *e = instantiate(&template, vec![x, y]);
             }
+            binary!(BinaryOp::Pow, f @ binary!(BinaryOp::Jacobi(p, q), z, m), constant!(a))
+                if f.ty == ValueType::Complex
+                    && Self::integer_power(a).is_some_and(|(n, _)| n < 0) =>
+            {
+                // pq(z | m)^n /; n < 0 → UndefinedFor(At0)(qp(z | m))^(-n)
+                let recip = Expr::unary(
+                    UnaryOp::UndefinedFor(UndefinedDomain::AT_0),
+                    Expr::binary(BinaryOp::Jacobi(*q, *p), z.clone(), m.clone()),
+                );
+                *e = Expr::binary(BinaryOp::Pow, recip, Expr::constant(-a.clone()));
+                self.visit_expr_mut(e);
+            }
             binary!(BinaryOp::Pow, unary!(op, z), constant!(a))
                 if z.ty == ValueType::Complex
                     && self.recip_unary_ops.contains_key(op)
@@ -331,6 +343,14 @@ fn complex_parts(e: &Expr) -> (Expr, Expr) {
             (e.clone(), Expr::zero())
         }
     }
+}
+
+/// Returns f(Re(`z`), Im(`z`), Re(`w`), Im(`w`)), where f is `op`, and `z` and `w`
+/// have been expanded.
+fn quaternary_from_complex(op: QuaternaryOp, z: &Expr, w: &Expr) -> Expr {
+    let (x, y) = complex_parts(z);
+    let (u, v) = complex_parts(w);
+    Expr::quaternary(op, x, y, u, v)
 }
 
 /// Returns z if `e` is 1/z, where z is complex.
@@ -418,6 +438,14 @@ impl ExpandComplexFunctions {
             binary!(Intersect, z, w) => {
                 // |intersect(z, w)| → intersect(|z|, |w|)
                 Expr::binary(Intersect, self.abs(z.clone()), self.abs(w.clone()))
+            }
+            binary!(Jacobi(p, q), z, m) => {
+                // |pq(z | m)| → AbsJacobi(p, q)(Re(z), Im(z), Re(m), Im(m))
+                let mut z = z.clone();
+                let mut m = m.clone();
+                self.visit_expr_mut(&mut z);
+                self.visit_expr_mut(&mut m);
+                quaternary_from_complex(QuaternaryOp::AbsJacobi(*p, *q), &z, &m)
             }
             binary!(Pow, z, w) if w.ty == ValueType::Real => {
                 // |z^w| /; w ∈ ℝ → |z|^w, which is undefined at z = 0 with w ≤ 0, as z^w is.
@@ -612,6 +640,14 @@ impl ExpandComplexFunctions {
                     Complex,
                     Expr::binary(Intersect, x, u),
                     Expr::binary(Intersect, y, v),
+                );
+            }
+            binary!(Jacobi(p, q), z, m) if e.ty == ComplexT => {
+                let part = |op| quaternary_from_complex(op, z, m);
+                *e = Expr::binary(
+                    Complex,
+                    part(QuaternaryOp::ReJacobi(*p, *q)),
+                    part(QuaternaryOp::ImJacobi(*p, *q)),
                 );
             }
             binary!(LambertW, k, binary!(Complex, x, y)) => {
@@ -871,6 +907,19 @@ mod tests {
         test(
             "tanh(x + i π)",
             "(Complex (Re3(Tanh) (Sinh x) -1 0) (Im3(Tanh) (Sinh x) -1 0))",
+        );
+        test(
+            "sn(x + i y, u)",
+            "(Complex (ReJacobi(S, N) x y u 0) (ImJacobi(S, N) x y u 0))",
+        );
+        test(
+            "1/sn(x + i y, u + i v)",
+            "(Complex (Re2(UndefinedAt0) (ReJacobi(N, S) x y u v) (ImJacobi(N, S) x y u v)) \
+             (Im2(UndefinedAt0) (ReJacobi(N, S) x y u v) (ImJacobi(N, S) x y u v)))",
+        );
+        test(
+            "sn(x, u + i v)",
+            "(Complex (ReJacobi(S, N) x 0 u v) (ImJacobi(S, N) x 0 u v))",
         );
         test(
             "sech⁻¹(x + i y)",
@@ -1267,6 +1316,10 @@ mod tests {
         );
         test("|x + i y + 1|", "(Hypot (Plus 1 x) y)");
         test_same("|(x + i y)^3|", "|x + i y|^3");
+        test("|sn(x + i y, i x)|", "(AbsJacobi(S, N) x y 0 x)");
+        test("||sn(x + i y, i x)||", "(AbsJacobi(S, N) x y 0 x)");
+        #[cfg(feature = "arb")]
+        test("|sn(x + i y, sqrt(-1))|", "¿");
         test_same("|sqrt(x + i y)|", "sqrt(|x + i y|)");
         test_same("|(x + i y)^x|", "|x + i y|^x");
         test_same("|((x + i y) (x - i y))^x|", "(|x + i y| |x - i y|)^x");

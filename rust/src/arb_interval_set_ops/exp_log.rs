@@ -7,17 +7,7 @@ const EXP_OVERFLOW_X: f64 = 710.0;
 const EXP_UNDERFLOW_X: f64 = -745.0;
 
 impl TupperIntervalSet {
-    impl_arb_op!(exp(x), {
-        let a = x.inf();
-        let b = x.sup();
-        let y = (a > EXP_UNDERFLOW_X && b < EXP_OVERFLOW_X && exp_ball_is_tight(a, b))
-            .then(|| arb_exp(x))
-            // The ball can overflow where the range does not, e.g., for [709, 709.782712893384].
-            .filter(|y| y.is_common_interval())
-            .unwrap_or_else(|| monotone_over(x, true, exp_at));
-        // exp is increasing, and exp(0) = 1.
-        clamp_increasing(a, b, y, 0.0, 1.0)
-    });
+    impl_arb_op!(exp(x), exp(x));
 
     impl_arb_op!(ln(x), ln(x), gt!(x, 0.0));
 
@@ -33,6 +23,19 @@ impl TupperIntervalSet {
 }
 
 arb_fn!(pub(super) arb_exp(x), arb_exp(x, x, ARB_PREC), ZERO_TO_INF);
+
+/// Returns an enclosure of exp(`x`), which is cheaper than [`Interval::exp`].
+pub(crate) fn exp(x: Interval) -> Interval {
+    let a = x.inf();
+    let b = x.sup();
+    let y = (a > EXP_UNDERFLOW_X && b < EXP_OVERFLOW_X && exp_ball_is_tight(a, b))
+        .then(|| arb_exp(x))
+        // The ball can overflow where the range does not, e.g., for [709, 709.782712893384].
+        .filter(|y| y.is_common_interval())
+        .unwrap_or_else(|| monotone_over(x, true, exp_at));
+    // exp is increasing, and exp(0) = 1.
+    clamp_increasing(a, b, y, 0.0, 1.0)
+}
 
 /// Returns an enclosure of exp(`x`), where `x` is not NaN.
 fn exp_at(x: f64) -> Interval {

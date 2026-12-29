@@ -3296,7 +3296,7 @@ For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-jacobi">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
@@ -3367,10 +3367,13 @@ For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
 <a href="https://functions.wolfram.com/EllipticFunctions/JacobiCD/">MFS</a></p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>sn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>cn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>dn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+<p><code>sn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>cn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>dn⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{sn}^{-1}(v \mid m)\)<br>
 \(\operatorname{cn}^{-1}(v \mid m)\)<br>
@@ -3383,9 +3386,9 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>ns⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>cs⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>ds⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+<p><code>ns⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>cs⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>ds⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{ns}^{-1}(v \mid m) = \operatorname{sn}^{-1}(1/v \mid m)\)<br>
 \(\operatorname{cs}^{-1}(v \mid m) = \operatorname{sc}^{-1}(1/v \mid m)\)<br>
@@ -3397,9 +3400,9 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>nc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>sc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>dc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+<p><code>nc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>sc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>dc⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{nc}^{-1}(v \mid m) = \operatorname{cn}^{-1}(1/v \mid m)\)<br>
 \(\operatorname{sc}^{-1}(v \mid m)\)<br>
@@ -3411,9 +3414,9 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>nd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>sd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup><br>
-<code>cd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">1</a></sup></p>
+<p><code>nd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>sd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup><br>
+<code>cd⁻¹(v, m)</code><sup><a href="#key-inverse-jacobi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{nd}^{-1}(v \mid m) = \operatorname{dn}^{-1}(1/v \mid m)\)<br>
 \(\operatorname{sd}^{-1}(v \mid m)\)<br>
@@ -3428,7 +3431,10 @@ Of the values of the inverse, the one closest to 0 is taken, or the positive one
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-inverse-jacobi"></a><sup>1</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> on Windows.</p>
+<p><a id="real-note-jacobi"></a><sup>1</sup> Complex functions are interpreted as real functions when all arguments are real.</p>
+</div>
+<div class="paragraph">
+<p><a id="key-inverse-jacobi"></a><sup>2</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> on Windows.</p>
 </div>
 </div>
 </div>
@@ -3554,7 +3560,7 @@ Branch cuts: for \(k = 0\), \((−∞, −1/e)\), continuous from above; for \(k
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-29 08:32:32 +0900
+Last updated 2026-12-29 17:56:36 +0900
 </div>
 </div>
 

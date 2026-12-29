@@ -46,6 +46,29 @@ pub enum BinaryComplexOp {
     Zeta,
 }
 
+/// A letter in the name pq of a Jacobi elliptic function, where pq = pn/qn and nn = 1
+/// (DLMF 22.2.10).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum JacobiLetter {
+    C,
+    D,
+    N,
+    S,
+}
+
+impl JacobiLetter {
+    /// Returns `self` with the letters `a` and `b` exchanged.
+    pub fn exchange(self, a: Self, b: Self) -> Self {
+        if self == a {
+            b
+        } else if self == b {
+            a
+        } else {
+            self
+        }
+    }
+}
+
 /// A complex function for which [`TernaryOp::Re3`] and [`TernaryOp::Im3`] evaluate
 /// the real and imaginary parts from the operands described at each variant.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -212,15 +235,7 @@ pub enum BinaryOp {
     InverseJacobiSC,
     InverseJacobiSD,
     InverseJacobiSN,
-    JacobiCD,
-    JacobiCN,
-    JacobiCS,
-    JacobiDC,
-    JacobiDN,
-    JacobiDS,
-    JacobiSC,
-    JacobiSD,
-    JacobiSN,
+    Jacobi(JacobiLetter, JacobiLetter),
     LambertW,
     Lcm,
     Le,
@@ -258,6 +273,19 @@ pub enum TernaryOp {
     Re3(TernaryComplexOp),
 }
 
+/// A function of x, y, a, and b given by w = pq(x + i y | a + i b), where p and q are the letters
+/// of a Jacobi elliptic function.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[allow(clippy::enum_variant_names)]
+pub enum QuaternaryOp {
+    /// |w|.
+    AbsJacobi(JacobiLetter, JacobiLetter),
+    /// Im(w).
+    ImJacobi(JacobiLetter, JacobiLetter),
+    /// Re(w).
+    ReJacobi(JacobiLetter, JacobiLetter),
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum NaryOp {
     AndN,
@@ -278,6 +306,7 @@ pub enum ExprKind {
     Unary(UnaryOp, Expr),
     Binary(BinaryOp, Expr, Expr),
     Ternary(TernaryOp, Expr, Expr, Expr),
+    Quaternary(QuaternaryOp, Expr, Expr, Expr, Expr),
     Nary(NaryOp, Vec<Expr>),
     Pown(Expr, i32),
     Rootn(Expr, u32),
@@ -405,6 +434,17 @@ macro_rules! pown {
     ($x:pat, $n:pat) => {
         deref!($crate::ast::ExprNode {
             kind: $crate::ast::ExprKind::Pown($x, $n),
+            ..
+        })
+    };
+}
+
+/// Makes a pattern that matches an [`Expr`] of kind [`ExprKind::Quaternary`].
+#[macro_export]
+macro_rules! quaternary {
+    ($op:pat, $x:pat, $y:pat, $z:pat, $w:pat) => {
+        deref!($crate::ast::ExprNode {
+            kind: $crate::ast::ExprKind::Quaternary($op, $x, $y, $z, $w),
             ..
         })
     };
@@ -543,6 +583,11 @@ impl Expr {
             [x] => take(x),
             _ => Self::nary(NaryOp::Times, xs),
         }
+    }
+
+    /// Creates a new expression of kind [`ExprKind::Quaternary`].
+    pub fn quaternary(op: QuaternaryOp, x: Expr, y: Expr, z: Expr, w: Expr) -> Self {
+        Self::new(ExprKind::Quaternary(op, x, y, z, w))
     }
 
     /// Creates the reciprocal of `x`, which is written as `x`^−1.
@@ -780,6 +825,7 @@ impl Expr {
             unary!(_, x) | pown!(x, _) | rootn!(x, _) => [x].get(i).copied(),
             binary!(_, x, y) => [x, y].get(i).copied(),
             ternary!(_, x, y, z) => [x, y, z].get(i).copied(),
+            quaternary!(_, x, y, z, w) => [x, y, z, w].get(i).copied(),
             nary!(_, xs) => xs.get(i),
             bool_constant!(_) | constant!(_) | var!(_) | nullary!(_) | error!() => None,
             uninit!() => panic!(),
@@ -793,7 +839,7 @@ impl Expr {
     /// Evaluates `self` from the values of its children, which have been evaluated;
     /// see [`Expr::eval`].
     fn eval_node(&self) -> Option<Real> {
-        use {BinaryOp::*, NaryOp::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
+        use {BinaryOp::*, NaryOp::*, NullaryOp::*, QuaternaryOp::*, TernaryOp::*, UnaryOp::*};
         fn val(e: &Expr) -> Option<Real> {
             e.value.get().unwrap().as_deref().cloned()
         }
@@ -888,15 +934,7 @@ impl Expr {
             binary!(InverseJacobiSC, x, m) => Some(val(x)?.inverse_jacobi_sc(val(m)?)),
             binary!(InverseJacobiSD, x, m) => Some(val(x)?.inverse_jacobi_sd(val(m)?)),
             binary!(InverseJacobiSN, x, m) => Some(val(x)?.inverse_jacobi_sn(val(m)?)),
-            binary!(JacobiCD, u, m) => Some(val(u)?.jacobi_cd(val(m)?)),
-            binary!(JacobiCN, u, m) => Some(val(u)?.jacobi_cn(val(m)?)),
-            binary!(JacobiCS, u, m) => Some(val(u)?.jacobi_cs(val(m)?)),
-            binary!(JacobiDC, u, m) => Some(val(u)?.jacobi_dc(val(m)?)),
-            binary!(JacobiDN, u, m) => Some(val(u)?.jacobi_dn(val(m)?)),
-            binary!(JacobiDS, u, m) => Some(val(u)?.jacobi_ds(val(m)?)),
-            binary!(JacobiSC, u, m) => Some(val(u)?.jacobi_sc(val(m)?)),
-            binary!(JacobiSD, u, m) => Some(val(u)?.jacobi_sd(val(m)?)),
-            binary!(JacobiSN, u, m) => Some(val(u)?.jacobi_sn(val(m)?)),
+            binary!(Jacobi(p, q), u, m) => Some(val(u)?.jacobi(val(m)?, *p, *q)),
             binary!(LambertW, k, x) => Some(val(k)?.lambert_w(val(x)?)),
             binary!(Lcm, x, y) => Some(val(x)?.lcm(val(y)?)),
             // Beware the order of arguments.
@@ -956,6 +994,15 @@ impl Expr {
             }
             ternary!(MulAdd, _, _, _) => None,
             ternary!(Re3(f), x, y, z) => Some(val(x)?.re3(val(y)?, val(z)?, *f)),
+            quaternary!(AbsJacobi(p, q), x, y, a, b) => {
+                Some(val(x)?.abs_jacobi(val(y)?, val(a)?, val(b)?, *p, *q))
+            }
+            quaternary!(ImJacobi(p, q), x, y, a, b) => {
+                Some(val(x)?.im_jacobi(val(y)?, val(a)?, val(b)?, *p, *q))
+            }
+            quaternary!(ReJacobi(p, q), x, y, a, b) => {
+                Some(val(x)?.re_jacobi(val(y)?, val(a)?, val(b)?, *p, *q))
+            }
             nary!(op @ (MaxN | MinN | Plus | Times), xs) => {
                 let f = match op {
                     MaxN => Real::max,
@@ -1056,9 +1103,7 @@ impl Expr {
                         | BinaryComplexOp::Sinc
                         | BinaryComplexOp::Sqrt)
                     | Intersect
-                    | JacobiCN
-                    | JacobiDN
-                    | JacobiSN
+                    | Jacobi(_, JacobiLetter::N)
                     | Max
                     | Min
                     | Mul
@@ -1200,11 +1245,11 @@ impl Expr {
             ) if complex(x) => ComplexT,
             binary!(Complex, x, y) if real(x) && real(y) => ComplexT,
             binary!(LambertW, k, z) if real(k) && complex(z) => ComplexT,
-            binary!(Add | Div | Intersect | Log | Mul | Pow | Sub, x, y)
-                if real_or_complex(x) && real_or_complex(y) && (complex(x) || complex(y)) =>
-            {
-                ComplexT
-            }
+            binary!(
+                Add | Div | Intersect | Jacobi(_, _) | Log | Mul | Pow | Sub,
+                x,
+                y
+            ) if real_or_complex(x) && real_or_complex(y) && (complex(x) || complex(y)) => ComplexT,
             ternary!(IfThenElse, cond, t, f)
                 if real(cond)
                     && real_or_complex(t)
@@ -1305,15 +1350,7 @@ impl Expr {
                     | InverseJacobiSC
                     | InverseJacobiSD
                     | InverseJacobiSN
-                    | JacobiCD
-                    | JacobiCN
-                    | JacobiCS
-                    | JacobiDC
-                    | JacobiDN
-                    | JacobiDS
-                    | JacobiSC
-                    | JacobiSD
-                    | JacobiSN
+                    | Jacobi(_, _)
                     | LambertW
                     | Lcm
                     | Log
@@ -1348,6 +1385,7 @@ impl Expr {
                 z
             ) if real(x) && real(y) && real(z) => Real,
             ternary!(IfThenElse, cond, t, f) if real(cond) && real(t) && real(f) => Real,
+            quaternary!(_, x, y, z, w) if real(x) && real(y) && real(z) && real(w) => Real,
             nary!(MaxN | MinN | Plus | Times, xs) if xs.iter().all(real) => Real,
             pown!(x, _) | rootn!(x, _) if real(x) => Real,
             // RealVector
@@ -1370,6 +1408,7 @@ impl Expr {
             unary!(_, x) | pown!(x, _) | rootn!(x, _) => x.vars,
             binary!(_, x, y) => x.vars | y.vars,
             ternary!(_, x, y, z) => x.vars | y.vars | z.vars,
+            quaternary!(_, x, y, z, w) => x.vars | y.vars | z.vars | w.vars,
             nary!(_, xs) => xs.iter().fold(VarSet::EMPTY, |vs, x| vs | x.vars),
             error!() => VarSet::EMPTY,
             uninit!() => panic!(),
@@ -1540,6 +1579,9 @@ impl Interner {
             (Ternary(f, x1, x2, x3), Ternary(g, y1, y2, y3)) => {
                 f == g && x1.ptr_eq(y1) && x2.ptr_eq(y2) && x3.ptr_eq(y3)
             }
+            (Quaternary(f, x1, x2, x3, x4), Quaternary(g, y1, y2, y3, y4)) => {
+                f == g && x1.ptr_eq(y1) && x2.ptr_eq(y2) && x3.ptr_eq(y3) && x4.ptr_eq(y4)
+            }
             (Nary(f, xs), Nary(g, ys)) => {
                 f == g && xs.len() == ys.len() && xs.iter().zip(ys).all(|(x, y)| x.ptr_eq(y))
             }
@@ -1595,6 +1637,10 @@ impl<'a> fmt::Display for Dump<'a> {
             binary!(op, x, y) => write!(f, "({:?} {} {})", op, x.dump(k), y.dump(k)),
             ternary!(op, x, y, z) => {
                 write!(f, "({:?} {} {} {})", op, x.dump(k), y.dump(k), z.dump(k))
+            }
+            quaternary!(op, x, y, z, w) => {
+                let [x, y, z, w] = [x, y, z, w].map(|x| x.dump(k));
+                write!(f, "({:?} {} {} {} {})", op, x, y, z, w)
             }
             nary!(op, xs) => {
                 write!(

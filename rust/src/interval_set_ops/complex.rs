@@ -7,6 +7,9 @@ use crate::arb_interval_set_ops::{
 };
 use crate::ast::{BinaryComplexOp, TernaryComplexOp};
 
+#[cfg(feature = "arb")]
+mod jacobi;
+
 impl TupperIntervalSet {
     /// Evaluates Im(f(x + i y)), where x is `self`.
     pub fn im2(&self, y: &Self, f: BinaryComplexOp, site: Option<Site>) -> Self {
