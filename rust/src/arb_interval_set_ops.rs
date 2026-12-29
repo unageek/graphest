@@ -224,9 +224,10 @@ mod trig;
 mod zeta;
 
 pub(crate) use {
+    elliptic::complex_elliptic_upper_half,
     erf_fresnel::complex_erf_fresnel,
     exp_log::{exp, ln},
-    hyperbolic::{asinh, cosh, sinh},
+    hyperbolic::{asinh, cosh, sinh, tanh},
     integrals::complex_integral_upper_half,
     trig::{atan2, complex_sinc, cos, sin},
 };
@@ -607,7 +608,9 @@ mod tests {
 
         for a in &xs {
             for b in &xs {
-                for f in [Chi, Ci, Ei, Erf, Erfc, FresnelC, FresnelS, Li, Shi, Sinc] {
+                for f in [
+                    Chi, Ci, Ei, EllipticE, EllipticK, Erf, Erfc, FresnelC, FresnelS, Li, Shi, Sinc,
+                ] {
                     a.im2(b, f, None);
                     a.re2(b, f, None);
                 }

@@ -1267,10 +1267,6 @@ mod tests {
         assert!(f("y = I⁻¹(x, 1/3, 2)"));
         assert!(!f("y = I⁻¹(x, y, 2)"));
         assert!(!f("y = I⁻¹(x, 2, y)"));
-        assert!(f("y = Π(1/3, x)"));
-        assert!(f("y = Π(-2, x, y)"));
-        assert!(!f("y = Π(x, 1/2)"));
-        assert!(!f("y = Π(x, 1, 1/2)"));
         assert!(f("y = ψ(0, x)"));
         assert!(f("y = ψ(2^32 - 1, x)"));
         assert!(!f("y = ψ(-1, x)"));

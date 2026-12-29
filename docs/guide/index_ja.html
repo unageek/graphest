@@ -1548,7 +1548,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>x / y</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\dfrac{x}{y}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(y = 0\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(y = 0\) の場合は定義されません。</p></td>
 </tr>
 </tbody>
 </table>
@@ -1619,7 +1619,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>sqrt(x)</code> または <code>√(x)</code><sup><a href="#key-sqrt-real">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\sqrt{x} = x^{1/2}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(x &lt; 0\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x &lt; 0\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SquareRoot.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Sqrt/">MFS</a></p></td>
 </tr>
@@ -1665,7 +1665,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>log(x)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log x = \log_e x\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≤ 0\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≤ 0\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/NaturalLogarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log/">MFS</a></p></td>
 </tr>
@@ -1674,7 +1674,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>log(b, x)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b x = \dfrac{\log x}{\log b}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≤ 0\)、\(b ≤ 0\)、\(b = 1\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≤ 0 ∨ b ≤ 0 ∨ b = 1\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Logarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log2/">MFS</a></p></td>
 </tr>
@@ -1834,7 +1834,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Atan2">2 引数の逆正接関数</a>。<br>
-\((x, y) = (0, 0)\) では定義されません。<br>
+\(x = y = 0\) の場合は定義されません。<br>
 値域は \((−π, π]\) です。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseTangent.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ArcTan2/">MFS</a></p></td>
@@ -1984,7 +1984,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(x \bmod y = x - y \left⌊ \dfrac{x}{y} \right⌋\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(x\) を \(y\) で割った余り (<a href="https://en.wikipedia.org/wiki/Modulo_operation">剰余演算</a>)。<br>
-\(y = 0\) では定義されません。<br>
+\(y = 0\) の場合は定義されません。<br>
 \(y\) を固定したときの値域: \(\begin{cases}
   (y, 0] &amp; \if y &lt; 0, \\
   [0, y)  &amp; \if y &gt; 0.
@@ -1999,7 +1999,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\gcd \set{x_1, …, x_n}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">集合 \(\set{x_1, …, x_n}\) の要素の<a href="https://en.wikipedia.org/wiki/Greatest_common_divisor">最大公約数</a>。<br>
 任意の有理数 \(x\) に対して、\(\gcd \set{x, 0}\) は \(|x|\) と定義されます。<br>
-いずれかの要素が無理数の場合は定義されません。</p></td>
+\(x_1 ∉ ℚ ∨ ⋯ ∨ x_n ∉ ℚ\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/GreatestCommonDivisor.html">MW</a>
 <a href="https://functions.wolfram.com/IntegerFunctions/GCD/">MFS</a></p></td>
 </tr>
@@ -2010,7 +2010,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\lcm \set{x_1, …, x_n}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">集合 \(\set{x_1, …, x_n}\) の要素の<a href="https://en.wikipedia.org/wiki/Least_common_multiple">最小公倍数</a>。<br>
 任意の有理数 \(x\) に対して、\(\lcm \set{x, 0}\) は 0 と定義されます。<br>
-いずれかの要素が無理数の場合は定義されません。</p></td>
+\(x_1 ∉ ℚ ∨ ⋯ ∨ x_n ∉ ℚ\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LeastCommonMultiple.html">MW</a>
 <a href="https://functions.wolfram.com/IntegerFunctions/LCM/">MFS</a></p></td>
 </tr>
@@ -2165,7 +2165,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>z / w</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\dfrac{z}{w}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(w = 0\) では定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(w = 0\) の場合は定義されません。</p></td>
 </tr>
 </tbody>
 </table>
@@ -2224,7 +2224,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\arg z\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(z\) の偏角。<br>
-\(z = 0\) では定義されません。<br>
+\(z = 0\) の場合は定義されません。<br>
 値域は \((−π, π]\) です。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ComplexArgument.html">MW</a>
 <a href="https://functions.wolfram.com/ComplexComponents/Arg/">MFS</a></p></td>
@@ -2279,7 +2279,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>sqrt(z)</code> または <code>√(z)</code><sup><a href="#key-sqrt-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\sqrt{z} = z^{1/2}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, 0)\) (上側から連続)。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SquareRoot.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Sqrt/">MFS</a></p></td>
 </tr>
@@ -2292,7 +2292,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
   e^{w \log z} &amp; \if z ≠ 0
  \end{cases}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(z = 0 ∧ \Re w ≤ 0\) の場合は定義されません。<br>
-整数でない \(w\) を固定したときの分岐切断: \((−∞, 0)\) (上側から連続)。</p></td>
+整数でない \(w\) を固定したときの分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Power.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Power/">MFS</a></p></td>
 </tr>
@@ -2310,8 +2310,8 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>log(z)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log z = \log_e z\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(z = 0\) では定義されません。<br>
-分岐切断: \((−∞, 0)\) (上側から連続)。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z = 0\) の場合は定義されません。<br>
+分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/NaturalLogarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log/">MFS</a></p></td>
 </tr>
@@ -2320,8 +2320,8 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>log(b, z)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b z = \dfrac{\log z}{\log b}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(z = 0\)、\(b = 0\)、\(b = 1\) では定義されません。<br>
-分岐切断: \(b\) を固定したとき \((−∞, 0)\) (上側から連続)、\(z\) を固定したとき \((−∞, 0)\) (上側から連続)。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(z = 0 ∨ b = 0 ∨ b = 1\) の場合は定義されません。<br>
+分岐切断: \(b\) を固定したとき \((−∞, 0)\) で上側から連続。\(z\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Logarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log2/">MFS</a></p></td>
 </tr>
@@ -2408,7 +2408,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>sin⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\sin^{−1} z\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, −1)\) (上側から連続)、\((1, ∞)\) (下側から連続)。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, −1)\) で上側から連続。\((1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseSine.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ArcSin/">MFS</a></p></td>
 </tr>
@@ -2417,7 +2417,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>cos⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\cos^{−1} z\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, −1)\) (上側から連続)、\((1, ∞)\) (下側から連続)。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, −1)\) で上側から連続。\((1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseCosine.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ArcCos/">MFS</a></p></td>
 </tr>
@@ -2426,7 +2426,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>tan⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\tan^{−1} z\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−i∞, −i)\) (左側から連続)、\((i, i∞)\) (右側から連続)。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−i∞, −i)\) で左側から連続。\((i, i∞)\) で右側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseTangent.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ArcTan/">MFS</a></p></td>
 </tr>
@@ -2502,7 +2502,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>sinh⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\sinh^{−1} z\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−i∞, −i)\) (左側から連続)、\((i, i∞)\) (右側から連続)。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−i∞, −i)\) で左側から連続。\((i, i∞)\) で右側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicSine.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ArcSinh/">MFS</a></p></td>
 </tr>
@@ -2511,7 +2511,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>cosh⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\cosh^{−1} z\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, 1)\) (上側から連続)。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, 1)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicCosine.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ArcCosh/">MFS</a></p></td>
 </tr>
@@ -2520,7 +2520,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>tanh⁻¹(z)</code><sup><a href="#key-inverse-complex">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\tanh^{−1} z\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, −1)\) (上側から連続)、\((1, ∞)\) (下側から連続)。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, −1)\) で上側から連続。\((1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseHyperbolicTangent.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ArcTanh/">MFS</a></p></td>
 </tr>
@@ -2781,7 +2781,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Gamma_function#Log-gamma_function">対数ガンマ関数</a>。<br>
-\(x ≤ 0\) では定義されません。</p></td>
+\(x ≤ 0\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/LogGamma/">MFS</a></p></td>
 </tr>
@@ -2855,7 +2855,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 \(γ(a, x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">上側不完全ガンマ関数と下側不完全ガンマ関数</a>。<br>
 \(a\) は実数の定数でなければなりません。<br>
-\(a = 0, −1, −2, …\) では \(γ(a, x)\) は定義されません。</p></td>
+\(a ∈ ℤ ∧ a ≤ 0\) の場合、\(γ(a, x)\) は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Gamma2/">MFS</a><br>
 <a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
@@ -2885,7 +2885,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 \(P^{-1}(a, y)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≥ 0\) における \(Q(a, x)\) と \(P(a, x)\) の逆関数。<br>
 \(a\) は実数の定数でなければなりません。<br>
-\(a ≤ 0\) では定義されません。</p></td>
+\(a ≤ 0\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/">MFS</a><br>
 <a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/">MFS</a></p></td>
 </tr>
@@ -2896,7 +2896,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_x(a, b)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">不完全ベータ関数</a>。<br>
 \(a\) と \(b\) は実数の定数でなければなりません。<br>
-\(a = 0, −1, −2, …\) では定義されません。</p></td>
+\(a ∈ ℤ ∧ a ≤ 0\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteBetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Beta3/">MFS</a></p></td>
 </tr>
@@ -2919,7 +2919,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(I_y^{-1}(a, b)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(0 ≤ x ≤ 1\) における \(I_x(a, b)\) の逆関数。<br>
 \(a\) と \(b\) は実数の定数でなければなりません。<br>
-\(a ≤ 0\) または \(b ≤ 0\) では定義されません。</p></td>
+\(a ≤ 0 ∨ b ≤ 0\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/">MFS</a></p></td>
 </tr>
 </tbody>
@@ -3066,8 +3066,8 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ei}(z) = γ + \dfrac{\log z − \log(1/z)}{2} + \displaystyle\int_0^z \dfrac{e^t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Exponential_integral">指数積分</a>。<br>
-\(z = 0\) では定義されません。<br>
-分岐切断: \((−∞, 0)\) (上側と下側からの極限の平均)。</p></td>
+\(z = 0\) の場合は定義されません。<br>
+分岐切断: \((−∞, 0)\) で上側と下側からの極限の平均。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/">MFS</a></p></td>
 </tr>
@@ -3080,8 +3080,8 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
   \operatorname{Ei}(\log z) &amp; \if z ≠ 0
  \end{cases}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Logarithmic_integral_function">対数積分</a>。<br>
-\(z = 1\) では定義されません。<br>
-分岐切断: \((−∞, 0)\) (上側から連続)、\((0, 1)\) (上側と下側からの極限の平均)。</p></td>
+\(z = 1\) の場合は定義されません。<br>
+分岐切断: \((−∞, 0)\) で上側から連続。\((0, 1)\) で上側と下側からの極限の平均。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogarithmicIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/LogIntegral/">MFS</a></p></td>
 </tr>
@@ -3100,8 +3100,8 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ci}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cos t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral">余弦積分</a>。<br>
-\(z = 0\) では定義されません。<br>
-分岐切断: \((−∞, 0)\) (上側から連続)。</p></td>
+\(z = 0\) の場合は定義されません。<br>
+分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CosineIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CosIntegral/">MFS</a></p></td>
 </tr>
@@ -3120,8 +3120,8 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Chi}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cosh t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral">双曲線余弦積分</a>。<br>
-\(z = 0\) では定義されません。<br>
-分岐切断: \((−∞, 0)\) (上側から連続)。</p></td>
+\(z = 0\) の場合は定義されません。<br>
+分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Chi.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CoshIntegral/">MFS</a></p></td>
 </tr>
@@ -3242,14 +3242,16 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>複素関数<sup><a href="#real-note-elliptic">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>K(m)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(K(m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind">第 1 種完全楕円積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind">第 1 種完全楕円積分</a>。<br>
+\(m = 1\) の場合は定義されません。<br>
+分岐切断: \((1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheFirstKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticK/">MFS</a></p></td>
 </tr>
@@ -3258,18 +3260,19 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>E(m)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(E(m) = \displaystyle\int_0^{\frac{π}{2}} \sqrt{1 − m \sin^2 θ} \, dθ\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_second_kind">第 2 種完全楕円積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_second_kind">第 2 種完全楕円積分</a>。<br>
+分岐切断: \((1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheSecondKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticE/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Pi(n, m)</code> または <code>Π(n, m)</code><sup><a href="#key-Pi">1</a></sup></p>
+<p><code>Pi(n, m)</code> または <code>Π(n, m)</code><sup><a href="#key-Pi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(Π(n \mid m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_third_kind">第 3 種完全楕円積分</a>。<br>
-\(n\) は実数の定数でなければなりません。<br>
-\(n &gt; 1\) では、積分はコーシーの主値です。</p></td>
+\(n = 1 ∨ m = 1 ∨ n = m ∈ (1, ∞)\) の場合は定義されません。<br>
+分岐切断: \(n ∈ (1, ∞)\) で上側と下側からの極限の平均。\(m ∈ (1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheThirdKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticPi/">MFS</a></p></td>
 </tr>
@@ -3278,7 +3281,9 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>F(φ, m)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(F(φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind">第 1 種不完全楕円積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind">第 1 種不完全楕円積分</a>。<br>
+\(m = 1 ∧ \lvert \Re φ \rvert ≥ π/2\) の場合は定義されません。<br>
+分岐切断: \(m \sin^2 φ ∈ (1, ∞)\) で下側から連続。\(\lvert \Re φ \rvert &gt; π/2\) のとき \(m ∈ (1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheFirstKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticF/">MFS</a></p></td>
 </tr>
@@ -3287,18 +3292,19 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>E(φ, m)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(E(φ \mid m) = \displaystyle\int_0^φ \sqrt{1 − m \sin^2 θ} \, dθ\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind">第 2 種不完全楕円積分</a>。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind">第 2 種不完全楕円積分</a>。<br>
+分岐切断: \(m \sin^2 φ ∈ (1, ∞)\) で下側から連続。\(\lvert \Re φ \rvert &gt; π/2\) のとき \(m ∈ (1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheSecondKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticE2/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Pi(n, φ, m)</code> または <code>Π(n, φ, m)</code><sup><a href="#key-Pi">1</a></sup></p>
+<p><code>Pi(n, φ, m)</code> または <code>Π(n, φ, m)</code><sup><a href="#key-Pi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(Π(n;\mkern2mu φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_third_kind">第 3 種不完全楕円積分</a>。<br>
-\(n\) は実数の定数でなければなりません。<br>
-\(n &gt; 1\) では、積分はコーシーの主値です。</p></td>
+\(n \sin^2 φ = 1 ∨ (n \sin^2 φ ∈ (1, ∞) ∧ n = m ∉ (0, 1)) ∨ (\lvert \Re φ \rvert ≥ π/2 ∧ (n = 1 ∨ m = 1 ∨ n = m ∈ (1, ∞)))\) の場合は定義されません。<br>
+分岐切断: \(n \sin^2 φ ∈ (1, ∞)\) で、\(n ∈ (0, 1)\) のとき下側から連続、それ以外のとき \(n\) を固定した上側と下側からの極限の平均。\(m \sin^2 φ ∈ (1, ∞)\) で下側から連続。\(\lvert \Re φ \rvert &gt; π/2\) のときは \(Π(n \mid m)\) の分岐切断も含む。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheThirdKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticPi3/">MFS</a></p></td>
 </tr>
@@ -3307,7 +3313,10 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-Pi"></a><sup>1</sup> <code>Π</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>P</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>P</kbd></span> で入力します。</p>
+<p><a id="real-note-elliptic"></a><sup>1</sup> 複素関数は、すべての引数が実数のとき、実関数として解釈されます。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-Pi"></a><sup>2</sup> <code>Π</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>P</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>P</kbd></span> で入力します。</p>
 </div>
 </div>
 </div>
@@ -3561,7 +3570,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Lambert_W_function">ランベルトの W 関数</a>。<br>
 \(k\) は実数でなければなりません。<br>
 \(k ∉ ℤ ∨ (k ≠ 0 ∧ z = 0)\) の場合は定義されません。<br>
-分岐切断: \(k = 0\) のとき \((−∞, −1/e)\) (上側から連続)、\(k ≠ 0\) のとき \((−∞, 0)\) (上側から連続)。</p></td>
+分岐切断: \(k = 0\) のとき \((−∞, −1/e)\) で上側から連続。\(k ≠ 0\) のとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LambertW-Function.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ProductLog/">MFS</a><br>
 <a href="https://mathworld.wolfram.com/LambertW-Function.html">MW</a>
@@ -3595,7 +3604,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div id="footer">
 <div id="footer-text">
-最終更新 2026-12-29 18:29:10 +0900
+最終更新 2026-12-30 14:43:53 +0900
 </div>
 </div>
 

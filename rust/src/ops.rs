@@ -1,5 +1,8 @@
 use crate::{
-    ast::{BinaryComplexOp, JacobiLetter, TernaryComplexOp, UndefinedDomain},
+    ast::{
+        BinaryComplexOp, JacobiLetter, QuaternaryComplexOp, SenaryComplexOp, TernaryComplexOp,
+        UndefinedDomain,
+    },
     interval_set::{DecSignSet, Site, TupperIntervalSet},
     vars::{VarIndex, VarSet, VarType},
 };
@@ -158,11 +161,17 @@ pub enum ScalarTernaryOp {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[allow(clippy::enum_variant_names)]
 pub enum ScalarQuaternaryOp {
-    AbsJacobi(JacobiLetter, JacobiLetter),
-    ImJacobi(JacobiLetter, JacobiLetter),
-    ReJacobi(JacobiLetter, JacobiLetter),
+    Abs4(QuaternaryComplexOp),
+    Im4(QuaternaryComplexOp),
+    Re4(QuaternaryComplexOp),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScalarSenaryOp {
+    Abs6(SenaryComplexOp),
+    Im6(SenaryComplexOp),
+    Re6(SenaryComplexOp),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -193,6 +202,7 @@ pub enum StaticTermKind {
         StoreIndex,
         StoreIndex,
     ),
+    Senary(ScalarSenaryOp, [StoreIndex; 6]),
     Pown(StoreIndex, i32),
     Rootn(StoreIndex, u32),
     RankedMinMax(RankedMinMaxOp, Vec<StoreIndex>, StoreIndex),
@@ -218,8 +228,8 @@ impl StaticTerm {
     /// Panics if the term is of the kind [`StaticTermKind::Var`].
     pub fn put_eval(&self, terms: &[Self], ts: &mut OptionalValueStore<TupperIntervalSet>) {
         use {
-            RankedMinMaxOp::*, ScalarBinaryOp::*, ScalarQuaternaryOp::*, ScalarTernaryOp::*,
-            ScalarUnaryOp::*, StaticTermKind::*,
+            RankedMinMaxOp::*, ScalarBinaryOp::*, ScalarQuaternaryOp::*, ScalarSenaryOp::*,
+            ScalarTernaryOp::*, ScalarUnaryOp::*, StaticTermKind::*,
         };
 
         if ts.get(self.store_index).is_some() {
@@ -267,6 +277,13 @@ impl StaticTerm {
             }
             Quaternary(_, x, y, z, w) => {
                 for x in [x, y, z, w] {
+                    if ts.get(*x).is_none() {
+                        terms[x.get()].put_eval(terms, ts);
+                    }
+                }
+            }
+            Senary(_, xs) => {
+                for x in xs {
                     if ts.get(*x).is_none() {
                         terms[x.get()].put_eval(terms, ts);
                     }
@@ -557,9 +574,18 @@ impl StaticTerm {
             Quaternary(op, x, y, a, b) => {
                 let [x, y, a, b] = [x, y, a, b].map(|x| ts.get(*x).unwrap());
                 let z = match *op {
-                    AbsJacobi(p, q) => x.abs_jacobi(y, a, b, p, q),
-                    ImJacobi(p, q) => x.im_jacobi(y, a, b, p, q, self.site),
-                    ReJacobi(p, q) => x.re_jacobi(y, a, b, p, q, self.site),
+                    Abs4(f) => x.abs4(y, a, b, f, self.site),
+                    Im4(f) => x.im4(y, a, b, f, self.site),
+                    Re4(f) => x.re4(y, a, b, f, self.site),
+                };
+                self.put(ts, z);
+            }
+            Senary(op, xs) => {
+                let xs = xs.each_ref().map(|x| ts.get(*x).unwrap());
+                let z = match *op {
+                    Abs6(f) => TupperIntervalSet::abs6(xs, f, self.site),
+                    Im6(f) => TupperIntervalSet::im6(xs, f, self.site),
+                    Re6(f) => TupperIntervalSet::re6(xs, f, self.site),
                 };
                 self.put(ts, z);
             }

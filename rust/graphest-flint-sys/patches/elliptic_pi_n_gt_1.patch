@@ -1,5 +1,5 @@
 diff --git a/src/acb_elliptic/pi.c b/src/acb_elliptic/pi.c
-index 674a050..d71414e 100644
+index 674a050..3c34353 100644
 --- a/src/acb_elliptic/pi.c
 +++ b/src/acb_elliptic/pi.c
 @@ -66,6 +66,57 @@ acb_elliptic_pi_reduced(acb_t r, const acb_t n,
@@ -60,13 +60,25 @@ index 674a050..d71414e 100644
  void
  acb_elliptic_pi(acb_t r, const acb_t n, const acb_t m, slong prec)
  {
-@@ -93,6 +144,9 @@ acb_elliptic_pi(acb_t r, const acb_t n, const acb_t m, slong prec)
+@@ -87,11 +138,19 @@ acb_elliptic_pi(acb_t r, const acb_t n, const acb_t m, slong prec)
+     }
+     else
+     {
+-        acb_t z;
++        acb_t t, z;
++        acb_init(t);
+         acb_init(z);
+         acb_one(z);
          acb_mul_2exp_si(z, z, -1);
-         acb_elliptic_pi_reduced(r, n, z, m, 1, prec);
-         acb_clear(z);
+-        acb_elliptic_pi_reduced(r, n, z, m, 1, prec);
++        acb_elliptic_pi_reduced(t, n, z, m, 1, prec);
 +
-+        if (!acb_is_finite(r) || acb_rel_accuracy_bits(r) < prec / 2)
-+            acb_elliptic_pi_real_n_gt_1(r, n, m, prec);
++        if (!acb_is_finite(t) || acb_rel_accuracy_bits(t) < prec / 2)
++            acb_elliptic_pi_real_n_gt_1(t, n, m, prec);
++
++        /* r can be an alias of n or m. */
++        acb_swap(r, t);
++        acb_clear(t);
+         acb_clear(z);
      }
  }
- 

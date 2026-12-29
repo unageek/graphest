@@ -354,7 +354,7 @@ https://functions.wolfram.com/Constants/I/[MFS]
 
 |`x / y`
 |stem:[\dfrac{x}{y}]
-|stem:[y = 0] では定義されません。
+|stem:[y = 0] の場合は定義されません。
 |===
 
 ==== 数の構成要素
@@ -388,7 +388,7 @@ https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 
 |`sqrt(x)` または ``√(x)``^<<key-sqrt-real,1>>^
 |stem:[\sqrt{x} = x^{1/2}]
-|stem:[x < 0] では定義されません。
+|stem:[x < 0] の場合は定義されません。
 |https://mathworld.wolfram.com/SquareRoot.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Sqrt/[MFS]
 
@@ -419,13 +419,13 @@ https://functions.wolfram.com/ElementaryFunctions/Exp/[MFS]
 
 |`log(x)`
 |stem:[\log x = \log_e x]
-|stem:[x ≤ 0] では定義されません。
+|stem:[x ≤ 0] の場合は定義されません。
 |https://mathworld.wolfram.com/NaturalLogarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log/[MFS]
 
 |`log(b, x)`
 |stem:[\log_b x = \dfrac{\log x}{\log b}]
-|stem:[x ≤ 0]、stem:[b ≤ 0]、stem:[b = 1] では定義されません。
+|stem:[x ≤ 0 ∨ b ≤ 0 ∨ b = 1] の場合は定義されません。
 |https://mathworld.wolfram.com/Logarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
 |===
@@ -524,7 +524,7 @@ https://functions.wolfram.com/ElementaryFunctions/ArcTan/[MFS]
 |`atan2(y, x)`
 |
 |link:https://en.wikipedia.org/wiki/Atan2[2 引数の逆正接関数]。 +
-stem:[(x, y) = (0, 0)] では定義されません。 +
+stem:[x = y = 0] の場合は定義されません。 +
 値域は stem:[(−π, π\]] です。
 |https://mathworld.wolfram.com/InverseTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTan2/[MFS]
@@ -624,7 +624,7 @@ https://functions.wolfram.com/ElementaryFunctions/ArcCoth/[MFS]
 |`mod(x, y)`
 |stem:[x \bmod y = x - y \left⌊ \dfrac{x}{y} \right⌋]
 |stem:[x] を stem:[y] で割った余り (link:https://en.wikipedia.org/wiki/Modulo_operation[剰余演算])。 +
-stem:[y = 0] では定義されません。 +
+stem:[y = 0] の場合は定義されません。 +
 stem:[y] を固定したときの値域: stem:[\begin{cases}
   (y, 0\] & \if y < 0, \\
   [0, y)  & \if y > 0.
@@ -636,7 +636,7 @@ https://functions.wolfram.com/IntegerFunctions/Mod/[MFS]
 |stem:[\gcd \set{x_1, …, x_n}]
 |集合 stem:[\set{x_1, …, x_n}] の要素のlink:https://en.wikipedia.org/wiki/Greatest_common_divisor[最大公約数]。 +
 任意の有理数 stem:[x] に対して、stem:[\gcd \set{x, 0}] は stem:[\|x\|] と定義されます。 +
-いずれかの要素が無理数の場合は定義されません。
+stem:[x_1 ∉ ℚ ∨ ⋯ ∨ x_n ∉ ℚ] の場合は定義されません。
 |https://mathworld.wolfram.com/GreatestCommonDivisor.html[MW]
 https://functions.wolfram.com/IntegerFunctions/GCD/[MFS]
 
@@ -644,7 +644,7 @@ https://functions.wolfram.com/IntegerFunctions/GCD/[MFS]
 |stem:[\lcm \set{x_1, …, x_n}]
 |集合 stem:[\set{x_1, …, x_n}] の要素のlink:https://en.wikipedia.org/wiki/Least_common_multiple[最小公倍数]。 +
 任意の有理数 stem:[x] に対して、stem:[\lcm \set{x, 0}] は 0 と定義されます。 +
-いずれかの要素が無理数の場合は定義されません。
+stem:[x_1 ∉ ℚ ∨ ⋯ ∨ x_n ∉ ℚ] の場合は定義されません。
 |https://mathworld.wolfram.com/LeastCommonMultiple.html[MW]
 https://functions.wolfram.com/IntegerFunctions/LCM/[MFS]
 |===
@@ -727,7 +727,7 @@ https://functions.wolfram.com/IntegerFunctions/Ceiling/[MFS]
 
 |`z / w`
 |stem:[\dfrac{z}{w}]
-|stem:[w = 0] では定義されません。
+|stem:[w = 0] の場合は定義されません。
 |===
 
 ==== 数の構成要素
@@ -758,7 +758,7 @@ https://functions.wolfram.com/ComplexComponents/Abs/[MFS]
 |`arg(z)`
 |stem:[\arg z]
 |stem:[z] の偏角。 +
-stem:[z = 0] では定義されません。 +
+stem:[z = 0] の場合は定義されません。 +
 値域は stem:[(−π, π\]] です。
 |https://mathworld.wolfram.com/ComplexArgument.html[MW]
 https://functions.wolfram.com/ComplexComponents/Arg/[MFS]
@@ -788,7 +788,7 @@ https://functions.wolfram.com/ComplexComponents/Sign/[MFS]
 
 |`sqrt(z)` または ``√(z)``^<<key-sqrt-complex,1>>^
 |stem:[\sqrt{z} = z^{1/2}]
-|分岐切断: stem:[(−∞, 0)] (上側から連続)。
+|分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/SquareRoot.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Sqrt/[MFS]
 
@@ -798,7 +798,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sqrt/[MFS]
   e^{w \log z} & \if z ≠ 0
  \end{cases}]
 |stem:[z = 0 ∧ \Re w ≤ 0] の場合は定義されません。 +
-整数でない stem:[w] を固定したときの分岐切断: stem:[(−∞, 0)] (上側から連続)。
+整数でない stem:[w] を固定したときの分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/Power.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Power/[MFS]
 
@@ -810,15 +810,15 @@ https://functions.wolfram.com/ElementaryFunctions/Exp/[MFS]
 
 |`log(z)`
 |stem:[\log z = \log_e z]
-|stem:[z = 0] では定義されません。 +
-分岐切断: stem:[(−∞, 0)] (上側から連続)。
+|stem:[z = 0] の場合は定義されません。 +
+分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/NaturalLogarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log/[MFS]
 
 |`log(b, z)`
 |stem:[\log_b z = \dfrac{\log z}{\log b}]
-|stem:[z = 0]、stem:[b = 0]、stem:[b = 1] では定義されません。 +
-分岐切断: stem:[b] を固定したとき stem:[(−∞, 0)] (上側から連続)、stem:[z] を固定したとき stem:[(−∞, 0)] (上側から連続)。
+|stem:[z = 0 ∨ b = 0 ∨ b = 1] の場合は定義されません。 +
+分岐切断: stem:[b] を固定したとき stem:[(−∞, 0)] で上側から連続。stem:[z] を固定したとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/Logarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log2/[MFS]
 |===
@@ -870,19 +870,19 @@ https://functions.wolfram.com/ElementaryFunctions/Cot/[MFS]
 4+s|逆三角関数
 |``sin⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\sin^{−1} z]
-|分岐切断: stem:[(−∞, −1)] (上側から連続)、stem:[(1, ∞)] (下側から連続)。
+|分岐切断: stem:[(−∞, −1)] で上側から連続。stem:[(1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/InverseSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSin/[MFS]
 
 |``cos⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\cos^{−1} z]
-|分岐切断: stem:[(−∞, −1)] (上側から連続)、stem:[(1, ∞)] (下側から連続)。
+|分岐切断: stem:[(−∞, −1)] で上側から連続。stem:[(1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/InverseCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCos/[MFS]
 
 |``tan⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\tan^{−1} z]
-|分岐切断: stem:[(−i∞, −i)] (左側から連続)、stem:[(i, i∞)] (右側から連続)。
+|分岐切断: stem:[(−i∞, −i)] で左側から連続。stem:[(i, i∞)] で右側から連続。
 |https://mathworld.wolfram.com/InverseTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTan/[MFS]
 
@@ -936,19 +936,19 @@ https://functions.wolfram.com/ElementaryFunctions/Coth/[MFS]
 4+s|逆双曲線関数
 |``sinh⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\sinh^{−1} z]
-|分岐切断: stem:[(−i∞, −i)] (左側から連続)、stem:[(i, i∞)] (右側から連続)。
+|分岐切断: stem:[(−i∞, −i)] で左側から連続。stem:[(i, i∞)] で右側から連続。
 |https://mathworld.wolfram.com/InverseHyperbolicSine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcSinh/[MFS]
 
 |``cosh⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\cosh^{−1} z]
-|分岐切断: stem:[(−∞, 1)] (上側から連続)。
+|分岐切断: stem:[(−∞, 1)] で上側から連続。
 |https://mathworld.wolfram.com/InverseHyperbolicCosine.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcCosh/[MFS]
 
 |``tanh⁻¹(z)``^<<key-inverse-complex,1>>^
 |stem:[\tanh^{−1} z]
-|分岐切断: stem:[(−∞, −1)] (上側から連続)、stem:[(1, ∞)] (下側から連続)。
+|分岐切断: stem:[(−∞, −1)] で上側から連続。stem:[(1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/InverseHyperbolicTangent.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ArcTanh/[MFS]
 
@@ -1100,7 +1100,7 @@ https://functions.wolfram.com/GammaBetaErf/Gamma/[MFS]
 |`logGamma(x)` または ``logΓ(x)``^<<key-Gamma,1>>^
 |stem:[\log Γ(x)]
 |link:https://en.wikipedia.org/wiki/Gamma_function#Log-gamma_function[対数ガンマ関数]。 +
-stem:[x ≤ 0] では定義されません。
+stem:[x ≤ 0] の場合は定義されません。
 |https://mathworld.wolfram.com/LogGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogGamma/[MFS]
 
@@ -1145,7 +1145,7 @@ https://functions.wolfram.com/GammaBetaErf/Beta/[MFS]
 stem:[γ(a, x)]
 |link:https://en.wikipedia.org/wiki/Incomplete_gamma_function[上側不完全ガンマ関数と下側不完全ガンマ関数]。 +
 stem:[a] は実数の定数でなければなりません。 +
-stem:[a = 0, −1, −2, …] では stem:[γ(a, x)] は定義されません。
+stem:[a ∈ ℤ ∧ a ≤ 0] の場合、stem:[γ(a, x)] は定義されません。
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma2/[MFS] +
 https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
@@ -1169,7 +1169,7 @@ https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/[MFS]
 stem:[P^{-1}(a, y)]
 |stem:[x ≥ 0] における stem:[Q(a, x)] と stem:[P(a, x)] の逆関数。 +
 stem:[a] は実数の定数でなければなりません。 +
-stem:[a ≤ 0] では定義されません。
+stem:[a ≤ 0] の場合は定義されません。
 |https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/[MFS] +
 https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/[MFS]
 
@@ -1177,7 +1177,7 @@ https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/[MFS]
 |stem:[\mathrm{B}_x(a, b)]
 |link:https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[不完全ベータ関数]。 +
 stem:[a] と stem:[b] は実数の定数でなければなりません。 +
-stem:[a = 0, −1, −2, …] では定義されません。
+stem:[a ∈ ℤ ∧ a ≤ 0] の場合は定義されません。
 |https://mathworld.wolfram.com/IncompleteBetaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Beta3/[MFS]
 
@@ -1194,7 +1194,7 @@ https://functions.wolfram.com/GammaBetaErf/BetaRegularized/[MFS]
 |stem:[I_y^{-1}(a, b)]
 |stem:[0 ≤ x ≤ 1] における stem:[I_x(a, b)] の逆関数。 +
 stem:[a] と stem:[b] は実数の定数でなければなりません。 +
-stem:[a ≤ 0] または stem:[b ≤ 0] では定義されません。
+stem:[a ≤ 0 ∨ b ≤ 0] の場合は定義されません。
 |https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/[MFS]
 |===
 
@@ -1277,8 +1277,8 @@ https://functions.wolfram.com/GammaBetaErf/InverseErfc/[MFS]
 |`Ei(z)`
 |stem:[\operatorname{Ei}(z) = γ + \dfrac{\log z − \log(1/z)}{2} + \displaystyle\int_0^z \dfrac{e^t − 1}{t} \, dt]
 |link:https://en.wikipedia.org/wiki/Exponential_integral[指数積分]。 +
-stem:[z = 0] では定義されません。 +
-分岐切断: stem:[(−∞, 0)] (上側と下側からの極限の平均)。
+stem:[z = 0] の場合は定義されません。 +
+分岐切断: stem:[(−∞, 0)] で上側と下側からの極限の平均。
 |https://mathworld.wolfram.com/ExponentialIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[MFS]
 
@@ -1288,8 +1288,8 @@ https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[MFS]
   \operatorname{Ei}(\log z) & \if z ≠ 0
  \end{cases}]
 |link:https://en.wikipedia.org/wiki/Logarithmic_integral_function[対数積分]。 +
-stem:[z = 1] では定義されません。 +
-分岐切断: stem:[(−∞, 0)] (上側から連続)、stem:[(0, 1)] (上側と下側からの極限の平均)。
+stem:[z = 1] の場合は定義されません。 +
+分岐切断: stem:[(−∞, 0)] で上側から連続。stem:[(0, 1)] で上側と下側からの極限の平均。
 |https://mathworld.wolfram.com/LogarithmicIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogIntegral/[MFS]
 
@@ -1302,8 +1302,8 @@ https://functions.wolfram.com/GammaBetaErf/SinIntegral/[MFS]
 |`Ci(z)`
 |stem:[\operatorname{Ci}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cos t − 1}{t} \, dt]
 |link:https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral[余弦積分]。 +
-stem:[z = 0] では定義されません。 +
-分岐切断: stem:[(−∞, 0)] (上側から連続)。
+stem:[z = 0] の場合は定義されません。 +
+分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/CosineIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CosIntegral/[MFS]
 
@@ -1316,8 +1316,8 @@ https://functions.wolfram.com/GammaBetaErf/SinhIntegral/[MFS]
 |`Chi(z)`
 |stem:[\operatorname{Chi}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cosh t − 1}{t} \, dt]
 |link:https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral[双曲線余弦積分]。 +
-stem:[z = 0] では定義されません。 +
-分岐切断: stem:[(−∞, 0)] (上側から連続)。
+stem:[z = 0] の場合は定義されません。 +
+分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/Chi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[MFS]
 
@@ -1391,51 +1391,59 @@ https://functions.wolfram.com/Bessel-TypeFunctions/AiryBiPrime/[MFS]
 |===
 |入力 |解釈 |備考 |リンク
 
-4+s|実関数
+4+s|複素関数^<<real-note-elliptic,1>>^
 |`K(m)`
 |stem:[K(m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ]
-|link:https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind[第 1 種完全楕円積分]。
+|link:https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind[第 1 種完全楕円積分]。 +
+stem:[m = 1] の場合は定義されません。 +
+分岐切断: stem:[(1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/CompleteEllipticIntegraloftheFirstKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticK/[MFS]
 
 |`E(m)`
 |stem:[E(m) = \displaystyle\int_0^{\frac{π}{2}} \sqrt{1 − m \sin^2 θ} \, dθ]
-|link:https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_second_kind[第 2 種完全楕円積分]。
+|link:https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_second_kind[第 2 種完全楕円積分]。 +
+分岐切断: stem:[(1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/CompleteEllipticIntegraloftheSecondKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticE/[MFS]
 
-|`Pi(n, m)` または ``Π(n, m)``^<<key-Pi,1>>^
+|`Pi(n, m)` または ``Π(n, m)``^<<key-Pi,2>>^
 |stem:[Π(n \mid m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ]
 |link:https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_third_kind[第 3 種完全楕円積分]。 +
-stem:[n] は実数の定数でなければなりません。 +
-stem:[n > 1] では、積分はコーシーの主値です。
+stem:[n = 1 ∨ m = 1 ∨ n = m ∈ (1, ∞)] の場合は定義されません。 +
+分岐切断: stem:[n ∈ (1, ∞)] で上側と下側からの極限の平均。stem:[m ∈ (1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/CompleteEllipticIntegraloftheThirdKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticPi/[MFS]
 
 |`F(φ, m)`
 |stem:[F(φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ]
-|link:https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind[第 1 種不完全楕円積分]。
+|link:https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind[第 1 種不完全楕円積分]。 +
+stem:[m = 1 ∧ \lvert \Re φ \rvert ≥ π/2] の場合は定義されません。 +
+分岐切断: stem:[m \sin^2 φ ∈ (1, ∞)] で下側から連続。stem:[\lvert \Re φ \rvert > π/2] のとき stem:[m ∈ (1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/EllipticIntegraloftheFirstKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticF/[MFS]
 
 |`E(φ, m)`
 |stem:[E(φ \mid m) = \displaystyle\int_0^φ \sqrt{1 − m \sin^2 θ} \, dθ]
-|link:https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind[第 2 種不完全楕円積分]。
+|link:https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind[第 2 種不完全楕円積分]。 +
+分岐切断: stem:[m \sin^2 φ ∈ (1, ∞)] で下側から連続。stem:[\lvert \Re φ \rvert > π/2] のとき stem:[m ∈ (1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/EllipticIntegraloftheSecondKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticE2/[MFS]
 
-|`Pi(n, φ, m)` または ``Π(n, φ, m)``^<<key-Pi,1>>^
+|`Pi(n, φ, m)` または ``Π(n, φ, m)``^<<key-Pi,2>>^
 |stem:[Π(n;\mkern2mu φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ]
 |link:https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_third_kind[第 3 種不完全楕円積分]。 +
-stem:[n] は実数の定数でなければなりません。 +
-stem:[n > 1] では、積分はコーシーの主値です。
+stem:[n \sin^2 φ = 1 ∨ (n \sin^2 φ ∈ (1, ∞) ∧ n = m ∉ (0, 1)) ∨ (\lvert \Re φ \rvert ≥ π/2 ∧ (n = 1 ∨ m = 1 ∨ n = m ∈ (1, ∞)))] の場合は定義されません。 +
+分岐切断: stem:[n \sin^2 φ ∈ (1, ∞)] で、stem:[n ∈ (0, 1)] のとき下側から連続、それ以外のとき stem:[n] を固定した上側と下側からの極限の平均。stem:[m \sin^2 φ ∈ (1, ∞)] で下側から連続。stem:[\lvert \Re φ \rvert > π/2] のときは stem:[Π(n \mid m)] の分岐切断も含む。
 |https://mathworld.wolfram.com/EllipticIntegraloftheThirdKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticPi3/[MFS]
 |===
 
 [.footnotes]
 --
-[[key-Pi]]^1^ `Π` は、macOS では kbd:[⌥ + ⇧ + P]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + P] で入力します。
+[[real-note-elliptic]]^1^ 複素関数は、すべての引数が実数のとき、実関数として解釈されます。
+
+[[key-Pi]]^2^ `Π` は、macOS では kbd:[⌥ + ⇧ + P]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + P] で入力します。
 --
 
 ==== ヤコビの楕円関数
@@ -1598,7 +1606,7 @@ stem:[W_k(z)]
 |link:https://en.wikipedia.org/wiki/Lambert_W_function[ランベルトの W 関数]。 +
 stem:[k] は実数でなければなりません。 +
 stem:[k ∉ ℤ ∨ (k ≠ 0 ∧ z = 0)] の場合は定義されません。 +
-分岐切断: stem:[k = 0] のとき stem:[(−∞, −1/e)] (上側から連続)、stem:[k ≠ 0] のとき stem:[(−∞, 0)] (上側から連続)。
+分岐切断: stem:[k = 0] のとき stem:[(−∞, −1/e)] で上側から連続。stem:[k ≠ 0] のとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/LambertW-Function.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/ProductLog/[MFS] +
 https://mathworld.wolfram.com/LambertW-Function.html[MW]

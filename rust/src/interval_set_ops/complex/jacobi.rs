@@ -1,6 +1,9 @@
 //! The Jacobi elliptic functions pq(z | m) for complex z and m.
 
-use super::*;
+use super::{
+    arithmetic::{unless_pole, Complex},
+    *,
+};
 use crate::{
     arb_interval_set_ops::{cached, cos, cosh, exp, sin, sinh, Cache},
     ast::JacobiLetter as Letter,
@@ -17,15 +20,16 @@ impl TupperIntervalSet {
         if let Some([u, v]) = self.jacobi_on_axes(y, a, b, p, q, None) {
             return (&u + &v).abs();
         }
-        self.map4(y, a, b, |x, y, a, b| {
+        Self::map_n([self, y, a, b], None, |[x, y, a, b]| {
             let (z, m) = (Complex::new(x, y), Complex::new(a, b));
-            if let Some((_, r)) = jacobi(p, q, z, m) {
-                (r, true)
+            let (r, dec) = if let Some((_, r)) = jacobi(p, q, z, m) {
+                (r, Decoration::Com)
             } else if let Some((_, r)) = jacobi(q, p, z, m) {
-                (r.recip(), false)
+                (r.recip(), Decoration::Trv)
             } else {
-                (POSITIVE, false)
-            }
+                (POSITIVE, Decoration::Trv)
+            };
+            ([r, Interval::EMPTY, Interval::EMPTY], dec)
         })
     }
 
@@ -110,143 +114,19 @@ impl TupperIntervalSet {
         }
 
         let part = |f: fn(Complex) -> Interval| {
-            self.map4(y, a, b, |x, y, a, b| {
-                match jacobi(p, q, Complex::new(x, y), Complex::new(a, b)) {
-                    Some((w, _)) => (f(w), true),
+            Self::map_n([self, y, a, b], None, |[x, y, a, b]| {
+                let (r, dec) = match jacobi(p, q, Complex::new(x, y), Complex::new(a, b)) {
+                    Some((w, _)) => (f(w), Decoration::Com),
                     // 0 is a pole for every m.
-                    _ if q == Letter::S && x == I_ZERO && y == I_ZERO => (Interval::EMPTY, false),
-                    _ => (Interval::ENTIRE, false),
-                }
+                    _ if q == Letter::S && x == I_ZERO && y == I_ZERO => {
+                        (Interval::EMPTY, Decoration::Trv)
+                    }
+                    _ => (Interval::ENTIRE, Decoration::Trv),
+                };
+                ([r, Interval::EMPTY, Interval::EMPTY], dec)
             })
         };
         [part(|w| w.re), part(|w| w.im)]
-    }
-
-    /// Applies `f` to each quadruple of intervals from `self`, `y`, `z` and `w`
-    /// on compatible branches. `f` must return an enclosure of a function and `true`
-    /// if the function is certainly defined and continuous.
-    fn map4(
-        &self,
-        y: &Self,
-        z: &Self,
-        w: &Self,
-        f: impl Fn(Interval, Interval, Interval, Interval) -> (Interval, bool),
-    ) -> Self {
-        let mut rs = Self::new();
-        for x in self {
-            for y in y {
-                for z in z {
-                    for w in w {
-                        let g = x.g.union(y.g).and_then(|g| g.union(z.g));
-                        if let Some(g) = g.and_then(|g| g.union(w.g)) {
-                            let (r, defined) = f(x.x, y.x, z.x, w.x);
-                            let dec = if defined {
-                                x.d.min(y.d).min(z.d).min(w.d)
-                            } else {
-                                Decoration::Trv
-                            };
-                            rs.insert(TupperInterval::new(DecInterval::set_dec(r, dec), g));
-                        }
-                    }
-                }
-            }
-        }
-        rs.normalize(false);
-        rs
-    }
-}
-
-/// The rectangle { x + i y | x ∈ `re`, y ∈ `im` }.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Complex {
-    re: Interval,
-    im: Interval,
-}
-
-impl Complex {
-    const I: Self = Self::new(I_ZERO, I_ONE);
-    const ONE: Self = Self::new(I_ONE, I_ZERO);
-    const ZERO: Self = Self::new(I_ZERO, I_ZERO);
-
-    const fn new(re: Interval, im: Interval) -> Self {
-        Self { re, im }
-    }
-
-    fn abs(self) -> Interval {
-        hypot(self.re, self.im)
-    }
-
-    fn conj(self) -> Self {
-        Self::new(self.re, -self.im)
-    }
-
-    fn intersection(self, rhs: Self) -> Self {
-        Self::new(self.re.intersection(rhs.re), self.im.intersection(rhs.im))
-    }
-
-    fn mid(self) -> Self {
-        Self::new(point(self.re.mid()), point(self.im.mid()))
-    }
-
-    /// Returns 1/`self`, or [`None`] if `self` contains 0.
-    fn recip(self) -> Option<Self> {
-        Some(Self::new(
-            unless_pole(self.re, self.im, re_recip)?,
-            -unless_pole(self.im, self.re, re_recip)?,
-        ))
-    }
-
-    fn sqr(self) -> Self {
-        Self::new(self.re.sqr() - self.im.sqr(), I_TWO * self.re * self.im)
-    }
-
-    /// Returns a square that contains the disk of radius `r` centered at 0.
-    fn square(r: Interval) -> Self {
-        let x = interval!(-r.sup(), r.sup()).unwrap();
-        Self::new(x, x)
-    }
-}
-
-impl Add for Complex {
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self {
-        Self::new(self.re + rhs.re, self.im + rhs.im)
-    }
-}
-
-impl Mul for Complex {
-    type Output = Self;
-
-    fn mul(self, rhs: Self) -> Self {
-        Self::new(
-            self.re * rhs.re - self.im * rhs.im,
-            self.re * rhs.im + self.im * rhs.re,
-        )
-    }
-}
-
-impl Mul<Interval> for Complex {
-    type Output = Self;
-
-    fn mul(self, rhs: Interval) -> Self {
-        Self::new(self.re * rhs, self.im * rhs)
-    }
-}
-
-impl Neg for Complex {
-    type Output = Self;
-
-    fn neg(self) -> Self {
-        Self::new(-self.re, -self.im)
-    }
-}
-
-impl Sub for Complex {
-    type Output = Self;
-
-    fn sub(self, rhs: Self) -> Self {
-        Self::new(self.re - rhs.re, self.im - rhs.im)
     }
 }
 
@@ -301,13 +181,7 @@ impl Jet {
 
     /// Returns √`self`, or [`None`] if `self` intersects (-∞, 0].
     fn sqrt(self) -> Option<Self> {
-        let Complex { re, im } = self.value;
-        if re.inf() <= 0.0 && im.contains(0.0) {
-            return None;
-        }
-        // Im(√z) = Re(√(-conj(z))) for Im(z) ≥ 0.
-        let [im0, im1] = extend(im, 0, |y, _| re_sqrt(-re, y));
-        let sqrt = Complex::new(re_sqrt(re, im.abs()), im0.convex_hull(im1));
+        let sqrt = self.value.sqrt()?;
         Some(self.compose(sqrt, (sqrt * I_TWO).recip()?))
     }
 }
@@ -701,8 +575,6 @@ impl Trigonometric {
     }
 }
 
-const I_ONE_HALF: Interval = const_interval!(0.5, 0.5);
-
 /// Returns a, b, and c such that f(z) = pq(z | m) satisfies (f')² = a + b f² + c f⁴
 /// (DLMF §22.13(ii)).
 fn coefficients(p: Letter, q: Letter, m: Complex) -> [Complex; 3] {
@@ -812,23 +684,10 @@ fn sqrt_off_cut(x: Jet, negative: bool) -> Option<Jet> {
     }
 }
 
-/// Returns an enclosure of f(`x`, |`y`|), or [`None`] if `x` × `y` contains (0, 0);
-/// see [`split_at_pole`] for `f`.
-fn unless_pole(
-    x: Interval,
-    y: Interval,
-    f: impl Fn(Interval, Interval) -> Interval,
-) -> Option<Interval> {
-    if x.contains(0.0) && y.contains(0.0) {
-        return None;
-    }
-    let (z, _) = split_at_pole(DecInterval::new(x), DecInterval::new(y), f);
-    Some(z.interval().unwrap())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::interval_set_ops::complex::tests::rect;
     use itertools::Itertools;
     use Letter::*;
 
@@ -859,12 +718,6 @@ mod tests {
             .into_iter()
             .permutations(2)
             .map(|pq| (pq[0], pq[1]))
-    }
-
-    /// Returns the rectangle with the center (`x`, `y`), the width 2 `rx`, and the height 2 `ry`.
-    fn rect([x, y]: [f64; 2], [rx, ry]: [f64; 2]) -> Complex {
-        let side = |x: f64, r: f64| interval!(x - r, x + r).unwrap();
-        Complex::new(side(x, rx), side(y, ry))
     }
 
     #[test]

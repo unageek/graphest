@@ -134,6 +134,7 @@ fn maximal_term_indices(vars: VarSet, terms: &[StaticTerm]) -> Vec<StoreIndex> {
             Binary(_, k, l) => vec![*k, *l],
             Ternary(_, k, l, m) => vec![*k, *l, *m],
             Quaternary(_, k, l, m, n) => vec![*k, *l, *m, *n],
+            Senary(_, ks) => ks.to_vec(),
             Pown(k, _) => vec![*k],
             Rootn(k, _) => vec![*k],
             RankedMinMax(_, ks, l) | Root(ks, l) => {

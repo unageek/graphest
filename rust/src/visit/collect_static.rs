@@ -1,19 +1,23 @@
 use crate::{
     ast::{
-        BinaryComplexOp, BinaryOp, Expr, JacobiLetter, NaryOp, QuaternaryOp, TernaryComplexOp,
-        TernaryOp, UnaryOp, ValueType,
+        BinaryComplexOp, BinaryOp, Expr, JacobiLetter, NaryOp, QuaternaryComplexOp, QuaternaryOp,
+        SenaryComplexOp, TernaryComplexOp, TernaryOp, UnaryOp, ValueType,
     },
     binary, bool_constant, constant, error,
     interval_set::Site,
     nary, nullary,
     ops::{
-        FormIndex, RankedMinMaxOp, RelOp, ScalarBinaryOp, ScalarQuaternaryOp, ScalarTernaryOp,
-        ScalarUnaryOp, StaticForm, StaticFormKind, StaticTerm, StaticTermKind, StoreIndex,
+        FormIndex, RankedMinMaxOp, RelOp, ScalarBinaryOp, ScalarQuaternaryOp, ScalarSenaryOp,
+        ScalarTernaryOp, ScalarUnaryOp, StaticForm, StaticFormKind, StaticTerm, StaticTermKind,
+        StoreIndex,
     },
     pown, quaternary, rootn, ternary, unary, uninit, var,
     vars::{VarIndex, VarSet},
 };
-use std::collections::{HashMap, HashSet};
+use std::{
+    array,
+    collections::{HashMap, HashSet},
+};
 
 type SiteMap<'a> = HashMap<&'a Expr, Site>;
 
@@ -125,6 +129,8 @@ impl<'a> AssignSite<'a> {
                         | BinaryComplexOp::Chi
                         | BinaryComplexOp::Ci
                         | BinaryComplexOp::Ei
+                        | BinaryComplexOp::EllipticE
+                        | BinaryComplexOp::EllipticK
                         | BinaryComplexOp::Li
                         | BinaryComplexOp::Sqrt)
                     | Jacobi(_, JacobiLetter::C | JacobiLetter::D | JacobiLetter::S)
@@ -148,7 +154,19 @@ impl<'a> AssignSite<'a> {
                 n.to_f64().is_some_and(|n| n <= 0.0 && n % 2.0 == 0.0)
             }
             ternary!(Im3(_) | Re3(_), _, _, _) => true,
-            quaternary!(ImJacobi(_, _) | ReJacobi(_, _), _, _, _, _) => true,
+            quaternary!(
+                Abs4(
+                    QuaternaryComplexOp::EllipticEInc
+                        | QuaternaryComplexOp::EllipticFInc
+                        | QuaternaryComplexOp::EllipticPi
+                ) | Im4(_)
+                    | Re4(_),
+                _,
+                _,
+                _,
+                _
+            ) => true,
+            nary!(NaryOp::Abs6(_) | NaryOp::Im6(_) | NaryOp::Re6(_), _) => true,
             pown!(_, n) if n % 2 == -1 => true,
             _ => false,
         }
@@ -165,6 +183,11 @@ enum CutRule<'a> {
     /// unless the interval of y is {0}. In that case, branch 0 is chosen if x > 0 and branch 1
     /// is chosen if x < 0, or no branch cut is performed if `x` is [`None`].
     Atan2Like(&'a Expr, Option<&'a Expr>),
+    /// The rule common to the real part, the imaginary part, and the absolute value
+    /// of a function of the given arguments.
+    Quaternary(QuaternaryComplexOp, [&'a Expr; 4]),
+    /// Does the same as [`CutRule::Quaternary`] for a function of six arguments.
+    Senary(SenaryComplexOp, &'a [Expr]),
     /// A rule unique to the sub-expression.
     Unique(&'a Expr),
 }
@@ -172,7 +195,7 @@ enum CutRule<'a> {
 impl<'a> CutRule<'a> {
     /// Returns the rule of `e`, which must be able to perform branch cut.
     fn new(e: &'a Expr) -> Self {
-        use {BinaryOp::*, TernaryOp::*};
+        use {BinaryOp::*, NaryOp::*, QuaternaryOp::*, TernaryOp::*};
         match e {
             binary!(Atan2, y, x) => Self::Atan2Like(y, Some(x)),
             // Im(cosh⁻¹(x + i y)), Im(Ei(x + i y)) and Im(√(x + i y)), which are continuous in x
@@ -194,6 +217,10 @@ impl<'a> CutRule<'a> {
                 x,
                 y
             ) => Self::Atan2Like(y, (!k.is_certainly_zero()).then_some(x)),
+            quaternary!(Abs4(f) | Im4(f) | Re4(f), x, y, a, b) => {
+                Self::Quaternary(*f, [x, y, a, b])
+            }
+            nary!(Abs6(f) | Im6(f) | Re6(f), xs) => Self::Senary(*f, xs),
             _ => Self::Unique(e),
         }
     }
@@ -416,15 +443,25 @@ impl<'a> CollectStatic<'a> {
                 }),
                 quaternary!(op, x, y, z, w) => Some(StaticTermKind::Quaternary(
                     match op {
-                        QuaternaryOp::AbsJacobi(p, q) => ScalarQuaternaryOp::AbsJacobi(*p, *q),
-                        QuaternaryOp::ImJacobi(p, q) => ScalarQuaternaryOp::ImJacobi(*p, *q),
-                        QuaternaryOp::ReJacobi(p, q) => ScalarQuaternaryOp::ReJacobi(*p, *q),
+                        QuaternaryOp::Abs4(f) => ScalarQuaternaryOp::Abs4(*f),
+                        QuaternaryOp::Im4(f) => ScalarQuaternaryOp::Im4(*f),
+                        QuaternaryOp::Re4(f) => ScalarQuaternaryOp::Re4(*f),
                     },
                     self.store_index(x),
                     self.store_index(y),
                     self.store_index(z),
                     self.store_index(w),
                 )),
+                nary!(op @ (Abs6(_) | Im6(_) | Re6(_)), xs) => {
+                    let op = match op {
+                        Abs6(f) => ScalarSenaryOp::Abs6(*f),
+                        Im6(f) => ScalarSenaryOp::Im6(*f),
+                        Re6(f) => ScalarSenaryOp::Re6(*f),
+                        _ => unreachable!(),
+                    };
+                    let xs = array::from_fn(|i| self.store_index(&xs[i]));
+                    Some(StaticTermKind::Senary(op, xs))
+                }
                 nary!(AndN | List | MaxN | MinN | OrN | Plus | Times, _) => None,
                 pown!(x, n) => Some(StaticTermKind::Pown(self.store_index(x), *n)),
                 rootn!(x, n) => Some(StaticTermKind::Rootn(self.store_index(x), *n)),
@@ -545,6 +582,16 @@ mod tests {
                 "(Im2(Ei) (Plus 1 x) y)",
                 "(Im2(Li) x y)",
             ]],
+        );
+        test(
+            "F(x + i y, 3) + Π(2, x + i y, 3)",
+            &[
+                &["(Im4(EllipticFInc) x y 3 0)", "(Re4(EllipticFInc) x y 3 0)"],
+                &[
+                    "(Im6(EllipticPiInc) 2 0 x y 3 0)",
+                    "(Re6(EllipticPiInc) 2 0 x y 3 0)",
+                ],
+            ],
         );
         // Im(sech⁻¹(x + i y)) is continuous at y = 0 from y < 0.
         test("sech⁻¹(x + i y) + sqrt(x + i y)", &[]);

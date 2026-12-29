@@ -49,24 +49,7 @@ impl TupperIntervalSet {
 
     impl_arb_op!(sinh(x), sinh(x));
 
-    impl_arb_op!(
-        tanh(x),
-        if x.is_common_interval() {
-            let a = x.inf();
-            let b = x.sup();
-            // Measured: the ball is cheaper than the endpoints only over intervals narrower than
-            // about 2^-10, where it is at most 1.34 times as wide as the range.
-            let y = if b - a <= 1.0 / 1024.0 {
-                arb_tanh(x)
-            } else {
-                monotone_over(x, true, |t| arb_tanh(i(t)))
-            };
-            // tanh is increasing, and tanh(0) = 0.
-            clamp_increasing(a, b, y, 0.0, 0.0)
-        } else {
-            x.tanh()
-        }
-    );
+    impl_arb_op!(tanh(x), tanh(x));
 }
 
 arb_fn!(arb_acosh(x), arb_acosh(x, x, ARB_PREC), ZERO_TO_INF);
@@ -167,6 +150,25 @@ fn sinh_at(x: f64) -> Interval {
 }
 
 arb_fn!(pub(super) arb_tanh(x), arb_tanh(x, x, ARB_PREC), M_ONE_TO_ONE);
+
+/// Returns an enclosure of tanh(`x`), which is cheaper than [`Interval::tanh`].
+pub(crate) fn tanh(x: Interval) -> Interval {
+    if x.is_common_interval() {
+        let a = x.inf();
+        let b = x.sup();
+        // Measured: the ball is cheaper than the endpoints only over intervals narrower than
+        // about 2^-10, where it is at most 1.34 times as wide as the range.
+        let y = if b - a <= 1.0 / 1024.0 {
+            arb_tanh(x)
+        } else {
+            monotone_over(x, true, |t| arb_tanh(i(t)))
+        };
+        // tanh is increasing, and tanh(0) = 0.
+        clamp_increasing(a, b, y, 0.0, 0.0)
+    } else {
+        x.tanh()
+    }
+}
 
 #[cfg(test)]
 mod tests {

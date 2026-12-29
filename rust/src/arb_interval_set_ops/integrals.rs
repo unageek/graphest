@@ -492,7 +492,7 @@ fn exp_integral_slopes(f: BinaryComplexOp, x: f64, y: f64) -> (Interval, Interva
 /// only if there is none.
 ///
 /// f must have at most one zero in [a, b], and change its sign there.
-fn find_zero(mut a: f64, mut b: f64, f: impl Fn(f64) -> Interval) -> Interval {
+pub(super) fn find_zero(mut a: f64, mut b: f64, f: impl Fn(f64) -> Interval) -> Interval {
     let is_neg = |y: Interval| y.sup() < 0.0;
     let is_pos = |y: Interval| y.inf() > 0.0;
     let (f_a, f_b) = (f(a), f(b));

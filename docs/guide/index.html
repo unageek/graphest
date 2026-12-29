@@ -1513,7 +1513,7 @@ Show or hide the minor grid</p></td>
 <p><code>x / y</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\dfrac{x}{y}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(y = 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined if \(y = 0\).</p></td>
 </tr>
 </tbody>
 </table>
@@ -1584,7 +1584,7 @@ Show or hide the minor grid</p></td>
 <p><code>sqrt(x)</code> or <code>√(x)</code><sup><a href="#key-sqrt-real">1</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\sqrt{x} = x^{1/2}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(x &lt; 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined if \(x &lt; 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/SquareRoot.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Sqrt/">MFS</a></p></td>
 </tr>
@@ -1630,7 +1630,7 @@ Undefined if \(a_0 = ⋯ = a_n = 0\).</p></td>
 <p><code>log(x)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log x = \log_e x\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(x ≤ 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined if \(x ≤ 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/NaturalLogarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log/">MFS</a></p></td>
 </tr>
@@ -1639,7 +1639,7 @@ Undefined if \(a_0 = ⋯ = a_n = 0\).</p></td>
 <p><code>log(b, x)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b x = \dfrac{\log x}{\log b}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(x ≤ 0\), \(b ≤ 0\), and \(b = 1\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined if \(x ≤ 0 ∨ b ≤ 0 ∨ b = 1\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Logarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log2/">MFS</a></p></td>
 </tr>
@@ -1799,7 +1799,7 @@ Undefined if \(a_0 = ⋯ = a_n = 0\).</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Atan2">two-argument arctangent</a>.<br>
-Undefined for \((x, y) = (0, 0)\).<br>
+Undefined if \(x = y = 0\).<br>
 The range is \((−π, π]\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/InverseTangent.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/ArcTan2/">MFS</a></p></td>
@@ -1949,7 +1949,7 @@ The range is \((−π, π]\).</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(x \bmod y = x - y \left⌊ \dfrac{x}{y} \right⌋\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The remainder of \(x/y\) (<a href="https://en.wikipedia.org/wiki/Modulo_operation">modulo operation</a>).<br>
-Undefined for \(y = 0\).<br>
+Undefined if \(y = 0\).<br>
 The range for a fixed \(y\) is \(\begin{cases}
   (y, 0] &amp; \if y &lt; 0, \\
   [0, y)  &amp; \if y &gt; 0.
@@ -1964,7 +1964,7 @@ The range for a fixed \(y\) is \(\begin{cases}
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\gcd \set{x_1, …, x_n}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Greatest_common_divisor">greatest common divisor</a> of the numbers in the set \(\set{x_1, …, x_n}\).<br>
 \(\gcd \set{x, 0}\) is defined to be \(|x|\) for any rational number \(x\).<br>
-Undefined if any of the numbers is irrational.</p></td>
+Undefined if \(x_1 ∉ ℚ ∨ ⋯ ∨ x_n ∉ ℚ\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/GreatestCommonDivisor.html">MW</a>
 <a href="https://functions.wolfram.com/IntegerFunctions/GCD/">MFS</a></p></td>
 </tr>
@@ -1975,7 +1975,7 @@ Undefined if any of the numbers is irrational.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\lcm \set{x_1, …, x_n}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Least_common_multiple">least common multiple</a> of the numbers in the set \(\set{x_1, …, x_n}\).<br>
 \(\lcm \set{x, 0}\) is defined to be 0 for any rational number \(x\).<br>
-Undefined if any of the numbers is irrational.</p></td>
+Undefined if \(x_1 ∉ ℚ ∨ ⋯ ∨ x_n ∉ ℚ\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LeastCommonMultiple.html">MW</a>
 <a href="https://functions.wolfram.com/IntegerFunctions/LCM/">MFS</a></p></td>
 </tr>
@@ -2130,7 +2130,7 @@ Defined for \(k = 1, …, n\).</p></td>
 <p><code>z / w</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\dfrac{z}{w}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(w = 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined if \(w = 0\).</p></td>
 </tr>
 </tbody>
 </table>
@@ -2189,7 +2189,7 @@ Defined for \(k = 1, …, n\).</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\arg z\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The argument of \(z\).<br>
-Undefined for \(z = 0\).<br>
+Undefined if \(z = 0\).<br>
 The range is \((−π, π]\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ComplexArgument.html">MW</a>
 <a href="https://functions.wolfram.com/ComplexComponents/Arg/">MFS</a></p></td>
@@ -2275,7 +2275,7 @@ Branch cuts for a fixed non-integer \(w\): \((−∞, 0)\), continuous from abov
 <p><code>log(z)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log z = \log_e z\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(z = 0\).<br>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined if \(z = 0\).<br>
 Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/NaturalLogarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log/">MFS</a></p></td>
@@ -2285,7 +2285,7 @@ Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <p><code>log(b, z)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log_b z = \dfrac{\log z}{\log b}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined for \(z = 0\), \(b = 0\), and \(b = 1\).<br>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined if \(z = 0 ∨ b = 0 ∨ b = 1\).<br>
 Branch cuts: for a fixed \(b\), \((−∞, 0)\), continuous from above; for a fixed \(z\), \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Logarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log2/">MFS</a></p></td>
@@ -2746,7 +2746,7 @@ Undefined if none of the conditions hold.</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Gamma_function#Log-gamma_function">log-gamma function</a>.<br>
-Undefined for \(x ≤ 0\).</p></td>
+Undefined if \(x ≤ 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/LogGamma/">MFS</a></p></td>
 </tr>
@@ -2820,7 +2820,7 @@ Undefined for \(x ≤ 0\).</p></td>
 \(γ(a, x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">upper and lower incomplete gamma functions</a>.<br>
 \(a\) must be a real constant.<br>
-\(γ(a, x)\) is undefined for \(a = 0, −1, −2, …\).</p></td>
+\(γ(a, x)\) is undefined if \(a ∈ ℤ ∧ a ≤ 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Gamma2/">MFS</a><br>
 <a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
@@ -2850,7 +2850,7 @@ Undefined for \(x ≤ 0\).</p></td>
 \(P^{-1}(a, y)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The inverses of \(Q(a, x)\) and \(P(a, x)\) in \(x ≥ 0\).<br>
 \(a\) must be a real constant.<br>
-Undefined for \(a ≤ 0\).</p></td>
+Undefined if \(a ≤ 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/">MFS</a><br>
 <a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/">MFS</a></p></td>
 </tr>
@@ -2861,7 +2861,7 @@ Undefined for \(a ≤ 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_x(a, b)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">incomplete beta function</a>.<br>
 \(a\) and \(b\) must be real constants.<br>
-Undefined for \(a = 0, −1, −2, …\).</p></td>
+Undefined if \(a ∈ ℤ ∧ a ≤ 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteBetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Beta3/">MFS</a></p></td>
 </tr>
@@ -2884,7 +2884,7 @@ Undefined for \(a = 0, −1, −2, …\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(I_y^{-1}(a, b)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The inverse of \(I_x(a, b)\) in \(0 ≤ x ≤ 1\).<br>
 \(a\) and \(b\) must be real constants.<br>
-Undefined for \(a ≤ 0\) or \(b ≤ 0\).</p></td>
+Undefined if \(a ≤ 0 ∨ b ≤ 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/">MFS</a></p></td>
 </tr>
 </tbody>
@@ -3031,7 +3031,7 @@ Undefined for \(a ≤ 0\) or \(b ≤ 0\).</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ei}(z) = γ + \dfrac{\log z − \log(1/z)}{2} + \displaystyle\int_0^z \dfrac{e^t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Exponential_integral">exponential integral</a>.<br>
-Undefined for \(z = 0\).<br>
+Undefined if \(z = 0\).<br>
 Branch cuts: \((−∞, 0)\), the mean of the limits from above and below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/">MFS</a></p></td>
@@ -3045,7 +3045,7 @@ Branch cuts: \((−∞, 0)\), the mean of the limits from above and below.</p></
   \operatorname{Ei}(\log z) &amp; \if z ≠ 0
  \end{cases}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Logarithmic_integral_function">logarithmic integral</a>.<br>
-Undefined for \(z = 1\).<br>
+Undefined if \(z = 1\).<br>
 Branch cuts: \((−∞, 0)\), continuous from above; \((0, 1)\), the mean of the limits from above and below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogarithmicIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/LogIntegral/">MFS</a></p></td>
@@ -3065,7 +3065,7 @@ Branch cuts: \((−∞, 0)\), continuous from above; \((0, 1)\), the mean of the
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ci}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cos t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral">cosine integral</a>.<br>
-Undefined for \(z = 0\).<br>
+Undefined if \(z = 0\).<br>
 Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CosineIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CosIntegral/">MFS</a></p></td>
@@ -3085,7 +3085,7 @@ Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Chi}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cosh t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral">hyperbolic cosine integral</a>.<br>
-Undefined for \(z = 0\).<br>
+Undefined if \(z = 0\).<br>
 Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Chi.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CoshIntegral/">MFS</a></p></td>
@@ -3207,14 +3207,16 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-elliptic">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p><code>K(m)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(K(m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind">complete elliptic integral of the first kind</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind">complete elliptic integral of the first kind</a>.<br>
+Undefined if \(m = 1\).<br>
+Branch cuts: \((1, ∞)\), continuous from below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheFirstKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticK/">MFS</a></p></td>
 </tr>
@@ -3223,18 +3225,19 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 <p><code>E(m)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(E(m) = \displaystyle\int_0^{\frac{π}{2}} \sqrt{1 − m \sin^2 θ} \, dθ\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_second_kind">complete elliptic integral of the second kind</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_second_kind">complete elliptic integral of the second kind</a>.<br>
+Branch cuts: \((1, ∞)\), continuous from below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheSecondKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticE/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Pi(n, m)</code> or <code>Π(n, m)</code><sup><a href="#key-Pi">1</a></sup></p>
+<p><code>Pi(n, m)</code> or <code>Π(n, m)</code><sup><a href="#key-Pi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(Π(n \mid m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_third_kind">complete elliptic integral of the third kind</a>.<br>
-\(n\) must be a real constant.<br>
-For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
+Undefined if \(n = 1 ∨ m = 1 ∨ n = m ∈ (1, ∞)\).<br>
+Branch cuts: \(n ∈ (1, ∞)\), the mean of the limits from above and below; \(m ∈ (1, ∞)\), continuous from below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheThirdKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticPi/">MFS</a></p></td>
 </tr>
@@ -3243,7 +3246,9 @@ For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
 <p><code>F(φ, m)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(F(φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind">incomplete elliptic integral of the first kind</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_first_kind">incomplete elliptic integral of the first kind</a>.<br>
+Undefined if \(m = 1 ∧ \lvert \Re φ \rvert ≥ π/2\).<br>
+Branch cuts: \(m \sin^2 φ ∈ (1, ∞)\), continuous from below; for \(\lvert \Re φ \rvert &gt; π/2\), \(m ∈ (1, ∞)\), continuous from below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheFirstKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticF/">MFS</a></p></td>
 </tr>
@@ -3252,18 +3257,19 @@ For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
 <p><code>E(φ, m)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(E(φ \mid m) = \displaystyle\int_0^φ \sqrt{1 − m \sin^2 θ} \, dθ\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind">incomplete elliptic integral of the second kind</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_second_kind">incomplete elliptic integral of the second kind</a>.<br>
+Branch cuts: \(m \sin^2 φ ∈ (1, ∞)\), continuous from below; for \(\lvert \Re φ \rvert &gt; π/2\), \(m ∈ (1, ∞)\), continuous from below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheSecondKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticE2/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Pi(n, φ, m)</code> or <code>Π(n, φ, m)</code><sup><a href="#key-Pi">1</a></sup></p>
+<p><code>Pi(n, φ, m)</code> or <code>Π(n, φ, m)</code><sup><a href="#key-Pi">2</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(Π(n;\mkern2mu φ \mid m) = \displaystyle\int_0^φ \dfrac{1}{(1 − n \sin^2 θ) \sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Incomplete_elliptic_integral_of_the_third_kind">incomplete elliptic integral of the third kind</a>.<br>
-\(n\) must be a real constant.<br>
-For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
+Undefined if \(n \sin^2 φ = 1 ∨ (n \sin^2 φ ∈ (1, ∞) ∧ n = m ∉ (0, 1)) ∨ (\lvert \Re φ \rvert ≥ π/2 ∧ (n = 1 ∨ m = 1 ∨ n = m ∈ (1, ∞)))\).<br>
+Branch cuts: \(n \sin^2 φ ∈ (1, ∞)\), continuous from below if \(n ∈ (0, 1)\), or the mean of the limits from above and below for a fixed \(n\) otherwise; \(m \sin^2 φ ∈ (1, ∞)\), continuous from below; for \(\lvert \Re φ \rvert &gt; π/2\), also those of \(Π(n \mid m)\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/EllipticIntegraloftheThirdKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticPi3/">MFS</a></p></td>
 </tr>
@@ -3272,7 +3278,10 @@ For \(n &gt; 1\), the integral is the Cauchy principal value.</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-Pi"></a><sup>1</sup> Type <code>Π</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>P</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>P</kbd></span> on Windows.</p>
+<p><a id="real-note-elliptic"></a><sup>1</sup> Complex functions are interpreted as real functions when all arguments are real.</p>
+</div>
+<div class="paragraph">
+<p><a id="key-Pi"></a><sup>2</sup> Type <code>Π</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>P</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>P</kbd></span> on Windows.</p>
 </div>
 </div>
 </div>
@@ -3560,7 +3569,7 @@ Branch cuts: for \(k = 0\), \((−∞, −1/e)\), continuous from above; for \(k
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-29 17:56:36 +0900
+Last updated 2026-12-30 14:43:53 +0900
 </div>
 </div>
 

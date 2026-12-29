@@ -1465,6 +1465,10 @@ macro_rules! requires_arb {
 }
 
 impl TupperIntervalSet {
+    requires_arb!(abs_elliptic_e_inc(x, y, a, b; site: Option<Site>));
+    requires_arb!(abs_elliptic_f_inc(x, y, a, b; site: Option<Site>));
+    requires_arb!(abs_elliptic_pi(n, nu, a, b; site: Option<Site>));
+    requires_arb!(abs_elliptic_pi_inc(n; xs: [&Self; 5], site: Option<Site>));
     requires_arb!(abs_jacobi(x, y, a, b; p: JacobiLetter, q: JacobiLetter));
     requires_arb!(airy_ai(x));
     requires_arb!(airy_ai_prime(x));
@@ -1494,6 +1498,10 @@ impl TupperIntervalSet {
     requires_arb!(gamma_inc_lower(a, x));
     requires_arb!(gamma_inc_lower_regularized(a, x));
     requires_arb!(gamma_inc_regularized(a, x));
+    requires_arb!(im_elliptic_e_inc(x, y, a, b; site: Option<Site>));
+    requires_arb!(im_elliptic_f_inc(x, y, a, b; site: Option<Site>));
+    requires_arb!(im_elliptic_pi(n, nu, a, b; site: Option<Site>));
+    requires_arb!(im_elliptic_pi_inc(n; xs: [&Self; 5], site: Option<Site>));
     requires_arb!(im_jacobi(x, y, a, b; p: JacobiLetter, q: JacobiLetter, site: Option<Site>));
     requires_arb!(im_lambert_w(k, x, y; site: Option<Site>));
     requires_arb!(im_zeta(re_x, im_x));
@@ -1514,6 +1522,10 @@ impl TupperIntervalSet {
     requires_arb!(ln_gamma(x));
     requires_arb!(polygamma(n, x; site: Option<Site>));
     requires_arb!(polylog(n, x; site: Option<Site>));
+    requires_arb!(re_elliptic_e_inc(x, y, a, b; site: Option<Site>));
+    requires_arb!(re_elliptic_f_inc(x, y, a, b; site: Option<Site>));
+    requires_arb!(re_elliptic_pi(n, nu, a, b; site: Option<Site>));
+    requires_arb!(re_elliptic_pi_inc(n; xs: [&Self; 5], site: Option<Site>));
     requires_arb!(re_jacobi(x, y, a, b; p: JacobiLetter, q: JacobiLetter, site: Option<Site>));
     requires_arb!(re_lambert_w(k, x, y; site: Option<Site>));
     requires_arb!(re_zeta(re_x, im_x));

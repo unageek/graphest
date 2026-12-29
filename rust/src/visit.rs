@@ -451,7 +451,7 @@ fn structural_sign(x: &Expr) -> RangeSign {
                 None => RangeSign::UNKNOWN,
             }
         }
-        quaternary!(AbsJacobi(_, _), _, _, _, _) => RangeSign::NONNEGATIVE,
+        quaternary!(Abs4(_), _, _, _, _) | nary!(Abs6(_), _) => RangeSign::NONNEGATIVE,
         nary!(Times, xs) => xs
             .iter()
             .map(structural_sign)
@@ -695,6 +695,8 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | Im2(BinaryComplexOp::Chi
                         | BinaryComplexOp::Ci
                         | BinaryComplexOp::Ei
+                        | BinaryComplexOp::EllipticE
+                        | BinaryComplexOp::EllipticK
                         | BinaryComplexOp::Erf
                         | BinaryComplexOp::Erfc
                         | BinaryComplexOp::FresnelC
@@ -718,6 +720,8 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | Re2(BinaryComplexOp::Chi
                         | BinaryComplexOp::Ci
                         | BinaryComplexOp::Ei
+                        | BinaryComplexOp::EllipticE
+                        | BinaryComplexOp::EllipticK
                         | BinaryComplexOp::Erf
                         | BinaryComplexOp::Erfc
                         | BinaryComplexOp::FresnelC
@@ -738,13 +742,8 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                 _,
                 _,
                 _
-            ) | quaternary!(
-                AbsJacobi(_, _) | ImJacobi(_, _) | ReJacobi(_, _),
-                _,
-                _,
-                _,
-                _
-            )
+            ) | quaternary!(Abs4(_) | Im4(_) | Re4(_), _, _, _, _)
+                | nary!(NaryOp::Abs6(_) | NaryOp::Im6(_) | NaryOp::Re6(_), _)
         )
     })
 }
@@ -778,13 +777,6 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
                 "the order must evaluate exactly to an integer or a half-integer",
             )),
         },
-        binary!(EllipticPi, n, _) | ternary!(EllipticPiInc, n, _, _) => {
-            if is_real_constant(n) {
-                None
-            } else {
-                Some((n, "the characteristic must be a real constant"))
-            }
-        }
         binary!(ExpIntegralE, n, _) => {
             if is_real_constant(n) {
                 None

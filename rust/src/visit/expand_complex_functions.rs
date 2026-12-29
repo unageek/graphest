@@ -1,7 +1,7 @@
 use crate::{
     ast::{
-        BinaryComplexOp, BinaryOp, Expr, NaryOp, QuaternaryOp, TernaryComplexOp, TernaryOp,
-        UnaryOp, UndefinedDomain, ValueType,
+        BinaryComplexOp, BinaryOp, Expr, NaryOp, QuaternaryComplexOp, QuaternaryOp,
+        SenaryComplexOp, TernaryComplexOp, TernaryOp, UnaryOp, UndefinedDomain, ValueType,
     },
     binary, constant,
     context::{Context, Def, VarProps},
@@ -168,6 +168,8 @@ impl ExpandComplexFunctions {
             (Chi, parts(BinaryComplexOp::Chi)),
             (Ci, parts(BinaryComplexOp::Ci)),
             (Ei, parts(BinaryComplexOp::Ei)),
+            (EllipticE, parts(BinaryComplexOp::EllipticE)),
+            (EllipticK, parts(BinaryComplexOp::EllipticK)),
             (Erf, parts(BinaryComplexOp::Erf)),
             (Erfc, parts(BinaryComplexOp::Erfc)),
             (FresnelC, parts(BinaryComplexOp::FresnelC)),
@@ -345,12 +347,25 @@ fn complex_parts(e: &Expr) -> (Expr, Expr) {
     }
 }
 
-/// Returns f(Re(`z`), Im(`z`), Re(`w`), Im(`w`)), where f is `op`, and `z` and `w`
+/// Returns `part`(f)(Re(`z`), Im(`z`), Re(`m`), Im(`m`)), where f is `op`, and `z` and `m`
 /// have been expanded.
-fn quaternary_from_complex(op: QuaternaryOp, z: &Expr, w: &Expr) -> Expr {
+fn quaternary_from_complex(
+    part: fn(QuaternaryComplexOp) -> QuaternaryOp,
+    op: BinaryOp,
+    z: &Expr,
+    m: &Expr,
+) -> Expr {
+    use BinaryOp::*;
+    let f = match op {
+        EllipticEInc => QuaternaryComplexOp::EllipticEInc,
+        EllipticFInc => QuaternaryComplexOp::EllipticFInc,
+        EllipticPi => QuaternaryComplexOp::EllipticPi,
+        Jacobi(p, q) => QuaternaryComplexOp::Jacobi(p, q),
+        _ => unreachable!(),
+    };
     let (x, y) = complex_parts(z);
-    let (u, v) = complex_parts(w);
-    Expr::quaternary(op, x, y, u, v)
+    let (a, b) = complex_parts(m);
+    Expr::quaternary(part(f), x, y, a, b)
 }
 
 /// Returns z if `e` is 1/z, where z is complex.
@@ -369,6 +384,16 @@ fn reciprocal_of_complex(e: &Expr) -> Option<Expr> {
         },
         _ => None,
     }
+}
+
+/// Returns `part`(f)(Re(n), Im(n), Re(φ), Im(φ), Re(m), Im(m)), where f is Π(n; φ | m) and
+/// `args` is (n, φ, m), which have been expanded.
+fn senary_from_complex(part: fn(SenaryComplexOp) -> NaryOp, args: [&Expr; 3]) -> Expr {
+    let xs = args.into_iter().flat_map(|z| {
+        let (x, y) = complex_parts(z);
+        [x, y]
+    });
+    Expr::nary(part(SenaryComplexOp::EllipticPiInc), xs.collect())
 }
 
 impl ExpandComplexFunctions {
@@ -439,13 +464,13 @@ impl ExpandComplexFunctions {
                 // |intersect(z, w)| → intersect(|z|, |w|)
                 Expr::binary(Intersect, self.abs(z.clone()), self.abs(w.clone()))
             }
-            binary!(Jacobi(p, q), z, m) => {
-                // |pq(z | m)| → AbsJacobi(p, q)(Re(z), Im(z), Re(m), Im(m))
+            binary!(op @ (EllipticEInc | EllipticFInc | EllipticPi | Jacobi(_, _)), z, m) => {
+                // |f(z | m)| → Abs4(f)(Re(z), Im(z), Re(m), Im(m))
                 let mut z = z.clone();
                 let mut m = m.clone();
                 self.visit_expr_mut(&mut z);
                 self.visit_expr_mut(&mut m);
-                quaternary_from_complex(QuaternaryOp::AbsJacobi(*p, *q), &z, &m)
+                quaternary_from_complex(QuaternaryOp::Abs4, *op, &z, &m)
             }
             binary!(Pow, z, w) if w.ty == ValueType::Real => {
                 // |z^w| /; w ∈ ℝ → |z|^w, which is undefined at z = 0 with w ≤ 0, as z^w is.
@@ -458,6 +483,14 @@ impl ExpandComplexFunctions {
             binary!(Pow, a, z) if is_positive_constant(a) => {
                 // |a^z| /; a > 0 → a^Re(z)
                 Expr::binary(Pow, a.clone(), self.re(z.clone()))
+            }
+            ternary!(EllipticPiInc, n, z, m) => {
+                // |Π(n; z | m)| → Abs6(Π)(Re(n), Im(n), Re(z), Im(z), Re(m), Im(m))
+                let mut args = [n.clone(), z.clone(), m.clone()];
+                for arg in &mut args {
+                    self.visit_expr_mut(arg);
+                }
+                senary_from_complex(NaryOp::Abs6, args.each_ref())
             }
             ternary!(IfThenElse, c, z, w) => {
                 // |if(c, z, w)| → if(c, |z|, |w|)
@@ -642,12 +675,13 @@ impl ExpandComplexFunctions {
                     Expr::binary(Intersect, y, v),
                 );
             }
-            binary!(Jacobi(p, q), z, m) if e.ty == ComplexT => {
-                let part = |op| quaternary_from_complex(op, z, m);
+            binary!(op @ (EllipticEInc | EllipticFInc | EllipticPi | Jacobi(_, _)), z, m)
+                if e.ty == ComplexT =>
+            {
                 *e = Expr::binary(
                     Complex,
-                    part(QuaternaryOp::ReJacobi(*p, *q)),
-                    part(QuaternaryOp::ImJacobi(*p, *q)),
+                    quaternary_from_complex(QuaternaryOp::Re4, *op, z, m),
+                    quaternary_from_complex(QuaternaryOp::Im4, *op, z, m),
                 );
             }
             binary!(LambertW, k, binary!(Complex, x, y)) => {
@@ -688,6 +722,13 @@ impl ExpandComplexFunctions {
                     let ((x, y), (u, v)) = (complex_parts(z), complex_parts(w));
                     *e = instantiate(template, vec![x, y, u, v]);
                 }
+            }
+            ternary!(EllipticPiInc, n, z, m) if e.ty == ComplexT => {
+                *e = Expr::binary(
+                    Complex,
+                    senary_from_complex(NaryOp::Re6, [n, z, m]),
+                    senary_from_complex(NaryOp::Im6, [n, z, m]),
+                );
             }
             ternary!(IfThenElse, cond, t, f) if e.ty == ComplexT => {
                 let ((x, y), (u, v)) = (complex_parts(t), complex_parts(f));
@@ -909,17 +950,21 @@ mod tests {
             "(Complex (Re3(Tanh) (Sinh x) -1 0) (Im3(Tanh) (Sinh x) -1 0))",
         );
         test(
+            "F(x + i y, u)",
+            "(Complex (Re4(EllipticFInc) x y u 0) (Im4(EllipticFInc) x y u 0))",
+        );
+        test(
             "sn(x + i y, u)",
-            "(Complex (ReJacobi(S, N) x y u 0) (ImJacobi(S, N) x y u 0))",
+            "(Complex (Re4(Jacobi(S, N)) x y u 0) (Im4(Jacobi(S, N)) x y u 0))",
         );
         test(
             "1/sn(x + i y, u + i v)",
-            "(Complex (Re2(UndefinedAt0) (ReJacobi(N, S) x y u v) (ImJacobi(N, S) x y u v)) \
-             (Im2(UndefinedAt0) (ReJacobi(N, S) x y u v) (ImJacobi(N, S) x y u v)))",
+            "(Complex (Re2(UndefinedAt0) (Re4(Jacobi(N, S)) x y u v) (Im4(Jacobi(N, S)) x y u v)) \
+             (Im2(UndefinedAt0) (Re4(Jacobi(N, S)) x y u v) (Im4(Jacobi(N, S)) x y u v)))",
         );
         test(
             "sn(x, u + i v)",
-            "(Complex (ReJacobi(S, N) x 0 u v) (ImJacobi(S, N) x 0 u v))",
+            "(Complex (Re4(Jacobi(S, N)) x 0 u v) (Im4(Jacobi(S, N)) x 0 u v))",
         );
         test(
             "sech⁻¹(x + i y)",
@@ -1316,8 +1361,9 @@ mod tests {
         );
         test("|x + i y + 1|", "(Hypot (Plus 1 x) y)");
         test_same("|(x + i y)^3|", "|x + i y|^3");
-        test("|sn(x + i y, i x)|", "(AbsJacobi(S, N) x y 0 x)");
-        test("||sn(x + i y, i x)||", "(AbsJacobi(S, N) x y 0 x)");
+        test("|F(x + i y, i x)|", "(Abs4(EllipticFInc) x y 0 x)");
+        test("|sn(x + i y, i x)|", "(Abs4(Jacobi(S, N)) x y 0 x)");
+        test("||sn(x + i y, i x)||", "(Abs4(Jacobi(S, N)) x y 0 x)");
         #[cfg(feature = "arb")]
         test("|sn(x + i y, sqrt(-1))|", "¿");
         test_same("|sqrt(x + i y)|", "sqrt(|x + i y|)");

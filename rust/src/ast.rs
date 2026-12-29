@@ -20,32 +20,6 @@ pub enum ExplicitRelOp {
     Lt,
 }
 
-/// A complex function f for which [`BinaryOp::Re2`] and [`BinaryOp::Im2`] evaluate
-/// Re(f(x + i y)) and Im(f(x + i y)).
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum BinaryComplexOp {
-    Acosh,
-    Acoth,
-    Acsch,
-    Asech,
-    Asinh,
-    Atanh,
-    Chi,
-    Ci,
-    Ei,
-    Erf,
-    Erfc,
-    FresnelC,
-    FresnelS,
-    Li,
-    Shi,
-    Sinc,
-    Sqrt,
-    /// The identity function except that it is undefined at 0.
-    UndefinedAt0,
-    Zeta,
-}
-
 /// A letter in the name pq of a Jacobi elliptic function, where pq = pn/qn and nn = 1
 /// (DLMF 22.2.10).
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -69,20 +43,61 @@ impl JacobiLetter {
     }
 }
 
-/// A complex function for which [`TernaryOp::Re3`] and [`TernaryOp::Im3`] evaluate
-/// the real and imaginary parts from the operands described at each variant.
+/// A complex function of two real variables, counting a complex variable as two.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum BinaryComplexOp {
+    Acosh,
+    Acoth,
+    Acsch,
+    Asech,
+    Asinh,
+    Atanh,
+    Chi,
+    Ci,
+    Ei,
+    EllipticE,
+    EllipticK,
+    Erf,
+    Erfc,
+    FresnelC,
+    FresnelS,
+    Li,
+    Shi,
+    Sinc,
+    Sqrt,
+    /// The identity function except that it is undefined at 0.
+    UndefinedAt0,
+    Zeta,
+}
+
+/// A complex function of three real variables, counting a complex variable as two.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TernaryComplexOp {
-    /// coth(x + i y), as a function of sinh(x), cos(y), and sin(y).
+    /// coth(x + i y), as a function of (sinh(x), cos(y), sin(y)).
     Coth,
-    /// csch(x + i y), as a function of sinh(x), cos(y), and sin(y).
+    /// csch(x + i y), as a function of (sinh(x), cos(y), sin(y)).
     Csch,
-    /// Wₖ(x + i y), as a function of k, x, and y.
+    /// Wₖ(x + i y), as a function of (k, x, y).
     LambertW,
-    /// sech(x + i y), as a function of sinh(x), cos(y), and sin(y).
+    /// sech(x + i y), as a function of (sinh(x), cos(y), sin(y)).
     Sech,
-    /// tanh(x + i y), as a function of sinh(x), cos(y), and sin(y).
+    /// tanh(x + i y), as a function of (sinh(x), cos(y), sin(y)).
     Tanh,
+}
+
+/// A complex function of four real variables, counting a complex variable as two.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum QuaternaryComplexOp {
+    EllipticEInc,
+    EllipticFInc,
+    EllipticPi,
+    Jacobi(JacobiLetter, JacobiLetter),
+}
+
+/// A complex function of six real variables, counting a complex variable as two.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum SenaryComplexOp {
+    EllipticPiInc,
 }
 
 /// Where [`UnaryOp::UndefinedFor`] makes its operand x undefined in addition to where x is:
@@ -273,27 +288,24 @@ pub enum TernaryOp {
     Re3(TernaryComplexOp),
 }
 
-/// A function of x, y, a, and b given by w = pq(x + i y | a + i b), where p and q are the letters
-/// of a Jacobi elliptic function.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-#[allow(clippy::enum_variant_names)]
 pub enum QuaternaryOp {
-    /// |w|.
-    AbsJacobi(JacobiLetter, JacobiLetter),
-    /// Im(w).
-    ImJacobi(JacobiLetter, JacobiLetter),
-    /// Re(w).
-    ReJacobi(JacobiLetter, JacobiLetter),
+    Abs4(QuaternaryComplexOp),
+    Im4(QuaternaryComplexOp),
+    Re4(QuaternaryComplexOp),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum NaryOp {
+    Abs6(SenaryComplexOp),
     AndN,
+    Im6(SenaryComplexOp),
     List,
     MaxN,
     MinN,
     OrN,
     Plus,
+    Re6(SenaryComplexOp),
     Times,
 }
 
@@ -994,14 +1006,17 @@ impl Expr {
             }
             ternary!(MulAdd, _, _, _) => None,
             ternary!(Re3(f), x, y, z) => Some(val(x)?.re3(val(y)?, val(z)?, *f)),
-            quaternary!(AbsJacobi(p, q), x, y, a, b) => {
-                Some(val(x)?.abs_jacobi(val(y)?, val(a)?, val(b)?, *p, *q))
-            }
-            quaternary!(ImJacobi(p, q), x, y, a, b) => {
-                Some(val(x)?.im_jacobi(val(y)?, val(a)?, val(b)?, *p, *q))
-            }
-            quaternary!(ReJacobi(p, q), x, y, a, b) => {
-                Some(val(x)?.re_jacobi(val(y)?, val(a)?, val(b)?, *p, *q))
+            quaternary!(Abs4(f), x, y, a, b) => Some(val(x)?.abs4(val(y)?, val(a)?, val(b)?, *f)),
+            quaternary!(Im4(f), x, y, a, b) => Some(val(x)?.im4(val(y)?, val(a)?, val(b)?, *f)),
+            quaternary!(Re4(f), x, y, a, b) => Some(val(x)?.re4(val(y)?, val(a)?, val(b)?, *f)),
+            nary!(op @ (Abs6(f) | Im6(f) | Re6(f)), xs) => {
+                let xs = xs.iter().map(val).collect::<Option<Vec<_>>>()?;
+                let eval = match op {
+                    Abs6(_) => Real::abs6,
+                    Im6(_) => Real::im6,
+                    _ => Real::re6,
+                };
+                Some(eval(xs.try_into().unwrap(), *f))
             }
             nary!(op @ (MaxN | MinN | Plus | Times), xs) => {
                 let f = match op {
@@ -1095,6 +1110,7 @@ impl Expr {
                 Add | Hypot
                     | Im2(BinaryComplexOp::Acosh
                         | BinaryComplexOp::Asinh
+                        | BinaryComplexOp::EllipticE
                         | BinaryComplexOp::Erf
                         | BinaryComplexOp::Erfc
                         | BinaryComplexOp::FresnelC
@@ -1109,6 +1125,7 @@ impl Expr {
                     | Mul
                     | Re2(BinaryComplexOp::Acosh
                         | BinaryComplexOp::Asinh
+                        | BinaryComplexOp::EllipticE
                         | BinaryComplexOp::Erf
                         | BinaryComplexOp::Erfc
                         | BinaryComplexOp::FresnelC
@@ -1221,6 +1238,8 @@ impl Expr {
                     | Cot
                     | Coth
                     | Ei
+                    | EllipticE
+                    | EllipticK
                     | Erf
                     | Erfc
                     | Erfi
@@ -1246,10 +1265,25 @@ impl Expr {
             binary!(Complex, x, y) if real(x) && real(y) => ComplexT,
             binary!(LambertW, k, z) if real(k) && complex(z) => ComplexT,
             binary!(
-                Add | Div | Intersect | Jacobi(_, _) | Log | Mul | Pow | Sub,
+                Add | Div
+                    | EllipticEInc
+                    | EllipticFInc
+                    | EllipticPi
+                    | Intersect
+                    | Jacobi(_, _)
+                    | Log
+                    | Mul
+                    | Pow
+                    | Sub,
                 x,
                 y
             ) if real_or_complex(x) && real_or_complex(y) && (complex(x) || complex(y)) => ComplexT,
+            ternary!(EllipticPiInc, x, y, z)
+                if [x, y, z].into_iter().all(real_or_complex)
+                    && [x, y, z].into_iter().any(complex) =>
+            {
+                ComplexT
+            }
             ternary!(IfThenElse, cond, t, f)
                 if real(cond)
                     && real_or_complex(t)
@@ -1386,7 +1420,11 @@ impl Expr {
             ) if real(x) && real(y) && real(z) => Real,
             ternary!(IfThenElse, cond, t, f) if real(cond) && real(t) && real(f) => Real,
             quaternary!(_, x, y, z, w) if real(x) && real(y) && real(z) && real(w) => Real,
-            nary!(MaxN | MinN | Plus | Times, xs) if xs.iter().all(real) => Real,
+            nary!(Abs6(_) | Im6(_) | MaxN | MinN | Plus | Re6(_) | Times, xs)
+                if xs.iter().all(real) =>
+            {
+                Real
+            }
             pown!(x, _) | rootn!(x, _) if real(x) => Real,
             // RealVector
             nary!(List, xs) if xs.iter().all(real) => RealVector,

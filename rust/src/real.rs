@@ -1,5 +1,8 @@
 use crate::{
-    ast::{BinaryComplexOp, JacobiLetter, TernaryComplexOp, UndefinedDomain},
+    ast::{
+        BinaryComplexOp, JacobiLetter, QuaternaryComplexOp, SenaryComplexOp, TernaryComplexOp,
+        UndefinedDomain,
+    },
     interval_set::TupperIntervalSet,
     rational_ops,
 };
@@ -238,8 +241,12 @@ macro_rules! impl_op {
 impl Real {
     impl_op!(abs(x), x.abs(), Some(x.abs()), Some(x.abs()));
 
-    pub fn abs_jacobi(self, y: Self, a: Self, b: Self, p: JacobiLetter, q: JacobiLetter) -> Self {
-        self.x.abs_jacobi(&y.x, &a.x, &b.x, p, q).into()
+    pub fn abs4(self, y: Self, a: Self, b: Self, f: QuaternaryComplexOp) -> Self {
+        self.x.abs4(&y.x, &a.x, &b.x, f, None).into()
+    }
+
+    pub fn abs6(xs: [Self; 6], f: SenaryComplexOp) -> Self {
+        TupperIntervalSet::abs6(xs.each_ref().map(|x| &x.x), f, None).into()
     }
 
     pub fn acos(self) -> Self {
@@ -414,8 +421,12 @@ impl Real {
         self.x.im3(&p.x, &q.x, f, None).into()
     }
 
-    pub fn im_jacobi(self, y: Self, a: Self, b: Self, p: JacobiLetter, q: JacobiLetter) -> Self {
-        self.x.im_jacobi(&y.x, &a.x, &b.x, p, q, None).into()
+    pub fn im4(self, y: Self, a: Self, b: Self, f: QuaternaryComplexOp) -> Self {
+        self.x.im4(&y.x, &a.x, &b.x, f, None).into()
+    }
+
+    pub fn im6(xs: [Self; 6], f: SenaryComplexOp) -> Self {
+        TupperIntervalSet::im6(xs.each_ref().map(|x| &x.x), f, None).into()
     }
 
     impl_op!(inverse_erf(x));
@@ -572,8 +583,12 @@ impl Real {
         self.x.re3(&p.x, &q.x, f, None).into()
     }
 
-    pub fn re_jacobi(self, y: Self, a: Self, b: Self, p: JacobiLetter, q: JacobiLetter) -> Self {
-        self.x.re_jacobi(&y.x, &a.x, &b.x, p, q, None).into()
+    pub fn re4(self, y: Self, a: Self, b: Self, f: QuaternaryComplexOp) -> Self {
+        self.x.re4(&y.x, &a.x, &b.x, f, None).into()
+    }
+
+    pub fn re6(xs: [Self; 6], f: SenaryComplexOp) -> Self {
+        TupperIntervalSet::re6(xs.each_ref().map(|x| &x.x), f, None).into()
     }
 
     impl_op!(re_ln(x, y), x.re_ln(&y), rational_ops::re_ln(x, y), None);

@@ -1,6 +1,7 @@
 use crate::{
     ast::{
-        BinaryOp, Expr, JacobiLetter, NaryOp, QuaternaryOp, TernaryComplexOp, TernaryOp, UnaryOp,
+        BinaryOp, Expr, JacobiLetter, NaryOp, QuaternaryComplexOp, QuaternaryOp, SenaryComplexOp,
+        TernaryComplexOp, TernaryOp, UnaryOp,
     },
     binary, constant, error, nary, pown, quaternary, rational_ops,
     real::Real,
@@ -336,7 +337,9 @@ impl QuasiPeriods {
                 Self::combine([self.get(s), self.get_impl_periodic(y, Expr::pi())])
             }
             quaternary!(
-                AbsJacobi(p, q) | ImJacobi(p, q) | ReJacobi(p, q),
+                Abs4(QuaternaryComplexOp::Jacobi(p, q))
+                    | Im4(QuaternaryComplexOp::Jacobi(p, q))
+                    | Re4(QuaternaryComplexOp::Jacobi(p, q)),
                 x,
                 y,
                 m,
@@ -376,6 +379,11 @@ impl QuasiPeriods {
             pown!(_, _) | rootn!(_, _) | error!() | uninit!() => {
                 panic!("unexpected kind of expression")
             }
+            _ if let Some((x, y, c)) = elliptic_increment(e) => {
+                let (a, p) = self.get_impl_quasi_periodic(&x, Expr::pi(), c)?;
+                let (_, q) = Self::combine([self.get(&y)])?;
+                Some((a, Self::common_period(p, q)?))
+            }
             _ => self.get_impl_generic(e),
         }
     }
@@ -387,6 +395,17 @@ impl QuasiPeriods {
 
     /// Returns the result for f(`x`), where f is a function with the period `period`.
     fn get_impl_periodic(&mut self, x: &Expr, period: Expr) -> Option<(Expr, Expr)> {
+        self.get_impl_quasi_periodic(x, period, Expr::zero())
+    }
+
+    /// Returns the result for f(`x`), where f is a function such that
+    /// f(x + `period`) = f(x) + `increment` for any x.
+    fn get_impl_quasi_periodic(
+        &mut self,
+        x: &Expr,
+        period: Expr,
+        increment: Expr,
+    ) -> Option<(Expr, Expr)> {
         let (a, p) = self.get(x)?;
         if a.is_certainly_zero() {
             return Some((a, p));
@@ -394,10 +413,53 @@ impl QuasiPeriods {
         if !a.is_certainly_nonzero() {
             return None;
         }
-        // f(x + a h) = f(x) if a h is a multiple of `period`.
+        // f(x + a h) = f(x) + (h / q) `increment` if h is a multiple of q = `period` / a.
         let q = simplified(period / a);
-        Some((Expr::zero(), Self::common_period(p, q)?))
+        let b = simplified(increment / q.clone());
+        Some((b, Self::common_period(p, q)?))
     }
+}
+
+/// Returns (Re(φ), Im(φ), c) such that `e` increases by c when φ increases by π, where `e` is
+/// an incomplete elliptic integral E(φ | m), F(φ | m), or Π(n; φ | m),
+/// or its real or imaginary part.
+/// Returns [`None`] for other expressions, or if the complete integral E(m), K(m), or Π(n | m)
+/// is not certainly a nonzero real constant.
+fn elliptic_increment(e: &Expr) -> Option<(Expr, Expr, Expr)> {
+    use {BinaryOp::*, NaryOp::*, QuaternaryOp::*, TernaryOp::*, UnaryOp::*};
+
+    let complete_e = |m: &Expr| Expr::unary(EllipticE, m.clone());
+    let complete_k = |m: &Expr| Expr::unary(EllipticK, m.clone());
+    let complete_pi = |n: &Expr, m: &Expr| Expr::binary(EllipticPi, n.clone(), m.clone());
+    let (x, y, complete) = match e {
+        binary!(EllipticEInc, x, m) => (x, None, complete_e(m)),
+        binary!(EllipticFInc, x, m) => (x, None, complete_k(m)),
+        ternary!(EllipticPiInc, n, x, m) => (x, None, complete_pi(n, m)),
+        quaternary!(Im4(f) | Re4(f), x, y, m, b) if b.is_certainly_zero() => match f {
+            QuaternaryComplexOp::EllipticEInc => (x, Some(y), complete_e(m)),
+            QuaternaryComplexOp::EllipticFInc => (x, Some(y), complete_k(m)),
+            _ => return None,
+        },
+        nary!(
+            Im6(SenaryComplexOp::EllipticPiInc) | Re6(SenaryComplexOp::EllipticPiInc),
+            xs
+        ) => match &xs[..] {
+            [n, a, x, y, m, b] if a.is_certainly_zero() && b.is_certainly_zero() => {
+                (x, Some(y), complete_pi(n, m))
+            }
+            _ => return None,
+        },
+        _ => return None,
+    };
+    if !complete.is_certainly_nonzero() {
+        return None;
+    }
+    // The integrands are even and have period π (cf. DLMF 19.2.10).
+    let c = match e {
+        quaternary!(Im4(_), _, _, _, _) | nary!(Im6(_), _) => Expr::zero(),
+        _ => Expr::two() * complete,
+    };
+    Some((x.clone(), y.cloned().unwrap_or(Expr::zero()), c))
 }
 
 /// Returns the real period in u of the Jacobi elliptic function pq(u | m),
@@ -500,6 +562,11 @@ mod tests {
                 const_interval!(0.0, 41.0)
             );
             assert_eq!(f("x = sn(t, 1 - 2^n)"), Interval::ENTIRE);
+            // r = -π/5.
+            assert_eq!(
+                f("x = F(t, 0.9) + 2/5 K(0.9) n ∧ y = cos(5 t)"),
+                const_interval!(0.0, 9.0)
+            );
         }
     }
 
@@ -755,6 +822,38 @@ mod tests {
                 f("x + i y = sn((1 + i) K(-1) t, -1)"),
                 interval!(0.0, 4.0).unwrap()
             );
+        }
+
+        // f(π t) increases by 2 c as t increases by 1.
+        #[cfg(feature = "arb")]
+        for (f_t, c) in [
+            ("E(π t, 0.9)", "E(0.9)"),
+            ("E(π t, 1)", "1"),
+            ("F(π t, 0.9)", "K(0.9)"),
+            ("F(π t, -1)", "K(-1)"),
+            ("Π(1/2, π t, 0.9)", "Π(1/2, 0.9)"),
+            ("Π(2, π t, 0.9)", "Π(2, 0.9)"),
+            ("Re(E(π t + i, 0.9))", "E(0.9)"),
+            ("Re(F(π t + i, 0.9))", "K(0.9)"),
+            ("Re(Π(1/2, π t + i, 0.9))", "Π(1/2, 0.9)"),
+        ] {
+            assert_eq!(
+                f(&format!("x = sin(π/3 {f_t}/{c})")),
+                interval!(0.0, 3.0).unwrap()
+            );
+        }
+        #[cfg(feature = "arb")]
+        {
+            for f_t in ["E(π t + i, 0.9)", "F(π t + i, 0.9)", "Π(1/2, π t + i, 0.9)"] {
+                assert_eq!(f(&format!("x = Im({f_t})")), interval!(0.0, 1.0).unwrap());
+            }
+            assert_eq!(f("x = F(t, 0.9)"), Interval::ENTIRE);
+            assert_eq!(f("x = Im(F(1 + i t, 0.9))"), Interval::ENTIRE);
+            // K(m) is not real.
+            assert_eq!(f("x = Im(F(t + i, 2))"), Interval::ENTIRE);
+            assert_eq!(f("x = Im(F(t + i, 1/2 + i))"), Interval::ENTIRE);
+            assert_eq!(f("x = Im(Π(1/2 + i, t + i, 1/2))"), Interval::ENTIRE);
+            assert_eq!(f("x = Im(Π(1/2, t + i, 1/2 + i))"), Interval::ENTIRE);
         }
     }
 }

@@ -3,14 +3,51 @@
 use super::*;
 #[cfg(feature = "arb")]
 use crate::arb_interval_set_ops::{
-    asinh, atan2, complex_erf_fresnel, complex_integral_upper_half, complex_sinc, ln,
+    asinh, atan2, complex_elliptic_upper_half, complex_erf_fresnel, complex_integral_upper_half,
+    complex_sinc, ln,
 };
-use crate::ast::{BinaryComplexOp, TernaryComplexOp};
+use crate::ast::{BinaryComplexOp, QuaternaryComplexOp, SenaryComplexOp, TernaryComplexOp};
+#[cfg(feature = "arb")]
+use itertools::iproduct;
 
+#[cfg(feature = "arb")]
+mod arithmetic;
+#[cfg(feature = "arb")]
+mod carlson;
+#[cfg(feature = "arb")]
+mod elliptic;
+#[cfg(feature = "arb")]
+mod elliptic_pi;
 #[cfg(feature = "arb")]
 mod jacobi;
 
 impl TupperIntervalSet {
+    /// Evaluates |f(x + i y, a + i b)|, where x is `self`.
+    pub fn abs4(
+        &self,
+        y: &Self,
+        a: &Self,
+        b: &Self,
+        f: QuaternaryComplexOp,
+        site: Option<Site>,
+    ) -> Self {
+        use QuaternaryComplexOp::*;
+        match f {
+            EllipticEInc => self.abs_elliptic_e_inc(y, a, b, site),
+            EllipticFInc => self.abs_elliptic_f_inc(y, a, b, site),
+            EllipticPi => self.abs_elliptic_pi(y, a, b, site),
+            Jacobi(p, q) => self.abs_jacobi(y, a, b, p, q),
+        }
+    }
+
+    /// Evaluates |f(n + i ν, x + i y, m + i μ)|, where `xs` is (n, ν, x, y, m, μ).
+    pub fn abs6(xs: [&Self; 6], f: SenaryComplexOp, site: Option<Site>) -> Self {
+        let [n, xs @ ..] = xs;
+        match f {
+            SenaryComplexOp::EllipticPiInc => n.abs_elliptic_pi_inc(xs, site),
+        }
+    }
+
     /// Evaluates Im(f(x + i y)), where x is `self`.
     pub fn im2(&self, y: &Self, f: BinaryComplexOp, site: Option<Site>) -> Self {
         use BinaryComplexOp::*;
@@ -24,6 +61,8 @@ impl TupperIntervalSet {
             Chi => self.im_branch(y, &CHI, site),
             Ci => self.im_branch(y, &CI, site),
             Ei => self.im_branch(y, &EI, site),
+            EllipticE => self.im_branch(y, &ELLIPTIC_E, site),
+            EllipticK => self.im_branch(y, &ELLIPTIC_K, site),
             Erf | Erfc | FresnelC | FresnelS => {
                 self.map2_continuous(y, |x, y| complex_erf_fresnel(f, x, y).1)
             }
@@ -50,6 +89,32 @@ impl TupperIntervalSet {
         }
     }
 
+    /// Evaluates Im(f(x + i y, a + i b)), where x is `self`.
+    pub fn im4(
+        &self,
+        y: &Self,
+        a: &Self,
+        b: &Self,
+        f: QuaternaryComplexOp,
+        site: Option<Site>,
+    ) -> Self {
+        use QuaternaryComplexOp::*;
+        match f {
+            EllipticEInc => self.im_elliptic_e_inc(y, a, b, site),
+            EllipticFInc => self.im_elliptic_f_inc(y, a, b, site),
+            EllipticPi => self.im_elliptic_pi(y, a, b, site),
+            Jacobi(p, q) => self.im_jacobi(y, a, b, p, q, site),
+        }
+    }
+
+    /// Evaluates Im(f(n + i ν, x + i y, m + i μ)), where `xs` is (n, ν, x, y, m, μ).
+    pub fn im6(xs: [&Self; 6], f: SenaryComplexOp, site: Option<Site>) -> Self {
+        let [n, xs @ ..] = xs;
+        match f {
+            SenaryComplexOp::EllipticPiInc => n.im_elliptic_pi_inc(xs, site),
+        }
+    }
+
     /// Evaluates Re(f(x + i y)), where x is `self`.
     pub fn re2(&self, y: &Self, f: BinaryComplexOp, site: Option<Site>) -> Self {
         use BinaryComplexOp::*;
@@ -63,6 +128,8 @@ impl TupperIntervalSet {
             Chi => self.re_branch(y, &CHI, site),
             Ci => self.re_branch(y, &CI, site),
             Ei => self.re_branch(y, &EI, site),
+            EllipticE => self.re_branch(y, &ELLIPTIC_E, site),
+            EllipticK => self.re_branch(y, &ELLIPTIC_K, site),
             Erf | Erfc | FresnelC | FresnelS => {
                 self.map2_continuous(y, |x, y| complex_erf_fresnel(f, x, y).0)
             }
@@ -84,6 +151,32 @@ impl TupperIntervalSet {
             LambertW => self.re_lambert_w(p, q, site),
             Sech => self.re_sech(p, site),
             Tanh => self.re_tanh(p, site),
+        }
+    }
+
+    /// Evaluates Re(f(x + i y, a + i b)), where x is `self`.
+    pub fn re4(
+        &self,
+        y: &Self,
+        a: &Self,
+        b: &Self,
+        f: QuaternaryComplexOp,
+        site: Option<Site>,
+    ) -> Self {
+        use QuaternaryComplexOp::*;
+        match f {
+            EllipticEInc => self.re_elliptic_e_inc(y, a, b, site),
+            EllipticFInc => self.re_elliptic_f_inc(y, a, b, site),
+            EllipticPi => self.re_elliptic_pi(y, a, b, site),
+            Jacobi(p, q) => self.re_jacobi(y, a, b, p, q, site),
+        }
+    }
+
+    /// Evaluates Re(f(n + i ν, x + i y, m + i μ)), where `xs` is (n, ν, x, y, m, μ).
+    pub fn re6(xs: [&Self; 6], f: SenaryComplexOp, site: Option<Site>) -> Self {
+        let [n, xs @ ..] = xs;
+        match f {
+            SenaryComplexOp::EllipticPiInc => n.re_elliptic_pi_inc(xs, site),
         }
     }
 
@@ -181,6 +274,39 @@ impl TupperIntervalSet {
                         }
                     }
                 }
+            }
+        }
+        rs.normalize(false);
+        rs
+    }
+
+    /// Applies `f` to each tuple of intervals from `xs` on compatible branches. `f` must return
+    /// enclosures of a function for branches 0 and 1 and on the branch cut, any of which may be
+    /// empty, and the decoration for operands decorated with [`Decoration::Com`].
+    /// The branch cut is considered to be on branch 1.
+    #[cfg(feature = "arb")]
+    fn map_n<const N: usize>(
+        xs: [&Self; N],
+        site: Option<Site>,
+        f: impl Fn([Interval; N]) -> ([Interval; 3], Decoration),
+    ) -> Self {
+        let mut tuples: SmallVec<[_; 2]> =
+            smallvec![(BranchMap::new(), [Interval::EMPTY; N], Decoration::Com)];
+        for (i, xs) in xs.iter().enumerate() {
+            tuples = iproduct!(tuples, *xs)
+                .filter_map(|((g, mut tuple, dec), x)| {
+                    tuple[i] = x.x;
+                    Some((g.union(x.g)?, tuple, dec.min(x.d)))
+                })
+                .collect();
+        }
+        let mut rs = Self::new();
+        for (g, tuple, d) in tuples {
+            let ([r0, r1, r2], dec) = f(tuple);
+            let dec = dec.min(d);
+            insert_intervals(&mut rs, nonempty_pieces(r0, r1, dec), g, site);
+            if !r2.is_empty() {
+                insert_on_branch(&mut rs, DecInterval::set_dec(r2, dec), g, site, 1);
             }
         }
         rs.normalize(false);
@@ -555,6 +681,31 @@ const EI: PrincipalBranch = PrincipalBranch {
     undefined_at: &[0.0],
 };
 
+const ELLIPTIC_E: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    even: |x, y| complex_elliptic_upper_half(BinaryComplexOp::EllipticE, x, y).0,
+    odd: |x, y| complex_elliptic_upper_half(BinaryComplexOp::EllipticE, x, y).1,
+    cuts: &[const_interval!(1.0, f64::INFINITY)],
+    continuous_from_neg: Interval::ENTIRE,
+    continuous_from_pos: Interval::EMPTY,
+    zero_on_axis: Interval::EMPTY,
+    undefined_at: &[],
+};
+
+const ELLIPTIC_K: PrincipalBranch = PrincipalBranch {
+    axis: Axis::Real,
+    even: |x, y| complex_elliptic_upper_half(BinaryComplexOp::EllipticK, x, y).0,
+    odd: |x, y| complex_elliptic_upper_half(BinaryComplexOp::EllipticK, x, y).1,
+    cuts: &[const_interval!(1.0, f64::INFINITY)],
+    continuous_from_neg: Interval::ENTIRE,
+    continuous_from_pos: Interval::EMPTY,
+    zero_on_axis: Interval::EMPTY,
+    undefined_at: &[1.0],
+};
+
+#[cfg(feature = "arb")]
+const I_ONE_HALF: Interval = const_interval!(0.5, 0.5);
+
 const LI: PrincipalBranch = PrincipalBranch {
     axis: Axis::Real,
     even: |x, y| complex_integral_upper_half(BinaryComplexOp::Li, x, y).0,
@@ -615,6 +766,15 @@ fn asinh(x: Interval) -> Interval {
 #[cfg(not(feature = "arb"))]
 fn atan2(y: Interval, x: Interval) -> Interval {
     y.atan2(x)
+}
+
+#[cfg(not(feature = "arb"))]
+fn complex_elliptic_upper_half(
+    _: BinaryComplexOp,
+    _: Interval,
+    _: Interval,
+) -> (Interval, Interval) {
+    panic!("the function is only available when the feature `arb` is enabled")
 }
 
 #[cfg(not(feature = "arb"))]
@@ -1169,6 +1329,13 @@ mod tests {
     };
     use inari::Decoration::*;
     use BinaryComplexOp::*;
+
+    /// Returns the rectangle with the center (`x`, `y`), the width 2 `rx`, and the height 2 `ry`.
+    #[cfg(feature = "arb")]
+    pub(super) fn rect([x, y]: [f64; 2], [rx, ry]: [f64; 2]) -> arithmetic::Complex {
+        let side = |x: f64, r: f64| interval!(x - r, x + r).unwrap();
+        arithmetic::Complex::new(side(x, rx), side(y, ry))
+    }
 
     /// Asserts that f(`x`, `y`) consists of a single interval whose bounds are close
     /// to those of `expected`.
