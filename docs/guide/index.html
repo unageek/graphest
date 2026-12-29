@@ -569,6 +569,12 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
     line-height: inherit;
   }
 
+  /* Asciidoctor removes the box of code that is the only element in a table cell, ignoring text. */
+  p.tableblock > code:only-child {
+    background: #f7f7f8;
+    padding: 0.1em 0.5ex;
+  }
+
   .katex {
     font-size: 1.125em;
   }

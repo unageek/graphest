@@ -135,6 +135,12 @@
     line-height: inherit;
   }
 
+  /* Asciidoctor removes the box of code that is the only element in a table cell, ignoring text. */
+  p.tableblock > code:only-child {
+    background: #f7f7f8;
+    padding: 0.1em 0.5ex;
+  }
+
   .katex {
     font-size: 1.125em;
   }
