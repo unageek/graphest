@@ -246,7 +246,7 @@ fn flat_end(y: Interval, m: Complex) -> Option<(Interval, Interval)> {
     let m_sinh2 = m.abs() * sinh(y0).sqr();
     // If |m| sinh²(y₀) ≥ 2 and |y| ≥ |y₀|, then |∂F/∂φ| = |1 - m sin²(x + i y)|^(-1/2)
     // ≤ (|m| sinh²(y) - 1)^(-1/2) ≤ √(2/|m|) / sinh|y|, whose integral is
-    // √(2/|m|) ln(coth|y₀/2|) ≤ √(2/|m|) / sinh|y₀|.
+    // √(2/|m|) log(coth|y₀/2|) ≤ √(2/|m|) / sinh|y₀|.
     (m_sinh2.inf() >= 2.0).then(|| {
         let s = (I_TWO / m_sinh2).sqrt();
         (y0, s.convex_hull(-s))

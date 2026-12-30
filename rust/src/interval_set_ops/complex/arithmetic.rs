@@ -70,7 +70,7 @@ impl Complex {
         self.re.is_empty()
     }
 
-    /// Returns the principal value of ln(`self`).
+    /// Returns the principal value of log(`self`).
     pub(super) fn ln(self) -> Self {
         Self::new(ln_hypot(self.re, self.im), atan2(self.im, self.re))
     }
@@ -240,11 +240,11 @@ impl Disk {
         Self::new(0.0, 0.0, r.sup())
     }
 
-    /// Returns the analytic branch of ln(`self`) that has the principal value at c,
+    /// Returns the analytic branch of log(`self`) that has the principal value at c,
     /// or [`None`] if `self` contains 0 or is too close to it.
     pub(super) fn ln(self) -> Option<Self> {
         let center = Self::from(Complex::new(point(self.re), point(self.im)).ln());
-        // |ln(z) - ln(c)| ≤ |z - c| / min |z|.
+        // |log(z) - log(c)| ≤ |z - c| / min |z|.
         let slope = self.recip()?.mag();
         Some(center + Self::rounded(0.0, 0.0, self.rad * slope))
     }

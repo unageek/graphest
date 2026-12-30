@@ -350,7 +350,7 @@ fn exp_integral(f: BinaryComplexOp, x: Interval, y: Interval) -> (Interval, Inte
     };
     let has_singularity = f != Shi && x.contains(0.0) && y1 == 0.0;
     if has_singularity {
-        // f(z) ~ ln(z) as z → 0.
+        // f(z) ~ log(z) as z → 0.
         let v = if f == Ci { -atan2(x, y) } else { atan2(y, x) };
         add((N_INF_TO_MIN, v));
     }
@@ -571,7 +571,7 @@ fn first_zeros(
 
 /// Returns an enclosure of u + i v = li(x + i y) as (u, v), where y ≥ 0.
 ///
-/// li'(z) = 1/ln(z), so Re(li'(z)) = ∂u/∂x = ∂v/∂y has the sign of ln|z|, and
+/// li'(z) = 1/log(z), so Re(li'(z)) = ∂u/∂x = ∂v/∂y has the sign of log(|z|), and
 /// Im(li'(z)) = ∂v/∂x = -∂u/∂y that of -arg(z) ≤ 0. Therefore:
 ///
 /// - u is nondecreasing in y. As a function of x, it is decreasing between ±√(1 - y^2) if y < 1,
@@ -582,7 +582,7 @@ fn log_integral(x: Interval, y: Interval) -> (Interval, Interval) {
     let (x1, x2, y1, y2) = (x.inf(), x.sup(), y.inf(), y.sup());
     let value = |x0: f64, y0: f64| {
         if x0 == 1.0 && y0 == 0.0 {
-            // li(z) ~ ln(z - 1) as z → 1.
+            // li(z) ~ log(z - 1) as z → 1.
             (N_INF_TO_MIN, atan2(y, x - ONE))
         } else if y0 == f64::INFINITY {
             (MAX_TO_INF, MAX_TO_INF)
@@ -607,8 +607,8 @@ fn log_integral(x: Interval, y: Interval) -> (Interval, Interval) {
         if r == ZERO {
             return (u, v);
         }
-        // The derivatives of u and v along the edge are |ln|z|| / |ln(z)|^2 ≤ 1 / arg(z),
-        // where |ln|z|| ≤ 2 r.
+        // The derivatives of u and v along the edge are |log(|z|)| / |log(z)|^2 ≤ 1 / arg(z),
+        // where |log(|z|)| ≤ 2 r.
         let q = (r / atan2(y, x)).sup();
         let e = 2.0 * q * q.min(1.0);
         let e = interval!(-e, e).unwrap();
@@ -883,7 +883,7 @@ mod tests {
             iv(0.9460830703671831, 2.762354268013683),
         );
 
-        // f(z) - ln(z - p) is continuous at the singular point p. Im(li(1/2 + i 0)) = π.
+        // f(z) - log(z - p) is continuous at the singular point p. Im(li(1/2 + i 0)) = π.
         test(
             Ei,
             iv(0.0, 1.0),

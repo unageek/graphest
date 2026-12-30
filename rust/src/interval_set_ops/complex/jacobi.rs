@@ -162,7 +162,7 @@ impl Jet {
         self * I_TWO
     }
 
-    /// Returns ln(`self`), or [`None`] if `self` contains 0. `self` must not intersect (-∞, 0).
+    /// Returns log(`self`), or [`None`] if `self` contains 0. `self` must not intersect (-∞, 0).
     fn ln(self) -> Option<Self> {
         Some(self.compose(self.value.ln(), self.value.recip()?))
     }
@@ -264,7 +264,7 @@ impl Nome {
     ///   θ₄(ζ, q)                      for N,
     ///   θ₁(ζ, q) / (2 q^(1/4) sin ζ)  for S,
     ///
-    /// or [`None`] if |Im ζ| can be greater than -ln |q|, given `cos` = cos 2ζ,
+    /// or [`None`] if |Im ζ| can be greater than -log(|q|), given `cos` = cos 2ζ,
     /// `w` = exp(2 |Im ζ|), and the derivative of ζ. |q| must be at most 1/8.
     fn theta(&self, l: Letter, cos: Jet, w: Interval, zeta_derivative: Complex) -> Option<Jet> {
         let q = self.abs;
@@ -326,7 +326,7 @@ impl Nome {
 /// the quotient of the theta functions with the letters p' and q' at ζ = ω z,
 /// where ω = λ / θ₃(0, q)² (DLMF 22.2.2–22.2.6).
 struct Parameter {
-    /// i π τ / 2 = ln(q) / 2, or [`None`] if q can be 0.
+    /// i π τ / 2 = log(q) / 2, or [`None`] if q can be 0.
     half_ln_q: Option<Jet>,
     nome: Nome,
     omega: Jet,
@@ -348,7 +348,7 @@ impl Parameter {
         // since it makes the enclosures wider.
         let (a, b) = (m.value.re.mid(), m.value.im.mid());
         // `negative` is `true` if Re μ < 0 at the midpoint of m. It selects the branches of √m, √q,
-        // and ln q, so that they are the same for a range of m and its midpoint.
+        // and log(q), so that they are the same for a range of m and its midpoint.
         let (mu, lambda, exchanged, negative) = if a.hypot(b) <= 1.5 && a <= 0.5 {
             (m, one, (Letter::S, Letter::S), a < 0.0)
         } else if (a - 1.0).hypot(b) <= 1.5 {
@@ -641,9 +641,9 @@ fn jacobi_impl(p: Letter, q: Letter, z: Complex, m: Complex) -> Option<(Complex,
         //   f(z, m) = f(z₀, m₀) + f'(z₀, m₀) δ + ∫₀¹ (1 - t) f''(z₀ + t δ, m₀) dt δ²
         //             + ∫₀¹ ∂g/∂m(ζ, m₀ + t Δm) dt Δm.
         //
-        // The same is true for ln f if f has no zeros, where |f| = exp(Re(ln f)).
+        // The same is true for log f if f has no zeros, where |f| = exp(Re(log f)).
         // With a, b, and c for m₀, (f')² = a + b f² + c f⁴, so the second derivatives
-        // are f'' = b f + 2 c f³ and (ln f)'' = f''/f - (f'/f)² = c f² - a/f².
+        // are f'' = b f + 2 c f³ and (log f)'' = f''/f - (f'/f)² = c f² - a/f².
         // `g` is an enclosure of f(z₀ + t δ, m₀) = g(ζ₀ + t (ζ - ζ₀), m₀) for 0 ≤ t ≤ 1,
         // since the rectangle `zeta_value` contains both ζ₀ and ζ.
         let [a, b, c] = coefficients(p, q, m0);

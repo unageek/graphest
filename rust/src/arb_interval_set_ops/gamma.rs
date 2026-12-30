@@ -2,7 +2,7 @@ use super::*;
 use smallvec::{smallvec, SmallVec};
 use std::{cell::OnceCell, iter::once};
 
-// min_{x > 0} ln Γ(x), rounded down.
+// min_{x > 0} log Γ(x), rounded down.
 const LN_GAMMA_MIN_RD: f64 = -0.12148629053584961;
 
 impl TupperIntervalSet {
@@ -55,7 +55,7 @@ impl TupperIntervalSet {
         {
             let a = x.inf();
             let b = x.sup();
-            // ln Γ is decreasing on (0, argmin] and increasing on [argmin, +∞),
+            // log Γ is decreasing on (0, argmin] and increasing on [argmin, +∞),
             // and tends to +∞ as x → 0⁺ and as x → +∞.
             let at = |t: f64| {
                 if t <= 0.0 || t == f64::INFINITY {
@@ -398,7 +398,7 @@ fn gamma_off_poles(x: Interval) -> Interval {
 /// Returns an enclosure of |Γ| over [`a`, `b`], which must be a subset of (k, k + 1)
 /// for some integer k < 0.
 ///
-/// On (k, k + 1), ln|Γ| is convex, and its derivative ψ is increasing from -∞ to +∞
+/// On (k, k + 1), log(|Γ|) is convex, and its derivative ψ is increasing from -∞ to +∞
 /// (DLMF 5.15.1). So |Γ| attains the maximum over [a, b] at a or b, and the minimum
 /// at the zero of ψ if [a, b] contains it, or at a or b otherwise.
 fn abs_gamma_neg_unit(a: f64, b: f64) -> Interval {
@@ -412,10 +412,10 @@ fn abs_gamma_neg_unit(a: f64, b: f64) -> Interval {
     if pb.sup() <= 0.0 {
         return interval!(gb.inf(), ga.sup()).unwrap();
     }
-    // The minimum of ln|Γ| is at least the value at which its tangent lines at a and b intersect,
-    // which is a tight bound if [a, b] is narrow. Otherwise, the reflection formula gives a tighter
-    // one: |Γ(x)| = π / |sin(π x) Γ(1 - x)| ≥ π / max(1, Γ(1 - a)), since 1 - x ∈ [1 - b, 1 - a],
-    // Γ ≤ 1 on [1, 2] and Γ is increasing on [2, +∞).
+    // The minimum of log(|Γ|) is at least the value at which its tangent lines at a and b
+    // intersect, which is a tight bound if [a, b] is narrow. Otherwise, the reflection formula
+    // gives a tighter one: |Γ(x)| = π / |sin(π x) Γ(1 - x)| ≥ π / max(1, Γ(1 - a)),
+    // since 1 - x ∈ [1 - b, 1 - a], Γ ≤ 1 on [1, 2] and Γ is increasing on [2, +∞).
     let (la, lb) = (ga.ln(), gb.ln());
     let t = (lb - la + pa * i(a) - pb * i(b)) / (pa - pb);
     let min_tangent = (la + pa * (t - i(a))).exp();
@@ -427,13 +427,13 @@ fn abs_gamma_neg_unit(a: f64, b: f64) -> Interval {
     interval!(inf, ga.sup().max(gb.sup())).unwrap()
 }
 
-/// Returns an enclosure of ln Γ(`x`).
+/// Returns an enclosure of log Γ(x).
 ///
 /// `x` must be positive and finite.
 fn arb_ln_gamma_point(x: f64) -> Interval {
     use crate::arb::Arb;
     // Arb loses precision near the zeros 1 and 2, e.g., it gives only 10 bits
-    // of ln Γ(1 + 2^-52) at 64-bit precision. So we retry with higher precision.
+    // of log Γ(1 + 2^-52) at 64-bit precision. So we retry with higher precision.
     let x = Arb::from_interval(i(x));
     let mut y = Arb::new();
     eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
@@ -877,7 +877,7 @@ mod tests {
     #[test]
     fn ln_gamma_point() {
         // Around the zeros 1 and 2, where Arb loses precision.
-        // (x, the tightest enclosure of ln Γ(x))
+        // (x, the tightest enclosure of log Γ(x))
         let cases = [
             (
                 1.0 + 2f64.powi(-52),
@@ -902,7 +902,7 @@ mod tests {
 
     #[test]
     fn ln_gamma() {
-        // Checks that ln Γ([a, b]) contains `inner` and is contained in `outer`.
+        // Checks that log Γ([a, b]) contains `inner` and is contained in `outer`.
         let check = |a: f64, b: f64, inner: Interval, outer: Interval, dec: Decoration| {
             let y = TupperIntervalSet::from(DecInterval::new(interval!(a, b).unwrap())).ln_gamma();
             let hull = y.iter().fold(Interval::EMPTY, |h, y| h.convex_hull(y.x));

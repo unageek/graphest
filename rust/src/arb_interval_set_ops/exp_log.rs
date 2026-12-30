@@ -50,7 +50,7 @@ fn exp_at(x: f64) -> Interval {
 
 arb_fn!(arb_ln(x), arb_log(x, x, ARB_PREC), Interval::ENTIRE);
 
-/// Returns an enclosure of ln(`x`), which is cheaper than [`Interval::ln`].
+/// Returns an enclosure of log(x), which is cheaper than [`Interval::ln`].
 pub(crate) fn ln(x: Interval) -> Interval {
     let a = x.inf();
     let b = x.sup();
@@ -62,7 +62,7 @@ pub(crate) fn ln(x: Interval) -> Interval {
         } else {
             monotone_over(x, true, |t| arb_ln(i(t)))
         };
-        // ln is increasing, and ln(1) = 0.
+        // log is increasing, and log(1) = 0.
         clamp_increasing(a, b, y, 1.0, 0.0)
     } else {
         x.ln()
@@ -84,7 +84,7 @@ fn pow_positive(x: Interval, y: Interval) -> Interval {
     let b = x.sup();
     let c = y.inf();
     let d = y.sup();
-    // x^y overflows or underflows as exp(y ln(x)) does. Arb gives up for |y ln(x)| > 2^128.
+    // x^y overflows or underflows as exp(y log(x)) does. Arb gives up for |y log(x)| > 2^128.
     let t = y * x.ln();
     if t.inf() >= EXP_OVERFLOW_X || t.sup() <= EXP_UNDERFLOW_X {
         return monotone_over(t, true, exp_at);
@@ -94,8 +94,8 @@ fn pow_positive(x: Interval, y: Interval) -> Interval {
         return arb_pow(x, y);
     }
     // For wider boxes, Arb can be much wider, e.g., [0, +∞] for [1e-12, 1]^[2, 3],
-    // whose range is [1e-36, 1]. Instead, evaluate x^y = exp(y ln(x)) at the corners
-    // where y ln(x), a bilinear function of (ln(x), y), takes its extrema.
+    // whose range is [1e-36, 1]. Instead, evaluate x^y = exp(y log(x)) at the corners
+    // where y log(x), a bilinear function of (log(x), y), takes its extrema.
     let rd = |x: f64, y: f64| arb_pow(i(x), i(y)).inf();
     let ru = |x: f64, y: f64| arb_pow(i(x), i(y)).sup();
     if d <= 0.0 {
@@ -263,7 +263,7 @@ mod tests {
 
     #[test]
     fn log_base_near_one() {
-        // ln([1, 2]) ≥ 0, so the division is not cut.
+        // log([1, 2]) ≥ 0, so the division is not cut.
         let b = TupperIntervalSet::from(const_dec_interval!(1.0, 2.0));
         let x = TupperIntervalSet::from(const_dec_interval!(2.0, 3.0));
         let y = x.log(&b, Some(Site::new(0)));

@@ -145,8 +145,8 @@ impl Expansion {
 
     /// Does the same as [`Expansion::new`] for Im(`z0`) ≥ 0.
     fn new_upper_half(z: Complex, z0: Complex, omit_h: bool) -> Self {
-        // By Taylor's theorem, |g(z) - g(z₀) - g'(z₀) (z - z₀)| ≤ r²/2 max |g''|,
-        // where r = |z - z₀|, for g = ln Γ and g = ln h below.
+        // By Taylor's theorem, the error of the linear approximation of log Γ about z₀ is at most
+        // r²/2 max |ψ'|, where r = |z - z₀|.
         let half_r2 = (z - z0).abs().sqr() * I_ONE_HALF;
         if z0.re.mid() >= 0.5 {
             let g = Self::stirling(z0.into());
@@ -181,12 +181,13 @@ impl Expansion {
         if omit_h {
             return expansion(l, pi_i, I_ZERO, one);
         }
-        // |(ln h)''| = |π / sin(π ζ)|².
+        // By Taylor's theorem, the error of the linear approximation of log h about ζ₀ is at most
+        // r²/2 max |(log h)''|, where r = |ζ - ζ₀| and |(log h)''| = |π / sin(π ζ)|².
         let e = half_r2 * pi_csc_sqr_bound(zeta);
         if e.sup() <= 0.25 {
             let h0 = Disk::from(one_minus_exp(zeta0));
             if let Some(recip_h0) = h0.recip() {
-                // (-ln h)' = 2πi (1/h - 1).
+                // (-log h)' = 2πi (1/h - 1).
                 let g = expansion(l, pi_i, e, one);
                 return Self {
                     f: g.f * recip_h0,
@@ -237,8 +238,8 @@ impl Expansion {
             return Self::ENTIRE;
         };
 
-        // ln Γ(w) = (w - 1/2) ln(w) - w + ln(2π)/2 + ∑ₖ Cₖ / w^(2k-1) + e₁ and
-        // ψ(w) = ln(w) - 1/(2w) - ∑ₖ (2k - 1) Cₖ / w^(2k) - e₂ (DLMF 5.11.1, 5.11.2), where
+        // log Γ(w) = (w - 1/2) log(w) - w + log(2π)/2 + ∑ₖ Cₖ / w^(2k-1) + e₁ and
+        // ψ(w) = log(w) - 1/(2w) - ∑ₖ (2k - 1) Cₖ / w^(2k) - e₂ (DLMF 5.11.1, 5.11.2), where
         // |e₁| ≤ sec²⁰(ph(w)/2) |B₂₀| / (380 |w|¹⁹) < 1.8 × 10⁻¹⁶ and
         // |e₂| ≤ sec²¹(ph(w)/2) |B₂₀| / (20 |w|²⁰) < 4.7 × 10⁻¹⁶ (DLMF §5.11(ii)),
         // since |ph(w)| ≤ π/2 and |w| ≥ 9.9. The errors of `C` and 2k - 1 times it are
@@ -263,7 +264,7 @@ impl Expansion {
     }
 }
 
-/// ln(2π) / 2.
+/// log(2π) / 2.
 pub(super) const HALF_LN_TAU: Interval = const_interval!(0.9189385332046727, 0.9189385332046728);
 
 /// Returns an enclosure of |B(`a`, `b`)|, which is [0, +∞] unless Re(`a`) > 0 and Re(`b`) > 0.
@@ -376,7 +377,7 @@ fn beta_by_quotient(a: Complex, b: Complex, gamma_b: (Complex, Interval)) -> (Co
         let (w, abs) = beta_by_quotient(a.conj(), b.conj(), (gamma_b.conj(), abs_gamma_b));
         return (w.conj(), abs);
     }
-    // B(a, b) = Γ(b) exp(q(a)), where q(a) = ln(Γ(a) / Γ(a + b)).
+    // B(a, b) = Γ(b) exp(q(a)), where q(a) = log(Γ(a) / Γ(a + b)).
     let q_and_abs = |a: Complex| {
         let q = ln_gamma_quotient(a, b);
         let abs = abs_gamma_b * exp(q.re);
@@ -411,7 +412,7 @@ fn beta_near_pole(a: Complex, b: Complex) -> Complex {
         return Complex::ENTIRE;
     };
     if n == 0.0 && near_pole(b).is_some_and(|(n, _)| n == 0.0) {
-        // B(a, b) = (1/a + 1/b) exp(g), where g = ln(Γ(1 + a) Γ(1 + b) / Γ(1 + a + b))
+        // B(a, b) = (1/a + 1/b) exp(g), where g = log(Γ(1 + a) Γ(1 + b) / Γ(1 + a + b))
         // = -a b ∫₀¹ ∫₀¹ ψ'(1 + a t + b u) dt du. Since |ψ'(w)| ≤ ψ'(Re(w)) ≤ ψ'(1/2) < 5
         // (DLMF 5.15.1), |exp(g) - 1| ≤ 1.2 |g| ≤ 6 |a b|, so |B(a, b) - 1/a - 1/b| ≤ 6 |a + b|.
         let e = point(6.0) * (a + b).abs();
@@ -419,7 +420,7 @@ fn beta_near_pole(a: Complex, b: Complex) -> Complex {
     }
     // B(ζ - n, b) = Γ(ζ - n) Γ(b) / Γ(b - n + ζ) = r exp(s ζ + e) / ζ, where
     // r = (1 - b) (2 - b) ⋯ (n - b) / n! and s = ψ(n + 1) - ψ(b - n); see `gamma_near_pole`
-    // for Γ(ζ - n). ln Γ(b - n + ζ) is expanded at ζ = 0.
+    // for Γ(ζ - n). log Γ(b - n + ζ) is expanded at ζ = 0.
     let w = b - Complex::ONE * point(n);
     let z = w.convex_hull(w + zeta);
     let trigamma = if z.re.inf() >= 0.0 {
@@ -541,7 +542,7 @@ fn ln_gamma_quotient(a: Complex, b: Complex) -> Complex {
     if z.re.inf() < 0.0 {
         return Complex::ENTIRE;
     }
-    // |ψ(z) - ln(z)| ≤ 1 / (2 |z|) + sec³(ph(z)/2) / (12 |z|²) (DLMF 5.11.2, §5.11(ii)),
+    // |ψ(z) - log(z)| ≤ 1 / (2 |z|) + sec³(ph(z)/2) / (12 |z|²) (DLMF 5.11.2, §5.11(ii)),
     // where sec³(ph(z)/2) / 12 ≤ √8 / 12 < 0.24 since |ph(z)| ≤ π/2.
     let t = recip_min(z.abs());
     let e = t * (I_ONE_HALF + const_interval!(0.24, 0.24) * t);

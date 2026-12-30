@@ -1,4 +1,4 @@
-//! The log-gamma function ln Γ(z) and its derivatives ψ(z) and ψ⁽ⁿ⁾(z)
+//! The log-gamma function log Γ(z) and its derivatives ψ(z) and ψ⁽ⁿ⁾(z)
 //! for complex z.
 
 use super::{
@@ -20,9 +20,9 @@ impl TupperIntervalSet {
         self.polygamma_part(x, y, abs_polygamma)
     }
 
-    /// Evaluates Im(ln Γ(x + i y)), where x is `self`.
+    /// Evaluates Im(log Γ(x + i y)), where x is `self`.
     ///
-    /// The branch cut is (-∞, 0), on which ln Γ is continuous from above.
+    /// The branch cut is (-∞, 0), on which log Γ is continuous from above.
     pub fn im_ln_gamma(&self, y: &Self, site: Option<Site>) -> Self {
         if let Some([_, v]) = self.ln_gamma_if_real(y) {
             return v;
@@ -66,7 +66,7 @@ impl TupperIntervalSet {
         self.polygamma_part(x, y, |n, z| polygamma(n, z).im)
     }
 
-    /// Evaluates Re(ln Γ(x + i y)), where x is `self`.
+    /// Evaluates Re(log Γ(x + i y)), where x is `self`.
     pub fn re_ln_gamma(&self, y: &Self) -> Self {
         if let Some([u, _]) = self.ln_gamma_if_real(y) {
             return u;
@@ -84,7 +84,7 @@ impl TupperIntervalSet {
         self.polygamma_part(x, y, |n, z| polygamma(n, z).re)
     }
 
-    /// Evaluates the parts of ln Γ(x + i y), where x is `self`, or returns [`None`]
+    /// Evaluates the parts of log Γ(x + i y), where x is `self`, or returns [`None`]
     /// unless x > 0 and y = 0.
     fn ln_gamma_if_real(&self, y: &Self) -> Option<[Self; 2]> {
         if self.iter().any(|x| x.x.inf() <= 0.0) {
@@ -104,7 +104,7 @@ impl TupperIntervalSet {
 
 const FROM_HALF: Interval = const_interval!(0.5, f64::INFINITY);
 
-/// ln(π).
+/// log(π).
 const LN_PI: Interval = const_interval!(1.1447298858494002, 1.1447298858494004);
 
 const UP_TO_HALF: Interval = const_interval!(f64::NEG_INFINITY, 0.5);
@@ -278,13 +278,13 @@ pub(super) fn hurwitz_zeta_bound(p: f64, z: Complex, c: f64) -> Interval {
     power(t, p - 1.0, Interval::sqr) * (t + integral * c)
 }
 
-/// Returns enclosures of Im(ln Γ(`x`)) for x > p and for x < p if `x` contains exactly one pole p
-/// and it is in the interior, or an enclosure of Im(ln Γ(`x`)) and an empty interval otherwise.
+/// Returns enclosures of Im(log Γ(`x`)) for x > p and for x < p if `x` contains exactly one pole p
+/// and it is in the interior, or an enclosure of Im(log Γ(`x`)) and an empty interval otherwise.
 fn im_ln_gamma_on_axis(x: Interval) -> [Interval; 2] {
     if x.is_singleton() && !is_pole_free(x) {
         return [Interval::EMPTY; 2];
     }
-    // Im(ln Γ(x)) = π min(⌊x⌋, 0) unless x is a pole.
+    // Im(log Γ(x)) = π min(⌊x⌋, 0) unless x is a pole.
     let on = |x: Interval| {
         let max = point(x.sup().ceil().min(1.0)) - I_ONE;
         Interval::PI * interval!(x.inf().floor().min(0.0), max.sup()).unwrap()
@@ -295,7 +295,7 @@ fn im_ln_gamma_on_axis(x: Interval) -> [Interval; 2] {
     }
 }
 
-/// Returns an enclosure of the limit of ln Γ(`x` + i t) as t → `y`⁺, where y ≥ 0.
+/// Returns an enclosure of the limit of log Γ(`x` + i t) as t → `y`⁺, where y ≥ 0.
 fn ln_gamma(x: Interval, y: Interval) -> Complex {
     thread_local! {
         static CACHE: Cache<[Interval; 2], Complex> = const { RefCell::new(Vec::new()) };
@@ -312,12 +312,12 @@ fn ln_gamma(x: Interval, y: Interval) -> Complex {
     })
 }
 
-/// Returns enclosures of ln Γ(`z`) and ψ(`z`), where Re(z) ≥ 1/2 and Im(z) ≥ 0.
+/// Returns enclosures of log Γ(`z`) and ψ(`z`), where Re(z) ≥ 1/2 and Im(z) ≥ 0.
 /// The parts of `z` must be those returned by [`endpoints`] or almost as narrow as them.
 fn ln_gamma_and_digamma(z: Complex) -> [Complex; 2] {
     let abs = z.abs();
     let [ln_gamma, psi] = if abs.sup() > 1e100 {
-        // ln Γ(z) = (z - 1/2) (ln(z) - 1) + (ln(2π) - 1)/2 + e₁ and ψ(z) = ln(z) + e₂,
+        // log Γ(z) = (z - 1/2) (log(z) - 1) + (log(2π) - 1)/2 + e₁ and ψ(z) = log(z) + e₂,
         // where |e₁| and |e₂| are less than 10⁻⁹⁹ (DLMF 5.11.1, 5.11.2, §5.11(ii)).
         let ln = z.ln();
         let e = Complex::square(point(1e-99));
@@ -328,9 +328,9 @@ fn ln_gamma_and_digamma(z: Complex) -> [Complex; 2] {
         let g = Expansion::stirling(z.into());
         let mut w = g.f.ln().map_or(Complex::ENTIRE, |ln_f| (g.l + ln_f).into());
         if abs.sup() < 20.0 {
-            // The principal value of ln(f), where f = 1 for |z| ≥ 10, can differ by a multiple
-            // of 2πi from that for which ln Γ(z) = l + ln(f), while
-            // |ln Γ(z) - (z - 1/2) ln(z) + z - ln(2π)/2| ≤ 1 / (6 |z|) ≤ 1/3
+            // The principal value of log(f), where f = 1 for |z| ≥ 10, can differ by a multiple
+            // of 2πi from that for which log Γ(z) = l + log(f), while
+            // |log Γ(z) - (z - 1/2) log(z) + z - log(2π)/2| ≤ 1 / (6 |z|) ≤ 1/3
             // (DLMF 5.11.1, §5.11(ii)).
             let [x, y] = [z.re, z.im].map(|x| x.mid());
             let im = y * (x.hypot(y).ln() - 1.0) + (x - 0.5) * y.atan2(x);
@@ -346,12 +346,12 @@ fn ln_gamma_and_digamma(z: Complex) -> [Complex; 2] {
     }
 }
 
-/// Returns an enclosure of ln Γ(x + i y) over \[x₀, x₁\] × \[y₀, y₁\], where y₀ ≥ 0.
+/// Returns an enclosure of log Γ(x + i y) over \[x₀, x₁\] × \[y₀, y₁\], where y₀ ≥ 0.
 /// `re(j)` must return an enclosure of its real part on the edge y = yⱼ,
 /// and `im(i)` must return an enclosure of its imaginary part on the edge x = xᵢ.
 fn ln_gamma_from_edges(re: impl Fn(usize) -> Interval, im: impl Fn(usize) -> Interval) -> Complex {
-    // Let z = x + i y. Im(ψ(z)) = ∑ₖ y / |z + k|² ≥ 0 (DLMF 5.7.6), so Re(ln Γ(z)) is decreasing
-    // in y, and Im(ln Γ(z)) is increasing in x.
+    // Let z = x + i y. Im(ψ(z)) = ∑ₖ y / |z + k|² ≥ 0 (DLMF 5.7.6), so Re(log Γ(z)) is decreasing
+    // in y, and Im(log Γ(z)) is increasing in x.
     Complex::new(
         interval!(re(1).inf(), re(0).sup()).unwrap(),
         interval!(im(0).inf(), im(1).sup()).unwrap(),
@@ -360,7 +360,7 @@ fn ln_gamma_from_edges(re: impl Fn(usize) -> Interval, im: impl Fn(usize) -> Int
 
 /// Does the same as [`ln_gamma`] for x ≤ 1/2.
 fn ln_gamma_left(x: Interval, y: Interval) -> Complex {
-    // ln Γ(z) = s(z) - conj(g), where s(z) = -ln(sin(π z) / π), g = ln Γ(c), and
+    // log Γ(z) = s(z) - conj(g), where s(z) = -log(sin(π z) / π), g = log Γ(c), and
     // c = 1 - conj(z) (DLMF 5.5.3). For z = x + i y, ∂Re(g)/∂x = -Re(ψ(c)) and
     // ∂Im(g)/∂y = Re(ψ(c)).
     let g_psi_c = corners(x, y, |x, y| {
@@ -373,8 +373,8 @@ fn ln_gamma_left(x: Interval, y: Interval) -> Complex {
     let w = |i: usize, j: usize| s[i][j] - g(i, j).conj();
     let (_, [sin, _]) = sin_cos_pi(x);
     let ys = endpoints(y);
-    // Re(ψ(z)) is the derivative of the parts of ln Γ(z) along the edges. If it changes its sign,
-    // especially near the poles, `between` is loose for ln Γ but not for g.
+    // Re(ψ(z)) is the derivative of the parts of log Γ(z) along the edges. If it changes its sign,
+    // especially near the poles, `between` is loose for log Γ but not for g.
     // Im(s(z)) is monotonic on the vertical edges.
     ln_gamma_from_edges(
         |j| {
@@ -402,7 +402,7 @@ fn ln_gamma_right(x: Interval, y: Interval) -> Complex {
 }
 
 /// Returns an enclosure of the limit of s(`x` + i t) as t → `y`⁺, where s is the branch of
-/// -ln(sin(π z) / π) that is analytic for Im(z) > 0 and real for z ∈ (0, 1), and y ≥ 0.
+/// -log(sin(π z) / π) that is analytic for Im(z) > 0 and real for z ∈ (0, 1), and y ≥ 0.
 fn ln_pi_csc(x: Interval, y: Interval) -> Complex {
     // Let ζ = x - n + i y, where n is the integer closest to x. s(n + ζ) = s(ζ) + i π n, and
     // sin(π ζ) = cosh(π y) (sin(π (x - n)) + i cos(π (x - n)) tanh(π y)) (DLMF 4.21.37).
@@ -570,7 +570,7 @@ fn power<T: Copy + Mul<Output = T>>(mut x: T, n: f64, sqr: fn(T) -> T) -> T {
     y
 }
 
-/// Returns an enclosure of ln|π / sin(π (x + i `y`))|, where y ≥ 0 and |sin(π x)| is
+/// Returns an enclosure of log(|π / sin(π (x + i `y`))|), where y ≥ 0 and |sin(π x)| is
 /// in `abs_sin`.
 fn re_ln_pi_csc(abs_sin: Interval, y: Interval) -> Interval {
     // |sin(π (x + i y))|² = sin²(π x) + sinh²(π y) (DLMF 4.21.41), which can overflow.
@@ -601,7 +601,7 @@ mod tests {
 
     const INF: f64 = f64::INFINITY;
 
-    /// Evaluates the parts of ln Γ if `n` is [`None`], or those of ψ⁽ⁿ⁾ otherwise.
+    /// Evaluates the parts of log Γ if `n` is [`None`], or those of ψ⁽ⁿ⁾ otherwise.
     fn eval(n: Option<f64>, z: Complex) -> [TupperIntervalSet; 2] {
         let [x, y] = [z.re, z.im].map(set);
         match n {
@@ -837,7 +837,7 @@ mod tests {
 
     #[test]
     fn polygamma_values() {
-        // ln Γ(z), ψ(z), ψ⁽¹⁾(z), and ψ⁽⁷⁾(z).
+        // log Γ(z), ψ(z), ψ⁽¹⁾(z), and ψ⁽⁷⁾(z).
         for (z, expected) in [
             (
                 (2.5, 1.5),

@@ -414,9 +414,9 @@ fn elliptic_pi_above_pole(n: Interval, theta: Interval, a: f64, b: f64, m: f64) 
 /// the decomposition in DLMF 19.7.8, where `n` ⊆ [1, +∞] and θ = sin⁻¹(1/√n).
 fn elliptic_pi_decomposed(n: Interval, psi: f64, m: f64) -> Interval {
     // Π(n; ψ | m) = F(ψ | m) - Π(m/n; ψ | m) + G(n, ψ, m) for ψ ≤ π/2 (DLMF 19.7.8), where
-    // G(n, ψ, m) = √s R_C(x, y) = (1/p) ln((√x + √(s p²))/√(-y)) (DLMF 19.2.20), since y < 0,
+    // G(n, ψ, m) = √s R_C(x, y) = (1/p) log((√x + √(s p²))/√(-y)) (DLMF 19.2.20), since y < 0,
     // with s = csc²ψ, p = √((n - 1)(1 - m/n)), x = (s - 1)(s - m) and y = (s - n)(s - m/n).
-    // The argument of ln is evaluated as (√(n(s - 1)u) + √(s(n - 1)v))/√(n - s), where
+    // The argument of log is evaluated as (√(n(s - 1)u) + √(s(n - 1)v))/√(n - s), where
     // u = (s - m)/(ns - m) and v = (n - m)/(ns - m).
     // For ψ > π/2, the last term is -G(n, π - ψ, m) instead, by Π(n | m) = K(m) - Π(m/n | m)
     // (DLMF 19.6.5), whereas the formula, which depends on ψ only through s, gives G(n, π - ψ, m).
@@ -1003,7 +1003,7 @@ fn elliptic_k_upper_half(x: Interval, y: Interval) -> (Interval, Interval) {
         im = im.convex_hull(v);
     }
     if y1 == 0.0 && x.contains(1.0) {
-        // K(m) + ln(1 - m)/2 → ln 4 as m → 1 (DLMF 19.12.1).
+        // K(m) + log(1 - m)/2 → log(4) as m → 1 (DLMF 19.12.1).
         re = re.convex_hull(MAX_TO_INF);
         im = im.convex_hull(atan2(y, ONE - x) * ONE_HALF);
     }

@@ -243,7 +243,7 @@ fn flat_end(n: Complex, phi: Complex, m: Complex) -> Option<(Interval, Interval)
     // If |n| sinh²(y₀) ≥ 2, |m| sinh²(y₀) ≥ 2, and |y| ≥ |y₀|, then
     // |∂Π/∂φ| ≤ 1/((|n| sinh²(y) - 1) √(|m| sinh²(y) - 1)) ≤ (2/|n|) √(2/|m|) / sinh³|y|,
     // whose integral is at most (2/|n|) √(2/|m|) / sinh³|y₀|, since that of 1/sinh|y| is
-    // ln(coth|y₀/2|) ≤ 1/sinh|y₀|.
+    // log(coth|y₀/2|) ≤ 1/sinh|y₀|.
     (a.inf() >= 2.0 && b.inf() >= 2.0).then(|| {
         let s = I_TWO / a * (I_TWO / b).sqrt();
         (y0, s.convex_hull(-s))

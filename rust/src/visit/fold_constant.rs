@@ -71,7 +71,7 @@ impl FoldConstant {
     fn fold(e: &Expr) -> Option<Expr> {
         use {BinaryOp::*, NullaryOp::*, UnaryOp::*};
         match e {
-            // ln(e) → 1
+            // log(e) → 1
             unary!(Ln, nullary!(E)) => Some(Expr::one()),
             unary!(Not, bool_constant!(a)) => Some(Expr::bool_constant(!a)),
             binary!(op @ (Eq | Le | Lt), x, constant!(b)) if b.to_f64() == Some(0.0) => {

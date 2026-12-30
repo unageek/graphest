@@ -64,7 +64,7 @@ impl VisitMut for Transform {
                 true
             }
             unary!(Ln, x) if is_structurally_nonpositive(x) => {
-                // ln(x) /; ¬(x > 0) → ¿
+                // log(x) /; ¬(x > 0) → ¿
                 *e = Expr::undefined();
                 true
             }

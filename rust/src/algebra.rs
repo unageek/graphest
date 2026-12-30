@@ -574,7 +574,7 @@ mod tests {
         assert!(read("x^17").is_none());
         assert!(read("x^8 x^9").is_none());
 
-        // ln 2 is not exact.
+        // log(2) is not exact.
         let ln2 = Expr::constant(Real::from(Rational::from(2)).ln());
         let ln2_x = ln2 * Expr::var("x");
         let mut any = |_: &Expr| true;

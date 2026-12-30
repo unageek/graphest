@@ -1003,14 +1003,14 @@ fn im_tanh(s: DecInterval, p: DecInterval, q: DecInterval) -> (DecInterval, Opti
     }
 }
 
-/// Returns an enclosure of { ln √(x^2 + y^2) | x ∈ `x`, y ∈ `y`, (x, y) ≠ (0, 0) }.
+/// Returns an enclosure of { log(√(x^2 + y^2)) | x ∈ `x`, y ∈ `y`, (x, y) ≠ (0, 0) }.
 ///
 /// As opposed to `ln(x.sqr() + y.sqr()) / 2`, the bounds are tight
 /// even where the squares overflow or underflow.
 #[cfg(feature = "arb")]
 fn ln_hypot(x: Interval, y: Interval) -> Interval {
     let ln_hypot_point = |x: f64, y: f64| {
-        // ln √(4^k s) = ln(s) / 2 + k ln(2).
+        // log(√(4^k s)) = log(s) / 2 + k log(2).
         let (s, k) = scaled_sum_of_squares(x, y);
         ln(s) * const_interval!(0.5, 0.5) + Interval::LN_2 * interval!(k as f64, k as f64).unwrap()
     };
@@ -1868,7 +1868,7 @@ mod tests {
             (vec![Interval::ENTIRE], Trv)
         );
 
-        // f(1, 1) = f(2, 1) = ln(5) / 4, and f(√2, 1) = sinh⁻¹(1) / 2 is the maximum of f(x, 1).
+        // f(1, 1) = f(2, 1) = log(5) / 4, and f(√2, 1) = sinh⁻¹(1) / 2 is the maximum of f(x, 1).
         let z = i!(0.4023594781085251, 0.4406867935097715);
         test_bounds(f, i!(1.0, 2.0), i!(1.0), z);
         test_bounds(f, i!(-2.0, -1.0), i!(1.0), -z);

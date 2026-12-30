@@ -162,9 +162,9 @@ fn polylog_nonpos(n: Interval, x: Interval) -> Interval {
     // on [0, 1), all coefficients of the power series are positive, and on [-2ⁿ⁻², 0], the terms of
     // Liₙ'(x) = Σ k¹⁻ⁿ xᵏ⁻¹ alternate in sign and decrease at least by half each, so Liₙ'(x) ≥ 1/2.
     // Liₙ is not monotone on (-∞, -2ⁿ⁻²) in general, e.g., Li₋₁(x) = x/(1 - x)² has a minimum at -1.
-    // On [-2ⁿ⁻², 1), Liₙ is also decreasing in n, as -∂Liₙ(x)/∂n = Σₖ₌₂ ln(k) k⁻ⁿ xᵏ > 0 for x ≠ 0:
-    // its terms are positive for x > 0, and for x < 0, alternate in sign and decrease by more than
-    // half each, starting from a positive one.
+    // On [-2ⁿ⁻², 1), Liₙ is also decreasing in n, as -∂Liₙ(x)/∂n = Σₖ₌₂ log(k) k⁻ⁿ xᵏ > 0
+    // for x ≠ 0: its terms are positive for x > 0, and for x < 0, alternate in sign and decrease
+    // by more than half each, starting from a positive one.
     let c = -(n.inf() - 2.0).exp2();
     let y_neg = interval!(a, b.min(c)).map_or(Interval::EMPTY, |x| polylog_neg(n, x));
     let y_inc = if a < 1.0 {
@@ -454,7 +454,7 @@ fn zeta_pieces(x: Interval) -> [Interval; 2] {
             y
         }
     };
-    // ζ(s) > 1 and ζ'(s) = -∑_{n≥2} n^{-s} ln n < 0 for s > 1.
+    // ζ(s) > 1 and ζ'(s) = -∑_{n≥2} n^{-s} log(n) < 0 for s > 1.
     let y1 = if b <= 1.0 {
         Interval::EMPTY
     } else {
@@ -1195,7 +1195,8 @@ mod tests {
         );
         assert!(im[0].mag() <= f64::MIN_POSITIVE);
 
-        // Near 0, where Arb loses precision. For s = -t + i t, ζ(s) = -1/2 - (s/2) ln(2π) + O(t^2).
+        // Near 0, where Arb loses precision. For s = -t + i t,
+        // ζ(s) = -1/2 - (s/2) log(2π) + O(t^2).
         let t = (2f64.powi(53) - 1.0) * 2f64.powi(-120);
         let (re, im) = re_im(-t, -t, t, t);
         assert_tight(re[0], -0.5, -0.49999999999999994);

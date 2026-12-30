@@ -207,7 +207,7 @@ impl<'a> CutRule<'a> {
                 _,
                 y
             ) => Self::Atan2Like(y, None),
-            // For y = 0, Im(ln Γ(x + i y)) performs branch cut at a pole p = 0, -1, …; branch 0 is
+            // For y = 0, Im(log Γ(x + i y)) performs branch cut at a pole p = 0, -1, …; branch 0 is
             // chosen if x > p and branch 1 is chosen if x < p. If p < 0, the interval of x contains
             // only negative numbers, so the others do not perform branch cut.
             binary!(
