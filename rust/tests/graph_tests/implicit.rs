@@ -44,6 +44,13 @@ t!(
     @bounds(4.712, 4.713, 3.141, 3.142)
 );
 
+// Check if the jump of |f(x + i y)| on the branch cut is not taken for a solution.
+t!(
+    t_e0721a6eed5249aabae6e0574f2bac3a,
+    "|1/√(x + i y) + i| = 1",
+    @bounds(-1.1, 4.9, -3.1, 2.9),
+);
+
 // Huge coordinates
 t!(
     t_2ccd8bdd9d2840bfbaee9b34138011fd,
