@@ -457,7 +457,7 @@ pub(super) fn polygamma(n: f64, z: Complex) -> Complex {
     })
 }
 
-/// Does the same as [`polygamma`] for n ≥ 1.
+/// Does the same as [`fn@polygamma`] for n ≥ 1.
 fn polygamma_by_expansion(n: f64, z: Complex) -> Complex {
     // ψ⁽ⁿ⁾(z) = (-1)ᵖ Γ(p) S(p, z), where p = n + 1 and S(p, z) = ∑ₖ (z + k)⁻ᵖ for k = 0, 1, …
     // (DLMF 25.11.12, 25.11.1). Let -m be the pole closest to z, and let ζ = z + m. Then
