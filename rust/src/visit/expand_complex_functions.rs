@@ -1260,21 +1260,18 @@ mod tests {
             0.7270371862435199,
             1e-14,
         );
-        #[cfg(feature = "arb")]
-        {
-            test(
-                "erfi(0.3 + 0.7 i)",
-                0.20739557153081302,
-                0.7226955001640349,
-                1e-14,
-            );
-            test(
-                "Si(0.3 + 0.7 i)",
-                0.32338506139951956,
-                0.708364384621318,
-                1e-14,
-            );
-        }
+        test(
+            "erfi(0.3 + 0.7 i)",
+            0.20739557153081302,
+            0.7226955001640349,
+            1e-14,
+        );
+        test(
+            "Si(0.3 + 0.7 i)",
+            0.32338506139951956,
+            0.708364384621318,
+            1e-14,
+        );
         test(
             "log(-3, -2 + i)",
             0.8393483342029229,
@@ -1534,7 +1531,6 @@ mod tests {
         test("|F(x + i y, i x)|", "(AbsEllipticFInc x y 0 x)");
         test("|sn(x + i y, i x)|", "(AbsJacobi(S, N) x y 0 x)");
         test("||sn(x + i y, i x)||", "(AbsJacobi(S, N) x y 0 x)");
-        #[cfg(feature = "arb")]
         test("|sn(x + i y, sqrt(-1))|", "¿");
         test("|Γ(x + i y)|", "(AbsGamma x y)");
         test("|ψ(x + i y)|", "(AbsPolyGamma 0 x y)");

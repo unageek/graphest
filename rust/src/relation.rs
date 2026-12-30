@@ -301,17 +301,6 @@ impl Relation {
     }
 }
 
-#[cfg(not(feature = "arb"))]
-fn arb_only_error(source: &str, e: &Expr) -> String {
-    // The source range is not available for expressions created by the transformations.
-    let range = if e.source_range.is_empty() {
-        0..source.len()
-    } else {
-        e.source_range.clone()
-    };
-    format_error(source, range, "the function is not available in this build")
-}
-
 impl FromStr for Relation {
     type Err = String;
 
@@ -323,11 +312,6 @@ impl FromStr for Relation {
                 e.source_range.clone(),
                 "cannot interpret the expression",
             ));
-        }
-        // `find_invalid_argument` evaluates constant arguments, which can require Arb.
-        #[cfg(not(feature = "arb"))]
-        if let Some(e) = find_arb_only_expr(&e) {
-            return Err(arb_only_error(s, e));
         }
         if let Some((e, message)) = find_invalid_argument(&e) {
             return Err(format_error(s, e.source_range.clone(), message));
@@ -350,10 +334,6 @@ impl FromStr for Relation {
         isolate_variables(&mut e);
         add_magnitude_relation(&mut e);
         expand_complex_functions(&mut e);
-        #[cfg(not(feature = "arb"))]
-        if let Some(e) = find_arb_only_expr(&e) {
-            return Err(arb_only_error(s, e));
-        }
         simplify(&mut e);
         // For the equations obtained by the expansion of complex equations.
         isolate_variables(&mut e);
@@ -812,20 +792,15 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
     let im = |x| Expr::unary(Im, x);
     let expanded = |mut x| {
         expand_complex_functions(&mut x);
-        // `simplify` evaluates the constants, which can require Arb after the expansion.
-        #[cfg(not(feature = "arb"))]
-        if find_arb_only_expr(&x).is_some() {
-            return None;
-        }
         simplify(&mut x);
-        Some(x)
+        x
     };
 
     // The real and imaginary parts of a x + b y = u form the system of linear equations
     // Re(a) x + Re(b) y = Re(u) and Im(a) x + Im(b) y = Im(u) in x and y,
     // whose coefficient matrix has the determinant Re(a) Im(b) − Im(a) Re(b) = Im(ā b).
     let d = im(conj(a.clone()) * b.clone());
-    let d_value = expanded(d.clone())?.eval()?.clone();
+    let d_value = expanded(d.clone()).eval()?.clone();
     let d_value = d_value.interval_set();
     let d_positive = d_value.iter().all(|x| x.x.inf() > 0.0);
     let d_negative = d_value.iter().all(|x| x.x.sup() < 0.0);
@@ -833,7 +808,7 @@ fn solve_for_x_plus_i_y(l: &Expr, r: &Expr) -> Option<(Expr, Expr)> {
         return None;
     }
 
-    let is_zero = |x| expanded(abs(x)).is_some_and(|x| x.is_certainly_zero());
+    let is_zero = |x| expanded(abs(x)).is_certainly_zero();
     if is_zero(b.clone() - i.clone() * a.clone()) {
         // a x + b y = a (x + i y) = u.
         let w = u / a;
@@ -1217,29 +1192,6 @@ mod tests {
     use rug::Rational;
 
     #[test]
-    #[cfg(not(feature = "arb"))]
-    fn arb_only_functions() {
-        fn f(rel: &str) -> bool {
-            rel.parse::<Relation>().is_ok()
-        }
-
-        assert!(f("y = erf(x)"));
-        assert!(f("y = sinc(x)"));
-        assert!(!f("y = Ai(x)"));
-        assert!(!f("y = J(0, x)"));
-        assert!(!f("y = zeta(x)"));
-        assert!(!f("sin(x + i y)/(x + i y) = 0"));
-        assert!(!f("y = J(Ai(0), x)"));
-        assert!(!f("y = W(zeta(2), x)"));
-        assert!(!f("|W(x + i y)| = 1"));
-        assert!(!f("y = Gamma(Ai(0), x)"));
-        assert!(!f("y = Li(2, x)"));
-        assert!(!f("y = E(x, 1/2)"));
-        assert!(!f("y = F(x, 1/2)"));
-    }
-
-    #[test]
-    #[cfg(feature = "arb")]
     fn invalid_argument() {
         fn f(rel: &str) -> bool {
             rel.parse::<Relation>().is_ok()
@@ -1402,7 +1354,6 @@ mod tests {
         assert_eq!(f("y > 1 && (x = 1/3 || sin(x) = 0)"), Implicit);
         assert_eq!(f("y > 1 && !(sin(x) = 0)"), ExplicitFunctionOfX(Gt));
         assert_eq!(f("y > 1 && x = 1/3"), ExplicitFunctionOfY(Eq));
-        #[cfg(feature = "arb")]
         assert_eq!(f("sin(x + i y)/(x + i y) + 1 = 0"), Implicit);
         assert_eq!(f("y = sin(x) || y = cos(x)"), Implicit);
         assert_eq!(f("r = 1"), Implicit);

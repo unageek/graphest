@@ -15,9 +15,7 @@ pub use crate::{
 };
 
 mod algebra;
-#[cfg(feature = "arb")]
 mod arb;
-#[cfg(feature = "arb")]
 mod arb_interval_set_ops;
 mod ast;
 mod block;

@@ -1,4 +1,14 @@
 use super::*;
+use std::f64::consts::PI;
+
+// argmin_{x > 0} sinc(x), rounded down.
+const SINC_ARGMIN_RD: f64 = 4.493409457909063;
+// min_{x > 0} sinc(x), rounded down.
+const SINC_MIN_RD: f64 = -0.21723362821122166;
+// The second smallest positive critical point of sinc, denoted by argmax2, rounded down.
+const SINC_ARGMAX2_RD: f64 = 7.725251836937707;
+// max_{x ≥ argmin} sinc(x) = sinc(argmax2), rounded up.
+const SINC_MAX2_RU: f64 = 0.12837455352589916;
 
 // Over a ball wider than about 2^-24, Arb's sin and cos have an absolute error of about 2^-30,
 // which dominates if the range is narrow, e.g., near an extremum. If the result is narrower
@@ -62,6 +72,8 @@ impl TupperIntervalSet {
 
     impl_arb_op!(sin(x), sin(x));
 
+    // f(x) = | sin(x)/x  if x ≠ 0,
+    //        | 1         otherwise.
     impl_arb_op!(sinc(x), sinc(x));
 
     pub fn tan(&self, site: Option<Site>) -> Self {
@@ -243,7 +255,7 @@ fn sin_from_endpoints(x: Interval) -> Interval {
 arb_fn!(
     arb_sinc(x),
     arb_sinc(x, x, ARB_PREC),
-    const_interval!(interval_set_ops::SINC_MIN_RD, 1.0)
+    const_interval!(SINC_MIN_RD, 1.0)
 );
 
 pub(super) fn arb_sin_cos(x: Interval) -> (Interval, Interval) {
@@ -262,7 +274,45 @@ pub(super) fn arb_sin_cos(x: Interval) -> (Interval, Interval) {
 
 /// `x` must be nonempty.
 fn sinc(x: Interval) -> Interval {
-    interval_set_ops::sinc_with(x, |t| arb_sinc(i(t)), arb_sinc, arb_sin_cos)
+    const RANGE: Interval = const_interval!(SINC_MIN_RD, SINC_MAX2_RU);
+    let a = x.mig();
+    let b = x.mag();
+    if a == b {
+        arb_sinc(i(a))
+    } else if a == 0.0 {
+        if b <= SINC_ARGMIN_RD {
+            // sinc is decreasing on [0, argmin].
+            interval!(arb_sinc(i(b)).inf().max(SINC_MIN_RD), 1.0).unwrap()
+        } else {
+            const_interval!(SINC_MIN_RD, 1.0)
+        }
+    } else if b <= SINC_ARGMIN_RD {
+        interval!(arb_sinc(i(b)).inf().max(SINC_MIN_RD), arb_sinc(i(a)).sup()).unwrap()
+    } else if a <= SINC_ARGMIN_RD {
+        // sinc is decreasing on [a, argmin] and increasing on [argmin, argmax2].
+        let sup_b = if b <= SINC_ARGMAX2_RD {
+            arb_sinc(i(b)).sup()
+        } else {
+            SINC_MAX2_RU
+        };
+        interval!(SINC_MIN_RD, arb_sinc(i(a)).sup().max(sup_b)).unwrap()
+    } else {
+        let x = interval!(a, b).unwrap();
+        // `arb_sinc` tends to give loose enclosures near the critical points of sinc,
+        // which are x_k ≈ (k + 1/2)π - 1/((k + 1/2)π), k = 1, 2, ….
+        let mid = x.mid();
+        let c = ((mid / PI - 0.5).round() + 0.5) * PI;
+        if b - a <= 0.0625 && (mid - (c - 1.0 / c)).abs() <= b - a + 1.0 / a {
+            sinc_taylor(x)
+        } else if b < f64::INFINITY {
+            arb_sinc(x)
+        } else {
+            // |sinc(x)| ≤ 1/x.
+            let e = (ONE / i(a)).sup();
+            interval!(-e, e).unwrap()
+        }
+        .intersection(RANGE)
+    }
 }
 
 acb_fn_parts!(acb_sinc_parts, acb_sinc);
@@ -324,6 +374,29 @@ fn sinc_series(x: Interval, y: Interval) -> Option<(Interval, Interval)> {
     }
     let tail = interval!(-tail, tail).unwrap();
     Some((re + tail, im + tail))
+}
+
+/// Returns an enclosure of sinc(x) using the Taylor expansion at the midpoint of `x`.
+///
+/// `x` must be bounded and satisfy `x.inf() > 0`.
+fn sinc_taylor(x: Interval) -> Interval {
+    const SIX: Interval = const_interval!(6.0, 6.0);
+    const TWO: Interval = const_interval!(2.0, 2.0);
+    let mid = x.mid();
+    let m = i(mid);
+    let (sin_m, cos_m) = arb_sin_cos(m);
+    // sinc′(x) = (cos(x) - sinc(x))/x and sinc″(x) = -sinc(x) - 2sinc′(x)/x.
+    let d0_m = sin_m / m;
+    let d1_m = (cos_m - d0_m) / m;
+    let d2_m = -d0_m - TWO * d1_m / m;
+    // For x > 0, |sinc‴(x)| ≤ min(1/4, 2/x) holds since sinc‴(x) = ∫_0^1 t^3 sin(x t) dt
+    // = -cos(x)/x + 3sin(x)/x^2 + 6cos(x)/x^3 - 6sin(x)/x^4.
+    let a = x.inf();
+    let k = (TWO / i(a)).sup().min(0.25);
+    let h = x - m;
+    let r = i(h.mag());
+    let e = (i(k) * r.sqr() * r / SIX).sup();
+    d0_m + d1_m * h + d2_m * h.sqr() * ONE_HALF + interval!(-e, e).unwrap()
 }
 
 /// Returns an enclosure of sinc(i x) = sinh(x)/x.
@@ -922,5 +995,118 @@ mod tests {
             complex_sinc(ZERO, iv(-1.0, f64::INFINITY)),
             (ONE_TO_INF, ZERO)
         );
+    }
+
+    #[test]
+    fn sinc_constants() {
+        let argmin = interval!("[4.493409457909064175307880927276]").unwrap();
+        let min = interval!("[-0.2172336282112216574082793255625]").unwrap();
+        let argmax2 = interval!("[7.725251836937707164195068933063]").unwrap();
+        let max2 = interval!("[0.1283745535258991366930307782339]").unwrap();
+        assert_eq!(SINC_ARGMIN_RD, argmin.inf());
+        assert_eq!(SINC_MIN_RD, min.inf());
+        assert_eq!(SINC_ARGMAX2_RD, argmax2.inf());
+        assert_eq!(SINC_MAX2_RU, max2.sup());
+    }
+
+    #[test]
+    fn sinc_enclosure() {
+        const INF: f64 = f64::INFINITY;
+        // (x, the range of sinc over x, the maximum allowed overestimation)
+        let cases = [
+            (i(0.0), "[1]", 0.0),
+            (iv(-0.0, 0.0), "[1]", 0.0),
+            (i(5e-324), "[1]", 1.2e-16),
+            (iv(0.0, 1.0), "[0.8414709848078965066525023, 1]", 1e-15),
+            (iv(-2.0, 1.0), "[0.4546487134128408476980099, 1]", 1e-15),
+            (iv(-1e-3, 2e-3), "[0.9999993333334666666539405, 1]", 1e-15),
+            (iv(0.0, 4.0), "[-0.1892006238269820628431598, 1]", 1e-15),
+            (iv(-5.0, 3.0), "[-0.2172336282112216574082793, 1]", 1e-15),
+            (
+                iv(1e-3, 2e-3),
+                "[0.9999993333334666666539405, 0.9999998333333416666664613]",
+                1e-15,
+            ),
+            (
+                iv(1e-8, 1e-7),
+                "[0.9999999999999983333333333, 0.9999999999999999833333333]",
+                1e-15,
+            ),
+            (
+                iv(1.0, 2.0),
+                "[0.4546487134128408476980099, 0.8414709848078965066525023]",
+                1e-15,
+            ),
+            (
+                iv(-2.0, -1.0),
+                "[0.4546487134128408476980099, 0.8414709848078965066525023]",
+                1e-15,
+            ),
+            (
+                iv(2.41, 31.69),
+                "[-0.2172336282112216574082793, 0.2772014910441871035470803]",
+                1e-15,
+            ),
+            (
+                iv(4.0, 5.0),
+                "[-0.2172336282112216574082793, -0.1892006238269820628431598]",
+                1e-15,
+            ),
+            (
+                iv(4.49, 4.5),
+                "[-0.2172336282112216574082793, -0.2172289150366882345309189]",
+                1e-15,
+            ),
+            (
+                iv(5.0, 6.0),
+                "[-0.1917848549326276937786309, -0.04656924969982097880192591]",
+                1e-8,
+            ),
+            (
+                iv(7.725, 7.7253),
+                "[0.1283745494549352819326623, 0.1283745535258991366930308]",
+                1e-12,
+            ),
+            (
+                iv(10.0, 20.0),
+                "[-0.09132520282305767214484313, 0.07091345945046215261004402]",
+                0.03,
+            ),
+            (
+                iv(100.0, 100.001),
+                "[-0.005063656411097587936565576, -0.005054980142182451318280173]",
+                1e-10,
+            ),
+            (
+                iv(1.0, INF),
+                "[-0.2172336282112216574082793, 0.8414709848078965066525023]",
+                1e-15,
+            ),
+            (
+                iv(1e-8, INF),
+                "[-0.2172336282112216574082793, 0.9999999999999999833333333]",
+                1e-15,
+            ),
+            (
+                iv(5.0, INF),
+                "[-0.1917848549326276937786309, 0.1283745535258991366930308]",
+                0.03,
+            ),
+            (iv(-INF, INF), "[-0.2172336282112216574082793, 1]", 1e-15),
+        ];
+        for (x, y_exp, tol) in cases {
+            let ys = TupperIntervalSet::from(DecInterval::new(x)).sinc();
+            assert!(ys.decoration() >= Decoration::Dac);
+            let y = ys
+                .iter()
+                .map(|y| y.x)
+                .fold(Interval::EMPTY, Interval::convex_hull);
+            let y_exp = interval!(y_exp).unwrap();
+            assert!(y_exp.subset(y), "{x:?}: {y:?} ⊉ {y_exp:?}");
+            assert!(
+                y.inf() >= y_exp.inf() - tol && y.sup() <= y_exp.sup() + tol,
+                "{x:?}: {y:?} is too loose"
+            );
+        }
     }
 }

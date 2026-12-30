@@ -1,5 +1,3 @@
-#[cfg(not(feature = "arb"))]
-use crate::ast::{ComplexPart, JacobiLetter};
 use crate::{
     ast::UndefinedDomain,
     interval_set::{
@@ -18,7 +16,6 @@ use std::{
 };
 
 mod complex;
-#[cfg(feature = "arb")]
 pub(crate) use complex::recip_parts;
 mod root;
 
@@ -275,26 +272,6 @@ impl TupperIntervalSet {
         rs
     }
 
-    #[cfg(not(feature = "arb"))]
-    impl_op!(acos(x), x.acos());
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(acosh(x), x.acosh());
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(asin(x), x.asin());
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(asinh(x), x.asinh());
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(atan(x), x.atan());
-
-    #[cfg(not(feature = "arb"))]
-    pub fn atan2(&self, rhs: &Self, site: Option<Site>) -> Self {
-        self.atan2_impl(rhs, site)
-    }
-
     impl_op_cut!(atan2_impl(y, x), {
         let a = x.inf();
         let b = x.sup();
@@ -339,9 +316,6 @@ impl TupperIntervalSet {
             (y.atan2(x), None)
         }
     });
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(atanh(x), x.atanh());
 
     pub fn boole_eq_zero(&self, site: Option<Site>) -> Self {
         let mut rs = self.boole_eq_zero_impl(site);
@@ -413,17 +387,6 @@ impl TupperIntervalSet {
         };
     }
 
-    #[cfg(not(feature = "arb"))]
-    impl_op!(cos(x), x.cos());
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(cosh(x), x.cosh());
-
-    #[cfg(not(feature = "arb"))]
-    pub fn cot(&self, site: Option<Site>) -> Self {
-        self.cot_impl(site)
-    }
-
     impl_op_cut!(cot_impl(x), {
         let a = x.inf();
         let b = x.sup();
@@ -465,11 +428,6 @@ impl TupperIntervalSet {
         }
     });
 
-    #[cfg(not(feature = "arb"))]
-    pub fn digamma(&self, site: Option<Site>) -> Self {
-        self.polygamma_even_impl(digamma_point, site)
-    }
-
     impl_op_cut!(polygamma_even_impl(x, f: impl Fn(f64) -> Interval), {
         let a = x.inf();
         let b = x.sup();
@@ -507,24 +465,6 @@ impl TupperIntervalSet {
             (x / y, None)
         }
     });
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(erf(x), {
-        DecInterval::set_dec(erf(x.interval().unwrap()), x.decoration())
-    });
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(erfc(x), {
-        DecInterval::set_dec(erfc(x.interval().unwrap()), x.decoration())
-    });
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(exp(x), x.exp());
-
-    #[cfg(not(feature = "arb"))]
-    pub fn gamma(&self, site: Option<Site>) -> Self {
-        self.gamma_impl(site)
-    }
 
     pub fn gamma_impl(&self, site: Option<Site>) -> Self {
         let mut rs = Self::new();
@@ -920,9 +860,6 @@ impl TupperIntervalSet {
         rs
     }
 
-    #[cfg(not(feature = "arb"))]
-    impl_op!(ln(x), x.ln());
-
     pub fn log(&self, rhs: &Self, site: Option<Site>) -> Self {
         self.ln().div(&rhs.ln(), site)
     }
@@ -1061,11 +998,6 @@ impl TupperIntervalSet {
         rs
     }
 
-    #[cfg(not(feature = "arb"))]
-    pub fn pow(&self, rhs: &Self, site: Option<Site>) -> Self {
-        self.pow_impl(rhs, site)
-    }
-
     // For any integer n,
     //
     //         | x × ⋯ × x (n copies)  if n > 0,
@@ -1120,11 +1052,6 @@ impl TupperIntervalSet {
             (x.pow(y), None)
         }
     });
-
-    #[cfg(not(feature = "arb"))]
-    pub fn pow_rational(&self, rhs: &Self, site: Option<Site>) -> Self {
-        self.pow_rational_impl(rhs, site)
-    }
 
     // For any rational number y = p/q where p and q (> 0) are coprime integers,
     //
@@ -1349,27 +1276,9 @@ impl TupperIntervalSet {
         DecInterval::set_dec(rootn(x.interval().unwrap(), n), dec)
     });
 
-    #[cfg(not(feature = "arb"))]
-    impl_op!(sin(x), x.sin());
-
-    // f(x) = | sin(x)/x  if x ≠ 0,
-    //        | 1         otherwise.
-    #[cfg(not(feature = "arb"))]
-    impl_op!(sinc(x), {
-        DecInterval::set_dec(sinc(x.interval().unwrap()), x.decoration())
-    });
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(sinh(x), x.sinh());
-
     impl_op!(sqr(x), x.sqr());
 
     impl_op!(sqrt(x), x.sqrt());
-
-    #[cfg(not(feature = "arb"))]
-    pub fn tan(&self, site: Option<Site>) -> Self {
-        self.tan_impl(site)
-    }
 
     impl_op_cut!(tan_impl(x), {
         let a = x.inf();
@@ -1398,9 +1307,6 @@ impl TupperIntervalSet {
             (x.tan(), None)
         }
     });
-
-    #[cfg(not(feature = "arb"))]
-    impl_op!(tanh(x), x.tanh());
 
     // f(x) = | undefined  if x < 0 and `u.below_0` is `true` or x = 0 and `u.at_0` is `true`,
     //        | x          otherwise.
@@ -1450,85 +1356,6 @@ macro_rules! impl_integer_op {
 impl TupperIntervalSet {
     impl_integer_op!(ceil);
     impl_integer_op!(floor);
-}
-
-macro_rules! requires_arb {
-    ($op:ident($x:ident $(,$y:ident)* $(; $($p:ident: $pt:ty),*)?)) => {
-        #[cfg(not(feature = "arb"))]
-        #[allow(unused_variables)]
-        pub fn $op(&self $(,$y: &Self)* $($(,$p: $pt)*)?) -> Self {
-            panic!(concat!(
-                "function `",
-                stringify!($op),
-                "` is only available when the feature `arb` is enabled"
-            ))
-        }
-    };
-}
-
-impl TupperIntervalSet {
-    requires_arb!(airy_ai(x));
-    requires_arb!(airy_ai_prime(x));
-    requires_arb!(airy_bi(x));
-    requires_arb!(airy_bi_prime(x));
-    requires_arb!(bessel_i(n, x));
-    requires_arb!(bessel_j(n, x));
-    requires_arb!(bessel_k(n, x));
-    requires_arb!(bessel_y(n, x));
-    requires_arb!(beta(a, b; site: Option<Site>));
-    requires_arb!(beta_inc(x, a, b));
-    requires_arb!(beta_inc_regularized(x, a, b));
-    requires_arb!(beta_part(x, y, a, b; site: Option<Site>, part: ComplexPart));
-    requires_arb!(chi(x));
-    requires_arb!(ci(x));
-    requires_arb!(ei(x));
-    requires_arb!(elliptic_e(x));
-    requires_arb!(elliptic_e_inc(phi, m));
-    requires_arb!(elliptic_e_inc_part(x, y, a, b; site: Option<Site>, part: ComplexPart));
-    requires_arb!(elliptic_f_inc(phi, m));
-    requires_arb!(elliptic_f_inc_part(x, y, a, b; site: Option<Site>, part: ComplexPart));
-    requires_arb!(elliptic_k(x));
-    requires_arb!(elliptic_pi(n, m));
-    requires_arb!(elliptic_pi_inc(n, phi, m));
-    requires_arb!(elliptic_pi_inc_part(n; xs: [&Self; 5], site: Option<Site>, part: ComplexPart));
-    requires_arb!(elliptic_pi_part(n, nu, a, b; site: Option<Site>, part: ComplexPart));
-    requires_arb!(erfi(x));
-    requires_arb!(exp_integral_e(n, x));
-    requires_arb!(fresnel_c(x));
-    requires_arb!(fresnel_s(x));
-    requires_arb!(gamma_inc(a, x));
-    requires_arb!(gamma_inc_lower(a, x));
-    requires_arb!(gamma_inc_lower_regularized(a, x));
-    requires_arb!(gamma_inc_regularized(a, x));
-    requires_arb!(gamma_part(x, y; site: Option<Site>, part: ComplexPart));
-    requires_arb!(inverse_erf(x));
-    requires_arb!(inverse_erfc(x));
-    requires_arb!(inverse_beta_inc_regularized(y, a, b));
-    requires_arb!(inverse_gamma_inc_lower_regularized(a, y));
-    requires_arb!(inverse_gamma_inc_regularized(a, y));
-    requires_arb!(inverse_jacobi_cd(x, m));
-    requires_arb!(inverse_jacobi_cn(x, m));
-    requires_arb!(inverse_jacobi_dn(x, m));
-    requires_arb!(inverse_jacobi_sc(x, m));
-    requires_arb!(inverse_jacobi_sd(x, m));
-    requires_arb!(inverse_jacobi_sn(x, m));
-    requires_arb!(jacobi(u, m; p: JacobiLetter, q: JacobiLetter, site: Option<Site>));
-    requires_arb!(jacobi_part(
-        x, y, a, b; pq: [JacobiLetter; 2], site: Option<Site>, part: ComplexPart
-    ));
-    requires_arb!(lambert_w(k, x));
-    requires_arb!(lambert_w_part(k, x, y; site: Option<Site>, part: ComplexPart));
-    requires_arb!(li(x));
-    requires_arb!(ln_gamma(x));
-    requires_arb!(ln_gamma_part(x, y; site: Option<Site>, part: ComplexPart));
-    requires_arb!(polygamma(n, x; site: Option<Site>));
-    requires_arb!(polygamma_part(n, x, y; site: Option<Site>, part: ComplexPart));
-    requires_arb!(polylog(n, x; site: Option<Site>));
-    requires_arb!(recip_gamma_part(x, y; part: ComplexPart));
-    requires_arb!(shi(x));
-    requires_arb!(si(x));
-    requires_arb!(zeta(x));
-    requires_arb!(zeta_part(x, y; part: ComplexPart));
 }
 
 impl TupperIntervalSet {
@@ -1635,42 +1462,16 @@ macro_rules! mpfr_fn_ui {
 }
 
 mpfr_fn!(cot, cot_rd, cot_ru);
-#[cfg(not(feature = "arb"))]
-mpfr_fn!(erf, erf_rd, erf_ru);
-#[cfg(not(feature = "arb"))]
-mpfr_fn!(erfc, erfc_rd, erfc_ru);
 mpfr_fn!(gamma, gamma_rd, gamma_ru);
 mpfr_fn_ui!(rootn_ui, rootn_rd, rootn_ru);
 mpfr_fn!(sinpi, sinpi_rd, sinpi_ru);
 mpfr_fn!(tan, tan_rd, tan_ru);
 
-/// Returns an enclosure of ψ(`x`), or of its limit if `x` = +∞.
-///
-/// `x` must not be a pole or -∞.
-#[cfg(not(feature = "arb"))]
-pub(crate) fn digamma_point(x: f64) -> Interval {
-    if x == f64::INFINITY {
-        return const_interval!(f64::MAX, f64::INFINITY);
-    }
-    let mut y = Float::with_val(f64::MANTISSA_DIGITS, x);
-    let (inf, sup) = unsafe {
-        let ternary = mpfr::digamma(y.as_raw_mut(), y.as_raw(), mpfr::rnd_t::RNDD);
-        let inf = mpfr::get_d(y.as_raw(), mpfr::rnd_t::RNDD);
-        let sup = if ternary == 0 {
-            mpfr::get_d(y.as_raw(), mpfr::rnd_t::RNDU)
-        } else {
-            inf.next_up()
-        };
-        (inf, sup)
-    };
-    interval!(inf, sup).unwrap()
-}
-
 /// Returns an enclosure of ψ^(n) over `x` for an even n ≥ 0, where ψ^(0) = ψ, given a function `f`
 /// that returns an enclosure of ψ^(n)(t) for every t that is not a pole, or of its limit if t = +∞.
 ///
 /// `x` must be nonempty.
-pub(crate) fn polygamma_even(x: Interval, f: impl Fn(f64) -> Interval) -> Interval {
+fn polygamma_even(x: Interval, f: impl Fn(f64) -> Interval) -> Interval {
     let a = x.inf();
     let b = x.sup();
     let ia = a.ceil();
@@ -1696,18 +1497,6 @@ pub(crate) fn polygamma_even(x: Interval, f: impl Fn(f64) -> Interval) -> Interv
         };
         interval!(inf, sup).unwrap()
     }
-}
-
-/// `x` must be nonempty.
-#[cfg(not(feature = "arb"))]
-pub(crate) fn erf(x: Interval) -> Interval {
-    interval!(erf_rd(x.inf()), erf_ru(x.sup())).unwrap()
-}
-
-/// `x` must be nonempty.
-#[cfg(not(feature = "arb"))]
-pub(crate) fn erfc(x: Interval) -> Interval {
-    interval!(erfc_rd(x.sup()), erfc_ru(x.inf())).unwrap()
 }
 
 // argmin_{x > 0} Γ(x), rounded down/up.
@@ -1920,115 +1709,6 @@ fn sin_pi_unit(a: f64, b: f64, k: f64) -> Interval {
     }
 }
 
-// argmin_{x > 0} sinc(x), rounded down.
-const SINC_ARGMIN_RD: f64 = 4.493409457909063;
-// min_{x > 0} sinc(x), rounded down.
-pub(crate) const SINC_MIN_RD: f64 = -0.21723362821122166;
-// The second smallest positive critical point of sinc, denoted by argmax2, rounded down.
-const SINC_ARGMAX2_RD: f64 = 7.725251836937707;
-// max_{x ≥ argmin} sinc(x) = sinc(argmax2), rounded up.
-const SINC_MAX2_RU: f64 = 0.12837455352589916;
-
-/// `x` must be nonempty.
-#[cfg(not(feature = "arb"))]
-pub(crate) fn sinc(x: Interval) -> Interval {
-    sinc_with(x, sinc_point, |x| x.sin() / x, |x| (x.sin(), x.cos()))
-}
-
-/// `x` must be nonnegative and finite.
-#[cfg(not(feature = "arb"))]
-fn sinc_point(x: f64) -> Interval {
-    if x == 0.0 {
-        I_ONE
-    } else if x <= 1.4901161193847656e-8 {
-        // 1 - x^2/6 ≤ sinc(x) < 1, where x^2/6 < 2^-53 since x ≤ 2^-26.
-        const_interval!(0.9999999999999999, 1.0)
-    } else {
-        let x = interval!(x, x).unwrap();
-        x.sin() / x
-    }
-}
-
-/// Returns an enclosure of sinc(x).
-///
-/// - `sinc_point(t)` must return an enclosure of sinc(t) for any nonnegative finite number t.
-/// - `sinc_x(x)` must return an enclosure of sinc(x) for any bounded `x` that satisfies `x.inf() > 0`.
-/// - `sin_cos(x)` must return enclosures of sin(x) and cos(x) for any bounded `x`.
-///
-/// `x` must be nonempty.
-pub(crate) fn sinc_with(
-    x: Interval,
-    sinc_point: impl Fn(f64) -> Interval,
-    sinc_x: impl Fn(Interval) -> Interval,
-    sin_cos: impl Fn(Interval) -> (Interval, Interval),
-) -> Interval {
-    use std::f64::consts::PI;
-    const RANGE: Interval = const_interval!(SINC_MIN_RD, SINC_MAX2_RU);
-    let a = x.mig();
-    let b = x.mag();
-    if a == b {
-        sinc_point(a)
-    } else if a == 0.0 {
-        if b <= SINC_ARGMIN_RD {
-            // sinc is decreasing on [0, argmin].
-            interval!(sinc_point(b).inf().max(SINC_MIN_RD), 1.0).unwrap()
-        } else {
-            const_interval!(SINC_MIN_RD, 1.0)
-        }
-    } else if b <= SINC_ARGMIN_RD {
-        interval!(sinc_point(b).inf().max(SINC_MIN_RD), sinc_point(a).sup()).unwrap()
-    } else if a <= SINC_ARGMIN_RD {
-        // sinc is decreasing on [a, argmin] and increasing on [argmin, argmax2].
-        let sup_b = if b <= SINC_ARGMAX2_RD {
-            sinc_point(b).sup()
-        } else {
-            SINC_MAX2_RU
-        };
-        interval!(SINC_MIN_RD, sinc_point(a).sup().max(sup_b)).unwrap()
-    } else {
-        let x = interval!(a, b).unwrap();
-        // `sinc_x` tends to give loose enclosures near the critical points of sinc,
-        // which are x_k ≈ (k + 1/2)π - 1/((k + 1/2)π), k = 1, 2, ….
-        let mid = x.mid();
-        let c = ((mid / PI - 0.5).round() + 0.5) * PI;
-        if b - a <= 0.0625 && (mid - (c - 1.0 / c)).abs() <= b - a + 1.0 / a {
-            sinc_taylor(x, sin_cos)
-        } else if b < f64::INFINITY {
-            sinc_x(x)
-        } else {
-            // |sinc(x)| ≤ 1/x.
-            let e = (I_ONE / interval!(a, a).unwrap()).sup();
-            interval!(-e, e).unwrap()
-        }
-        .intersection(RANGE)
-    }
-}
-
-/// Returns an enclosure of sinc(x) using the Taylor expansion at the midpoint of `x`.
-///
-/// `x` must be bounded and satisfy `x.inf() > 0`.
-fn sinc_taylor(x: Interval, sin_cos: impl Fn(Interval) -> (Interval, Interval)) -> Interval {
-    const ONE_HALF: Interval = const_interval!(0.5, 0.5);
-    const SIX: Interval = const_interval!(6.0, 6.0);
-    const TWO: Interval = const_interval!(2.0, 2.0);
-    let mid = x.mid();
-    let m = interval!(mid, mid).unwrap();
-    let (sin_m, cos_m) = sin_cos(m);
-    // sinc′(x) = (cos(x) - sinc(x))/x and sinc″(x) = -sinc(x) - 2sinc′(x)/x.
-    let d0_m = sin_m / m;
-    let d1_m = (cos_m - d0_m) / m;
-    let d2_m = -d0_m - TWO * d1_m / m;
-    // For x > 0, |sinc‴(x)| ≤ min(1/4, 2/x) holds since sinc‴(x) = ∫_0^1 t^3 sin(x t) dt
-    // = -cos(x)/x + 3sin(x)/x^2 + 6cos(x)/x^3 - 6sin(x)/x^4.
-    let a = x.inf();
-    let k = (TWO / interval!(a, a).unwrap()).sup().min(0.25);
-    let h = x - m;
-    let r = h.mag();
-    let r = interval!(r, r).unwrap();
-    let e = (interval!(k, k).unwrap() * r.sqr() * r / SIX).sup();
-    d0_m + d1_m * h + d2_m * h.sqr() * ONE_HALF + interval!(-e, e).unwrap()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2122,8 +1802,8 @@ mod tests {
             test1($f, $x, $expected, false);
         };
 
-        ($f:expr, $x:expr, @loose_for_arb $expected:expr) => {
-            test1($f, $x, $expected, cfg!(feature = "arb"));
+        ($f:expr, $x:expr, @loose $expected:expr) => {
+            test1($f, $x, $expected, true);
         };
 
         ($(@$af:ident)* $f:expr, @even $(@$ax:ident)* $x:expr, $(@$aexp:ident)* $expected:expr) => {
@@ -2140,8 +1820,8 @@ mod tests {
             test2($f, $x, $y, $expected, false);
         };
 
-        ($f:expr, $x:expr, $y:expr, @loose_for_arb $expected:expr) => {
-            test2($f, $x, $y, $expected, cfg!(feature = "arb"));
+        ($f:expr, $x:expr, $y:expr, @loose $expected:expr) => {
+            test2($f, $x, $y, $expected, true);
         };
 
         (@commut $(@$af:ident)* $f:expr, $(@$ax:ident)* $x:expr, $(@$ay:ident)* $y:expr, $(@$aexp:ident)* $expected:expr) => {
@@ -2219,7 +1899,7 @@ mod tests {
         test!(f, y, i!(-1.0, 1.0), (vec![i!(0.0), Interval::PI], Trv));
 
         let y = i!(-1.0, -0.5);
-        test!(f, y, i!(0.0), @loose_for_arb (vec![-Interval::FRAC_PI_2], Com));
+        test!(f, y, i!(0.0), @loose (vec![-Interval::FRAC_PI_2], Com));
 
         let y = i!(-1.0, 0.0);
         test!(
@@ -2237,7 +1917,7 @@ mod tests {
         test!(f, y, i!(0.0), (vec![-Interval::FRAC_PI_2], Trv));
 
         let y = i!(0.5, 1.0);
-        test!(f, y, i!(0.0), @loose_for_arb (vec![Interval::FRAC_PI_2], Com));
+        test!(f, y, i!(0.0), @loose (vec![Interval::FRAC_PI_2], Com));
 
         let y = i!(0.0, 1.0);
         test!(
@@ -2274,7 +1954,7 @@ mod tests {
             f,
             y,
             i!(1.0),
-            @loose_for_arb (
+            @loose (
                 vec![(-Interval::FRAC_PI_4).convex_hull(Interval::FRAC_PI_4)],
                 Com,
             )
@@ -2389,12 +2069,12 @@ mod tests {
         }
 
         test!(f, i!(0.0), (vec![], Trv));
-        test!(f, i!(0.0, 1.0), @loose_for_arb (vec![i!(0.6420926159343306, f64::INFINITY)], Trv));
-        test!(f, i!(-1.0, 0.0), @loose_for_arb (vec![i!(f64::NEG_INFINITY, -0.6420926159343306)], Trv));
+        test!(f, i!(0.0, 1.0), @loose (vec![i!(0.6420926159343306, f64::INFINITY)], Trv));
+        test!(f, i!(-1.0, 0.0), @loose (vec![i!(f64::NEG_INFINITY, -0.6420926159343306)], Trv));
         test!(
             f,
             i!(-1.0, 1.0),
-            @loose_for_arb (
+            @loose (
                 vec![
                     i!(f64::NEG_INFINITY, -0.6420926159343306),
                     i!(0.6420926159343306, f64::INFINITY)
@@ -2405,12 +2085,12 @@ mod tests {
         test!(
             f,
             i!(1.0, 2.0),
-            @loose_for_arb (vec![i!(-0.45765755436028577, 0.6420926159343308)], Com)
+            @loose (vec![i!(-0.45765755436028577, 0.6420926159343308)], Com)
         );
         test!(
             f,
             i!(2.0, 4.0),
-            @loose_for_arb (
+            @loose (
                 vec![
                     i!(f64::NEG_INFINITY, -0.4576575543602857),
                     i!(0.8636911544506165, f64::INFINITY)
@@ -2440,13 +2120,13 @@ mod tests {
         test!(
             f,
             i!(-1.0000000000000002),
-            @loose_for_arb (vec![i!(4503599627370496.0, 4503599627370497.0)], Com)
+            @loose (vec![i!(4503599627370496.0, 4503599627370497.0)], Com)
         );
 
         test!(
             f,
             i!(-1.75, -1.25),
-            @loose_for_arb (vec![i!(-2.322691628614361, 3.714139120213528)], Com)
+            @loose (vec![i!(-2.322691628614361, 3.714139120213528)], Com)
         );
         test!(
             f,
@@ -2472,12 +2152,12 @@ mod tests {
         test!(
             f,
             i!(-1.0, -0.5),
-            @loose_for_arb (vec![i!(f64::NEG_INFINITY, 3.648997397857653e-2)], Trv)
+            @loose (vec![i!(f64::NEG_INFINITY, 3.648997397857653e-2)], Trv)
         );
         test!(
             f,
             i!(-1.5, -1.0),
-            @loose_for_arb (vec![i!(0.7031566406452431, f64::INFINITY)], Trv)
+            @loose (vec![i!(0.7031566406452431, f64::INFINITY)], Trv)
         );
         test!(f, i!(-2.0, -1.0), (vec![Interval::ENTIRE], Trv));
         test!(f, i!(-0.5, f64::INFINITY), (vec![Interval::ENTIRE], Trv));
@@ -2602,7 +2282,7 @@ mod tests {
         test!(
             f,
             i!(30.0),
-            @loose_for_arb (
+            @loose (
                 vec![interval!("[8.841761993739701954543616e30]").unwrap()],
                 Com,
             )
@@ -3044,13 +2724,13 @@ mod tests {
             f,
             i!(-3.0, -2.0),
             y,
-            @loose_for_arb (vec![interval!("[-1/8, -1/27]").unwrap()], Dac)
+            @loose (vec![interval!("[-1/8, -1/27]").unwrap()], Dac)
         );
         test!(
             f,
             i!(2.0, 3.0),
             y,
-            @loose_for_arb (vec![interval!("[1/27, 1/8]").unwrap()], Com)
+            @loose (vec![interval!("[1/27, 1/8]").unwrap()], Com)
         );
 
         // x^-2
@@ -3065,13 +2745,13 @@ mod tests {
             f,
             i!(-3.0, -2.0),
             y,
-            @loose_for_arb (vec![interval!("[1/9, 1/4]").unwrap()], Dac)
+            @loose (vec![interval!("[1/9, 1/4]").unwrap()], Dac)
         );
         test!(
             f,
             i!(2.0, 3.0),
             y,
-            @loose_for_arb (vec![interval!("[1/9, 1/4]").unwrap()], Com)
+            @loose (vec![interval!("[1/9, 1/4]").unwrap()], Com)
         );
 
         // x^(-1/2)
@@ -3086,7 +2766,7 @@ mod tests {
             f,
             i!(4.0, 9.0),
             y,
-            @loose_for_arb (vec![interval!("[1/3, 1/2]").unwrap()], Com)
+            @loose (vec![interval!("[1/3, 1/2]").unwrap()], Com)
         );
 
         // x^0
@@ -3108,7 +2788,7 @@ mod tests {
         test!(f, i!(-1.0, 0.0), y, (vec![i!(0.0)], Trv));
         test!(f, i!(0.0, 1.0), y, (vec![i!(0.0, 1.0)], Com));
         test!(f, i!(-1.0, 1.0), y, (vec![i!(0.0, 1.0)], Trv));
-        test!(f, i!(4.0, 9.0), y, @loose_for_arb (vec![i!(2.0, 3.0)], Com));
+        test!(f, i!(4.0, 9.0), y, @loose (vec![i!(2.0, 3.0)], Com));
 
         // x^2
         let y = i!(2.0);
@@ -3119,7 +2799,7 @@ mod tests {
         test!(f, i!(0.0, 1.0), y, (vec![i!(0.0, 1.0)], Com));
         test!(f, i!(-1.0, 1.0), y, (vec![i!(0.0, 1.0)], Dac));
         test!(f, i!(-3.0, -2.0), y, (vec![i!(4.0, 9.0)], Dac));
-        test!(f, i!(2.0, 3.0), y, @loose_for_arb (vec![i!(4.0, 9.0)], Com));
+        test!(f, i!(2.0, 3.0), y, @loose (vec![i!(4.0, 9.0)], Com));
 
         // x^3
         let y = i!(3.0);
@@ -3130,7 +2810,7 @@ mod tests {
         test!(f, i!(0.0, 1.0), y, (vec![i!(0.0, 1.0)], Com));
         test!(f, i!(-1.0, 1.0), y, (vec![i!(-1.0, 1.0)], Dac));
         test!(f, i!(-3.0, -2.0), y, (vec![i!(-27.0, -8.0)], Dac));
-        test!(f, i!(2.0, 3.0), y, @loose_for_arb (vec![i!(8.0, 27.0)], Com));
+        test!(f, i!(2.0, 3.0), y, @loose (vec![i!(8.0, 27.0)], Com));
 
         // x^e (or any inexact positive number)
         let y = Interval::E;
@@ -3189,13 +2869,13 @@ mod tests {
             f,
             i!(-3.0, -2.0),
             y,
-            @loose_for_arb (vec![interval!("[-1/8, -1/27]").unwrap()], Dac)
+            @loose (vec![interval!("[-1/8, -1/27]").unwrap()], Dac)
         );
         test!(
             f,
             i!(2.0, 3.0),
             y,
-            @loose_for_arb (vec![interval!("[1/27, 1/8]").unwrap()], Com)
+            @loose (vec![interval!("[1/27, 1/8]").unwrap()], Com)
         );
 
         // x^-2
@@ -3210,13 +2890,13 @@ mod tests {
             f,
             i!(-3.0, -2.0),
             y,
-            @loose_for_arb (vec![interval!("[1/9, 1/4]").unwrap()], Dac)
+            @loose (vec![interval!("[1/9, 1/4]").unwrap()], Dac)
         );
         test!(
             f,
             i!(2.0, 3.0),
             y,
-            @loose_for_arb (vec![interval!("[1/9, 1/4]").unwrap()], Com)
+            @loose (vec![interval!("[1/9, 1/4]").unwrap()], Com)
         );
 
         // x^(-1/2)
@@ -3231,7 +2911,7 @@ mod tests {
             f,
             i!(4.0, 9.0),
             y,
-            @loose_for_arb (vec![interval!("[1/3, 1/2]").unwrap()], Com)
+            @loose (vec![interval!("[1/3, 1/2]").unwrap()], Com)
         );
 
         // x^0
@@ -3253,7 +2933,7 @@ mod tests {
         test!(f, i!(-1.0, 0.0), y, (vec![i!(0.0)], Trv));
         test!(f, i!(0.0, 1.0), y, (vec![i!(0.0, 1.0)], Com));
         test!(f, i!(-1.0, 1.0), y, (vec![i!(0.0, 1.0)], Trv));
-        test!(f, i!(4.0, 9.0), y, @loose_for_arb (vec![i!(2.0, 3.0)], Com));
+        test!(f, i!(4.0, 9.0), y, @loose (vec![i!(2.0, 3.0)], Com));
 
         // x^2
         let y = i!(2.0);
@@ -3264,7 +2944,7 @@ mod tests {
         test!(f, i!(0.0, 1.0), y, (vec![i!(0.0, 1.0)], Com));
         test!(f, i!(-1.0, 1.0), y, (vec![i!(0.0, 1.0)], Dac));
         test!(f, i!(-3.0, -2.0), y, (vec![i!(4.0, 9.0)], Dac));
-        test!(f, i!(2.0, 3.0), y, @loose_for_arb (vec![i!(4.0, 9.0)], Com));
+        test!(f, i!(2.0, 3.0), y, @loose (vec![i!(4.0, 9.0)], Com));
 
         // x^3
         let y = i!(3.0);
@@ -3274,8 +2954,8 @@ mod tests {
         test!(f, i!(-1.0, 0.0), y, (vec![i!(-1.0, 0.0)], Dac));
         test!(f, i!(0.0, 1.0), y, (vec![i!(0.0, 1.0)], Com));
         test!(f, i!(-1.0, 1.0), y, (vec![i!(-1.0, 1.0)], Dac));
-        test!(f, i!(-3.0, -2.0), y, @loose_for_arb (vec![i!(-27.0, -8.0)], Dac));
-        test!(f, i!(2.0, 3.0), y, @loose_for_arb (vec![i!(8.0, 27.0)], Com));
+        test!(f, i!(-3.0, -2.0), y, @loose (vec![i!(-27.0, -8.0)], Dac));
+        test!(f, i!(2.0, 3.0), y, @loose (vec![i!(8.0, 27.0)], Com));
 
         // x^e (or any inexact positive number)
         let y = Interval::E;
@@ -3421,119 +3101,6 @@ mod tests {
         let f = |x: &_| rootn(x, 3);
         test!(f, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Com));
         test!(f, @odd i!(8.0, 27.0), (vec![i!(2.0, 3.0)], Com));
-    }
-
-    #[test]
-    fn sinc_constants() {
-        let argmin = interval!("[4.493409457909064175307880927276]").unwrap();
-        let min = interval!("[-0.2172336282112216574082793255625]").unwrap();
-        let argmax2 = interval!("[7.725251836937707164195068933063]").unwrap();
-        let max2 = interval!("[0.1283745535258991366930307782339]").unwrap();
-        assert_eq!(SINC_ARGMIN_RD, argmin.inf());
-        assert_eq!(SINC_MIN_RD, min.inf());
-        assert_eq!(SINC_ARGMAX2_RD, argmax2.inf());
-        assert_eq!(SINC_MAX2_RU, max2.sup());
-    }
-
-    #[test]
-    fn sinc_enclosure() {
-        const INF: f64 = f64::INFINITY;
-        // (x, the range of sinc over x, the maximum allowed overestimation)
-        let cases = [
-            (i!(0.0), "[1]", 0.0),
-            (i!(-0.0, 0.0), "[1]", 0.0),
-            (i!(5e-324), "[1]", 1.2e-16),
-            (i!(0.0, 1.0), "[0.8414709848078965066525023, 1]", 1e-15),
-            (i!(-2.0, 1.0), "[0.4546487134128408476980099, 1]", 1e-15),
-            (i!(-1e-3, 2e-3), "[0.9999993333334666666539405, 1]", 1e-15),
-            (i!(0.0, 4.0), "[-0.1892006238269820628431598, 1]", 1e-15),
-            (i!(-5.0, 3.0), "[-0.2172336282112216574082793, 1]", 1e-15),
-            (
-                i!(1e-3, 2e-3),
-                "[0.9999993333334666666539405, 0.9999998333333416666664613]",
-                1e-15,
-            ),
-            (
-                i!(1e-8, 1e-7),
-                "[0.9999999999999983333333333, 0.9999999999999999833333333]",
-                1e-15,
-            ),
-            (
-                i!(1.0, 2.0),
-                "[0.4546487134128408476980099, 0.8414709848078965066525023]",
-                1e-15,
-            ),
-            (
-                i!(-2.0, -1.0),
-                "[0.4546487134128408476980099, 0.8414709848078965066525023]",
-                1e-15,
-            ),
-            (
-                i!(2.41, 31.69),
-                "[-0.2172336282112216574082793, 0.2772014910441871035470803]",
-                1e-15,
-            ),
-            (
-                i!(4.0, 5.0),
-                "[-0.2172336282112216574082793, -0.1892006238269820628431598]",
-                1e-15,
-            ),
-            (
-                i!(4.49, 4.5),
-                "[-0.2172336282112216574082793, -0.2172289150366882345309189]",
-                1e-15,
-            ),
-            (
-                i!(5.0, 6.0),
-                "[-0.1917848549326276937786309, -0.04656924969982097880192591]",
-                1e-8,
-            ),
-            (
-                i!(7.725, 7.7253),
-                "[0.1283745494549352819326623, 0.1283745535258991366930308]",
-                1e-12,
-            ),
-            (
-                i!(10.0, 20.0),
-                "[-0.09132520282305767214484313, 0.07091345945046215261004402]",
-                0.03,
-            ),
-            (
-                i!(100.0, 100.001),
-                "[-0.005063656411097587936565576, -0.005054980142182451318280173]",
-                1e-10,
-            ),
-            (
-                i!(1.0, INF),
-                "[-0.2172336282112216574082793, 0.8414709848078965066525023]",
-                1e-15,
-            ),
-            (
-                i!(1e-8, INF),
-                "[-0.2172336282112216574082793, 0.9999999999999999833333333]",
-                1e-15,
-            ),
-            (
-                i!(5.0, INF),
-                "[-0.1917848549326276937786309, 0.1283745535258991366930308]",
-                0.03,
-            ),
-            (i!(-INF, INF), "[-0.2172336282112216574082793, 1]", 1e-15),
-        ];
-        for (x, y_exp, tol) in cases {
-            let ys = TupperIntervalSet::from(DecInterval::new(x)).sinc();
-            assert!(ys.decoration() >= Dac);
-            let y = ys
-                .iter()
-                .map(|y| y.x)
-                .fold(Interval::EMPTY, Interval::convex_hull);
-            let y_exp = interval!(y_exp).unwrap();
-            assert!(y_exp.subset(y), "{x:?}: {y:?} ⊉ {y_exp:?}");
-            assert!(
-                y.inf() >= y_exp.inf() - tol && y.sup() <= y_exp.sup() + tol,
-                "{x:?}: {y:?} is too loose"
-            );
-        }
     }
 
     #[test]

@@ -559,20 +559,17 @@ mod tests {
         assert_eq!(f("y = sin(π/5 n) ∧ n ≤ -3"), const_interval!(-13.0, -3.0));
         assert_eq!(f("y = sin(π/5 n) ∧ 3 < n < 8"), const_interval!(3.0, 8.0));
 
-        #[cfg(feature = "arb")]
-        {
-            // r = -2/21 K(0.9).
-            assert_eq!(
-                f("x = cosh(t + 2/21 K(0.9) n) ∧ y = sn(t, 0.9)"),
-                const_interval!(0.0, 41.0)
-            );
-            assert_eq!(f("x = sn(t, 1 - 2^n)"), Interval::ENTIRE);
-            // r = -π/5.
-            assert_eq!(
-                f("x = F(t, 0.9) + 2/5 K(0.9) n ∧ y = cos(5 t)"),
-                const_interval!(0.0, 9.0)
-            );
-        }
+        // r = -2/21 K(0.9).
+        assert_eq!(
+            f("x = cosh(t + 2/21 K(0.9) n) ∧ y = sn(t, 0.9)"),
+            const_interval!(0.0, 41.0)
+        );
+        assert_eq!(f("x = sn(t, 1 - 2^n)"), Interval::ENTIRE);
+        // r = -π/5.
+        assert_eq!(
+            f("x = F(t, 0.9) + 2/5 K(0.9) n ∧ y = cos(5 t)"),
+            const_interval!(0.0, 9.0)
+        );
     }
 
     #[test]
@@ -616,7 +613,6 @@ mod tests {
             f("cosh(θ + t) = 2 ∧ r = 5 + sin(t/3)"),
             const_interval!(0.0, 2.0)
         );
-        #[cfg(feature = "arb")]
         assert_eq!(f("r = sn(K(1/2)/π θ, 1/2)"), const_interval!(0.0, 1.0));
     }
 
@@ -780,7 +776,6 @@ mod tests {
 
         // The periods of pq(t | m) for m < 1 and m > 1, and those of pq(i t | m) for m > 0
         // and m < 0, divided by the quarter periods.
-        #[cfg(feature = "arb")]
         for (pq, p, q, p1, q1) in [
             ("cd", 4.0, 4.0, 2.0, 4.0),
             ("cn", 4.0, 2.0, 4.0, 2.0),
@@ -813,24 +808,20 @@ mod tests {
                 interval!(0.0, q1).unwrap()
             );
         }
-        #[cfg(feature = "arb")]
-        {
-            // The enclosure of m contains 1.
-            assert_eq!(f("x = sn(t, 1 - 10^-20)"), Interval::ENTIRE);
-            // The periods are not real in general.
-            assert_eq!(f("x + i y = sn(t, 1/2 + i)"), Interval::ENTIRE);
-            // The functions are not periodic in m.
-            assert_eq!(f("x + i y = sn(1 + i, t)"), Interval::ENTIRE);
-            assert_eq!(f("x + i y = sn(1 + i, i t)"), Interval::ENTIRE);
-            // The periods in x and y are both 4 K(-1).
-            assert_eq!(
-                f("x + i y = sn((1 + i) K(-1) t, -1)"),
-                interval!(0.0, 4.0).unwrap()
-            );
-        }
+        // The enclosure of m contains 1.
+        assert_eq!(f("x = sn(t, 1 - 10^-20)"), Interval::ENTIRE);
+        // The periods are not real in general.
+        assert_eq!(f("x + i y = sn(t, 1/2 + i)"), Interval::ENTIRE);
+        // The functions are not periodic in m.
+        assert_eq!(f("x + i y = sn(1 + i, t)"), Interval::ENTIRE);
+        assert_eq!(f("x + i y = sn(1 + i, i t)"), Interval::ENTIRE);
+        // The periods in x and y are both 4 K(-1).
+        assert_eq!(
+            f("x + i y = sn((1 + i) K(-1) t, -1)"),
+            interval!(0.0, 4.0).unwrap()
+        );
 
         // f(π t) increases by 2 c as t increases by 1.
-        #[cfg(feature = "arb")]
         for (f_t, c) in [
             ("E(π t, 0.9)", "E(0.9)"),
             ("E(π t, 1)", "1"),
@@ -847,18 +838,15 @@ mod tests {
                 interval!(0.0, 3.0).unwrap()
             );
         }
-        #[cfg(feature = "arb")]
-        {
-            for f_t in ["E(π t + i, 0.9)", "F(π t + i, 0.9)", "Π(1/2, π t + i, 0.9)"] {
-                assert_eq!(f(&format!("x = Im({f_t})")), interval!(0.0, 1.0).unwrap());
-            }
-            assert_eq!(f("x = F(t, 0.9)"), Interval::ENTIRE);
-            assert_eq!(f("x = Im(F(1 + i t, 0.9))"), Interval::ENTIRE);
-            // K(m) is not real.
-            assert_eq!(f("x = Im(F(t + i, 2))"), Interval::ENTIRE);
-            assert_eq!(f("x = Im(F(t + i, 1/2 + i))"), Interval::ENTIRE);
-            assert_eq!(f("x = Im(Π(1/2 + i, t + i, 1/2))"), Interval::ENTIRE);
-            assert_eq!(f("x = Im(Π(1/2, t + i, 1/2 + i))"), Interval::ENTIRE);
+        for f_t in ["E(π t + i, 0.9)", "F(π t + i, 0.9)", "Π(1/2, π t + i, 0.9)"] {
+            assert_eq!(f(&format!("x = Im({f_t})")), interval!(0.0, 1.0).unwrap());
         }
+        assert_eq!(f("x = F(t, 0.9)"), Interval::ENTIRE);
+        assert_eq!(f("x = Im(F(1 + i t, 0.9))"), Interval::ENTIRE);
+        // K(m) is not real.
+        assert_eq!(f("x = Im(F(t + i, 2))"), Interval::ENTIRE);
+        assert_eq!(f("x = Im(F(t + i, 1/2 + i))"), Interval::ENTIRE);
+        assert_eq!(f("x = Im(Π(1/2 + i, t + i, 1/2))"), Interval::ENTIRE);
+        assert_eq!(f("x = Im(Π(1/2, t + i, 1/2 + i))"), Interval::ENTIRE);
     }
 }

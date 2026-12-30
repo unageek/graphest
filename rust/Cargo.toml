@@ -8,10 +8,6 @@ license = "MIT"
 publish = false
 default-run = "graph"
 
-[features]
-default = ["arb"]
-arb = ["graphest-flint-sys"]
-
 [dependencies]
 bitflags = "2.3"
 inari = "2.0"
@@ -34,7 +30,6 @@ path = "graphest-fftw-sys"
 
 [dependencies.graphest-flint-sys]
 path = "graphest-flint-sys"
-optional = true
 
 [dependencies.image]
 version = "0.25"

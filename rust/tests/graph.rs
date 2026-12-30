@@ -1,4 +1,4 @@
-#![cfg(all(not(debug_assertions), feature = "arb"))]
+#![cfg(not(debug_assertions))]
 
 use image::{ImageReader, RgbaImage};
 use std::{

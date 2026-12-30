@@ -23,10 +23,6 @@ By default:
 
 Run `cargo r --release -- -h` to show usage.
 
-## Conditional Features
-
-- `arb` (enabled by default) - Use [FLINT](https://flintlib.org), in addition to MPFR, as the underlying implementation of interval functions for faster evaluation and additional features.
-
 ## Documentation
 
 To build the documentation and open it in the browser, run:

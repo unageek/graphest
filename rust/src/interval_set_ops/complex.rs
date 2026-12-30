@@ -1,29 +1,21 @@
 //! The real and imaginary parts of complex functions.
 
 use super::*;
-#[cfg(feature = "arb")]
-use crate::arb_interval_set_ops::{
-    asinh, atan2, complex_elliptic_upper_half, complex_erf_fresnel, complex_integral_upper_half,
-    complex_sinc, ln,
-};
-use crate::ast::{
-    BinaryComplexOp, ComplexPart, QuaternaryComplexOp, SenaryComplexOp, TernaryComplexOp,
+use crate::{
+    arb_interval_set_ops::{
+        asinh, atan2, complex_elliptic_upper_half, complex_erf_fresnel,
+        complex_integral_upper_half, complex_sinc, ln,
+    },
+    ast::{BinaryComplexOp, ComplexPart, QuaternaryComplexOp, SenaryComplexOp, TernaryComplexOp},
 };
 use itertools::iproduct;
 
-#[cfg(feature = "arb")]
 mod arithmetic;
-#[cfg(feature = "arb")]
 mod carlson;
-#[cfg(feature = "arb")]
 mod elliptic;
-#[cfg(feature = "arb")]
 mod elliptic_pi;
-#[cfg(feature = "arb")]
 mod gamma;
-#[cfg(feature = "arb")]
 mod jacobi;
-#[cfg(feature = "arb")]
 mod polygamma;
 
 impl TupperIntervalSet {
@@ -307,7 +299,6 @@ impl TupperIntervalSet {
     /// Returns [`None`] if any of `imag_args` is not 0.
     ///
     /// `imag_args` must be the imaginary parts of the arguments.
-    #[cfg(feature = "arb")]
     fn part_from_real_fn(
         real_fn: impl FnOnce() -> Self,
         imag_args: &[&Self],
@@ -750,7 +741,6 @@ const ELLIPTIC_K: PrincipalBranch = PrincipalBranch {
     undefined_at: &[1.0],
 };
 
-#[cfg(feature = "arb")]
 const I_ONE_HALF: Interval = const_interval!(0.5, 0.5);
 
 const LI: PrincipalBranch = PrincipalBranch {
@@ -803,44 +793,6 @@ fn angle(y: Interval, x: Interval, k: i32) -> Interval {
         1 => atan2(x, -y),
         _ => panic!(),
     }
-}
-
-#[cfg(not(feature = "arb"))]
-fn asinh(x: Interval) -> Interval {
-    x.asinh()
-}
-
-#[cfg(not(feature = "arb"))]
-fn atan2(y: Interval, x: Interval) -> Interval {
-    y.atan2(x)
-}
-
-#[cfg(not(feature = "arb"))]
-fn complex_elliptic_upper_half(
-    _: BinaryComplexOp,
-    _: Interval,
-    _: Interval,
-) -> (Interval, Interval) {
-    panic!("the function is only available when the feature `arb` is enabled")
-}
-
-#[cfg(not(feature = "arb"))]
-fn complex_erf_fresnel(_: BinaryComplexOp, _: Interval, _: Interval) -> (Interval, Interval) {
-    panic!("the function is only available when the feature `arb` is enabled")
-}
-
-#[cfg(not(feature = "arb"))]
-fn complex_integral_upper_half(
-    _: BinaryComplexOp,
-    _: Interval,
-    _: Interval,
-) -> (Interval, Interval) {
-    panic!("the function is only available when the feature `arb` is enabled")
-}
-
-#[cfg(not(feature = "arb"))]
-fn complex_sinc(_: Interval, _: Interval) -> (Interval, Interval) {
-    panic!("the function is only available when the feature `arb` is enabled")
 }
 
 /// Returns the decoration of f(`x` + i `y`), where f is a function that is continuous
@@ -1017,7 +969,6 @@ fn im_tanh(s: DecInterval, p: DecInterval, q: DecInterval) -> (DecInterval, Opti
 ///
 /// As opposed to `ln(x.sqr() + y.sqr()) / 2`, the bounds are tight
 /// even where the squares overflow or underflow.
-#[cfg(feature = "arb")]
 fn ln_hypot(x: Interval, y: Interval) -> Interval {
     let ln_hypot_point = |x: f64, y: f64| {
         // log(√(4^k s)) = log(s) / 2 + k log(2).
@@ -1295,7 +1246,6 @@ fn re_tanh(s: Interval, p: Interval) -> Interval {
 
 /// Returns enclosures of Re(1/z) and Im(1/z) for nonzero z = `x` + i `y`,
 /// each of which can consist of two intervals or be empty.
-#[cfg(feature = "arb")]
 pub(crate) fn recip_parts(x: Interval, y: Interval) -> [[Interval; 2]; 2] {
     // Im(1/(x + i y)) = Re(1/(-y + i x)).
     [(x, y), (-y, x)].map(|(x, y)| {
@@ -1386,7 +1336,6 @@ mod tests {
 
     // `abs!(f(x, y, …))`, `im!(f(x, y, …))`, and `re!(f(x, y, …))` expand to
     // `x.f_part(y, …, part)`.
-    #[cfg(feature = "arb")]
     macro_rules! abs {
         ($f:ident($x:expr $(, $y:expr)*)) => {
             $x.${concat($f, _part)}($($y,)* ComplexPart::Abs)
@@ -1405,16 +1354,13 @@ mod tests {
         };
     }
 
-    #[cfg(feature = "arb")]
     pub(super) use {abs, im, re};
 
-    #[cfg(feature = "arb")]
     pub(super) fn number(re: f64, im: f64) -> arithmetic::Complex {
         arithmetic::Complex::new(point(re), point(im))
     }
 
     /// Returns the rectangle with the center (`x`, `y`), the width 2 `rx`, and the height 2 `ry`.
-    #[cfg(feature = "arb")]
     pub(super) fn rect([x, y]: [f64; 2], [rx, ry]: [f64; 2]) -> arithmetic::Complex {
         let side = |x: f64, r: f64| interval!(x - r, x + r).unwrap();
         arithmetic::Complex::new(side(x, rx), side(y, ry))
@@ -1422,7 +1368,6 @@ mod tests {
 
     /// Returns the center and points on the edges of the square with the center (`x`, `y`)
     /// and the side length 2 `r`.
-    #[cfg(feature = "arb")]
     pub(super) fn samples([x, y]: [f64; 2], r: f64) -> Vec<arithmetic::Complex> {
         (-4..=4)
             .map(|k| k as f64 / 4.0)
@@ -1433,7 +1378,6 @@ mod tests {
             .collect()
     }
 
-    #[cfg(feature = "arb")]
     pub(super) fn set(x: Interval) -> TupperIntervalSet {
         TupperIntervalSet::from(DecInterval::new(x))
     }
@@ -1746,7 +1690,6 @@ mod tests {
         test!(f, re_x, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Trv));
     }
 
-    #[cfg(feature = "arb")]
     #[test]
     fn ln_hypot() {
         use super::ln_hypot;
