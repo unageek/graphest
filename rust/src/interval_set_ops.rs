@@ -18,6 +18,8 @@ use std::{
 };
 
 mod complex;
+#[cfg(feature = "arb")]
+pub(crate) use complex::recip_parts;
 mod root;
 
 impl Neg for &TupperIntervalSet {
@@ -1465,11 +1467,15 @@ macro_rules! requires_arb {
 }
 
 impl TupperIntervalSet {
+    requires_arb!(abs_beta(x, y, a, b; site: Option<Site>));
     requires_arb!(abs_elliptic_e_inc(x, y, a, b; site: Option<Site>));
     requires_arb!(abs_elliptic_f_inc(x, y, a, b; site: Option<Site>));
     requires_arb!(abs_elliptic_pi(n, nu, a, b; site: Option<Site>));
     requires_arb!(abs_elliptic_pi_inc(n; xs: [&Self; 5], site: Option<Site>));
+    requires_arb!(abs_gamma(x, y));
     requires_arb!(abs_jacobi(x, y, a, b; p: JacobiLetter, q: JacobiLetter));
+    requires_arb!(abs_polygamma(n, x, y));
+    requires_arb!(abs_zeta(re_x, im_x));
     requires_arb!(airy_ai(x));
     requires_arb!(airy_ai_prime(x));
     requires_arb!(airy_bi(x));
@@ -1498,12 +1504,17 @@ impl TupperIntervalSet {
     requires_arb!(gamma_inc_lower(a, x));
     requires_arb!(gamma_inc_lower_regularized(a, x));
     requires_arb!(gamma_inc_regularized(a, x));
+    requires_arb!(im_beta(x, y, a, b; site: Option<Site>));
     requires_arb!(im_elliptic_e_inc(x, y, a, b; site: Option<Site>));
     requires_arb!(im_elliptic_f_inc(x, y, a, b; site: Option<Site>));
     requires_arb!(im_elliptic_pi(n, nu, a, b; site: Option<Site>));
     requires_arb!(im_elliptic_pi_inc(n; xs: [&Self; 5], site: Option<Site>));
+    requires_arb!(im_gamma(x, y));
     requires_arb!(im_jacobi(x, y, a, b; p: JacobiLetter, q: JacobiLetter, site: Option<Site>));
     requires_arb!(im_lambert_w(k, x, y; site: Option<Site>));
+    requires_arb!(im_ln_gamma(x, y; site: Option<Site>));
+    requires_arb!(im_polygamma(n, x, y));
+    requires_arb!(im_recip_gamma(x, y));
     requires_arb!(im_zeta(re_x, im_x));
     requires_arb!(inverse_erf(x));
     requires_arb!(inverse_erfc(x));
@@ -1522,12 +1533,17 @@ impl TupperIntervalSet {
     requires_arb!(ln_gamma(x));
     requires_arb!(polygamma(n, x; site: Option<Site>));
     requires_arb!(polylog(n, x; site: Option<Site>));
+    requires_arb!(re_beta(x, y, a, b; site: Option<Site>));
     requires_arb!(re_elliptic_e_inc(x, y, a, b; site: Option<Site>));
     requires_arb!(re_elliptic_f_inc(x, y, a, b; site: Option<Site>));
     requires_arb!(re_elliptic_pi(n, nu, a, b; site: Option<Site>));
     requires_arb!(re_elliptic_pi_inc(n; xs: [&Self; 5], site: Option<Site>));
+    requires_arb!(re_gamma(x, y; site: Option<Site>));
     requires_arb!(re_jacobi(x, y, a, b; p: JacobiLetter, q: JacobiLetter, site: Option<Site>));
     requires_arb!(re_lambert_w(k, x, y; site: Option<Site>));
+    requires_arb!(re_ln_gamma(x, y));
+    requires_arb!(re_polygamma(n, x, y; site: Option<Site>));
+    requires_arb!(re_recip_gamma(x, y));
     requires_arb!(re_zeta(re_x, im_x));
     requires_arb!(shi(x));
     requires_arb!(si(x));

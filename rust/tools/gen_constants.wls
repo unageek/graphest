@@ -1,6 +1,7 @@
 #!/usr/bin/env wolframscript
 
-(* Generates the f64 constants in rust/src/arb_interval_set_ops/*.rs and rust/src/interval_set_ops.rs. *)
+(* Generates the f64 constants in rust/src/arb_interval_set_ops/*.rs, rust/src/interval_set_ops.rs,
+   and rust/src/interval_set_ops/complex/{gamma,polygamma}.rs. *)
 
 prec = 100;
 maxF64 = SetPrecision[$MaxMachineNumber, Infinity];
@@ -132,6 +133,12 @@ range[rd[FresnelS[-Sqrt[2]]], ru[FresnelS[Sqrt[2]]]];
 section["SI_RANGE: [Si(-pi), Si(pi)]"];
 range[rd[SinIntegral[-Pi]], ru[SinIntegral[Pi]]];
 
+section["zeta_by_laurent_series: (-1)^n gamma_n / n! for n = 0, 1, 2"];
+Scan[
+    range[rd[#], ru[#]] &,
+    Table[N[(-1)^n StieltjesGamma[n] / n!, prec], {n, 0, 2}]
+];
+
 (* interval_set_ops.rs *)
 
 section["gamma_nonneg, ln_gamma"];
@@ -147,3 +154,11 @@ def["SINC_ARGMIN_RD", rd[sincArgmin]];
 def["SINC_MIN_RD", rd[Sin[sincArgmin]/sincArgmin]];
 def["SINC_ARGMAX2_RD", rd[sincArgmax2]];
 def["SINC_MAX2_RU", ru[Sin[sincArgmax2]/sincArgmax2]];
+
+(* interval_set_ops/complex/{gamma,polygamma}.rs *)
+
+section["HALF_LN_TAU: ln(2 pi) / 2"];
+range[rd[Log[2 Pi] / 2], ru[Log[2 Pi] / 2]];
+
+section["LN_PI: ln(pi)"];
+range[rd[Log[Pi]], ru[Log[Pi]]];

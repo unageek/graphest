@@ -19,9 +19,30 @@ mod elliptic;
 #[cfg(feature = "arb")]
 mod elliptic_pi;
 #[cfg(feature = "arb")]
+mod gamma;
+#[cfg(feature = "arb")]
 mod jacobi;
+#[cfg(feature = "arb")]
+mod polygamma;
 
 impl TupperIntervalSet {
+    /// Evaluates |f(x + i y)|, where x is `self`.
+    pub fn abs2(&self, y: &Self, f: BinaryComplexOp) -> Self {
+        match f {
+            BinaryComplexOp::Gamma => self.abs_gamma(y),
+            BinaryComplexOp::Zeta => self.abs_zeta(y),
+            _ => unreachable!(),
+        }
+    }
+
+    /// Evaluates the absolute value of `f`, whose operands are `self`, `p`, and `q`.
+    pub fn abs3(&self, p: &Self, q: &Self, f: TernaryComplexOp) -> Self {
+        match f {
+            TernaryComplexOp::PolyGamma => self.abs_polygamma(p, q),
+            _ => unreachable!(),
+        }
+    }
+
     /// Evaluates |f(x + i y, a + i b)|, where x is `self`.
     pub fn abs4(
         &self,
@@ -33,6 +54,7 @@ impl TupperIntervalSet {
     ) -> Self {
         use QuaternaryComplexOp::*;
         match f {
+            Beta => self.abs_beta(y, a, b, site),
             EllipticEInc => self.abs_elliptic_e_inc(y, a, b, site),
             EllipticFInc => self.abs_elliptic_f_inc(y, a, b, site),
             EllipticPi => self.abs_elliptic_pi(y, a, b, site),
@@ -66,7 +88,10 @@ impl TupperIntervalSet {
             Erf | Erfc | FresnelC | FresnelS => {
                 self.map2_continuous(y, |x, y| complex_erf_fresnel(f, x, y).1)
             }
+            Gamma => self.im_gamma(y),
             Li => self.im_branch(y, &LI, site),
+            LnGamma => self.im_ln_gamma(y, site),
+            RecipGamma => self.im_recip_gamma(y),
             Shi => self.im_branch(y, &SHI, site),
             Sinc => self.map2_continuous(y, |x, y| complex_sinc(x, y).1),
             Sqrt => self.im_branch(y, &SQRT, site),
@@ -84,6 +109,7 @@ impl TupperIntervalSet {
             // csch(z) = -i sech(z - i π/2).
             Csch => -&self.re_sech(q, site),
             LambertW => self.im_lambert_w(p, q, site),
+            PolyGamma => self.im_polygamma(p, q),
             Sech => self.im_sech(p, q, site),
             Tanh => self.im_tanh(p, q, site),
         }
@@ -100,6 +126,7 @@ impl TupperIntervalSet {
     ) -> Self {
         use QuaternaryComplexOp::*;
         match f {
+            Beta => self.im_beta(y, a, b, site),
             EllipticEInc => self.im_elliptic_e_inc(y, a, b, site),
             EllipticFInc => self.im_elliptic_f_inc(y, a, b, site),
             EllipticPi => self.im_elliptic_pi(y, a, b, site),
@@ -133,7 +160,10 @@ impl TupperIntervalSet {
             Erf | Erfc | FresnelC | FresnelS => {
                 self.map2_continuous(y, |x, y| complex_erf_fresnel(f, x, y).0)
             }
+            Gamma => self.re_gamma(y, site),
             Li => self.re_branch(y, &LI, site),
+            LnGamma => self.re_ln_gamma(y),
+            RecipGamma => self.re_recip_gamma(y),
             Shi => self.re_branch(y, &SHI, site),
             Sinc => self.map2_continuous(y, |x, y| complex_sinc(x, y).0),
             Sqrt => self.re_branch(y, &SQRT, site),
@@ -149,6 +179,7 @@ impl TupperIntervalSet {
             Coth => self.re_tanh(q, site),
             Csch => self.im_sech(q, &-p, site),
             LambertW => self.re_lambert_w(p, q, site),
+            PolyGamma => self.re_polygamma(p, q, site),
             Sech => self.re_sech(p, site),
             Tanh => self.re_tanh(p, site),
         }
@@ -165,6 +196,7 @@ impl TupperIntervalSet {
     ) -> Self {
         use QuaternaryComplexOp::*;
         match f {
+            Beta => self.re_beta(y, a, b, site),
             EllipticEInc => self.re_elliptic_e_inc(y, a, b, site),
             EllipticFInc => self.re_elliptic_f_inc(y, a, b, site),
             EllipticPi => self.re_elliptic_pi(y, a, b, site),
@@ -178,15 +210,6 @@ impl TupperIntervalSet {
         match f {
             SenaryComplexOp::EllipticPiInc => n.re_elliptic_pi_inc(xs, site),
         }
-    }
-
-    /// Evaluates Re(ln(x + i y)) = ln √(x^2 + y^2), where x is `self`.
-    pub fn re_ln(&self, y: &Self) -> Self {
-        self.map2(y, None, |x, y| {
-            let dec = decoration_except_at(&[0.0], x, y);
-            let z = ln_hypot(x.interval().unwrap(), y.interval().unwrap());
-            (DecInterval::set_dec(z, dec), None)
-        })
     }
 
     /// Evaluates f(x, y) = Re(1 / (x + i y)) = x / (x^2 + y^2), where x is `self`.
@@ -329,6 +352,20 @@ impl TupperIntervalSet {
         }
         rs.normalize(false);
         rs
+    }
+
+    /// Evaluates u and v such that u + i v is the value of a function for real arguments,
+    /// or returns [`None`] if one of `ims`, the imaginary parts of the arguments, is not 0.
+    /// `real` evaluates u without the decorations and branches of `ims`.
+    #[cfg(feature = "arb")]
+    fn parts_if_real(real: impl FnOnce() -> Self, ims: &[&Self]) -> Option<[Self; 2]> {
+        if ims.iter().any(|y| y.iter().any(|y| y.x != I_ZERO)) {
+            return None;
+        }
+        let u = real();
+        // v is 0 with the decorations and branches of u and `ims`.
+        let v = ims.iter().fold(u.clone(), |v, y| &v * y);
+        Some([&u + &v, v])
     }
 
     /// Evaluates Re(f(x + i y)), where x is `self`.
@@ -966,15 +1003,11 @@ fn im_tanh(s: DecInterval, p: DecInterval, q: DecInterval) -> (DecInterval, Opti
     }
 }
 
-#[cfg(not(feature = "arb"))]
-fn ln(x: Interval) -> Interval {
-    x.ln()
-}
-
 /// Returns an enclosure of { ln √(x^2 + y^2) | x ∈ `x`, y ∈ `y`, (x, y) ≠ (0, 0) }.
 ///
 /// As opposed to `ln(x.sqr() + y.sqr()) / 2`, the bounds are tight
 /// even where the squares overflow or underflow.
+#[cfg(feature = "arb")]
 fn ln_hypot(x: Interval, y: Interval) -> Interval {
     let ln_hypot_point = |x: f64, y: f64| {
         // ln √(4^k s) = ln(s) / 2 + k ln(2).
@@ -1250,6 +1283,17 @@ fn re_tanh(s: Interval, p: Interval) -> Interval {
     .range(s, p)
 }
 
+/// Returns enclosures of Re(1/z) and Im(1/z) for nonzero z = `x` + i `y`,
+/// each of which can consist of two intervals or be empty.
+#[cfg(feature = "arb")]
+pub(crate) fn recip_parts(x: Interval, y: Interval) -> [[Interval; 2]; 2] {
+    // Im(1/(x + i y)) = Re(1/(-y + i x)).
+    [(x, y), (-y, x)].map(|(x, y)| {
+        let (r0, r1) = split_at_pole(DecInterval::new(x), DecInterval::new(y), re_recip);
+        [r0, r1.unwrap_or(DecInterval::EMPTY)].map(|r| r.interval().unwrap())
+    })
+}
+
 /// Returns (c `x`, c `y`, c), where c is 1/16 if x or y is so large that 8 max{x, y} overflows,
 /// and 1 otherwise.
 fn scale(x: Interval, y: Interval) -> (Interval, Interval, Interval) {
@@ -1330,11 +1374,34 @@ mod tests {
     use inari::Decoration::*;
     use BinaryComplexOp::*;
 
+    #[cfg(feature = "arb")]
+    pub(super) fn number(re: f64, im: f64) -> arithmetic::Complex {
+        arithmetic::Complex::new(point(re), point(im))
+    }
+
     /// Returns the rectangle with the center (`x`, `y`), the width 2 `rx`, and the height 2 `ry`.
     #[cfg(feature = "arb")]
     pub(super) fn rect([x, y]: [f64; 2], [rx, ry]: [f64; 2]) -> arithmetic::Complex {
         let side = |x: f64, r: f64| interval!(x - r, x + r).unwrap();
         arithmetic::Complex::new(side(x, rx), side(y, ry))
+    }
+
+    /// Returns the center and points on the edges of the square with the center (`x`, `y`)
+    /// and the side length 2 `r`.
+    #[cfg(feature = "arb")]
+    pub(super) fn samples([x, y]: [f64; 2], r: f64) -> Vec<arithmetic::Complex> {
+        (-4..=4)
+            .map(|k| k as f64 / 4.0)
+            .flat_map(|t| [[t, -1.0], [t, 1.0], [-1.0, t], [1.0, t]])
+            .chain([[0.0, 0.0]])
+            .map(|[s, t]| number(x + r * s, y + r * t))
+            .unique_by(|z| [z.re, z.im].map(|x| x.inf().to_bits()))
+            .collect()
+    }
+
+    #[cfg(feature = "arb")]
+    pub(super) fn set(x: Interval) -> TupperIntervalSet {
+        TupperIntervalSet::from(DecInterval::new(x))
     }
 
     /// Asserts that f(`x`, `y`) consists of a single interval whose bounds are close
@@ -1645,6 +1712,43 @@ mod tests {
         test!(f, re_x, i!(-1.0, 1.0), (vec![i!(-1.0, 1.0)], Trv));
     }
 
+    #[cfg(feature = "arb")]
+    #[test]
+    fn ln_hypot() {
+        use super::ln_hypot;
+
+        assert_eq!(ln_hypot(i!(0.0), i!(0.0)), Interval::EMPTY);
+        assert_eq!(ln_hypot(i!(1.0), i!(0.0)), i!(0.0));
+        assert_eq!(
+            ln_hypot(i!(0.0, 1.0), i!(-1.0, 0.0)),
+            i!(f64::NEG_INFINITY, 0.3465735902799727)
+        );
+        assert_eq!(
+            ln_hypot(i!(1.0, f64::INFINITY), i!(0.0)),
+            i!(0.0, f64::INFINITY)
+        );
+
+        // The squares overflow or underflow; (3, 4, 5) × 2^±600.
+        for (x, y, expected) in [
+            (
+                1.2448546706642979e181,
+                1.6598062275523972e181,
+                417.49774624840126,
+            ),
+            (
+                7.229759595308652e-181,
+                9.639679460411536e-181,
+                -414.2788704235331,
+            ),
+        ] {
+            let z = ln_hypot(point(x), point(y));
+            assert!(
+                (z.mid() - expected).abs() < 1e-12 && z.wid() < 1e-12,
+                "{z:?}"
+            );
+        }
+    }
+
     #[test]
     fn re_acosh() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
@@ -1768,53 +1872,6 @@ mod tests {
         let z = i!(0.4023594781085251, 0.4406867935097715);
         test_bounds(f, i!(1.0, 2.0), i!(1.0), z);
         test_bounds(f, i!(-2.0, -1.0), i!(1.0), -z);
-    }
-
-    #[test]
-    fn re_ln() {
-        fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re_ln(y)
-        }
-
-        test!(f, i!(0.0), i!(0.0), (vec![], Trv));
-        test!(@commut f, @even i!(1.0), i!(0.0), (vec![i!(0.0)], Com));
-        test!(
-            @commut f,
-            @even i!(0.0, 1.0),
-            @even i!(0.0, 1.0),
-            (vec![i!(f64::NEG_INFINITY, 0.3465735902799727)], Trv)
-        );
-        test!(
-            @commut f,
-            i!(1.0, f64::INFINITY),
-            i!(0.0),
-            (vec![i!(0.0, f64::INFINITY)], Dac)
-        );
-
-        // The squares overflow or underflow; (3, 4, 5) × 2^±600.
-        for (x, y, expected) in [
-            (
-                1.2448546706642979e181,
-                1.6598062275523972e181,
-                417.49774624840126,
-            ),
-            (
-                7.229759595308652e-181,
-                9.639679460411536e-181,
-                -414.2788704235331,
-            ),
-        ] {
-            let x = TupperIntervalSet::from(DecInterval::new(interval!(x, x).unwrap()));
-            let y = TupperIntervalSet::from(DecInterval::new(interval!(y, y).unwrap()));
-            let z = x.re_ln(&y);
-            assert_eq!(z.decoration(), Com);
-            assert_eq!(z.iter().count(), 1);
-            let z = z.iter().next().unwrap().x;
-            assert!(
-                (z.mid() - expected).abs() < 1e-12 && z.wid() < 1e-12,
-                "{z:?}"
-            );
-        }
     }
 
     #[test]
@@ -2057,7 +2114,6 @@ mod tests {
                     x.im2(y, f, None);
                     x.re2(y, f, None);
                 }
-                x.re_ln(y);
                 x.re_recip(y, None);
                 x.re_sign_nonnegative(y, None);
             }

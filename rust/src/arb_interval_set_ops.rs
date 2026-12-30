@@ -227,6 +227,7 @@ pub(crate) use {
     elliptic::complex_elliptic_upper_half,
     erf_fresnel::complex_erf_fresnel,
     exp_log::{exp, ln},
+    gamma::{beta_over, is_pole_free, rgamma_over, split_at_gamma_pole},
     hyperbolic::{asinh, cosh, sinh, tanh},
     integrals::complex_integral_upper_half,
     trig::{atan2, complex_sinc, cos, sin},

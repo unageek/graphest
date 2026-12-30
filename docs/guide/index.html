@@ -2275,8 +2275,7 @@ Branch cuts for a fixed non-integer \(w\): \((−∞, 0)\), continuous from abov
 <p><code>log(z)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log z = \log_e z\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Undefined if \(z = 0\).<br>
-Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/NaturalLogarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log/">MFS</a></p></td>
 </tr>
@@ -2729,34 +2728,34 @@ Undefined if none of the conditions hold.</p></td>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-gamma">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Gamma(x)</code> or <code>Γ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
+<p><code>Gamma(z)</code> or <code>Γ(z)</code><sup><a href="#key-Gamma">2</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Gamma_function">gamma function</a>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/GammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Gamma/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>logGamma(x)</code> or <code>logΓ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
+<p><code>logGamma(z)</code> or <code>logΓ(z)</code><sup><a href="#key-Gamma">2</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Gamma_function#Log-gamma_function">log-gamma function</a>.<br>
-Undefined if \(x ≤ 0\).</p></td>
+Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/LogGamma/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>psi(x)</code> or <code>ψ(x)</code><sup><a href="#key-psi">2</a></sup><br>
-<code>psi(n, x)</code> or <code>ψ(n, x)</code><sup><a href="#key-psi">2</a></sup></p>
+<p><code>psi(z)</code> or <code>ψ(z)</code><sup><a href="#key-psi">3</a></sup><br>
+<code>psi(n, z)</code> or <code>ψ(n, z)</code><sup><a href="#key-psi">3</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(ψ(x) = ψ^{(0)}(x)\)<br>
-\(ψ^{(n)}(x) = \dfrac{d^n}{dx^n} ψ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(ψ(z) = ψ^{(0)}(z)\)<br>
+\(ψ^{(n)}(z) = \dfrac{d^n}{dz^n} ψ(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Digamma_function">digamma</a> and <a href="https://en.wikipedia.org/wiki/Polygamma_function">polygamma</a> functions.<br>
 \(n\) must be a nonnegative integer.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/DigammaFunction.html">MW</a>
@@ -2766,7 +2765,7 @@ Undefined if \(x ≤ 0\).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Beta(a, b)</code> or <code>Β(a, b)</code><sup><a href="#key-Beta">3</a></sup></p>
+<p><code>Beta(a, b)</code> or <code>Β(a, b)</code><sup><a href="#key-Beta">4</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function">beta function</a>.<br>
@@ -2779,13 +2778,16 @@ Undefined if \(x ≤ 0\).</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-Gamma"></a><sup>1</sup> Type <code>Γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> on Windows.</p>
+<p><a id="real-note-gamma"></a><sup>1</sup> Complex functions are interpreted as real functions when all arguments are real.</p>
 </div>
 <div class="paragraph">
-<p><a id="key-psi"></a><sup>2</sup> Type <code>ψ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Y</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Y</kbd></span> on Windows.</p>
+<p><a id="key-Gamma"></a><sup>2</sup> Type <code>Γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> on Windows.</p>
 </div>
 <div class="paragraph">
-<p><a id="key-Beta"></a><sup>3</sup> Type <code>Β</code> (Beta) with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> on Windows.</p>
+<p><a id="key-psi"></a><sup>3</sup> Type <code>ψ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>Y</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Y</kbd></span> on Windows.</p>
+</div>
+<div class="paragraph">
+<p><a id="key-Beta"></a><sup>4</sup> Type <code>Β</code> (Beta) with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> on Windows.</p>
 </div>
 </div>
 </div>
@@ -3031,7 +3033,6 @@ Undefined if \(a ≤ 0 ∨ b ≤ 0\).</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ei}(z) = γ + \dfrac{\log z − \log(1/z)}{2} + \displaystyle\int_0^z \dfrac{e^t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Exponential_integral">exponential integral</a>.<br>
-Undefined if \(z = 0\).<br>
 Branch cuts: \((−∞, 0)\), the mean of the limits from above and below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/">MFS</a></p></td>
@@ -3045,7 +3046,6 @@ Branch cuts: \((−∞, 0)\), the mean of the limits from above and below.</p></
   \operatorname{Ei}(\log z) &amp; \if z ≠ 0
  \end{cases}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Logarithmic_integral_function">logarithmic integral</a>.<br>
-Undefined if \(z = 1\).<br>
 Branch cuts: \((−∞, 0)\), continuous from above; \((0, 1)\), the mean of the limits from above and below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogarithmicIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/LogIntegral/">MFS</a></p></td>
@@ -3065,7 +3065,6 @@ Branch cuts: \((−∞, 0)\), continuous from above; \((0, 1)\), the mean of the
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ci}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cos t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral">cosine integral</a>.<br>
-Undefined if \(z = 0\).<br>
 Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CosineIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CosIntegral/">MFS</a></p></td>
@@ -3085,7 +3084,6 @@ Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Chi}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cosh t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral">hyperbolic cosine integral</a>.<br>
-Undefined if \(z = 0\).<br>
 Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Chi.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CoshIntegral/">MFS</a></p></td>
@@ -3215,7 +3213,6 @@ For \(n = −1/2, −3/2, …\), \(Y_n(0)\) is defined as its limit 0.</p></td>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(K(m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind">complete elliptic integral of the first kind</a>.<br>
-Undefined if \(m = 1\).<br>
 Branch cuts: \((1, ∞)\), continuous from below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheFirstKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticK/">MFS</a></p></td>
@@ -3569,7 +3566,7 @@ Branch cuts: for \(k = 0\), \((−∞, −1/e)\), continuous from above; for \(k
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-30 14:43:53 +0900
+Last updated 2026-12-30 22:23:57 +0900
 </div>
 </div>
 

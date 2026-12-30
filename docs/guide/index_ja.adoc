@@ -810,8 +810,7 @@ https://functions.wolfram.com/ElementaryFunctions/Exp/[MFS]
 
 |`log(z)`
 |stem:[\log z = \log_e z]
-|stem:[z = 0] の場合は定義されません。 +
-分岐切断: stem:[(−∞, 0)] で上側から連続。
+|分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/NaturalLogarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log/[MFS]
 
@@ -1090,24 +1089,24 @@ stem:[P] と stem:[Q] は関係式でなければなりません。
 |===
 |入力 |解釈 |備考 |リンク
 
-4+s|実関数
-|`Gamma(x)` または ``Γ(x)``^<<key-Gamma,1>>^
-|stem:[Γ(x)]
+4+s|複素関数^<<real-note-gamma,1>>^
+|`Gamma(z)` または ``Γ(z)``^<<key-Gamma,2>>^
+|stem:[Γ(z)]
 |link:https://en.wikipedia.org/wiki/Gamma_function[ガンマ関数]。
 |https://mathworld.wolfram.com/GammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma/[MFS]
 
-|`logGamma(x)` または ``logΓ(x)``^<<key-Gamma,1>>^
-|stem:[\log Γ(x)]
+|`logGamma(z)` または ``logΓ(z)``^<<key-Gamma,2>>^
+|stem:[\log Γ(z)]
 |link:https://en.wikipedia.org/wiki/Gamma_function#Log-gamma_function[対数ガンマ関数]。 +
-stem:[x ≤ 0] の場合は定義されません。
+分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/LogGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogGamma/[MFS]
 
-|`psi(x)` または ``ψ(x)``^<<key-psi,2>>^ +
-`psi(n, x)` または ``ψ(n, x)``^<<key-psi,2>>^
-|stem:[ψ(x) = ψ^{(0)}(x)] +
-stem:[ψ^{(n)}(x) = \dfrac{d^n}{dx^n} ψ(x)]
+|`psi(z)` または ``ψ(z)``^<<key-psi,3>>^ +
+`psi(n, z)` または ``ψ(n, z)``^<<key-psi,3>>^
+|stem:[ψ(z) = ψ^{(0)}(z)] +
+stem:[ψ^{(n)}(z) = \dfrac{d^n}{dz^n} ψ(z)]
 |link:https://en.wikipedia.org/wiki/Digamma_function[ディガンマ関数]とlink:https://en.wikipedia.org/wiki/Polygamma_function[ポリガンマ関数]。 +
 stem:[n] は非負の整数でなければなりません。
 |https://mathworld.wolfram.com/DigammaFunction.html[MW]
@@ -1115,7 +1114,7 @@ https://functions.wolfram.com/GammaBetaErf/PolyGamma/[MFS] +
 https://mathworld.wolfram.com/PolygammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/PolyGamma2/[MFS]
 
-|`Beta(a, b)` または ``Β(a, b)``^<<key-Beta,3>>^
+|`Beta(a, b)` または ``Β(a, b)``^<<key-Beta,4>>^
 |stem:[\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}]
 |link:https://en.wikipedia.org/wiki/Beta_function[ベータ関数]。 +
 stem:[Γ(a)] と stem:[Γ(b)] が定義されていて stem:[Γ(a + b)] が定義されていないところでは、stem:[\mathrm{B}(a, b) = 0] です。
@@ -1125,11 +1124,13 @@ https://functions.wolfram.com/GammaBetaErf/Beta/[MFS]
 
 [.footnotes]
 --
-[[key-Gamma]]^1^ `Γ` は、macOS では kbd:[⌥ + ⇧ + G]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + G] で入力します。
+[[real-note-gamma]]^1^ 複素関数は、すべての引数が実数のとき、実関数として解釈されます。
 
-[[key-psi]]^2^ `ψ` は、macOS では kbd:[⌥ + Y]、Windows では kbd:[{nbsp}Alt{nbsp} + Y] で入力します。
+[[key-Gamma]]^2^ `Γ` は、macOS では kbd:[⌥ + ⇧ + G]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + G] で入力します。
 
-[[key-Beta]]^3^ `Β` (ベータ) は、macOS では kbd:[⌥ + ⇧ + B]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] で入力します。
+[[key-psi]]^3^ `ψ` は、macOS では kbd:[⌥ + Y]、Windows では kbd:[{nbsp}Alt{nbsp} + Y] で入力します。
+
+[[key-Beta]]^4^ `Β` (ベータ) は、macOS では kbd:[⌥ + ⇧ + B]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] で入力します。
 --
 
 ==== 不完全ガンマ関数と不完全ベータ関数
@@ -1277,7 +1278,6 @@ https://functions.wolfram.com/GammaBetaErf/InverseErfc/[MFS]
 |`Ei(z)`
 |stem:[\operatorname{Ei}(z) = γ + \dfrac{\log z − \log(1/z)}{2} + \displaystyle\int_0^z \dfrac{e^t − 1}{t} \, dt]
 |link:https://en.wikipedia.org/wiki/Exponential_integral[指数積分]。 +
-stem:[z = 0] の場合は定義されません。 +
 分岐切断: stem:[(−∞, 0)] で上側と下側からの極限の平均。
 |https://mathworld.wolfram.com/ExponentialIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[MFS]
@@ -1288,7 +1288,6 @@ https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[MFS]
   \operatorname{Ei}(\log z) & \if z ≠ 0
  \end{cases}]
 |link:https://en.wikipedia.org/wiki/Logarithmic_integral_function[対数積分]。 +
-stem:[z = 1] の場合は定義されません。 +
 分岐切断: stem:[(−∞, 0)] で上側から連続。stem:[(0, 1)] で上側と下側からの極限の平均。
 |https://mathworld.wolfram.com/LogarithmicIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogIntegral/[MFS]
@@ -1302,7 +1301,6 @@ https://functions.wolfram.com/GammaBetaErf/SinIntegral/[MFS]
 |`Ci(z)`
 |stem:[\operatorname{Ci}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cos t − 1}{t} \, dt]
 |link:https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral[余弦積分]。 +
-stem:[z = 0] の場合は定義されません。 +
 分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/CosineIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CosIntegral/[MFS]
@@ -1316,7 +1314,6 @@ https://functions.wolfram.com/GammaBetaErf/SinhIntegral/[MFS]
 |`Chi(z)`
 |stem:[\operatorname{Chi}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cosh t − 1}{t} \, dt]
 |link:https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral[双曲線余弦積分]。 +
-stem:[z = 0] の場合は定義されません。 +
 分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/Chi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[MFS]
@@ -1395,7 +1392,6 @@ https://functions.wolfram.com/Bessel-TypeFunctions/AiryBiPrime/[MFS]
 |`K(m)`
 |stem:[K(m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ]
 |link:https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind[第 1 種完全楕円積分]。 +
-stem:[m = 1] の場合は定義されません。 +
 分岐切断: stem:[(1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/CompleteEllipticIntegraloftheFirstKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticK/[MFS]

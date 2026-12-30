@@ -407,7 +407,7 @@ impl Mul for RangeSign {
 /// Returns what follows about the sign of `x` from its value if constant,
 /// and from its structure otherwise. `x` must be real.
 fn structural_sign(x: &Expr) -> RangeSign {
-    use {BinaryOp::*, NaryOp::*, QuaternaryOp::*, UnaryOp::*};
+    use {BinaryOp::*, NaryOp::*, QuaternaryOp::*, TernaryOp::*, UnaryOp::*};
     if x.constant {
         if let Some(a) = x.eval() {
             let a = a.interval_set();
@@ -426,7 +426,7 @@ fn structural_sign(x: &Expr) -> RangeSign {
                 ..s
             }
         }
-        binary!(Hypot, _, _) => RangeSign::NONNEGATIVE,
+        binary!(Abs2(_) | Hypot, _, _) => RangeSign::NONNEGATIVE,
         binary!(op @ (Pow | PowRational), y, b) => {
             let s = structural_sign(y);
             let b = match b {
@@ -451,7 +451,9 @@ fn structural_sign(x: &Expr) -> RangeSign {
                 None => RangeSign::UNKNOWN,
             }
         }
-        quaternary!(Abs4(_), _, _, _, _) | nary!(Abs6(_), _) => RangeSign::NONNEGATIVE,
+        ternary!(Abs3(_), _, _, _) | quaternary!(Abs4(_), _, _, _, _) | nary!(Abs6(_), _) => {
+            RangeSign::NONNEGATIVE
+        }
         nary!(Times, xs) => xs
             .iter()
             .map(structural_sign)
@@ -679,7 +681,8 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | Zeta,
                 _
             ) | binary!(
-                BesselI
+                Abs2(_)
+                    | BesselI
                     | BesselJ
                     | BesselK
                     | BesselY
@@ -701,7 +704,10 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                         | BinaryComplexOp::Erfc
                         | BinaryComplexOp::FresnelC
                         | BinaryComplexOp::FresnelS
+                        | BinaryComplexOp::Gamma
                         | BinaryComplexOp::Li
+                        | BinaryComplexOp::LnGamma
+                        | BinaryComplexOp::RecipGamma
                         | BinaryComplexOp::Shi
                         | BinaryComplexOp::Sinc
                         | BinaryComplexOp::Zeta)
@@ -726,19 +732,23 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                         | BinaryComplexOp::Erfc
                         | BinaryComplexOp::FresnelC
                         | BinaryComplexOp::FresnelS
+                        | BinaryComplexOp::Gamma
                         | BinaryComplexOp::Li
+                        | BinaryComplexOp::LnGamma
+                        | BinaryComplexOp::RecipGamma
                         | BinaryComplexOp::Shi
                         | BinaryComplexOp::Sinc
                         | BinaryComplexOp::Zeta),
                 _,
                 _
             ) | ternary!(
-                BetaInc
+                Abs3(_)
+                    | BetaInc
                     | BetaIncRegularized
                     | EllipticPiInc
-                    | Im3(TernaryComplexOp::LambertW)
+                    | Im3(TernaryComplexOp::LambertW | TernaryComplexOp::PolyGamma)
                     | InverseBetaIncRegularized
-                    | Re3(TernaryComplexOp::LambertW),
+                    | Re3(TernaryComplexOp::LambertW | TernaryComplexOp::PolyGamma),
                 _,
                 _,
                 _

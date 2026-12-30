@@ -62,15 +62,27 @@ impl TupperIntervalSet {
 
     impl_arb_op!(zeta(x), zeta_pieces(x), ne!(x, 1.0));
 
+    pub fn abs_zeta(&self, im_xs: &Self) -> Self {
+        self.complex_part(im_xs, zeta_is_continuous, |x, y| {
+            [complex_zeta(x, y).abs, Interval::EMPTY]
+        })
+    }
+
     pub fn re_zeta(&self, im_xs: &Self) -> Self {
-        self.complex_part(im_xs, zeta_is_continuous, |x, y| complex_zeta(x, y).0)
+        self.complex_part(im_xs, zeta_is_continuous, |x, y| complex_zeta(x, y).re)
     }
 
     pub fn im_zeta(&self, im_xs: &Self) -> Self {
-        self.complex_part(im_xs, zeta_is_continuous, |x, y| {
-            [complex_zeta(x, y).1, Interval::EMPTY]
-        })
+        self.complex_part(im_xs, zeta_is_continuous, |x, y| complex_zeta(x, y).im)
     }
+}
+
+/// The parts of a value of ζ, each of which can consist of two intervals, and its absolute value.
+#[derive(Clone)]
+struct ZetaValue {
+    re: [Interval; 2],
+    im: [Interval; 2],
+    abs: Interval,
 }
 
 /// Returns whether Liₙ(x) is defined on `x`, where n is of the kind `kind`.
@@ -503,16 +515,19 @@ fn zeta_jet(s: Interval, n: usize) -> [Interval; 3] {
 
 acb_fn_parts!(acb_zeta_parts, acb_zeta);
 
-/// Returns an enclosure of u + i v = ζ(x + i y) as (u, v).
-/// The enclosure of u can consist of two intervals.
-fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
+/// Returns an enclosure of ζ(x + i y).
+fn complex_zeta(x: Interval, y: Interval) -> ZetaValue {
     thread_local! {
-        static CACHE: Cache<(Interval, Interval), ([Interval; 2], Interval)> =
-            const { RefCell::new(Vec::new()) };
+        static CACHE: Cache<(Interval, Interval), ZetaValue> = const { RefCell::new(Vec::new()) };
     }
     if y == ZERO {
+        let re = zeta_pieces(x);
         let im = if x == ONE { Interval::EMPTY } else { ZERO };
-        return (zeta_pieces(x), im);
+        return ZetaValue {
+            re,
+            im: [im, Interval::EMPTY],
+            abs: re[0].abs().convex_hull(re[1].abs()),
+        };
     }
     cached(&CACHE, (x, y), || {
         let bound = zeta_minus_one_bound(x);
@@ -535,11 +550,50 @@ fn complex_zeta(x: Interval, y: Interval) -> ([Interval; 2], Interval) {
                 (re.intersection(re_t), im.intersection(im_t))
             }
         };
-        (
-            [re.intersection(ONE + bound), Interval::EMPTY],
-            im.intersection(bound),
-        )
+        let re = re.intersection(ONE + bound);
+        let im = im.intersection(bound);
+        let laurent = zeta_by_laurent_series(x, y);
+        ZetaValue {
+            re: laurent.re.map(|x| re.intersection(x)),
+            im: laurent.im.map(|x| im.intersection(x)),
+            abs: laurent.abs.intersection(interval_set_ops::hypot(re, im)),
+        }
     })
+}
+
+/// Returns an enclosure of ζ(x + i y) by the Laurent series about the pole of ζ.
+/// Both parts and the absolute value are ℝ away from the pole.
+///
+/// Near the pole, both parts are tight even if one is much smaller than the other.
+fn zeta_by_laurent_series(x: Interval, y: Interval) -> ZetaValue {
+    // (-1)ⁿ γₙ / n! for n = 0, 1, 2, where γₙ are the Stieltjes constants.
+    const C0: Interval = const_interval!(0.5772156649015328, 0.5772156649015329);
+    const C1: Interval = const_interval!(0.07281584548367671, 0.07281584548367673);
+    const C2: Interval = const_interval!(-0.00484518159643616, -0.004845181596436159);
+
+    // ζ(1 + w) = 1/w + ∑ₙ (-1)ⁿ γₙ / n! wⁿ (DLMF 25.2.4), where |γₙ| / n! ≤ 4 / (n πⁿ)
+    // for n ≥ 1 (B. C. Berndt, Rocky Mountain J. Math. 2 (1972), 151–157). Therefore, for |w| ≤ 1,
+    // the absolute value of the sum over n ≥ 3 is at most 4 |w|³ / (3 π³ (1 - 1/π)) < 0.07 |w|³.
+    let x = x - ONE;
+    let abs = interval_set_ops::hypot(x, y);
+    if abs.sup() > 1.0 {
+        return ZetaValue {
+            re: [Interval::ENTIRE, Interval::EMPTY],
+            im: [Interval::ENTIRE, Interval::EMPTY],
+            abs: Interval::ENTIRE,
+        };
+    }
+    let e = const_interval!(-0.07, 0.07) * abs * abs.sqr();
+    let re = C0 + C1 * x + C2 * (x.sqr() - y.sqr()) + e;
+    let im = C1 * y + C2 * (const_interval!(2.0, 2.0) * x * y) + e;
+    let [re_r, im_r] = interval_set_ops::recip_parts(x, y);
+    // |1/w + c| is in [1/|w| - |c|, 1/|w| + |c|].
+    let abs_c = interval_set_ops::hypot(re, im);
+    ZetaValue {
+        re: re_r.map(|r| r + re),
+        im: im_r.map(|r| r + im),
+        abs: abs.recip() + abs_c.convex_hull(-abs_c),
+    }
 }
 
 /// Returns [-r, r] such that |ζ(s) - 1| ≤ r whenever Re(s) ∈ `re_x`.
@@ -1149,14 +1203,42 @@ mod tests {
 
         let inf = f64::INFINITY;
 
+        let abs = |a: f64, b: f64, c: f64, d: f64| {
+            let re_x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
+            let im_x = TupperIntervalSet::from(dec_interval!(c, d).unwrap());
+            let abs = re_x.abs_zeta(&im_x).iter().map(|y| y.x).collect::<Vec<_>>();
+            assert!(abs.len() <= 1, "{abs:?}");
+            abs.first().copied()
+        };
+
         let (re, im) = re_im(1.0, 1.0, 0.0, 0.0);
         assert!(re.is_empty() && im.is_empty());
+        assert_eq!(abs(1.0, 1.0, 0.0, 0.0), None);
+
+        // The parts are unbounded near the pole, where |ζ(1 + w)| = 1/|w| + O(1).
+        for (a, b, c, d) in [
+            (0.999, 1.001, -0.001, 0.001),
+            (1.0, 1.0, -0.001, 0.001),
+            (0.999, 1.001, 0.0, 0.0),
+        ] {
+            let y = abs(a, b, c, d).unwrap();
+            assert!(y.inf() > 706.0 && y.sup() == inf, "{y:?}");
+        }
+        let y = abs(2.5, 2.5, 50.0, 50.0).unwrap();
+        assert!(y.contains(0.8444708584109654) && y.wid() < 1e-14, "{y:?}");
 
         let (re, im) = re_im(0.5, 2.0, 0.0, 0.0);
         assert_eq!(re.len(), 2);
         assert!(re[0].sup() < -1.46 && re[0].contains(-1.4603545088095868));
         assert!(re[1].inf() > 1.64 && re[1].contains(1.6449340668482264));
         assert_eq!(im, [const_interval!(0.0, 0.0)]);
+
+        // ζ(1 + i y) = -i/y + γ + O(y).
+        let (re, im) = re_im(1.0, 1.0, -0.001, 0.001);
+        assert_eq!(re.len(), 1);
+        assert!(re[0].contains(0.5772156649015329) && re[0].wid() < 1e-6);
+        assert_eq!(im.len(), 2);
+        assert!(im.iter().all(|y| y.mig() > 999.0));
 
         // ζ(2 + i) = 1.15035570325490267… - 0.43753086591960788…i,
         // ζ(3 + i) = 1.10721440843140919… - 0.14829086717817534…i.

@@ -1,6 +1,7 @@
 //! Interval arithmetic for complex numbers.
 
 use super::*;
+use crate::arb_interval_set_ops::{cos, exp, sin};
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
 /// The rectangle { x + i y | x ∈ `re`, y ∈ `im` }.
@@ -56,12 +57,22 @@ impl Complex {
         Self::new(self.re.convex_hull(rhs.re), self.im.convex_hull(rhs.im))
     }
 
+    pub(super) fn exp(self) -> Self {
+        let abs = exp(self.re);
+        Self::new(abs * cos(self.im), abs * sin(self.im))
+    }
+
     pub(super) fn intersection(self, rhs: Self) -> Self {
         Self::new(self.re.intersection(rhs.re), self.im.intersection(rhs.im))
     }
 
     pub(super) fn is_empty(self) -> bool {
         self.re.is_empty()
+    }
+
+    /// Returns the principal value of ln(`self`).
+    pub(super) fn ln(self) -> Self {
+        Self::new(ln_hypot(self.re, self.im), atan2(self.im, self.re))
     }
 
     pub(super) fn mid(self) -> Self {
@@ -74,6 +85,12 @@ impl Complex {
             unless_pole(self.re, self.im, re_recip)?,
             -unless_pole(self.im, self.re, re_recip)?,
         ))
+    }
+
+    /// Returns an enclosure of 1/z for nonzero z in `self`, which must contain a nonzero number.
+    pub(super) fn recip_hull(self) -> Self {
+        let [re, im] = recip_parts(self.re, self.im).map(|[r0, r1]| r0.convex_hull(r1));
+        Self::new(re, im)
     }
 
     pub(super) fn sqr(self) -> Self {
@@ -175,6 +192,15 @@ impl Disk {
         Self { re, im, rad }
     }
 
+    /// Returns an enclosure of |z| over the disk.
+    pub(super) fn abs(self) -> Interval {
+        if self.rad.is_finite() {
+            interval!(self.mig().max(0.0), self.mag()).unwrap()
+        } else {
+            const_interval!(0.0, f64::INFINITY)
+        }
+    }
+
     /// Returns the argument of c.
     pub(super) fn arg(self) -> f64 {
         self.im.atan2(self.re)
@@ -200,9 +226,27 @@ impl Disk {
         Self::new(self.re, self.im, 0.0)
     }
 
+    pub(super) fn conj(self) -> Self {
+        Self::new(self.re, -self.im, self.rad)
+    }
+
     /// Returns the dot product of c and the center of `rhs` as vectors.
     pub(super) fn dot(self, rhs: Self) -> f64 {
         self.re * rhs.re + self.im * rhs.im
+    }
+
+    /// Returns the disk centered at 0 with the radius sup(`r`).
+    pub(super) fn error(r: Interval) -> Self {
+        Self::new(0.0, 0.0, r.sup())
+    }
+
+    /// Returns the analytic branch of ln(`self`) that has the principal value at c,
+    /// or [`None`] if `self` contains 0 or is too close to it.
+    pub(super) fn ln(self) -> Option<Self> {
+        let center = Self::from(Complex::new(point(self.re), point(self.im)).ln());
+        // |ln(z) - ln(c)| ≤ |z - c| / min |z|.
+        let slope = self.recip()?.mag();
+        Some(center + Self::rounded(0.0, 0.0, self.rad * slope))
     }
 
     /// Returns an upper bound of |z| over the disk.
@@ -389,6 +433,11 @@ impl Sub for Disk {
     }
 }
 
+/// Returns [0, 1 / inf(`x`)] for nonnegative `x`.
+pub(super) fn recip_min(x: Interval) -> Interval {
+    interval!(x.inf(), f64::INFINITY).unwrap().recip()
+}
+
 /// Returns an enclosure of f(`x`, |`y`|), or [`None`] if `x` × `y` contains (0, 0);
 /// see [`split_at_pole`] for `f`.
 pub(super) fn unless_pole(
@@ -417,7 +466,7 @@ mod tests {
             let w = Disk::new(c[0], c[1], 0.0).atan().unwrap();
             assert!(w.rad < 1e-15 && contains(w, Disk::new(re, im, 0.0)));
 
-            for f in [Disk::atan, Disk::recip, Disk::root] {
+            for f in [Disk::atan, Disk::ln, Disk::recip, Disk::root] {
                 let w = f(Disk::new(c[0], c[1], 0.25)).unwrap();
                 assert!(w.rad < 1.5);
                 for k in 0..16 {

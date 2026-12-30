@@ -164,9 +164,7 @@ impl Jet {
 
     /// Returns ln(`self`), or [`None`] if `self` contains 0. `self` must not intersect (-∞, 0).
     fn ln(self) -> Option<Self> {
-        let Complex { re, im } = self.value;
-        let ln = Complex::new(ln_hypot(re, im), atan2(im, re));
-        Some(self.compose(ln, self.value.recip()?))
+        Some(self.compose(self.value.ln(), self.value.recip()?))
     }
 
     /// Returns 1/`self`, or [`None`] if `self` contains 0.
@@ -687,7 +685,7 @@ fn sqrt_off_cut(x: Jet, negative: bool) -> Option<Jet> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::rect;
+    use crate::interval_set_ops::complex::tests::{rect, set};
     use itertools::Itertools;
     use Letter::*;
 
@@ -695,8 +693,7 @@ mod tests {
 
     /// Returns the real part, the imaginary part, and the absolute value of pq(z | m).
     fn eval((p, q): (Letter, Letter), z: Complex, m: Complex) -> [TupperIntervalSet; 3] {
-        let [x, y, a, b] =
-            [z.re, z.im, m.re, m.im].map(|x| TupperIntervalSet::from(DecInterval::new(x)));
+        let [x, y, a, b] = [z.re, z.im, m.re, m.im].map(set);
         [
             x.re_jacobi(&y, &a, &b, p, q, None),
             x.im_jacobi(&y, &a, &b, p, q, None),

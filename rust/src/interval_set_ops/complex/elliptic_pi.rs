@@ -540,15 +540,14 @@ fn on_side(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::rect;
+    use crate::interval_set_ops::complex::tests::{rect, set};
     use std::f64::consts::FRAC_PI_2;
 
     const INF: f64 = f64::INFINITY;
 
     /// Returns the real part, the imaginary part, and the absolute value of Π(n; φ | m).
     fn eval(n: Complex, phi: Complex, m: Complex, site: Option<Site>) -> [TupperIntervalSet; 3] {
-        let [n, nu, x, y, a, b] = [n.re, n.im, phi.re, phi.im, m.re, m.im]
-            .map(|x| TupperIntervalSet::from(DecInterval::new(x)));
+        let [n, nu, x, y, a, b] = [n.re, n.im, phi.re, phi.im, m.re, m.im].map(set);
         [
             n.re_elliptic_pi_inc([&nu, &x, &y, &a, &b], site),
             n.im_elliptic_pi_inc([&nu, &x, &y, &a, &b], site),
@@ -558,8 +557,7 @@ mod tests {
 
     /// Returns the real part, the imaginary part, and the absolute value of Π(n | m).
     fn eval_complete(n: Complex, m: Complex) -> [TupperIntervalSet; 3] {
-        let [n, nu, a, b] =
-            [n.re, n.im, m.re, m.im].map(|x| TupperIntervalSet::from(DecInterval::new(x)));
+        let [n, nu, a, b] = [n.re, n.im, m.re, m.im].map(set);
         [
             n.re_elliptic_pi(&nu, &a, &b, None),
             n.im_elliptic_pi(&nu, &a, &b, None),

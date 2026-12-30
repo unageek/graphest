@@ -18,8 +18,8 @@ impl TupperIntervalSet {
                 } else {
                     Decoration::Trv
                 };
-                let a_parts = split_at_pole(x.x);
-                let b_parts = split_at_pole(y.x);
+                let a_parts = split_at_gamma_pole(x.x);
+                let b_parts = split_at_gamma_pole(y.x);
                 // A site has two branches, which tell apart the parts of one of the arguments.
                 let site = site.filter(|_| a_parts.len() == 2 || b_parts.len() == 2);
                 for (ka, &a) in a_parts.iter().enumerate() {
@@ -117,7 +117,7 @@ impl TupperIntervalSet {
 
 /// Returns the parts of `x` divided at the pole of Γ in its interior, if `x` contains exactly
 /// one pole of Γ and it is in the interior.
-fn split_at_pole(x: Interval) -> SmallVec<[Interval; 2]> {
+pub(crate) fn split_at_gamma_pole(x: Interval) -> SmallVec<[Interval; 2]> {
     let a = x.inf();
     let b = x.sup();
     let p = a.ceil();
@@ -129,7 +129,7 @@ fn split_at_pole(x: Interval) -> SmallVec<[Interval; 2]> {
 }
 
 /// Returns an enclosure of B over `a` × `b`, excluding the points where B is undefined.
-pub(super) fn beta_over(a: Interval, b: Interval) -> Interval {
+pub(crate) fn beta_over(a: Interval, b: Interval) -> Interval {
     if a.is_empty() || b.is_empty() {
         return Interval::EMPTY;
     }
@@ -266,7 +266,7 @@ fn beta_by_factors(a: Interval, b: Interval) -> Interval {
 }
 
 /// Returns an enclosure of 1/Γ over `x`.
-pub(super) fn rgamma_over(x: Interval) -> Interval {
+pub(crate) fn rgamma_over(x: Interval) -> Interval {
     // The number of the cells between poles beyond which we give up.
     const MAX_CELLS: f64 = 8.0;
     let a = x.inf();
@@ -600,7 +600,7 @@ fn arb_polygamma_sum(n: f64, terms: &[(i64, i64, f64)]) -> Interval {
 }
 
 /// Returns `true` if `x` contains no pole of Γ, i.e., no non-positive integer.
-fn is_pole_free(x: Interval) -> bool {
+pub(crate) fn is_pole_free(x: Interval) -> bool {
     x.inf() > 0.0 || x.inf().ceil() > x.sup().floor()
 }
 

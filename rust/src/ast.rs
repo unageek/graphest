@@ -61,7 +61,11 @@ pub enum BinaryComplexOp {
     Erfc,
     FresnelC,
     FresnelS,
+    Gamma,
     Li,
+    LnGamma,
+    /// 1/Γ(z), which is undefined where Γ(z) is.
+    RecipGamma,
     Shi,
     Sinc,
     Sqrt,
@@ -79,6 +83,8 @@ pub enum TernaryComplexOp {
     Csch,
     /// Wₖ(x + i y), as a function of (k, x, y).
     LambertW,
+    /// ψ⁽ⁿ⁾(x + i y), as a function of (n, x, y).
+    PolyGamma,
     /// sech(x + i y), as a function of (sinh(x), cos(y), sin(y)).
     Sech,
     /// tanh(x + i y), as a function of (sinh(x), cos(y), sin(y)).
@@ -88,6 +94,7 @@ pub enum TernaryComplexOp {
 /// A complex function of four real variables, counting a complex variable as two.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum QuaternaryComplexOp {
+    Beta,
     EllipticEInc,
     EllipticFInc,
     EllipticPi,
@@ -216,6 +223,7 @@ pub enum UnaryOp {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum BinaryOp {
+    Abs2(BinaryComplexOp),
     Add,
     And,
     Atan2,
@@ -269,7 +277,6 @@ pub enum BinaryOp {
     RankedMax,
     RankedMin,
     Re2(BinaryComplexOp),
-    ReLn,
     ReRecip,
     ReSignNonnegative,
     Root,
@@ -278,6 +285,7 @@ pub enum BinaryOp {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TernaryOp {
+    Abs3(TernaryComplexOp),
     BetaInc,
     BetaIncRegularized,
     EllipticPiInc,
@@ -913,6 +921,7 @@ impl Expr {
                 Arg | Boole | Conj | Coth | Im | Neg | Not | Re | Recip | Sign | Sqr | Sqrt,
                 _
             ) => None,
+            binary!(Abs2(f), x, y) => Some(val(x)?.abs2(val(y)?, *f)),
             binary!(Add, x, y) => Some(val(x)? + val(y)?),
             binary!(Atan2, y, x) => Some(val(y)?.atan2(val(x)?)),
             binary!(BesselI, n, x) => Some(val(n)?.bessel_i(val(x)?)),
@@ -970,7 +979,6 @@ impl Expr {
                 Some(Real::ranked_min(xs, val(n)?))
             }
             binary!(Re2(f), x, y) => Some(val(x)?.re2(val(y)?, *f)),
-            binary!(ReLn, x, y) => Some(val(x)?.re_ln(val(y)?)),
             binary!(ReRecip, x, y) => Some(val(x)?.re_recip(val(y)?)),
             binary!(ReSignNonnegative, x, y) => Some(val(x)?.re_sign_nonnegative(val(y)?)),
             binary!(Root, nary!(List, xs), k) => {
@@ -994,6 +1002,7 @@ impl Expr {
                 _,
                 _
             ) => None,
+            ternary!(Abs3(f), x, y, z) => Some(val(x)?.abs3(val(y)?, val(z)?, *f)),
             ternary!(BetaInc, x, a, b) => Some(val(x)?.beta_inc(val(a)?, val(b)?)),
             ternary!(BetaIncRegularized, x, a, b) => {
                 Some(val(x)?.beta_inc_regularized(val(a)?, val(b)?))
@@ -1237,6 +1246,7 @@ impl Expr {
                     | Cosh
                     | Cot
                     | Coth
+                    | Digamma
                     | Ei
                     | EllipticE
                     | EllipticK
@@ -1246,8 +1256,10 @@ impl Expr {
                     | Exp
                     | FresnelC
                     | FresnelS
+                    | Gamma
                     | Li
                     | Ln
+                    | LnGamma
                     | Neg
                     | Shi
                     | Si
@@ -1263,9 +1275,10 @@ impl Expr {
                 x
             ) if complex(x) => ComplexT,
             binary!(Complex, x, y) if real(x) && real(y) => ComplexT,
-            binary!(LambertW, k, z) if real(k) && complex(z) => ComplexT,
+            binary!(LambertW | PolyGamma, k, z) if real(k) && complex(z) => ComplexT,
             binary!(
-                Add | Div
+                Add | Beta
+                    | Div
                     | EllipticEInc
                     | EllipticFInc
                     | EllipticPi
@@ -1357,7 +1370,9 @@ impl Expr {
                 x
             ) if real(x) => Real,
             binary!(
-                Add | Atan2
+                Abs2(_)
+                    | Add
+                    | Atan2
                     | BesselI
                     | BesselJ
                     | BesselK
@@ -1398,7 +1413,6 @@ impl Expr {
                     | Pow
                     | PowRational
                     | Re2(_)
-                    | ReLn
                     | ReRecip
                     | ReSignNonnegative
                     | Sub,
@@ -1407,7 +1421,8 @@ impl Expr {
             ) if real(x) && real(y) => Real,
             binary!(RankedMax | RankedMin | Root, x, y) if real_vector(x) && real(y) => Real,
             ternary!(
-                BetaInc
+                Abs3(_)
+                    | BetaInc
                     | BetaIncRegularized
                     | EllipticPiInc
                     | Im3(_)

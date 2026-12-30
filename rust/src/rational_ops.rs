@@ -164,11 +164,6 @@ fn exact_root(x: u32, k: u32) -> Option<u32> {
     }
 }
 
-pub fn re_ln(x: Rational, y: Rational) -> Option<Rational> {
-    // ln √(x^2 + y^2) is rational only if x^2 + y^2 = 1.
-    (Rational::from(&x * &x) + Rational::from(&y * &y) == 1).then(Rational::new)
-}
-
 pub fn re_recip(x: Rational, y: Rational) -> Option<Rational> {
     let d = Rational::from(&x * &x) + Rational::from(&y * &y);
     div(x, d)
@@ -427,15 +422,6 @@ mod tests {
         test!(pow_rational, @even r!(2 / 3), r!(4), Some(r!(16 / 81)));
 
         test!(pow_rational, r!(1), r!(1 / 2), Some(r!(1)));
-    }
-
-    #[test]
-    fn re_ln() {
-        use super::re_ln;
-        test!(re_ln, r!(0), r!(0), None);
-        test!(@commut re_ln, @even r!(1), r!(0), Some(r!(0)));
-        test!(@commut re_ln, @even r!(3 / 5), @even r!(4 / 5), Some(r!(0)));
-        test!(@commut re_ln, @even r!(1), @even r!(1), None);
     }
 
     #[test]

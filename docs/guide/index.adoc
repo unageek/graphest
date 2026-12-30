@@ -807,8 +807,7 @@ https://functions.wolfram.com/ElementaryFunctions/Exp/[MFS]
 
 |`log(z)`
 |stem:[\log z = \log_e z]
-|Undefined if stem:[z = 0]. +
-Branch cuts: stem:[(−∞, 0)], continuous from above.
+|Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/NaturalLogarithm.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Log/[MFS]
 
@@ -1087,24 +1086,24 @@ The conditions stem:[P], stem:[P_1], …, stem:[P_n] must be relations. The valu
 |===
 |Input |Interpreted as |Notes |Links
 
-4+s|Real Functions
-|`Gamma(x)` or ``Γ(x)``^<<key-Gamma,1>>^
-|stem:[Γ(x)]
+4+s|Complex Functions^<<real-note-gamma,1>>^
+|`Gamma(z)` or ``Γ(z)``^<<key-Gamma,2>>^
+|stem:[Γ(z)]
 |The https://en.wikipedia.org/wiki/Gamma_function[gamma function].
 |https://mathworld.wolfram.com/GammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma/[MFS]
 
-|`logGamma(x)` or ``logΓ(x)``^<<key-Gamma,1>>^
-|stem:[\log Γ(x)]
+|`logGamma(z)` or ``logΓ(z)``^<<key-Gamma,2>>^
+|stem:[\log Γ(z)]
 |The https://en.wikipedia.org/wiki/Gamma_function#Log-gamma_function[log-gamma function]. +
-Undefined if stem:[x ≤ 0].
+Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/LogGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogGamma/[MFS]
 
-|`psi(x)` or ``ψ(x)``^<<key-psi,2>>^ +
-`psi(n, x)` or ``ψ(n, x)``^<<key-psi,2>>^
-|stem:[ψ(x) = ψ^{(0)}(x)] +
-stem:[ψ^{(n)}(x) = \dfrac{d^n}{dx^n} ψ(x)]
+|`psi(z)` or ``ψ(z)``^<<key-psi,3>>^ +
+`psi(n, z)` or ``ψ(n, z)``^<<key-psi,3>>^
+|stem:[ψ(z) = ψ^{(0)}(z)] +
+stem:[ψ^{(n)}(z) = \dfrac{d^n}{dz^n} ψ(z)]
 |The https://en.wikipedia.org/wiki/Digamma_function[digamma] and https://en.wikipedia.org/wiki/Polygamma_function[polygamma] functions. +
 stem:[n] must be a nonnegative integer.
 |https://mathworld.wolfram.com/DigammaFunction.html[MW]
@@ -1112,7 +1111,7 @@ https://functions.wolfram.com/GammaBetaErf/PolyGamma/[MFS] +
 https://mathworld.wolfram.com/PolygammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/PolyGamma2/[MFS]
 
-|`Beta(a, b)` or ``Β(a, b)``^<<key-Beta,3>>^
+|`Beta(a, b)` or ``Β(a, b)``^<<key-Beta,4>>^
 |stem:[\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}]
 |The https://en.wikipedia.org/wiki/Beta_function[beta function]. +
 stem:[\mathrm{B}(a, b) = 0] where stem:[Γ(a)] and stem:[Γ(b)] are defined but stem:[Γ(a + b)] is not.
@@ -1122,11 +1121,13 @@ https://functions.wolfram.com/GammaBetaErf/Beta/[MFS]
 
 [.footnotes]
 --
-[[key-Gamma]]^1^ Type `Γ` with kbd:[⌥ + ⇧ + G] on macOS or kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + G] on Windows.
+[[real-note-gamma]]^1^ Complex functions are interpreted as real functions when all arguments are real.
 
-[[key-psi]]^2^ Type `ψ` with kbd:[⌥ + Y] on macOS or kbd:[{nbsp}Alt{nbsp} + Y] on Windows.
+[[key-Gamma]]^2^ Type `Γ` with kbd:[⌥ + ⇧ + G] on macOS or kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + G] on Windows.
 
-[[key-Beta]]^3^ Type `Β` (Beta) with kbd:[⌥ + ⇧ + B] on macOS or kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] on Windows.
+[[key-psi]]^3^ Type `ψ` with kbd:[⌥ + Y] on macOS or kbd:[{nbsp}Alt{nbsp} + Y] on Windows.
+
+[[key-Beta]]^4^ Type `Β` (Beta) with kbd:[⌥ + ⇧ + B] on macOS or kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] on Windows.
 --
 
 ==== Incomplete Gamma and Beta Functions
@@ -1274,7 +1275,6 @@ https://functions.wolfram.com/GammaBetaErf/InverseErfc/[MFS]
 |`Ei(z)`
 |stem:[\operatorname{Ei}(z) = γ + \dfrac{\log z − \log(1/z)}{2} + \displaystyle\int_0^z \dfrac{e^t − 1}{t} \, dt]
 |The https://en.wikipedia.org/wiki/Exponential_integral[exponential integral]. +
-Undefined if stem:[z = 0]. +
 Branch cuts: stem:[(−∞, 0)], the mean of the limits from above and below.
 |https://mathworld.wolfram.com/ExponentialIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[MFS]
@@ -1285,7 +1285,6 @@ https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/[MFS]
   \operatorname{Ei}(\log z) & \if z ≠ 0
  \end{cases}]
 |The https://en.wikipedia.org/wiki/Logarithmic_integral_function[logarithmic integral]. +
-Undefined if stem:[z = 1]. +
 Branch cuts: stem:[(−∞, 0)], continuous from above; stem:[(0, 1)], the mean of the limits from above and below.
 |https://mathworld.wolfram.com/LogarithmicIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/LogIntegral/[MFS]
@@ -1299,7 +1298,6 @@ https://functions.wolfram.com/GammaBetaErf/SinIntegral/[MFS]
 |`Ci(z)`
 |stem:[\operatorname{Ci}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cos t − 1}{t} \, dt]
 |The https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral[cosine integral]. +
-Undefined if stem:[z = 0]. +
 Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/CosineIntegral.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CosIntegral/[MFS]
@@ -1313,7 +1311,6 @@ https://functions.wolfram.com/GammaBetaErf/SinhIntegral/[MFS]
 |`Chi(z)`
 |stem:[\operatorname{Chi}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cosh t − 1}{t} \, dt]
 |The https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral[hyperbolic cosine integral]. +
-Undefined if stem:[z = 0]. +
 Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/Chi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[MFS]
@@ -1392,7 +1389,6 @@ https://functions.wolfram.com/Bessel-TypeFunctions/AiryBiPrime/[MFS]
 |`K(m)`
 |stem:[K(m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ]
 |The https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind[complete elliptic integral of the first kind]. +
-Undefined if stem:[m = 1]. +
 Branch cuts: stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/CompleteEllipticIntegraloftheFirstKind.html[MW]
 https://functions.wolfram.com/EllipticIntegrals/EllipticK/[MFS]

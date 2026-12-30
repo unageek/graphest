@@ -132,6 +132,7 @@ impl<'a> AssignSite<'a> {
                         | BinaryComplexOp::EllipticE
                         | BinaryComplexOp::EllipticK
                         | BinaryComplexOp::Li
+                        | BinaryComplexOp::LnGamma
                         | BinaryComplexOp::Sqrt)
                     | Jacobi(_, JacobiLetter::C | JacobiLetter::D | JacobiLetter::S)
                     | Lcm
@@ -142,7 +143,7 @@ impl<'a> AssignSite<'a> {
                     | PowRational
                     | RankedMax
                     | RankedMin
-                    | Re2(BinaryComplexOp::Acsch | BinaryComplexOp::Asinh)
+                    | Re2(BinaryComplexOp::Acsch | BinaryComplexOp::Asinh | BinaryComplexOp::Gamma)
                     | ReRecip
                     | ReSignNonnegative
                     | Root,
@@ -156,7 +157,8 @@ impl<'a> AssignSite<'a> {
             ternary!(Im3(_) | Re3(_), _, _, _) => true,
             quaternary!(
                 Abs4(
-                    QuaternaryComplexOp::EllipticEInc
+                    QuaternaryComplexOp::Beta
+                        | QuaternaryComplexOp::EllipticEInc
                         | QuaternaryComplexOp::EllipticFInc
                         | QuaternaryComplexOp::EllipticPi
                 ) | Im4(_)
@@ -205,8 +207,14 @@ impl<'a> CutRule<'a> {
                 _,
                 y
             ) => Self::Atan2Like(y, None),
+            // For y = 0, Im(ln Γ(x + i y)) performs branch cut at a pole p = 0, -1, …; branch 0 is
+            // chosen if x > p and branch 1 is chosen if x < p. If p < 0, the interval of x contains
+            // only negative numbers, so the others do not perform branch cut.
             binary!(
-                Im2(BinaryComplexOp::Chi | BinaryComplexOp::Ci | BinaryComplexOp::Li),
+                Im2(BinaryComplexOp::Chi
+                    | BinaryComplexOp::Ci
+                    | BinaryComplexOp::Li
+                    | BinaryComplexOp::LnGamma),
                 x,
                 y
             ) => Self::Atan2Like(y, Some(x)),
@@ -370,6 +378,7 @@ impl<'a> CollectStatic<'a> {
                 )),
                 binary!(op, x, y) => (|| {
                     Some(match op {
+                        Abs2(f) => ScalarBinaryOp::Abs2(*f),
                         Add => ScalarBinaryOp::Add,
                         Atan2 => ScalarBinaryOp::Atan2,
                         BesselI => ScalarBinaryOp::BesselI,
@@ -414,7 +423,6 @@ impl<'a> CollectStatic<'a> {
                         Pow => ScalarBinaryOp::Pow,
                         PowRational => ScalarBinaryOp::PowRational,
                         Re2(f) => ScalarBinaryOp::Re2(*f),
-                        ReLn => ScalarBinaryOp::ReLn,
                         ReRecip => ScalarBinaryOp::ReRecip,
                         ReSignNonnegative => ScalarBinaryOp::ReSignNonnegative,
                         Sub => ScalarBinaryOp::Sub,
@@ -424,6 +432,7 @@ impl<'a> CollectStatic<'a> {
                 })()
                 .map(|op| StaticTermKind::Binary(op, self.store_index(x), self.store_index(y))),
                 ternary!(op, x, y, z) => Some(match op {
+                    Abs3(f) => ScalarTernaryOp::Abs3(*f),
                     BetaInc => ScalarTernaryOp::BetaInc,
                     BetaIncRegularized => ScalarTernaryOp::BetaIncRegularized,
                     EllipticPiInc => ScalarTernaryOp::EllipticPiInc,
@@ -582,6 +591,10 @@ mod tests {
                 "(Im2(Ei) (Plus 1 x) y)",
                 "(Im2(Li) x y)",
             ]],
+        );
+        test(
+            "logΓ(x + i y) + log(x + i y)",
+            &[&["(Atan2 y x)", "(Im2(LnGamma) x y)"]],
         );
         test(
             "F(x + i y, 3) + Π(2, x + i y, 3)",

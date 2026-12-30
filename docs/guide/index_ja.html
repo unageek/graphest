@@ -2310,8 +2310,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p><code>log(z)</code></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\log z = \log_e z\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(z = 0\) の場合は定義されません。<br>
-分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/NaturalLogarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Log/">MFS</a></p></td>
 </tr>
@@ -2764,34 +2763,34 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>複素関数<sup><a href="#real-note-gamma">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Gamma(x)</code> または <code>Γ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
+<p><code>Gamma(z)</code> または <code>Γ(z)</code><sup><a href="#key-Gamma">2</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Gamma_function">ガンマ関数</a>。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/GammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Gamma/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>logGamma(x)</code> または <code>logΓ(x)</code><sup><a href="#key-Gamma">1</a></sup></p>
+<p><code>logGamma(z)</code> または <code>logΓ(z)</code><sup><a href="#key-Gamma">2</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\log Γ(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Gamma_function#Log-gamma_function">対数ガンマ関数</a>。<br>
-\(x ≤ 0\) の場合は定義されません。</p></td>
+分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/LogGamma/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>psi(x)</code> または <code>ψ(x)</code><sup><a href="#key-psi">2</a></sup><br>
-<code>psi(n, x)</code> または <code>ψ(n, x)</code><sup><a href="#key-psi">2</a></sup></p>
+<p><code>psi(z)</code> または <code>ψ(z)</code><sup><a href="#key-psi">3</a></sup><br>
+<code>psi(n, z)</code> または <code>ψ(n, z)</code><sup><a href="#key-psi">3</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(ψ(x) = ψ^{(0)}(x)\)<br>
-\(ψ^{(n)}(x) = \dfrac{d^n}{dx^n} ψ(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(ψ(z) = ψ^{(0)}(z)\)<br>
+\(ψ^{(n)}(z) = \dfrac{d^n}{dz^n} ψ(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Digamma_function">ディガンマ関数</a>と<a href="https://en.wikipedia.org/wiki/Polygamma_function">ポリガンマ関数</a>。<br>
 \(n\) は非負の整数でなければなりません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/DigammaFunction.html">MW</a>
@@ -2801,7 +2800,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Beta(a, b)</code> または <code>Β(a, b)</code><sup><a href="#key-Beta">3</a></sup></p>
+<p><code>Beta(a, b)</code> または <code>Β(a, b)</code><sup><a href="#key-Beta">4</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}(a, b) = \dfrac{Γ(a) Γ(b)}{Γ(a + b)}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Beta_function">ベータ関数</a>。<br>
@@ -2814,13 +2813,16 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-Gamma"></a><sup>1</sup> <code>Γ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> で入力します。</p>
+<p><a id="real-note-gamma"></a><sup>1</sup> 複素関数は、すべての引数が実数のとき、実関数として解釈されます。</p>
 </div>
 <div class="paragraph">
-<p><a id="key-psi"></a><sup>2</sup> <code>ψ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>Y</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Y</kbd></span> で入力します。</p>
+<p><a id="key-Gamma"></a><sup>2</sup> <code>Γ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> で入力します。</p>
 </div>
 <div class="paragraph">
-<p><a id="key-Beta"></a><sup>3</sup> <code>Β</code> (ベータ) は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> で入力します。</p>
+<p><a id="key-psi"></a><sup>3</sup> <code>ψ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>Y</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Y</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-Beta"></a><sup>4</sup> <code>Β</code> (ベータ) は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> で入力します。</p>
 </div>
 </div>
 </div>
@@ -3066,7 +3068,6 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ei}(z) = γ + \dfrac{\log z − \log(1/z)}{2} + \displaystyle\int_0^z \dfrac{e^t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Exponential_integral">指数積分</a>。<br>
-\(z = 0\) の場合は定義されません。<br>
 分岐切断: \((−∞, 0)\) で上側と下側からの極限の平均。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ExponentialIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralEi/">MFS</a></p></td>
@@ -3080,7 +3081,6 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
   \operatorname{Ei}(\log z) &amp; \if z ≠ 0
  \end{cases}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Logarithmic_integral_function">対数積分</a>。<br>
-\(z = 1\) の場合は定義されません。<br>
 分岐切断: \((−∞, 0)\) で上側から連続。\((0, 1)\) で上側と下側からの極限の平均。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/LogarithmicIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/LogIntegral/">MFS</a></p></td>
@@ -3100,7 +3100,6 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ci}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cos t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Cosine_integral">余弦積分</a>。<br>
-\(z = 0\) の場合は定義されません。<br>
 分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CosineIntegral.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CosIntegral/">MFS</a></p></td>
@@ -3120,7 +3119,6 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Chi}(z) = γ + \log z + \displaystyle\int_0^z \dfrac{\cosh t − 1}{t} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Trigonometric_integral#Hyperbolic_cosine_integral">双曲線余弦積分</a>。<br>
-\(z = 0\) の場合は定義されません。<br>
 分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Chi.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/CoshIntegral/">MFS</a></p></td>
@@ -3250,7 +3248,6 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(K(m) = \displaystyle\int_0^{\frac{π}{2}} \dfrac{1}{\sqrt{1 − m \sin^2 θ}} \, dθ\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Elliptic_integral#Complete_elliptic_integral_of_the_first_kind">第 1 種完全楕円積分</a>。<br>
-\(m = 1\) の場合は定義されません。<br>
 分岐切断: \((1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/CompleteEllipticIntegraloftheFirstKind.html">MW</a>
 <a href="https://functions.wolfram.com/EllipticIntegrals/EllipticK/">MFS</a></p></td>
@@ -3604,7 +3601,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div id="footer">
 <div id="footer-text">
-最終更新 2026-12-30 14:43:53 +0900
+最終更新 2026-12-30 22:23:57 +0900
 </div>
 </div>
 

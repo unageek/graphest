@@ -241,6 +241,14 @@ macro_rules! impl_op {
 impl Real {
     impl_op!(abs(x), x.abs(), Some(x.abs()), Some(x.abs()));
 
+    pub fn abs2(self, y: Self, f: BinaryComplexOp) -> Self {
+        self.x.abs2(&y.x, f).into()
+    }
+
+    pub fn abs3(self, p: Self, q: Self, f: TernaryComplexOp) -> Self {
+        self.x.abs3(&p.x, &q.x, f).into()
+    }
+
     pub fn abs4(self, y: Self, a: Self, b: Self, f: QuaternaryComplexOp) -> Self {
         self.x.abs4(&y.x, &a.x, &b.x, f, None).into()
     }
@@ -590,8 +598,6 @@ impl Real {
     pub fn re6(xs: [Self; 6], f: SenaryComplexOp) -> Self {
         TupperIntervalSet::re6(xs.each_ref().map(|x| &x.x), f, None).into()
     }
-
-    impl_op!(re_ln(x, y), x.re_ln(&y), rational_ops::re_ln(x, y), None);
 
     impl_op!(
         re_recip(x, y),

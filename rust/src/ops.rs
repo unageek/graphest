@@ -100,6 +100,7 @@ pub enum ScalarUnaryOp {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScalarBinaryOp {
+    Abs2(BinaryComplexOp),
     Add,
     Atan2,
     BesselI,
@@ -142,7 +143,6 @@ pub enum ScalarBinaryOp {
     Pow,
     PowRational,
     Re2(BinaryComplexOp),
-    ReLn,
     ReRecip,
     ReSignNonnegative,
     Sub,
@@ -150,6 +150,7 @@ pub enum ScalarBinaryOp {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScalarTernaryOp {
+    Abs3(TernaryComplexOp),
     BetaInc,
     BetaIncRegularized,
     EllipticPiInc,
@@ -356,6 +357,9 @@ impl StaticTerm {
             Unary(Tanh, x) => self.put(ts, ts.get(*x).unwrap().tanh()),
             Unary(UndefinedFor(u), x) => self.put(ts, ts.get(*x).unwrap().undefined_for(*u)),
             Unary(Zeta, x) => self.put(ts, ts.get(*x).unwrap().zeta()),
+            Binary(Abs2(f), x, y) => {
+                self.put(ts, ts.get(*x).unwrap().abs2(ts.get(*y).unwrap(), *f))
+            }
             Binary(Add, x, y) => self.put(ts, ts.get(*x).unwrap() + ts.get(*y).unwrap()),
             Binary(Atan2, y, x) => self.put(
                 ts,
@@ -510,7 +514,6 @@ impl StaticTerm {
                 ts,
                 ts.get(*x).unwrap().re2(ts.get(*y).unwrap(), *f, self.site),
             ),
-            Binary(ReLn, x, y) => self.put(ts, ts.get(*x).unwrap().re_ln(ts.get(*y).unwrap())),
             Binary(ReRecip, x, y) => self.put(
                 ts,
                 ts.get(*x).unwrap().re_recip(ts.get(*y).unwrap(), self.site),
@@ -522,6 +525,12 @@ impl StaticTerm {
                     .re_sign_nonnegative(ts.get(*y).unwrap(), self.site),
             ),
             Binary(Sub, x, y) => self.put(ts, ts.get(*x).unwrap() - ts.get(*y).unwrap()),
+            Ternary(Abs3(f), x, y, z) => self.put(
+                ts,
+                ts.get(*x)
+                    .unwrap()
+                    .abs3(ts.get(*y).unwrap(), ts.get(*z).unwrap(), *f),
+            ),
             Ternary(BetaInc, x, a, b) => self.put(
                 ts,
                 ts.get(*x)

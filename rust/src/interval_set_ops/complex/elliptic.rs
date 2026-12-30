@@ -66,16 +66,10 @@ impl TupperIntervalSet {
         ims: &[&Self],
         part: fn(Complex) -> Interval,
     ) -> Option<Self> {
-        if ims.iter().any(|y| y.iter().any(|y| y.x != I_ZERO)) {
-            return None;
-        }
-        let u = real();
+        let [u, v] = Self::parts_if_real(real, ims)?;
         // For m ≤ 1, w is real or undefined.
-        (u.decoration() >= Decoration::Def || m.iter().all(|m| m.x.sup() <= 1.0)).then(|| {
-            // v is 0 with the decorations and branches of `ims`.
-            let v = ims.iter().fold(u.clone(), |v, y| &v * y);
-            u.map2_continuous(&v, |u, v| part(Complex::new(u, v)))
-        })
+        (u.decoration() >= Decoration::Def || m.iter().all(|m| m.x.sup() <= 1.0))
+            .then(|| u.map2_continuous(&v, |u, v| part(Complex::new(u, v))))
     }
 }
 
@@ -635,15 +629,14 @@ pub(super) fn strips(phi: Complex) -> (SmallVec<[(Interval, Complex); 2]>, bool)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::rect;
+    use crate::interval_set_ops::complex::tests::{rect, set};
 
     const INF: f64 = f64::INFINITY;
 
     /// Returns the real part, the imaginary part, and the absolute value of f(φ | m),
     /// where f is F or E.
     fn eval(kind: Kind, phi: Complex, m: Complex, site: Option<Site>) -> [TupperIntervalSet; 3] {
-        let [x, y, a, b] =
-            [phi.re, phi.im, m.re, m.im].map(|x| TupperIntervalSet::from(DecInterval::new(x)));
+        let [x, y, a, b] = [phi.re, phi.im, m.re, m.im].map(set);
         match kind {
             Kind::First => [
                 x.re_elliptic_f_inc(&y, &a, &b, site),
@@ -683,7 +676,7 @@ mod tests {
             // and are imaginary on the imaginary axis near φ = 0.
             let x = TupperIntervalSet::from(x);
             let y = TupperIntervalSet::from(const_dec_interval!(0.25, 0.5));
-            let m = &TupperIntervalSet::from(DecInterval::new(point(m)));
+            let m = &set(point(m));
             let re = x.re_elliptic_f_inc(zero, m, zero, None);
             assert_eq!(re, x.elliptic_f_inc(m));
             let re = x.re_elliptic_e_inc(zero, m, zero, None);
