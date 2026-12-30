@@ -71,8 +71,8 @@ mod tests {
     #[test]
     fn normalize_not_exprs() {
         let ctx = Context::new()
-            .def("z", Def::var("z", VarProps::default()))
-            .def("w", Def::var("w", VarProps::default()));
+            .def(["z"], Def::var("z", VarProps::default()))
+            .def(["w"], Def::var("w", VarProps::default()));
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();

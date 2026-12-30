@@ -43,7 +43,7 @@ impl ExpandComplexFunctions {
         Self {
             ctx: Context::new()
                 .def(
-                    "u",
+                    ["u"],
                     Def::var(
                         "u",
                         VarProps {
@@ -53,9 +53,9 @@ impl ExpandComplexFunctions {
                         },
                     ),
                 )
-                .def("complex", Def::binary(BinaryOp::Complex))
-                .def("hypot", Def::binary(BinaryOp::Hypot))
-                .def("intersect", Def::binary(BinaryOp::Intersect)),
+                .def(["complex"], Def::binary(BinaryOp::Complex))
+                .def(["hypot"], Def::binary(BinaryOp::Hypot))
+                .def(["intersect"], Def::binary(BinaryOp::Intersect)),
             unary_ops: HashMap::new(),
             abs_unary_ops: HashMap::new(),
             recip_unary_ops: HashMap::new(),
@@ -162,7 +162,6 @@ impl ExpandComplexFunctions {
                 UndefinedFor(UndefinedDomain::AT_0),
                 parts(BinaryComplexOp::UndefinedAt0),
             ),
-            (Zeta, parts(BinaryComplexOp::Zeta)),
         ]);
         v.def_unary(Asin, "-i sinh⁻¹(i (x + i y))");
         v.def_unary(Acos, "π/2 - sin⁻¹(x + i y)");
@@ -203,11 +202,9 @@ impl ExpandComplexFunctions {
 
         // Over a region containing a pole, the ranges of both parts of f contain 0,
         // thus |f| computed from them would be enclosed by [0, ∞].
-        let abs = |f| Expr::binary(Part2(ComplexPart::Abs, f), x.clone(), y.clone());
-        v.abs_unary_ops.extend([
-            (Gamma, abs(BinaryComplexOp::Gamma)),
-            (Zeta, abs(BinaryComplexOp::Zeta)),
-        ]);
+        let abs_gamma = Part2(ComplexPart::Abs, BinaryComplexOp::Gamma);
+        v.abs_unary_ops
+            .insert(Gamma, Expr::binary(abs_gamma, x.clone(), y.clone()));
         v.def_abs_unary(Digamma, "|ψ(0, x + i y)|");
 
         // If 1/f(z) were computed from enclosures of Re(f(z)) and Im(f(z)), it would be unbounded
@@ -341,8 +338,8 @@ fn can_have_poles(e: &Expr) -> bool {
         && !e.constant
         && match e {
             unary!(Conj, z) => can_have_poles(z),
-            unary!(Cot | Coth | Digamma | Gamma | Tan | Tanh | Zeta, _) => true,
-            binary!(Beta | Jacobi(_, _) | PolyGamma, _, _) => true,
+            unary!(Cot | Coth | Digamma | Gamma | Tan | Tanh, _) => true,
+            binary!(Beta | HurwitzZeta | Jacobi(_, _) | PolyGamma, _, _) => true,
             binary!(Intersect, z, w) => can_have_poles(z) || can_have_poles(w),
             binary!(Log, b, _) => !b.constant,
             binary!(Pow, z, w) => can_have_poles(z) || !z.constant && !w.is_certainly_positive(),
@@ -401,6 +398,7 @@ fn quaternary_from_complex(part: ComplexPart, op: BinaryOp, z: &Expr, w: &Expr) 
         EllipticEInc => QuaternaryComplexOp::EllipticEInc,
         EllipticFInc => QuaternaryComplexOp::EllipticFInc,
         EllipticPi => QuaternaryComplexOp::EllipticPi,
+        HurwitzZeta => QuaternaryComplexOp::HurwitzZeta,
         Jacobi(p, q) => QuaternaryComplexOp::Jacobi(p, q),
         _ => unreachable!(),
     };
@@ -549,7 +547,8 @@ impl ExpandComplexFunctions {
                 // |intersect(z, w)| → intersect(|z|, |w|)
                 Expr::binary(Intersect, self.abs(z.clone()), self.abs(w.clone()))
             }
-            binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | Jacobi(_, _)), z, m) => {
+            binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _)), z, m) =>
+            {
                 // |f(z | m)| → Part4(Abs, f)(Re(z), Im(z), Re(m), Im(m))
                 let mut z = z.clone();
                 let mut m = m.clone();
@@ -786,7 +785,7 @@ impl ExpandComplexFunctions {
                     Expr::binary(Intersect, y, v),
                 );
             }
-            binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | Jacobi(_, _)), z, m)
+            binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _)), z, m)
                 if e.ty == ComplexT =>
             {
                 *e = Expr::binary(
@@ -894,7 +893,7 @@ mod tests {
     fn expand_complex_functions() {
         let ctx = Context::new()
             .def(
-                "u",
+                ["u"],
                 Def::var(
                     "u",
                     VarProps {
@@ -905,7 +904,7 @@ mod tests {
                 ),
             )
             .def(
-                "v",
+                ["v"],
                 Def::var(
                     "v",
                     VarProps {
@@ -1177,7 +1176,7 @@ mod tests {
         }
 
         fn expand(input: &str) -> Expr {
-            let ctx = Context::new().def("complex", Def::binary(Complex));
+            let ctx = Context::new().def(["complex"], Def::binary(Complex));
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
             pre_transform(&mut e);
             visit::expand_complex_functions(&mut e);
@@ -1475,7 +1474,7 @@ mod tests {
 
     #[test]
     fn expand_abs() {
-        let ctx = Context::new().def("complex", Def::binary(BinaryOp::Complex));
+        let ctx = Context::new().def(["complex"], Def::binary(BinaryOp::Complex));
         let expand = |input| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
             pre_transform(&mut e);
@@ -1526,6 +1525,10 @@ mod tests {
             "|Γ(x + i y) + x|",
             "(Intersect (Hypot (Plus x (ReGamma x y)) (ImGamma x y)) (Plus (Times @ (Abs x)) (AbsGamma x y)))",
         );
+        test(
+            "|ζ(x + i y, x) + x|",
+            "(Intersect (Hypot (Plus x (ReHurwitzZeta x y x 0)) (ImHurwitzZeta x y x 0)) (Plus (Times @ (Abs x)) (AbsHurwitzZeta x y x 0)))",
+        );
         test_same("|(x + i y)^3|", "|x + i y|^3");
         test("|Β(x + i y, i x)|", "(AbsBeta x y 0 x)");
         test("|F(x + i y, i x)|", "(AbsEllipticFInc x y 0 x)");
@@ -1535,7 +1538,8 @@ mod tests {
         test("|Γ(x + i y)|", "(AbsGamma x y)");
         test("|ψ(x + i y)|", "(AbsPolyGamma 0 x y)");
         test("|ψ(2, x + i y)|", "(AbsPolyGamma 2 x y)");
-        test("|ζ(x + i y)|", "(AbsZeta x y)");
+        test("|ζ(x + i y)|", "(AbsHurwitzZeta x y 1 0)");
+        test("|ζ(x + i y, i x)|", "(AbsHurwitzZeta x y 0 x)");
         test_same("|1/Γ(x + i y)|", "1/|Γ(x + i y)|");
         test_same("|sqrt(x + i y)|", "sqrt(|x + i y|)");
         test_same("|(x + i y)^x|", "|x + i y|^x");

@@ -75,7 +75,7 @@ mod tests {
 
     #[test]
     fn flatten() {
-        let ctx = Context::new().def("z", Def::var("z", VarProps::default()));
+        let ctx = Context::new().def(["z"], Def::var("z", VarProps::default()));
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();

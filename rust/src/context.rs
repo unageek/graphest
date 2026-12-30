@@ -239,12 +239,13 @@ impl Context {
         }
     }
 
-    /// Appends a definition to the context and returns `self`.
+    /// Appends a definition to the context under each of the names and returns `self`.
     ///
     /// A name can have at most one constant and at most one function of each arity.
     /// Panics if there is already a definition that conflicts with the new one.
-    pub fn def(mut self, name: &str, def: Def) -> Self {
-        if let Some(defs) = self.defs.get_mut(name) {
+    pub fn def<const N: usize>(mut self, names: [&str; N], def: Def) -> Self {
+        for name in names {
+            let defs = self.defs.entry(name.into()).or_default();
             for d in defs.iter() {
                 match (&def, d) {
                     (Def::Constant { .. }, Def::Constant { .. }) => panic!(),
@@ -256,9 +257,7 @@ impl Context {
                     _ => (),
                 }
             }
-            defs.push(def);
-        } else {
-            self.defs.insert(name.into(), vec![def]);
+            defs.push(def.clone());
         }
         self
     }
@@ -274,16 +273,14 @@ fn builtin_context() -> Context {
     use {BinaryOp::*, JacobiLetter::*, NullaryOp::*, TernaryOp::*, UnaryOp::*};
 
     Context::new()
-        .def("false", Def::bool_constant(false))
-        .def("true", Def::bool_constant(true))
-        .def("e", Def::nullary(E))
-        .def("gamma", Def::nullary(EulerGamma))
-        .def("γ", Def::nullary(EulerGamma))
-        .def("pi", Def::constant(Real::pi()))
-        .def("π", Def::constant(Real::pi()))
-        .def("i", Def::Constant { body: Expr::i() })
+        .def(["false"], Def::bool_constant(false))
+        .def(["true"], Def::bool_constant(true))
+        .def(["e"], Def::nullary(E))
+        .def(["gamma", "γ"], Def::nullary(EulerGamma))
+        .def(["pi", "π"], Def::constant(Real::pi()))
+        .def(["i"], Def::Constant { body: Expr::i() })
         .def(
-            "m",
+            ["m"],
             Def::var(
                 "m",
                 VarProps {
@@ -294,7 +291,7 @@ fn builtin_context() -> Context {
             ),
         )
         .def(
-            "n",
+            ["n"],
             Def::var(
                 "n",
                 VarProps {
@@ -305,7 +302,7 @@ fn builtin_context() -> Context {
             ),
         )
         .def(
-            "r",
+            ["r"],
             Def::var(
                 "r",
                 VarProps {
@@ -316,7 +313,7 @@ fn builtin_context() -> Context {
             ),
         )
         .def(
-            "t",
+            ["t"],
             Def::var(
                 "t",
                 VarProps {
@@ -326,10 +323,10 @@ fn builtin_context() -> Context {
                 },
             ),
         )
-        // `theta` will be expanded to an expression that contains [`BinaryOp::Atan2`],
-        // which is not totally defined.
         .def(
-            "theta",
+            ["theta", "θ"],
+            // `theta` will be expanded to an expression that contains [`BinaryOp::Atan2`],
+            // which is not totally defined.
             Def::var(
                 "theta",
                 VarProps {
@@ -340,18 +337,7 @@ fn builtin_context() -> Context {
             ),
         )
         .def(
-            "θ",
-            Def::var(
-                "theta",
-                VarProps {
-                    totally_defined: false,
-                    ty: ValueType::Real,
-                    vars: VarSet::X | VarSet::Y | VarSet::N_THETA,
-                },
-            ),
-        )
-        .def(
-            "x",
+            ["x"],
             Def::var(
                 "x",
                 VarProps {
@@ -362,7 +348,7 @@ fn builtin_context() -> Context {
             ),
         )
         .def(
-            "y",
+            ["y"],
             Def::var(
                 "y",
                 VarProps {
@@ -373,7 +359,7 @@ fn builtin_context() -> Context {
             ),
         )
         .def(
-            "<|x + i y|>",
+            ["<|x + i y|>"],
             Def::var(
                 "<|x + i y|>",
                 VarProps {
@@ -384,7 +370,7 @@ fn builtin_context() -> Context {
             ),
         )
         .def(
-            "<n-theta>",
+            ["<n-theta>"],
             Def::var(
                 "<n-theta>",
                 VarProps {
@@ -394,120 +380,121 @@ fn builtin_context() -> Context {
                 },
             ),
         )
-        .def("abs", Def::unary(Abs))
-        .def("cos⁻¹", Def::unary(Acos))
-        .def("sec⁻¹", Def::unary_of_recip(Acos))
-        .def("cosh⁻¹", Def::unary(Acosh))
-        .def("sech⁻¹", Def::unary_of_recip(Acosh))
-        .def("Ai", Def::unary(AiryAi))
-        .def("Ai'", Def::unary(AiryAiPrime))
-        .def("Bi", Def::unary(AiryBi))
-        .def("Bi'", Def::unary(AiryBiPrime))
-        .def("arg", Def::unary(Arg))
-        .def("sin⁻¹", Def::unary(Asin))
-        .def("csc⁻¹", Def::unary_of_recip(Asin))
-        .def("sinh⁻¹", Def::unary(Asinh))
-        .def("csch⁻¹", Def::unary_of_recip(Asinh))
-        .def("tan⁻¹", Def::unary(Atan))
-        .def("cot⁻¹", Def::unary_of_recip(Atan))
-        .def("tanh⁻¹", Def::unary(Atanh))
-        .def("coth⁻¹", Def::unary_of_recip(Atanh))
-        .def("ceil", Def::unary(Ceil))
-        .def("Chi", Def::unary(Chi))
-        .def("Ci", Def::unary(Ci))
-        .def("~", Def::unary(Conj))
-        .def("cos", Def::unary(Cos))
-        .def("sec", Def::recip_of_unary(Cos))
-        .def("cosh", Def::unary(Cosh))
-        .def("sech", Def::recip_of_unary(Cosh))
-        .def("psi", Def::unary(Digamma))
-        .def("ψ", Def::unary(Digamma))
-        .def("Ei", Def::unary(Ei))
-        .def("E", Def::unary(EllipticE))
-        .def("K", Def::unary(EllipticK))
-        .def("erf", Def::unary(Erf))
-        .def("erfc", Def::unary(Erfc))
-        .def("erfi", Def::unary(Erfi))
-        .def("exp", Def::unary(Exp))
-        .def("floor", Def::unary(Floor))
-        .def("C", Def::unary(FresnelC))
-        .def("S", Def::unary(FresnelS))
-        .def("Gamma", Def::unary(Gamma))
-        .def("Γ", Def::unary(Gamma))
-        .def("Im", Def::unary(Im))
-        .def("erf⁻¹", Def::unary(InverseErf))
-        .def("erfc⁻¹", Def::unary(InverseErfc))
-        .def("li", Def::unary(Li))
-        .def("log", Def::unary(Ln))
-        .def("logGamma", Def::unary(LnGamma))
-        .def("logΓ", Def::unary(LnGamma))
-        .def("-", Def::unary(Neg))
-        .def("!", Def::unary(Not))
-        .def("Re", Def::unary(Re))
-        .def("Shi", Def::unary(Shi))
-        .def("Si", Def::unary(Si))
-        .def("sgn", Def::unary(Sign))
-        .def("sin", Def::unary(Sin))
-        .def("csc", Def::recip_of_unary(Sin))
-        .def("sinc", Def::unary(Sinc))
-        .def("sinh", Def::unary(Sinh))
-        .def("csch", Def::recip_of_unary(Sinh))
-        .def("sqrt", Def::unary(Sqrt))
-        .def("√", Def::unary(Sqrt))
-        .def("tan", Def::unary(Tan))
-        .def("cot", Def::unary(Cot))
-        .def("tanh", Def::unary(Tanh))
+        .def(["abs"], Def::unary(Abs))
+        .def(["cos⁻¹"], Def::unary(Acos))
+        .def(["sec⁻¹"], Def::unary_of_recip(Acos))
+        .def(["cosh⁻¹"], Def::unary(Acosh))
+        .def(["sech⁻¹"], Def::unary_of_recip(Acosh))
+        .def(["Ai"], Def::unary(AiryAi))
+        .def(["Ai'"], Def::unary(AiryAiPrime))
+        .def(["Bi"], Def::unary(AiryBi))
+        .def(["Bi'"], Def::unary(AiryBiPrime))
+        .def(["arg"], Def::unary(Arg))
+        .def(["sin⁻¹"], Def::unary(Asin))
+        .def(["csc⁻¹"], Def::unary_of_recip(Asin))
+        .def(["sinh⁻¹"], Def::unary(Asinh))
+        .def(["csch⁻¹"], Def::unary_of_recip(Asinh))
+        .def(["tan⁻¹"], Def::unary(Atan))
+        .def(["cot⁻¹"], Def::unary_of_recip(Atan))
+        .def(["tanh⁻¹"], Def::unary(Atanh))
+        .def(["coth⁻¹"], Def::unary_of_recip(Atanh))
+        .def(["ceil"], Def::unary(Ceil))
+        .def(["Chi"], Def::unary(Chi))
+        .def(["Ci"], Def::unary(Ci))
+        .def(["~"], Def::unary(Conj))
+        .def(["cos"], Def::unary(Cos))
+        .def(["sec"], Def::recip_of_unary(Cos))
+        .def(["cosh"], Def::unary(Cosh))
+        .def(["sech"], Def::recip_of_unary(Cosh))
+        .def(["psi", "ψ"], Def::unary(Digamma))
+        .def(["Ei"], Def::unary(Ei))
+        .def(["E"], Def::unary(EllipticE))
+        .def(["K"], Def::unary(EllipticK))
+        .def(["erf"], Def::unary(Erf))
+        .def(["erfc"], Def::unary(Erfc))
+        .def(["erfi"], Def::unary(Erfi))
+        .def(["exp"], Def::unary(Exp))
+        .def(["floor"], Def::unary(Floor))
+        .def(["C"], Def::unary(FresnelC))
+        .def(["S"], Def::unary(FresnelS))
+        .def(["Gamma", "Γ"], Def::unary(Gamma))
+        .def(["Im"], Def::unary(Im))
+        .def(["erf⁻¹"], Def::unary(InverseErf))
+        .def(["erfc⁻¹"], Def::unary(InverseErfc))
+        .def(["li"], Def::unary(Li))
+        .def(["log"], Def::unary(Ln))
+        .def(["logGamma", "logΓ"], Def::unary(LnGamma))
+        .def(["-"], Def::unary(Neg))
+        .def(["!"], Def::unary(Not))
+        .def(["Re"], Def::unary(Re))
+        .def(["Shi"], Def::unary(Shi))
+        .def(["Si"], Def::unary(Si))
+        .def(["sgn"], Def::unary(Sign))
+        .def(["sin"], Def::unary(Sin))
+        .def(["csc"], Def::recip_of_unary(Sin))
+        .def(["sinc"], Def::unary(Sinc))
+        .def(["sinh"], Def::unary(Sinh))
+        .def(["csch"], Def::recip_of_unary(Sinh))
+        .def(["sqrt", "√"], Def::unary(Sqrt))
+        .def(["tan"], Def::unary(Tan))
+        .def(["cot"], Def::unary(Cot))
+        .def(["tanh"], Def::unary(Tanh))
         .def(
-            "coth",
+            ["coth"],
             // coth(z) is 0 at the poles of tanh(z), where 1/tanh(z) is undefined.
             // tanh(z) has no poles for real z, so 1/tanh(z) is used for it.
             Def::recip_of_unary(Tanh).with_complex_body(Expr::unary(Coth, Expr::var("#0"))),
         )
-        .def("zeta", Def::unary(Zeta))
-        .def("ζ", Def::unary(Zeta))
-        .def("+", Def::binary(Add))
-        .def("&&", Def::binary(And))
-        .def("atan2", Def::binary(Atan2))
-        .def("I", Def::binary(BesselI))
-        .def("J", Def::binary(BesselJ))
-        .def("K", Def::binary(BesselK))
-        .def("Y", Def::binary(BesselY))
-        .def("Beta", Def::binary(Beta))
-        .def("Β", Def::binary(Beta))
-        .def("/", Def::binary(Div))
-        .def("E", Def::binary(EllipticEInc))
-        .def("F", Def::binary(EllipticFInc))
-        .def("Pi", Def::binary(EllipticPi))
-        .def("Π", Def::binary(EllipticPi))
-        .def("=", Def::binary(Eq))
-        .def("En", Def::binary(ExpIntegralE))
-        .def("Gamma", Def::binary(GammaInc))
-        .def("Γ", Def::binary(GammaInc))
-        .def("gamma", Def::binary(GammaIncLower))
-        .def("γ", Def::binary(GammaIncLower))
-        .def("P", Def::binary(GammaIncLowerRegularized))
-        .def("Q", Def::binary(GammaIncRegularized))
-        .def("gcd", Def::binary(Gcd).left_associative())
-        .def(">=", Def::binary(Ge))
-        .def(">", Def::binary(Gt))
-        .def("P⁻¹", Def::binary(InverseGammaIncLowerRegularized))
-        .def("Q⁻¹", Def::binary(InverseGammaIncRegularized))
-        .def("cd⁻¹", Def::binary(InverseJacobiCD))
-        .def("dc⁻¹", Def::binary_of_recip(InverseJacobiCD))
-        .def("cn⁻¹", Def::binary(InverseJacobiCN))
-        .def("nc⁻¹", Def::binary_of_recip(InverseJacobiCN))
-        .def("dn⁻¹", Def::binary(InverseJacobiDN))
-        .def("nd⁻¹", Def::binary_of_recip(InverseJacobiDN))
-        .def("sc⁻¹", Def::binary(InverseJacobiSC))
-        .def("cs⁻¹", Def::binary_of_recip(InverseJacobiSC))
-        .def("sd⁻¹", Def::binary(InverseJacobiSD))
-        .def("ds⁻¹", Def::binary_of_recip(InverseJacobiSD))
-        .def("sn⁻¹", Def::binary(InverseJacobiSN))
-        .def("ns⁻¹", Def::binary_of_recip(InverseJacobiSN))
-        .def("cd", Def::binary(Jacobi(C, D)))
-        .def("cn", Def::binary(Jacobi(C, N)))
         .def(
-            "nc",
+            ["zeta", "ζ"],
+            // For real s, the enclosures of ζ(s, 1) are not as tight as those of ζ(s): they are
+            // not exact at s = 0, -2, -4, …, and do not prove ζ(s) > 1 for large s.
+            Def::unary(Zeta).with_complex_body(Expr::binary(
+                HurwitzZeta,
+                Expr::var("#0"),
+                Expr::one(),
+            )),
+        )
+        .def(["+"], Def::binary(Add))
+        .def(["&&"], Def::binary(And))
+        .def(["atan2"], Def::binary(Atan2))
+        .def(["I"], Def::binary(BesselI))
+        .def(["J"], Def::binary(BesselJ))
+        .def(["K"], Def::binary(BesselK))
+        .def(["Y"], Def::binary(BesselY))
+        .def(["Beta", "Β"], Def::binary(Beta))
+        .def(["/"], Def::binary(Div))
+        .def(["E"], Def::binary(EllipticEInc))
+        .def(["F"], Def::binary(EllipticFInc))
+        .def(["Pi", "Π"], Def::binary(EllipticPi))
+        .def(["="], Def::binary(Eq))
+        .def(["En"], Def::binary(ExpIntegralE))
+        .def(["Gamma", "Γ"], Def::binary(GammaInc))
+        .def(["gamma", "γ"], Def::binary(GammaIncLower))
+        .def(["P"], Def::binary(GammaIncLowerRegularized))
+        .def(["Q"], Def::binary(GammaIncRegularized))
+        .def(["gcd"], Def::binary(Gcd).left_associative())
+        .def([">="], Def::binary(Ge))
+        .def([">"], Def::binary(Gt))
+        .def(["zeta", "ζ"], Def::binary(HurwitzZeta))
+        .def(["P⁻¹"], Def::binary(InverseGammaIncLowerRegularized))
+        .def(["Q⁻¹"], Def::binary(InverseGammaIncRegularized))
+        .def(["cd⁻¹"], Def::binary(InverseJacobiCD))
+        .def(["dc⁻¹"], Def::binary_of_recip(InverseJacobiCD))
+        .def(["cn⁻¹"], Def::binary(InverseJacobiCN))
+        .def(["nc⁻¹"], Def::binary_of_recip(InverseJacobiCN))
+        .def(["dn⁻¹"], Def::binary(InverseJacobiDN))
+        .def(["nd⁻¹"], Def::binary_of_recip(InverseJacobiDN))
+        .def(["sc⁻¹"], Def::binary(InverseJacobiSC))
+        .def(["cs⁻¹"], Def::binary_of_recip(InverseJacobiSC))
+        .def(["sd⁻¹"], Def::binary(InverseJacobiSD))
+        .def(["ds⁻¹"], Def::binary_of_recip(InverseJacobiSD))
+        .def(["sn⁻¹"], Def::binary(InverseJacobiSN))
+        .def(["ns⁻¹"], Def::binary_of_recip(InverseJacobiSN))
+        .def(["cd"], Def::binary(Jacobi(C, D)))
+        .def(["cn"], Def::binary(Jacobi(C, N)))
+        .def(
+            ["nc"],
             // nc(z | m) is 0 at the poles of cn(z | m), where 1/cn(z | m) is undefined.
             // cn(z | m) has no poles for real z and m, so 1/cn(z | m) is used for them,
             // which shares the evaluation with cn(z | m). The same is true for nd and ns.
@@ -517,23 +504,23 @@ fn builtin_context() -> Context {
                 Expr::var("#1"),
             )),
         )
-        .def("cs", Def::binary(Jacobi(C, S)))
-        .def("dc", Def::binary(Jacobi(D, C)))
-        .def("dn", Def::binary(Jacobi(D, N)))
+        .def(["cs"], Def::binary(Jacobi(C, S)))
+        .def(["dc"], Def::binary(Jacobi(D, C)))
+        .def(["dn"], Def::binary(Jacobi(D, N)))
         .def(
-            "nd",
+            ["nd"],
             Def::recip_of_binary(Jacobi(D, N)).with_complex_body(Expr::binary(
                 Jacobi(N, D),
                 Expr::var("#0"),
                 Expr::var("#1"),
             )),
         )
-        .def("ds", Def::binary(Jacobi(D, S)))
-        .def("sc", Def::binary(Jacobi(S, C)))
-        .def("sd", Def::binary(Jacobi(S, D)))
-        .def("sn", Def::binary(Jacobi(S, N)))
+        .def(["ds"], Def::binary(Jacobi(D, S)))
+        .def(["sc"], Def::binary(Jacobi(S, C)))
+        .def(["sd"], Def::binary(Jacobi(S, D)))
+        .def(["sn"], Def::binary(Jacobi(S, N)))
         .def(
-            "ns",
+            ["ns"],
             Def::recip_of_binary(Jacobi(S, N)).with_complex_body(Expr::binary(
                 Jacobi(N, S),
                 Expr::var("#0"),
@@ -541,7 +528,7 @@ fn builtin_context() -> Context {
             )),
         )
         .def(
-            "W",
+            ["W"],
             Def::Function {
                 arity: 1,
                 associativity: Associativity::None,
@@ -549,32 +536,29 @@ fn builtin_context() -> Context {
                 complex_body: None,
             },
         )
-        .def("W", Def::binary(LambertW))
-        .def("lcm", Def::binary(Lcm).left_associative())
-        .def("<=", Def::binary(Le))
-        .def("log", Def::binary(Log))
-        .def("<", Def::binary(Lt))
-        .def("max", Def::binary(Max).left_associative())
-        .def("min", Def::binary(Min).left_associative())
-        .def("mod", Def::binary(Mod))
-        .def("*", Def::binary(Mul))
-        .def("||", Def::binary(Or))
-        .def("psi", Def::binary(PolyGamma))
-        .def("ψ", Def::binary(PolyGamma))
-        .def("Li", Def::binary(PolyLog))
-        .def("^", Def::binary(Pow))
-        .def("^^", Def::binary(PowRational))
-        .def("largest", Def::binary(RankedMax))
-        .def("smallest", Def::binary(RankedMin))
-        .def("root", Def::binary(Root))
-        .def("-", Def::binary(Sub))
-        .def("Beta", Def::ternary(BetaInc))
-        .def("Β", Def::ternary(BetaInc))
-        .def("I", Def::ternary(BetaIncRegularized))
-        .def("Pi", Def::ternary(EllipticPiInc))
-        .def("Π", Def::ternary(EllipticPiInc))
+        .def(["W"], Def::binary(LambertW))
+        .def(["lcm"], Def::binary(Lcm).left_associative())
+        .def(["<="], Def::binary(Le))
+        .def(["log"], Def::binary(Log))
+        .def(["<"], Def::binary(Lt))
+        .def(["max"], Def::binary(Max).left_associative())
+        .def(["min"], Def::binary(Min).left_associative())
+        .def(["mod"], Def::binary(Mod))
+        .def(["*"], Def::binary(Mul))
+        .def(["||"], Def::binary(Or))
+        .def(["psi", "ψ"], Def::binary(PolyGamma))
+        .def(["Li"], Def::binary(PolyLog))
+        .def(["^"], Def::binary(Pow))
+        .def(["^^"], Def::binary(PowRational))
+        .def(["largest"], Def::binary(RankedMax))
+        .def(["smallest"], Def::binary(RankedMin))
+        .def(["root"], Def::binary(Root))
+        .def(["-"], Def::binary(Sub))
+        .def(["Beta", "Β"], Def::ternary(BetaInc))
+        .def(["I"], Def::ternary(BetaIncRegularized))
+        .def(["Pi", "Π"], Def::ternary(EllipticPiInc))
         .def(
-            "if",
+            ["if"],
             Def::Function {
                 arity: 2,
                 associativity: Associativity::None,
@@ -590,7 +574,7 @@ fn builtin_context() -> Context {
             },
         )
         .def(
-            "if",
+            ["if"],
             Def::Function {
                 arity: 3,
                 associativity: Associativity::Right,
@@ -605,7 +589,7 @@ fn builtin_context() -> Context {
                 complex_body: None,
             },
         )
-        .def("I⁻¹", Def::ternary(InverseBetaIncRegularized))
+        .def(["I⁻¹"], Def::ternary(InverseBetaIncRegularized))
 }
 
 impl Context {

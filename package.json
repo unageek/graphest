@@ -7,7 +7,7 @@
   "scripts": {
     "build": "npm-run-all build:*",
     "build:app": "webpack && cp src/renderer/index.html src/renderer/settings.html dist/",
-    "build:rust": "bash -c \"cargo build --release && mkdir -p dist && rm -f dist/{compose,concatenate,graph} && cp target/release/{compose,concatenate,graph} dist/\"",
+    "build:rust": "bash -c \"cargo build --profile ${RUST_PROFILE:-release} && mkdir -p dist && rm -f dist/{compose,concatenate,graph} && cp target/${RUST_PROFILE:-release}/{compose,concatenate,graph} dist/\"",
     "check-format": "prettier --check .",
     "clean": "npm-run-all clean:*",
     "clean:app": "rm -rf dist release",
@@ -15,8 +15,8 @@
     "format": "prettier --write .",
     "guide": "bash docs/guide/build.sh",
     "lint": "eslint .",
-    "release:mac": "yarn clean && NODE_ENV=production yarn build && electron-builder --config electron-builder.config.js --mac --publish always",
-    "release:win": "yarn clean && cross-env NODE_ENV=production yarn build && electron-builder --config electron-builder.config.js --win --publish always",
+    "release:mac": "yarn clean && NODE_ENV=production RUST_PROFILE=production yarn build && electron-builder --config electron-builder.config.js --mac --publish always",
+    "release:win": "yarn clean && cross-env NODE_ENV=production RUST_PROFILE=production yarn build && electron-builder --config electron-builder.config.js --win --publish always",
     "start": "cross-env NODE_ENV=development yarn build && electron .",
     "test": "jest"
   },

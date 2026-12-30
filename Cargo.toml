@@ -8,6 +8,12 @@ members = [
 default-members = ["rust", "rust/graphest-build"]
 resolver = "2"
 
-[profile.release]
+# For releasing the app.
+[profile.production]
+inherits = "release"
 codegen-units = 1
+incremental = false
 lto = true
+
+[profile.release]
+incremental = true

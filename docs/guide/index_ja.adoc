@@ -798,7 +798,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sqrt/[MFS]
   e^{w \log z} & \if z ≠ 0
  \end{cases}]
 |stem:[z = 0 ∧ \Re w ≤ 0] の場合は定義されません。 +
-整数でない stem:[w] を固定したときの分岐切断: stem:[(−∞, 0)] で上側から連続。
+分岐切断: stem:[w ∉ ℤ] を固定したとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/Power.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Power/[MFS]
 
@@ -1146,7 +1146,7 @@ https://functions.wolfram.com/GammaBetaErf/Beta/[MFS]
 stem:[γ(a, x)]
 |link:https://en.wikipedia.org/wiki/Incomplete_gamma_function[上側不完全ガンマ関数と下側不完全ガンマ関数]。 +
 stem:[a] は実数の定数でなければなりません。 +
-stem:[a ∈ ℤ ∧ a ≤ 0] の場合、stem:[γ(a, x)] は定義されません。
+stem:[a ∈ ℤ_{≤ 0}] の場合、stem:[γ(a, x)] は定義されません。
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma2/[MFS] +
 https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
@@ -1178,7 +1178,7 @@ https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/[MFS]
 |stem:[\mathrm{B}_x(a, b)]
 |link:https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[不完全ベータ関数]。 +
 stem:[a] と stem:[b] は実数の定数でなければなりません。 +
-stem:[a ∈ ℤ ∧ a ≤ 0] の場合は定義されません。
+stem:[a ∈ ℤ_{≤ 0}] の場合は定義されません。
 |https://mathworld.wolfram.com/IncompleteBetaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Beta3/[MFS]
 
@@ -1572,6 +1572,15 @@ https://functions.wolfram.com/EllipticFunctions/InverseJacobiCD/[MFS]
 |https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 
+|`zeta(s, a)` または ``ζ(s, a)``^<<key-zeta,2>>^
+|stem:[ζ(s, a)]
+|link:https://en.wikipedia.org/wiki/Hurwitz_zeta_function[フルヴィッツのゼータ関数]。 +
+stem:[\Re s ≥ 0 ∧ a ∈ ℤ_{≤ 0}] の場合は定義されません。 +
+実数の stem:[s] と stem:[a] に対しては、stem:[s] が整数の定数でなければ、stem:[a < 0] の場合は定義されません。 +
+分岐切断: stem:[s ∉ ℤ] を固定したとき stem:[(−∞, 0)] で上側から連続。
+|https://mathworld.wolfram.com/HurwitzZetaFunction.html[MW]
+https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/[MFS]{empty}^<<mfs-note-zeta,3>>^
+
 4+s|実関数
 |`Li(n, x)`
 |stem:[\operatorname{Li}_n(x)]
@@ -1586,6 +1595,8 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]
 [[real-note-zeta]]^1^ 複素関数は、すべての引数が実数のとき、実関数として解釈されます。
 
 [[key-zeta]]^2^ `ζ` は、macOS では kbd:[⌥ + Z]、Windows では kbd:[{nbsp}Alt{nbsp} + Z] で入力します。
+
+[[mfs-note-zeta]]^3^ MFS では、フルヴィッツのゼータ関数を stem:[\hat{ζ}(s, a)] と表記しています。
 --
 
 ==== その他

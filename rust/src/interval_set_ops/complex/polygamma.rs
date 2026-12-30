@@ -2,7 +2,8 @@
 //! for complex z.
 
 use super::{
-    arithmetic::{recip_min, Complex, Disk},
+    arithmetic::{recip_min, Complex},
+    disk::Disk,
     gamma::{outside_poles, Expansion, HALF_LN_TAU},
     *,
 };
@@ -208,32 +209,32 @@ fn hurwitz_zeta(p: f64, mut w: Disk, c: f64) -> [Disk; 2] {
         let tp = power(t, p, Disk::sqr);
         let terms = [tp, tp * t];
         // Upper bounds of the sums of the rest; see `hurwitz_zeta_bound`. They cannot be less
-        // than about 10⁻¹⁴⁰, and they can be NaN if the terms overflow. The factor 1.0001 here
-        // and below covers the rounding errors.
-        let rest = terms.map(|t| 1.0001 * t.mag() * (1.0 + Interval::FRAC_PI_2.sup() * w.mag()));
-        if !(0..2).any(|i| rest[i] > 1e-17 * sums[i].mag() + 1e-130) {
-            return [0, 1].map(|i| sums[i] + Disk::new(0.0, 0.0, rest[i]));
+        // than about 10⁻¹⁵³. After the terms overflow, the bounds of |sums| can be NaN, for which
+        // the loop must end.
+        let factor = w.centered() * Interval::FRAC_PI_2.sup() + Disk::from(1.0);
+        let rest = terms.map(|t| (t * factor).centered());
+        if !(0..2).any(|i| rest[i].rad() > 1e-17 * sums[i].mag() + 1e-130) {
+            return [0, 1].map(|i| sums[i] + rest[i]);
         }
         if w.mig() >= 10.0 + p {
             // By the Euler–Maclaurin formula (DLMF 2.10.1), the sum of the rest is
             // tᵖ (w / (p - 1) + 1/2 + ∑ⱼ Cⱼ (p)₂ⱼ₋₁ / w^(2j-1) + e), where
             // |e| ≤ |B₁₈| / 18! (p)₁₈ ∫₀^∞ |w|ᵖ / |w + k|^(p+18) dk (DLMF 24.9.1)
             //     ≤ π/2 |C₉| (p)₁₈ / |w|¹⁷.
-            // The errors of `C` contribute at most 2 × 10⁻¹⁷ to the sum over j.
             let u = recip_w.sqr();
+            let coefs = C.map(|c| Disk::rounded(c, 0.0, 0.0));
             return [0, 1].map(|i| {
                 let p = p + i as f64;
                 // (p)₂ⱼ₋₁ / w^(2j-1), where (p)₋₁ = 1 / (p - 1).
                 let mut r = w / (p - 1.0);
                 let mut sum = r + Disk::from(0.5);
-                for (j, c) in (1..).zip(C) {
+                for (j, c) in (1..).zip(coefs) {
                     let k = p + f64::from(2 * j - 3);
                     r = r * u * k * (k + 1.0);
-                    let term = r * c.abs();
-                    sum = if c > 0.0 { sum + term } else { sum - term };
+                    sum = sum + r * c;
                 }
-                let e = 1.0001 * Interval::FRAC_PI_2.sup() * C[8] * (p + 17.0) * r.mag() + 2e-17;
-                sums[i] + terms[i] * (sum + Disk::new(0.0, 0.0, e))
+                let e = coefs[8] * r * (p + 17.0) * Interval::FRAC_PI_2.sup();
+                sums[i] + terms[i] * (sum + e.centered())
             });
         }
         sums = [0, 1].map(|i| sums[i] + terms[i]);

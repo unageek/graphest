@@ -160,7 +160,8 @@ mod tests {
 
     #[test]
     fn rewrite_fractions_with_reciprocal_powers() {
-        let ctx = Context::new().def("intersect", Def::binary(BinaryOp::Intersect));
+        let ctx = Context::new().def(["intersect"], Def::binary(BinaryOp::Intersect));
+
         let mut v = ExpandComplexFunctions::default();
         let mut rewrite = |input: &str, rewrite_fractions: bool| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();

@@ -1,8 +1,9 @@
 //! The elliptic integrals of the third kind Π(n | m) and Π(n; φ | m) for complex n, φ, and m.
 
 use super::{
-    arithmetic::{Complex, Disk},
+    arithmetic::Complex,
     carlson::{carlson_fd, carlson_j, Jet},
+    disk::Disk,
     elliptic::{
         self, merge, pieces, position_of_complement, root, split_at_0, strips, Argument, Kind,
         Piece, Position, Side,

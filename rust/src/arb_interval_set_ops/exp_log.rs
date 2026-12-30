@@ -1,4 +1,6 @@
 use super::*;
+use crate::arb::Acb;
+use graphest_flint_sys::{acb_exp, acb_log};
 
 /// exp(x) > f64::MAX for x ≥ `EXP_OVERFLOW_X` (exp(710) ≈ 2.2e308), and
 /// 0 < exp(x) < 2^-1074 for x ≤ `EXP_UNDERFLOW_X` (exp(-745) ≈ 2.8e-324).
@@ -23,6 +25,26 @@ impl TupperIntervalSet {
 }
 
 arb_fn!(pub(super) arb_exp(x), arb_exp(x, x, ARB_PREC), ZERO_TO_INF);
+
+/// Returns an enclosure of exp(x + i y).
+pub(crate) fn complex_exp_at(x: f64, y: f64) -> Acb {
+    let mut z = Acb::from_f64s(x, y);
+    let p = z.as_mut_ptr();
+    unsafe {
+        acb_exp(p, p, ARB_PREC);
+    }
+    z
+}
+
+/// Returns an enclosure of log(x + i y).
+pub(crate) fn complex_ln_at(x: f64, y: f64) -> Acb {
+    let mut z = Acb::from_f64s(x, y);
+    let p = z.as_mut_ptr();
+    unsafe {
+        acb_log(p, p, ARB_PREC);
+    }
+    z
+}
 
 /// Returns an enclosure of exp(`x`), which is cheaper than [`Interval::exp`].
 pub(crate) fn exp(x: Interval) -> Interval {

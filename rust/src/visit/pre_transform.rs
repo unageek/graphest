@@ -1,8 +1,9 @@
 use crate::{
     ast::{BinaryOp, Expr, NaryOp, NullaryOp, UnaryOp, UndefinedDomain, ValueType},
-    binary, nullary, unary,
+    binary, constant, nullary, unary,
     visit::{simplify_jacobi, traverse_expr_mut, VisitCache, VisitMut},
 };
+use rug::{Integer, Rational};
 
 /// Does the following tasks:
 ///
@@ -14,6 +15,8 @@ use crate::{
 /// - Replace e^x with exp(x) if x has variables or is complex, and e^^x, which is only real-valued,
 ///   with exp(x) if x has variables and with e^x otherwise, where e is [`NullaryOp::E`];
 ///   see also [`transform`].
+/// - Replace ζ(n, a) for small integers n ≥ 2 with ψ(n - 1, a), whose enclosures are tighter for real a,
+///   and which takes less time to evaluate for complex a.
 /// - Replace the Jacobi elliptic functions with their closed forms if m is 0 or 1.
 ///   [`transform`] does the same for real functions after m has been simplified,
 ///   but complex functions have been expanded into their real and imaginary parts by then.
@@ -81,6 +84,18 @@ impl VisitMut for PreTransform {
                 // (Div x y) → (Times x (Pow y -1))
                 *e = x.clone() / y.clone();
             }
+            binary!(HurwitzZeta, constant!(n), a)
+                if n.rational()
+                    .is_some_and(|n| n.is_integer() && *n >= 2 && *n <= 50) =>
+            {
+                // ζ(n, a) /; n ∈ ℤ ∧ 2 ≤ n ≤ 50 → (-1)ⁿ ψ(n - 1, a) / (n - 1)! (DLMF 25.11.12)
+                // For larger n, ψ(n - 1, a) overflows at many points where ζ(n, a) does not.
+                let n = n.rational().unwrap().numer().to_u32().unwrap();
+                let sign = if n % 2 == 0 { 1 } else { -1 };
+                let c = Rational::from((sign, Integer::from(Integer::factorial(n - 1))));
+                let m = Expr::constant(Rational::from(n - 1).into());
+                *e = Expr::constant(c.into()) * Expr::binary(PolyGamma, m, a.clone());
+            }
             binary!(Jacobi(_, _), _, _) => {
                 simplify_jacobi(e);
             }
@@ -124,6 +139,11 @@ mod tests {
         test("e^x", "(Exp x)");
         test("e^^x", "(Exp x)");
         test("exp(i)", "(Exp (Complex 0 1))");
+        test("ζ(1, x)", "(HurwitzZeta 1 x)");
+        test("ζ(2, x)", "(Times 1 (PolyGamma 1 x))");
+        test("ζ(3, i)", "(Times -0.5 (PolyGamma 2 (Complex 0 1)))");
+        test("ζ(2.5, x)", "(HurwitzZeta 2.5 x)");
+        test("ζ(51, x)", "(HurwitzZeta 51 x)");
         test("sn(i x, 0)", "(Sin (Times (Complex 0 1) x))");
     }
 }

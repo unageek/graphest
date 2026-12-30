@@ -795,7 +795,7 @@ https://functions.wolfram.com/ElementaryFunctions/Sqrt/[MFS]
   e^{w \log z} & \if z ≠ 0
  \end{cases}]
 |Undefined if stem:[z = 0 ∧ \Re w ≤ 0]. +
-Branch cuts for a fixed non-integer stem:[w]: stem:[(−∞, 0)], continuous from above.
+Branch cuts: for a fixed stem:[w ∉ ℤ], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/Power.html[MW]
 https://functions.wolfram.com/ElementaryFunctions/Power/[MFS]
 
@@ -1143,7 +1143,7 @@ https://functions.wolfram.com/GammaBetaErf/Beta/[MFS]
 stem:[γ(a, x)]
 |The https://en.wikipedia.org/wiki/Incomplete_gamma_function[upper and lower incomplete gamma functions]. +
 stem:[a] must be a real constant. +
-stem:[γ(a, x)] is undefined if stem:[a ∈ ℤ ∧ a ≤ 0].
+stem:[γ(a, x)] is undefined if stem:[a ∈ ℤ_{≤ 0}].
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma2/[MFS] +
 https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
@@ -1175,7 +1175,7 @@ https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/[MFS]
 |stem:[\mathrm{B}_x(a, b)]
 |The https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[incomplete beta function]. +
 stem:[a] and stem:[b] must be real constants. +
-Undefined if stem:[a ∈ ℤ ∧ a ≤ 0].
+Undefined if stem:[a ∈ ℤ_{≤ 0}].
 |https://mathworld.wolfram.com/IncompleteBetaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Beta3/[MFS]
 
@@ -1556,7 +1556,7 @@ https://functions.wolfram.com/EllipticFunctions/InverseJacobiCD/[MFS]
 [[key-inverse-jacobi]]^2^ Type `⁻¹` with kbd:[⌥ + −] on macOS or kbd:[{nbsp}Alt{nbsp} + −] on Windows.
 --
 
-==== Zeta Function and Polylogarithm
+==== Zeta Functions and Polylogarithms
 
 [cols="3a,3,3,1"]
 |===
@@ -1568,6 +1568,15 @@ https://functions.wolfram.com/EllipticFunctions/InverseJacobiCD/[MFS]
 |The https://en.wikipedia.org/wiki/Riemann_zeta_function[Riemann zeta function].
 |https://mathworld.wolfram.com/RiemannZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
+
+|`zeta(s, a)` or ``ζ(s, a)``^<<key-zeta,2>>^
+|stem:[ζ(s, a)]
+|The https://en.wikipedia.org/wiki/Hurwitz_zeta_function[Hurwitz zeta function]. +
+Undefined if stem:[\Re s ≥ 0 ∧ a ∈ ℤ_{≤ 0}]. +
+For real stem:[s] and stem:[a], undefined if stem:[a < 0] unless stem:[s] is an integer constant. +
+Branch cuts: for a fixed stem:[s ∉ ℤ], stem:[(−∞, 0)], continuous from above.
+|https://mathworld.wolfram.com/HurwitzZetaFunction.html[MW]
+https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/[MFS]{empty}^<<mfs-note-zeta,3>>^
 
 4+s|Real Functions
 |`Li(n, x)`
@@ -1583,6 +1592,8 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]
 [[real-note-zeta]]^1^ Complex functions are interpreted as real functions when all arguments are real.
 
 [[key-zeta]]^2^ Type `ζ` with kbd:[⌥ + Z] on macOS or kbd:[{nbsp}Alt{nbsp} + Z] on Windows.
+
+[[mfs-note-zeta]]^3^ MFS denotes the Hurwitz zeta function by stem:[\hat{ζ}(s, a)].
 --
 
 ==== Miscellaneous

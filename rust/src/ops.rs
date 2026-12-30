@@ -117,6 +117,7 @@ pub enum ScalarBinaryOp {
     GammaIncLowerRegularized,
     GammaIncRegularized,
     Gcd,
+    HurwitzZeta,
     Hypot,
     Intersect,
     InverseGammaIncLowerRegularized,
@@ -407,6 +408,12 @@ impl StaticTerm {
             Binary(Gcd, x, y) => {
                 self.put(ts, ts.get(*x).unwrap().gcd(ts.get(*y).unwrap(), self.site))
             }
+            Binary(HurwitzZeta, s, a) => self.put(
+                ts,
+                ts.get(*s)
+                    .unwrap()
+                    .hurwitz_zeta(ts.get(*a).unwrap(), self.site),
+            ),
             Binary(Hypot, x, y) => self.put(ts, ts.get(*x).unwrap().hypot(ts.get(*y).unwrap())),
             Binary(Intersect, x, y) => {
                 self.put(ts, ts.get(*x).unwrap().intersect(ts.get(*y).unwrap()))

@@ -75,8 +75,8 @@ mod tests {
     #[test]
     fn mod_eq_transform() {
         let ctx = Context::new()
-            .def("z", Def::var("z", VarProps::default()))
-            .def("w", Def::var("w", VarProps::default()));
+            .def(["z"], Def::var("z", VarProps::default()))
+            .def(["w"], Def::var("w", VarProps::default()));
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();

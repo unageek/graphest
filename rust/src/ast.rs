@@ -79,7 +79,6 @@ pub enum BinaryComplexOp {
     Sqrt,
     /// The identity function except that it is undefined at 0.
     UndefinedAt0,
-    Zeta,
 }
 
 /// A complex function of three real variables, counting a complex variable as two.
@@ -106,6 +105,7 @@ pub enum QuaternaryComplexOp {
     EllipticEInc,
     EllipticFInc,
     EllipticPi,
+    HurwitzZeta,
     Jacobi(JacobiLetter, JacobiLetter),
 }
 
@@ -254,6 +254,7 @@ pub enum BinaryOp {
     Gcd,
     Ge,
     Gt,
+    HurwitzZeta,
     Hypot,
     Intersect,
     InverseGammaIncLowerRegularized,
@@ -939,6 +940,7 @@ impl Expr {
             }
             binary!(GammaIncRegularized, a, x) => Some(val(a)?.gamma_inc_regularized(val(x)?)),
             binary!(Gcd, x, y) => Some(val(x)?.gcd(val(y)?)),
+            binary!(HurwitzZeta, s, a) => Some(val(s)?.hurwitz_zeta(val(a)?)),
             binary!(Hypot, x, y) => Some(val(x)?.hypot(val(y)?)),
             binary!(Intersect, x, y) => Some(val(x)?.intersect(val(y)?)),
             binary!(InverseGammaIncLowerRegularized, a, y) => {
@@ -1266,6 +1268,7 @@ impl Expr {
                     | EllipticEInc
                     | EllipticFInc
                     | EllipticPi
+                    | HurwitzZeta
                     | Intersect
                     | Jacobi(_, _)
                     | Log
@@ -1370,6 +1373,7 @@ impl Expr {
                     | GammaIncLowerRegularized
                     | GammaIncRegularized
                     | Gcd
+                    | HurwitzZeta
                     | Hypot
                     | Intersect
                     | InverseGammaIncLowerRegularized

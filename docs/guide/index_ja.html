@@ -2292,7 +2292,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
   e^{w \log z} &amp; \if z ≠ 0
  \end{cases}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(z = 0 ∧ \Re w ≤ 0\) の場合は定義されません。<br>
-整数でない \(w\) を固定したときの分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
+分岐切断: \(w ∉ ℤ\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Power.html">MW</a>
 <a href="https://functions.wolfram.com/ElementaryFunctions/Power/">MFS</a></p></td>
 </tr>
@@ -2857,7 +2857,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 \(γ(a, x)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">上側不完全ガンマ関数と下側不完全ガンマ関数</a>。<br>
 \(a\) は実数の定数でなければなりません。<br>
-\(a ∈ ℤ ∧ a ≤ 0\) の場合、\(γ(a, x)\) は定義されません。</p></td>
+\(a ∈ ℤ_{≤ 0}\) の場合、\(γ(a, x)\) は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Gamma2/">MFS</a><br>
 <a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
@@ -2898,7 +2898,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_x(a, b)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">不完全ベータ関数</a>。<br>
 \(a\) と \(b\) は実数の定数でなければなりません。<br>
-\(a ∈ ℤ ∧ a ≤ 0\) の場合は定義されません。</p></td>
+\(a ∈ ℤ_{≤ 0}\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteBetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Beta3/">MFS</a></p></td>
 </tr>
@@ -3511,6 +3511,18 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/">MFS</a></p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>zeta(s, a)</code> または <code>ζ(s, a)</code><sup><a href="#key-zeta">2</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(ζ(s, a)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Hurwitz_zeta_function">フルヴィッツのゼータ関数</a>。<br>
+\(\Re s ≥ 0 ∧ a ∈ ℤ_{≤ 0}\) の場合は定義されません。<br>
+実数の \(s\) と \(a\) に対しては、\(s\) が整数の定数でなければ、\(a &lt; 0\) の場合は定義されません。<br>
+分岐切断: \(s ∉ ℤ\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HurwitzZetaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/">MFS</a><sup><a href="#mfs-note-zeta">3</a></sup></p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
 </tr>
 <tr>
@@ -3532,6 +3544,9 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div class="paragraph">
 <p><a id="key-zeta"></a><sup>2</sup> <code>ζ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>Z</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>Z</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="mfs-note-zeta"></a><sup>3</sup> MFS では、フルヴィッツのゼータ関数を \(\hat{ζ}(s, a)\) と表記しています。</p>
 </div>
 </div>
 </div>
@@ -3601,7 +3616,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div id="footer">
 <div id="footer-text">
-最終更新 2026-12-30 22:23:57 +0900
+最終更新 2026-12-31 22:55:27 +0900
 </div>
 </div>
 

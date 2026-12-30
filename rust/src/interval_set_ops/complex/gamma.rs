@@ -4,7 +4,8 @@
 //! see [`Expansion`].
 
 use super::{
-    arithmetic::{part_of, recip_min, Complex, Disk},
+    arithmetic::{part_of, recip_min, Complex},
+    disk::Disk,
     polygamma::{hurwitz_zeta_bound, polygamma},
     *,
 };
@@ -585,7 +586,7 @@ fn recip_gamma(z: Complex) -> (Complex, Interval) {
 }
 
 /// Returns an upper bound of |ψ'(`z`)|, which is +∞ if `z` contains a pole of Γ.
-fn trigamma_bound(z: Complex) -> Interval {
+pub(super) fn trigamma_bound(z: Complex) -> Interval {
     // ψ'(z) = ∑ₖ 1 / (z + k)² for k = 0, 1, … (DLMF 5.15.1).
     hurwitz_zeta_bound(2.0, z, 1.0)
 }

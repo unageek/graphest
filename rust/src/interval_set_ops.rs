@@ -16,7 +16,7 @@ use std::{
 };
 
 mod complex;
-pub(crate) use complex::recip_parts;
+pub(crate) use complex::riemann_zeta;
 mod root;
 
 impl Neg for &TupperIntervalSet {

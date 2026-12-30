@@ -23,6 +23,8 @@ By default:
 
 Run `cargo r --release -- -h` to show usage.
 
+For the best performance, replace `--release` with `--profile production`, which takes more time to build.
+
 ## Documentation
 
 To build the documentation and open it in the browser, run:

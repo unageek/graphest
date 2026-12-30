@@ -14,7 +14,7 @@ enum ArfRound {
     // Up = 1,
     Floor = 2,
     Ceil = 3,
-    // Near = 4,
+    Near = 4,
 }
 
 /// A wrapper for the `arf_t` type.
@@ -102,6 +102,21 @@ impl Arb {
         y
     }
 
+    /// Returns the midpoint of `self` rounded to the nearest number.
+    pub fn mid(&self) -> f64 {
+        unsafe {
+            arf_get_d(
+                &self.0.mid as *const _ as arf_ptr,
+                ArfRound::Near as arf_rnd_t,
+            )
+        }
+    }
+
+    /// Returns an upper bound of the radius of `self`.
+    pub fn rad(&self) -> f64 {
+        unsafe { mag_get_d(&self.0.rad as *const _ as mag_ptr) }
+    }
+
     /// Returns an [`Interval`] that encloses `self`.
     pub fn to_interval(&self) -> Interval {
         let mut a = Arf::new();
@@ -142,6 +157,15 @@ impl Acb {
             acb_init(x.as_mut_ptr());
             Self(x.assume_init())
         }
+    }
+
+    /// Creates an `Acb` interval that consists of `x` + i `y`.
+    pub fn from_f64s(x: f64, y: f64) -> Self {
+        let mut z = Self::new();
+        unsafe {
+            acb_set_d_d(z.as_mut_ptr(), x, y);
+        }
+        z
     }
 
     /// Creates an `Acb` interval from the real and imaginary parts.

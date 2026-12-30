@@ -12,11 +12,16 @@ use itertools::iproduct;
 
 mod arithmetic;
 mod carlson;
+mod disk;
 mod elliptic;
 mod elliptic_pi;
 mod gamma;
 mod jacobi;
 mod polygamma;
+mod taylor_model;
+mod zeta;
+
+pub(crate) use zeta::riemann_zeta;
 
 impl TupperIntervalSet {
     /// Evaluates `part` of coth(x + i y), where s = sinh(x) is `self`, p = cos(y), and q = sin(y).
@@ -36,7 +41,7 @@ impl TupperIntervalSet {
     }
 
     /// Evaluates `part` of f(x + i y), where x is `self`.
-    /// `part` can be `Abs` only if f is Γ, 1/Γ, or ζ.
+    /// `part` can be `Abs` only if f is Γ or 1/Γ.
     pub fn part2(
         &self,
         y: &Self,
@@ -69,7 +74,6 @@ impl TupperIntervalSet {
             Sinc => self.sinc_part(y, part),
             Sqrt => self.sqrt_part(y, site, part),
             UndefinedAt0 => self.undefined_at_0_part(y, part),
-            Zeta => self.zeta_part(y, part),
         }
     }
 
@@ -110,6 +114,7 @@ impl TupperIntervalSet {
             EllipticEInc => self.elliptic_e_inc_part(y, a, b, site, part),
             EllipticFInc => self.elliptic_f_inc_part(y, a, b, site, part),
             EllipticPi => self.elliptic_pi_part(y, a, b, site, part),
+            HurwitzZeta => self.hurwitz_zeta_part(y, a, b, site, part),
             Jacobi(p, q) => self.jacobi_part(y, a, b, [p, q], site, part),
         }
     }
@@ -1246,7 +1251,7 @@ fn re_tanh(s: Interval, p: Interval) -> Interval {
 
 /// Returns enclosures of Re(1/z) and Im(1/z) for nonzero z = `x` + i `y`,
 /// each of which can consist of two intervals or be empty.
-pub(crate) fn recip_parts(x: Interval, y: Interval) -> [[Interval; 2]; 2] {
+fn recip_parts(x: Interval, y: Interval) -> [[Interval; 2]; 2] {
     // Im(1/(x + i y)) = Re(1/(-y + i x)).
     [(x, y), (-y, x)].map(|(x, y)| {
         let (r0, r1) = split_at_pole(DecInterval::new(x), DecInterval::new(y), re_recip);

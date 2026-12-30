@@ -225,7 +225,7 @@ mod tests {
 
     #[test]
     fn sort_terms() {
-        let ctx = Context::new().def("z", Def::var("z", VarProps::default()));
+        let ctx = Context::new().def(["z"], Def::var("z", VarProps::default()));
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
@@ -244,7 +244,7 @@ mod tests {
         // the products and the sums that it is in.
         let test_undefined = |input, expected| {
             let ctx = Context::new().def(
-                "u",
+                ["u"],
                 Def::Constant {
                     body: Expr::undefined(),
                 },

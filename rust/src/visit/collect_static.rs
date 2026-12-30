@@ -122,6 +122,7 @@ impl<'a> AssignSite<'a> {
                     | Beta
                     | Div
                     | Gcd
+                    | HurwitzZeta
                     | Jacobi(_, JacobiLetter::C | JacobiLetter::D | JacobiLetter::S)
                     | Lcm
                     | Log
@@ -168,6 +169,7 @@ impl<'a> AssignSite<'a> {
                         | QuaternaryComplexOp::EllipticEInc
                         | QuaternaryComplexOp::EllipticFInc
                         | QuaternaryComplexOp::EllipticPi
+                        | QuaternaryComplexOp::HurwitzZeta
                 ) | Part4(ComplexPart::Im | ComplexPart::Re, _),
                 _,
                 _,
@@ -402,6 +404,7 @@ impl<'a> CollectStatic<'a> {
                         GammaIncLowerRegularized => ScalarBinaryOp::GammaIncLowerRegularized,
                         GammaIncRegularized => ScalarBinaryOp::GammaIncRegularized,
                         Gcd => ScalarBinaryOp::Gcd,
+                        HurwitzZeta => ScalarBinaryOp::HurwitzZeta,
                         Hypot => ScalarBinaryOp::Hypot,
                         Intersect => ScalarBinaryOp::Intersect,
                         InverseGammaIncLowerRegularized => {
@@ -596,6 +599,10 @@ mod tests {
                     "(ReEllipticPiInc 2 0 x y 3 0)",
                 ],
             ],
+        );
+        test(
+            "|ζ(x, i y)| + Re(ζ(x, i y))",
+            &[&["(AbsHurwitzZeta x 0 0 y)", "(ReHurwitzZeta x 0 0 y)"]],
         );
         // Im(sech⁻¹(x + i y)) is continuous at y = 0 from y < 0.
         test("sech⁻¹(x + i y) + sqrt(x + i y)", &[]);

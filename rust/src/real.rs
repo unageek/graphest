@@ -397,6 +397,17 @@ impl Real {
     impl_op!(gamma_inc_lower_regularized(a, x));
     impl_op!(gamma_inc_regularized(a, x));
     impl_op!(gcd(x, y), x.gcd(&y, None), rational_ops::gcd(x, y), None);
+
+    pub fn hurwitz_zeta(self, a: Self) -> Self {
+        if self.rational().is_some_and(|s| s.is_integer()) {
+            // ζ(s, a) is defined for a < 0 as well.
+            let [y, b] = [Self::zero(), Self::zero()];
+            self.part4(y, a, b, ComplexPart::Re, QuaternaryComplexOp::HurwitzZeta)
+        } else {
+            self.x.hurwitz_zeta(&a.x, None).into()
+        }
+    }
+
     impl_op!(
         hypot(x, y),
         x.hypot(&y),
@@ -698,6 +709,21 @@ impl Div for Real {
 mod tests {
     use super::*;
     use inari::{const_dec_interval, const_interval};
+
+    #[test]
+    fn hurwitz_zeta() {
+        let zeta = |s: (i32, i32), a: (i32, i32)| {
+            let [s, a] = [s, a].map(|x| Real::from(Rational::from(x)));
+            s.hurwitz_zeta(a)
+        };
+        // ζ(2, -1/2) = π²/2 + 4.
+        let x = zeta((2, 1), (-1, 2));
+        assert!(x
+            .interval_set()
+            .iter()
+            .any(|x| x.x.contains(8.934802200544679)));
+        assert!(zeta((1, 2), (-1, 2)).interval_set().is_empty());
+    }
 
     #[test]
     fn is_exact() {

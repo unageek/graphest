@@ -49,7 +49,7 @@ mod tests {
 
     #[test]
     fn fuse_mul_add() {
-        let ctx = Context::new().def("z", Def::var("z", VarProps::default()));
+        let ctx = Context::new().def(["z"], Def::var("z", VarProps::default()));
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
@@ -65,7 +65,7 @@ mod tests {
 
     #[test]
     fn fuse_mul_sub() {
-        let ctx = Context::new().def("z", Def::var("z", VarProps::default()));
+        let ctx = Context::new().def(["z"], Def::var("z", VarProps::default()));
 
         let test = |input, expected| {
             let mut e = parse_expr(input, &[Context::builtin(), &ctx]).unwrap();

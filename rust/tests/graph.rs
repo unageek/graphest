@@ -12,7 +12,7 @@ const REF_TIMEOUT_MS: u64 = 10000;
 const TIMEOUTS_MS: [u64; 5] = [1000, 2000, 4000, 8000, 16000];
 
 fn graph_command(args: &[String], output: &Path, timeout_ms: u64) -> Command {
-    let mut cmd = Command::new("../target/release/graph");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_graph"));
     cmd.args(args)
         .arg("--output")
         .arg(output)

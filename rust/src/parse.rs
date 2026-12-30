@@ -673,11 +673,11 @@ mod tests {
     #[test]
     fn parse_expr() {
         let ctx = Context::new()
-            .def("a", Def::var("a", VarProps::default()))
-            .def("b", Def::var("b", VarProps::default()))
-            .def("k", Def::var("k", VarProps::default()))
-            .def("n", Def::var("n", VarProps::default()))
-            .def("z", Def::var("z", VarProps::default()));
+            .def(["a"], Def::var("a", VarProps::default()))
+            .def(["b"], Def::var("b", VarProps::default()))
+            .def(["k"], Def::var("k", VarProps::default()))
+            .def(["n"], Def::var("n", VarProps::default()))
+            .def(["z"], Def::var("z", VarProps::default()));
 
         let test = |input, expected| {
             let f = super::parse_expr(input, &[Context::builtin(), &ctx]).unwrap();
@@ -782,6 +782,7 @@ mod tests {
         test("coth(i x)", "(Coth (Mul (Complex 0 1) x))");
         test("zeta(x)", "(Zeta x)");
         test("ζ(x)", "(Zeta x)");
+        test("ζ(i x)", "(HurwitzZeta (Mul (Complex 0 1) x) 1)");
         test("atan2(y, x)", "(Atan2 y x)");
         test("I(n, x)", "(BesselI n x)");
         test("J(n, x)", "(BesselJ n x)");
@@ -800,6 +801,8 @@ mod tests {
         test("γ(a, x)", "(GammaIncLower a x)");
         test("P(a, x)", "(GammaIncLowerRegularized a x)");
         test("Q(a, x)", "(GammaIncRegularized a x)");
+        test("zeta(x, a)", "(HurwitzZeta x a)");
+        test("ζ(x, a)", "(HurwitzZeta x a)");
         test("P⁻¹(a, y)", "(InverseGammaIncLowerRegularized a y)");
         test("Q⁻¹(a, y)", "(InverseGammaIncRegularized a y)");
         test("cd⁻¹(x, m)", "(InverseJacobiCD x m)");

@@ -168,9 +168,9 @@ macro_rules! acb_fn_reals {
 }
 
 macro_rules! acb_fn_parts {
-    ($f:ident, $f_acb:ident) => {
+    ($v:vis $f:ident, $f_acb:ident) => {
         /// Returns an enclosure of u + i v = f(x + i y) as (u, v) for the function f.
-        fn $f(x: Interval, y: Interval) -> (Interval, Interval) {
+        $v fn $f(x: Interval, y: Interval) -> (Interval, Interval) {
             use crate::arb::{Acb, Arb};
             let x = Arb::from_interval(x);
             let y = Arb::from_interval(y);
@@ -227,11 +227,12 @@ mod zeta;
 pub(crate) use {
     elliptic::complex_elliptic_upper_half,
     erf_fresnel::complex_erf_fresnel,
-    exp_log::{exp, ln},
+    exp_log::{complex_exp_at, complex_ln_at, exp, ln},
     gamma::{beta_over, is_pole_free, rgamma_over, split_at_gamma_pole},
     hyperbolic::{asinh, cosh, sinh, tanh},
     integrals::complex_integral_upper_half,
     trig::{atan2, complex_sinc, cos, sin},
+    zeta::{complex_hurwitz_zeta_at, complex_zeta, complex_zeta_derivative},
 };
 
 /// An enclosure of the range of a function, which consists of one or two intervals.
@@ -590,9 +591,6 @@ mod tests {
                 for pq in [C, D, N, S].into_iter().permutations(2) {
                     a.jacobi(b, pq[0], pq[1], None);
                 }
-                for part in [ComplexPart::Abs, ComplexPart::Im, ComplexPart::Re] {
-                    a.zeta_part(b, part);
-                }
             }
         }
 
@@ -828,33 +826,13 @@ mod tests {
 
     #[test]
     fn zeta_pole_piece_lowers_decoration() {
-        let im = TupperIntervalSet::from(const_dec_interval!(0.0, 0.0));
-
         // ζ is undefined at the pole s = 1.
-        let re = branched_set([1.0, 2.0], Decoration::Com);
-        for ys in [
-            re.zeta(),
-            re.zeta_part(&im, ComplexPart::Re),
-            re.zeta_part(&im, ComplexPart::Im),
-        ] {
-            assert_eq!(ys.len(), 1);
-            assert_eq!(ys.decoration(), Decoration::Trv);
-        }
+        let ys = branched_set([1.0, 2.0], Decoration::Com).zeta();
+        assert_eq!(ys.len(), 1);
+        assert_eq!(ys.decoration(), Decoration::Trv);
 
-        let re = branched_set([2.0, 3.0], Decoration::Com);
-        assert_eq!(re.zeta().decoration(), Decoration::Dac);
-        for part in [ComplexPart::Re, ComplexPart::Im] {
-            assert_eq!(re.zeta_part(&im, part).decoration(), Decoration::Com);
-        }
-
-        let re = TupperIntervalSet::from(DecInterval::new(iv(0.5, 1.5)));
-        for (im, dec) in [
-            (iv(-0.5, 0.5), Decoration::Trv),
-            (iv(0.5, 1.0), Decoration::Com),
-        ] {
-            let im = TupperIntervalSet::from(DecInterval::new(im));
-            assert_eq!(re.zeta_part(&im, ComplexPart::Re).decoration(), dec);
-        }
+        let ys = branched_set([2.0, 3.0], Decoration::Com).zeta();
+        assert_eq!(ys.decoration(), Decoration::Dac);
     }
 
     pub(super) fn iv(a: f64, b: f64) -> Interval {

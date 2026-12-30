@@ -1,7 +1,7 @@
 #!/usr/bin/env wolframscript
 
 (* Generates the f64 constants in rust/src/arb_interval_set_ops/*.rs, rust/src/interval_set_ops.rs,
-   and rust/src/interval_set_ops/complex/{gamma,polygamma}.rs. *)
+   and rust/src/interval_set_ops/complex/{gamma,polygamma,zeta/euler_maclaurin}.rs. *)
 
 prec = 100;
 maxF64 = SetPrecision[$MaxMachineNumber, Infinity];
@@ -9,6 +9,7 @@ maxF64 = SetPrecision[$MaxMachineNumber, Infinity];
 ulp[x_] := 2^Max[Floor[Log2[Abs[x]]] - 52, -1074];
 rd[x_] := Floor[x, ulp[x]];
 ru[x_] := Ceiling[x, ulp[x]];
+rn[x_] := Round[x, ulp[x]];
 
 root[eq_, {x_, x0_}] := x /. FindRoot[eq, {x, x0}, WorkingPrecision -> prec];
 overflowPoint[f_, x0_] := root[Log[f[x]] == Log[maxF64], {x, x0}];
@@ -133,12 +134,6 @@ range[rd[FresnelS[-Sqrt[2]]], ru[FresnelS[Sqrt[2]]]];
 section["SI_RANGE: [Si(-pi), Si(pi)]"];
 range[rd[SinIntegral[-Pi]], ru[SinIntegral[Pi]]];
 
-section["zeta_by_laurent_series: (-1)^n gamma_n / n! for n = 0, 1, 2"];
-Scan[
-    range[rd[#], ru[#]] &,
-    Table[N[(-1)^n StieltjesGamma[n] / n!, prec], {n, 0, 2}]
-];
-
 (* interval_set_ops.rs *)
 
 section["gamma_nonneg, ln_gamma"];
@@ -162,3 +157,8 @@ range[rd[Log[2 Pi] / 2], ru[Log[2 Pi] / 2]];
 
 section["LN_PI: ln(pi)"];
 range[rd[Log[Pi]], ru[Log[Pi]]];
+
+(* interval_set_ops/complex/zeta/euler_maclaurin.rs *)
+
+section["C: B_2j / (2 j)! for j = 1, ..., 24"];
+Scan[Print[f64Expression[rn[#]]] &, Table[BernoulliB[2 j] / (2 j)!, {j, 1, 24}]];
