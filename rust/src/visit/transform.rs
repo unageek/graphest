@@ -1,7 +1,7 @@
 use crate::{
     ast::{
-        BinaryComplexOp, BinaryOp, Expr, NaryOp, NullaryOp, TernaryOp, UnaryOp, UndefinedDomain,
-        ValueType,
+        BinaryComplexOp, BinaryOp, ComplexPart, Expr, NaryOp, NullaryOp, TernaryOp, UnaryOp,
+        UndefinedDomain, ValueType,
     },
     binary, bool_constant, constant, nary,
     real::Real,
@@ -70,7 +70,7 @@ impl VisitMut for Transform {
             }
             binary!(Atan2, _, _) => simplify_atan2(e),
             binary!(
-                Im2(BinaryComplexOp::Sqrt) | Re2(BinaryComplexOp::Sqrt),
+                Part2(ComplexPart::Im | ComplexPart::Re, BinaryComplexOp::Sqrt),
                 _,
                 _
             ) => simplify_sqrt_part(e),

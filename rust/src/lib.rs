@@ -1,4 +1,5 @@
 #![allow(clippy::approx_constant, clippy::float_cmp)]
+#![cfg_attr(test, feature(macro_metavar_expr_concat))]
 #![feature(deref_patterns, deref_pure_trait)]
 
 pub use crate::{

@@ -1231,7 +1231,7 @@ mod tests {
 
         let test = |f, x: Interval, y: Interval, expected: &[f64], dec| {
             let [x, y] = [x, y].map(|x| TupperIntervalSet::from(DecInterval::new(x)));
-            let zs = x.im2(&y, f, Some(Site::new(0)));
+            let zs = x.part2(&y, ComplexPart::Im, f, Some(Site::new(0)));
             assert_eq!(zs.len(), expected.len(), "{zs:?}");
             for (z, &t) in zs.iter().zip(expected) {
                 assert!(z.x.contains(t) && z.x.wid() < 0.01, "{t}, {}", z.x);

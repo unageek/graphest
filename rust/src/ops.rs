@@ -1,7 +1,7 @@
 use crate::{
     ast::{
-        BinaryComplexOp, JacobiLetter, QuaternaryComplexOp, SenaryComplexOp, TernaryComplexOp,
-        UndefinedDomain,
+        BinaryComplexOp, ComplexPart, JacobiLetter, QuaternaryComplexOp, SenaryComplexOp,
+        TernaryComplexOp, UndefinedDomain,
     },
     interval_set::{DecSignSet, Site, TupperIntervalSet},
     vars::{VarIndex, VarSet, VarType},
@@ -100,7 +100,6 @@ pub enum ScalarUnaryOp {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScalarBinaryOp {
-    Abs2(BinaryComplexOp),
     Add,
     Atan2,
     BesselI,
@@ -119,7 +118,6 @@ pub enum ScalarBinaryOp {
     GammaIncRegularized,
     Gcd,
     Hypot,
-    Im2(BinaryComplexOp),
     Intersect,
     InverseGammaIncLowerRegularized,
     InverseGammaIncRegularized,
@@ -138,11 +136,11 @@ pub enum ScalarBinaryOp {
     Mod,
     ModCentered,
     Mul,
+    Part2(ComplexPart, BinaryComplexOp),
     PolyGamma,
     PolyLog,
     Pow,
     PowRational,
-    Re2(BinaryComplexOp),
     ReRecip,
     ReSignNonnegative,
     Sub,
@@ -150,29 +148,23 @@ pub enum ScalarBinaryOp {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScalarTernaryOp {
-    Abs3(TernaryComplexOp),
     BetaInc,
     BetaIncRegularized,
     EllipticPiInc,
     IfThenElse,
-    Im3(TernaryComplexOp),
     InverseBetaIncRegularized,
     MulAdd,
-    Re3(TernaryComplexOp),
+    Part3(ComplexPart, TernaryComplexOp),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScalarQuaternaryOp {
-    Abs4(QuaternaryComplexOp),
-    Im4(QuaternaryComplexOp),
-    Re4(QuaternaryComplexOp),
+    Part4(ComplexPart, QuaternaryComplexOp),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScalarSenaryOp {
-    Abs6(SenaryComplexOp),
-    Im6(SenaryComplexOp),
-    Re6(SenaryComplexOp),
+    Part6(ComplexPart, SenaryComplexOp),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -357,9 +349,6 @@ impl StaticTerm {
             Unary(Tanh, x) => self.put(ts, ts.get(*x).unwrap().tanh()),
             Unary(UndefinedFor(u), x) => self.put(ts, ts.get(*x).unwrap().undefined_for(*u)),
             Unary(Zeta, x) => self.put(ts, ts.get(*x).unwrap().zeta()),
-            Binary(Abs2(f), x, y) => {
-                self.put(ts, ts.get(*x).unwrap().abs2(ts.get(*y).unwrap(), *f))
-            }
             Binary(Add, x, y) => self.put(ts, ts.get(*x).unwrap() + ts.get(*y).unwrap()),
             Binary(Atan2, y, x) => self.put(
                 ts,
@@ -419,10 +408,6 @@ impl StaticTerm {
                 self.put(ts, ts.get(*x).unwrap().gcd(ts.get(*y).unwrap(), self.site))
             }
             Binary(Hypot, x, y) => self.put(ts, ts.get(*x).unwrap().hypot(ts.get(*y).unwrap())),
-            Binary(Im2(f), x, y) => self.put(
-                ts,
-                ts.get(*x).unwrap().im2(ts.get(*y).unwrap(), *f, self.site),
-            ),
             Binary(Intersect, x, y) => {
                 self.put(ts, ts.get(*x).unwrap().intersect(ts.get(*y).unwrap()))
             }
@@ -491,6 +476,12 @@ impl StaticTerm {
                     .modulo_centered(ts.get(*y).unwrap(), self.site),
             ),
             Binary(Mul, x, y) => self.put(ts, ts.get(*x).unwrap() * ts.get(*y).unwrap()),
+            Binary(Part2(part, f), x, y) => self.put(
+                ts,
+                ts.get(*x)
+                    .unwrap()
+                    .part2(ts.get(*y).unwrap(), *part, *f, self.site),
+            ),
             Binary(PolyGamma, n, x) => self.put(
                 ts,
                 ts.get(*n)
@@ -510,10 +501,6 @@ impl StaticTerm {
                     .unwrap()
                     .pow_rational(ts.get(*y).unwrap(), self.site),
             ),
-            Binary(Re2(f), x, y) => self.put(
-                ts,
-                ts.get(*x).unwrap().re2(ts.get(*y).unwrap(), *f, self.site),
-            ),
             Binary(ReRecip, x, y) => self.put(
                 ts,
                 ts.get(*x).unwrap().re_recip(ts.get(*y).unwrap(), self.site),
@@ -525,12 +512,6 @@ impl StaticTerm {
                     .re_sign_nonnegative(ts.get(*y).unwrap(), self.site),
             ),
             Binary(Sub, x, y) => self.put(ts, ts.get(*x).unwrap() - ts.get(*y).unwrap()),
-            Ternary(Abs3(f), x, y, z) => self.put(
-                ts,
-                ts.get(*x)
-                    .unwrap()
-                    .abs3(ts.get(*y).unwrap(), ts.get(*z).unwrap(), *f),
-            ),
             Ternary(BetaInc, x, a, b) => self.put(
                 ts,
                 ts.get(*x)
@@ -556,12 +537,6 @@ impl StaticTerm {
                     ts.get(*f).unwrap_or(&dummy_interval_set),
                 ),
             ),
-            Ternary(Im3(f), x, y, z) => self.put(
-                ts,
-                ts.get(*x)
-                    .unwrap()
-                    .im3(ts.get(*y).unwrap(), ts.get(*z).unwrap(), *f, self.site),
-            ),
             Ternary(InverseBetaIncRegularized, y, a, b) => self.put(
                 ts,
                 ts.get(*y)
@@ -574,29 +549,23 @@ impl StaticTerm {
                     .unwrap()
                     .mul_add(ts.get(*y).unwrap(), ts.get(*z).unwrap()),
             ),
-            Ternary(Re3(f), x, y, z) => self.put(
+            Ternary(Part3(part, f), x, y, z) => self.put(
                 ts,
-                ts.get(*x)
-                    .unwrap()
-                    .re3(ts.get(*y).unwrap(), ts.get(*z).unwrap(), *f, self.site),
+                ts.get(*x).unwrap().part3(
+                    ts.get(*y).unwrap(),
+                    ts.get(*z).unwrap(),
+                    *part,
+                    *f,
+                    self.site,
+                ),
             ),
-            Quaternary(op, x, y, a, b) => {
+            Quaternary(Part4(part, f), x, y, a, b) => {
                 let [x, y, a, b] = [x, y, a, b].map(|x| ts.get(*x).unwrap());
-                let z = match *op {
-                    Abs4(f) => x.abs4(y, a, b, f, self.site),
-                    Im4(f) => x.im4(y, a, b, f, self.site),
-                    Re4(f) => x.re4(y, a, b, f, self.site),
-                };
-                self.put(ts, z);
+                self.put(ts, x.part4(y, a, b, *part, *f, self.site));
             }
-            Senary(op, xs) => {
+            Senary(Part6(part, f), xs) => {
                 let xs = xs.each_ref().map(|x| ts.get(*x).unwrap());
-                let z = match *op {
-                    Abs6(f) => TupperIntervalSet::abs6(xs, f, self.site),
-                    Im6(f) => TupperIntervalSet::im6(xs, f, self.site),
-                    Re6(f) => TupperIntervalSet::re6(xs, f, self.site),
-                };
-                self.put(ts, z);
+                self.put(ts, TupperIntervalSet::part6(xs, *part, *f, self.site));
             }
             Pown(x, n) => self.put(ts, ts.get(*x).unwrap().pown(*n, self.site)),
             Rootn(x, n) => self.put(ts, ts.get(*x).unwrap().rootn(*n)),

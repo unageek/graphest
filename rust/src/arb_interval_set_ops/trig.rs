@@ -385,10 +385,7 @@ fn atan2_quadrant_range(y: Interval, x: Interval) -> Interval {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        arb_interval_set_ops::tests::{assert_tight, eval, iv},
-        ast::BinaryComplexOp,
-    };
+    use crate::arb_interval_set_ops::tests::{assert_tight, eval, iv};
     use inari::*;
 
     /// Asserts that the hull of `y` contains `inner` and is contained in `outer`,
@@ -898,8 +895,8 @@ mod tests {
         for (x, y, re_tol, im_tol, pts) in cases {
             let xs = TupperIntervalSet::from(DecInterval::new(x));
             let ys = TupperIntervalSet::from(DecInterval::new(y));
-            let re = xs.re2(&ys, BinaryComplexOp::Sinc, None);
-            let im = xs.im2(&ys, BinaryComplexOp::Sinc, None);
+            let re = xs.sinc_part(&ys, ComplexPart::Re);
+            let im = xs.sinc_part(&ys, ComplexPart::Im);
             assert_eq!(re.decoration(), Decoration::Com);
             assert_eq!(im.decoration(), Decoration::Com);
             let re = re

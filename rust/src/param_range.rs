@@ -1,7 +1,7 @@
 use crate::{
     ast::{
-        BinaryOp, Expr, JacobiLetter, NaryOp, QuaternaryComplexOp, QuaternaryOp, SenaryComplexOp,
-        TernaryComplexOp, TernaryOp, UnaryOp,
+        BinaryOp, ComplexPart, Expr, JacobiLetter, NaryOp, QuaternaryComplexOp, QuaternaryOp,
+        SenaryComplexOp, TernaryComplexOp, TernaryOp, UnaryOp,
     },
     binary, constant, error, nary, pown, quaternary, rational_ops,
     real::Real,
@@ -327,8 +327,7 @@ impl QuasiPeriods {
             // and a quasi-period of the bound is not always that of x.
             binary!(Intersect, x, _) => self.get(x),
             ternary!(
-                Im3(TernaryComplexOp::Coth | TernaryComplexOp::Tanh)
-                    | Re3(TernaryComplexOp::Coth | TernaryComplexOp::Tanh),
+                Part3(_, TernaryComplexOp::Coth | TernaryComplexOp::Tanh),
                 s,
                 unary!(Cos, y),
                 _
@@ -337,9 +336,7 @@ impl QuasiPeriods {
                 Self::combine([self.get(s), self.get_impl_periodic(y, Expr::pi())])
             }
             quaternary!(
-                Abs4(QuaternaryComplexOp::Jacobi(p, q))
-                    | Im4(QuaternaryComplexOp::Jacobi(p, q))
-                    | Re4(QuaternaryComplexOp::Jacobi(p, q)),
+                Part4(_, QuaternaryComplexOp::Jacobi(p, q)),
                 x,
                 y,
                 m,
@@ -435,13 +432,20 @@ fn elliptic_increment(e: &Expr) -> Option<(Expr, Expr, Expr)> {
         binary!(EllipticEInc, x, m) => (x, None, complete_e(m)),
         binary!(EllipticFInc, x, m) => (x, None, complete_k(m)),
         ternary!(EllipticPiInc, n, x, m) => (x, None, complete_pi(n, m)),
-        quaternary!(Im4(f) | Re4(f), x, y, m, b) if b.is_certainly_zero() => match f {
-            QuaternaryComplexOp::EllipticEInc => (x, Some(y), complete_e(m)),
-            QuaternaryComplexOp::EllipticFInc => (x, Some(y), complete_k(m)),
-            _ => return None,
-        },
+        quaternary!(Part4(ComplexPart::Im | ComplexPart::Re, f), x, y, m, b)
+            if b.is_certainly_zero() =>
+        {
+            match f {
+                QuaternaryComplexOp::EllipticEInc => (x, Some(y), complete_e(m)),
+                QuaternaryComplexOp::EllipticFInc => (x, Some(y), complete_k(m)),
+                _ => return None,
+            }
+        }
         nary!(
-            Im6(SenaryComplexOp::EllipticPiInc) | Re6(SenaryComplexOp::EllipticPiInc),
+            Part6(
+                ComplexPart::Im | ComplexPart::Re,
+                SenaryComplexOp::EllipticPiInc
+            ),
             xs
         ) => match &xs[..] {
             [n, a, x, y, m, b] if a.is_certainly_zero() && b.is_certainly_zero() => {
@@ -456,7 +460,8 @@ fn elliptic_increment(e: &Expr) -> Option<(Expr, Expr, Expr)> {
     }
     // The integrands are even and have period π (cf. DLMF 19.2.10).
     let c = match e {
-        quaternary!(Im4(_), _, _, _, _) | nary!(Im6(_), _) => Expr::zero(),
+        quaternary!(Part4(ComplexPart::Im, _), _, _, _, _)
+        | nary!(Part6(ComplexPart::Im, _), _) => Expr::zero(),
         _ => Expr::two() * complete,
     };
     Some((x.clone(), y.cloned().unwrap_or(Expr::zero()), c))

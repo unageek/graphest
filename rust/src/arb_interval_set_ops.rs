@@ -1,4 +1,5 @@
 use crate::{
+    ast::ComplexPart,
     interval_set::{Branch, BranchMap, Site, TupperInterval, TupperIntervalSet},
     interval_set_ops, Ternary,
 };
@@ -251,34 +252,6 @@ impl IntoPieces for [Interval; 2] {
 }
 
 impl TupperIntervalSet {
-    /// Evaluates a part of a complex function f(z) on each z = x + i y,
-    /// where x and y are from `self` and `im_xs`, respectively.
-    ///
-    /// - `continuous(x, y)` must return `false` unless f is defined and continuous on x + i y.
-    /// - `f(x, y)` must return enclosures of the part of f(x + i y), which may be empty.
-    fn complex_part(
-        &self,
-        im_xs: &Self,
-        continuous: impl Fn(Interval, Interval) -> bool,
-        f: impl Fn(Interval, Interval) -> [Interval; 2],
-    ) -> Self {
-        let mut rs = Self::new();
-        for re_x in self {
-            for im_x in im_xs {
-                if let Some(g) = re_x.g.union(im_x.g) {
-                    let dec = if continuous(re_x.x, im_x.x) {
-                        Decoration::Dac.min(re_x.d).min(im_x.d)
-                    } else {
-                        Decoration::Trv
-                    };
-                    rs.insert_pieces(f(re_x.x, im_x.x), dec, g);
-                }
-            }
-        }
-        rs.normalize(false);
-        rs
-    }
-
     /// Applies `f` to each interval in `self` if `continuous` returns `true` for all of them,
     /// and returns [`None`] otherwise.
     ///
@@ -590,14 +563,12 @@ mod tests {
         let fs = [
             TupperIntervalSet::elliptic_e_inc,
             TupperIntervalSet::elliptic_f_inc,
-            TupperIntervalSet::im_zeta,
             TupperIntervalSet::inverse_jacobi_cd,
             TupperIntervalSet::inverse_jacobi_cn,
             TupperIntervalSet::inverse_jacobi_dn,
             TupperIntervalSet::inverse_jacobi_sc,
             TupperIntervalSet::inverse_jacobi_sd,
             TupperIntervalSet::inverse_jacobi_sn,
-            TupperIntervalSet::re_zeta,
         ];
         for f in &fs {
             for x in &xs {
@@ -612,12 +583,15 @@ mod tests {
                 for f in [
                     Chi, Ci, Ei, EllipticE, EllipticK, Erf, Erfc, FresnelC, FresnelS, Li, Shi, Sinc,
                 ] {
-                    a.im2(b, f, None);
-                    a.re2(b, f, None);
+                    a.part2(b, ComplexPart::Im, f, None);
+                    a.part2(b, ComplexPart::Re, f, None);
                 }
                 a.beta(b, None);
                 for pq in [C, D, N, S].into_iter().permutations(2) {
                     a.jacobi(b, pq[0], pq[1], None);
+                }
+                for part in [ComplexPart::Abs, ComplexPart::Im, ComplexPart::Re] {
+                    a.zeta_part(b, part);
                 }
             }
         }
@@ -858,15 +832,29 @@ mod tests {
 
         // ζ is undefined at the pole s = 1.
         let re = branched_set([1.0, 2.0], Decoration::Com);
-        for ys in [re.zeta(), re.re_zeta(&im), re.im_zeta(&im)] {
+        for ys in [
+            re.zeta(),
+            re.zeta_part(&im, ComplexPart::Re),
+            re.zeta_part(&im, ComplexPart::Im),
+        ] {
             assert_eq!(ys.len(), 1);
             assert_eq!(ys.decoration(), Decoration::Trv);
         }
 
         let re = branched_set([2.0, 3.0], Decoration::Com);
         assert_eq!(re.zeta().decoration(), Decoration::Dac);
-        assert_eq!(re.re_zeta(&im).decoration(), Decoration::Dac);
-        assert_eq!(re.im_zeta(&im).decoration(), Decoration::Dac);
+        for part in [ComplexPart::Re, ComplexPart::Im] {
+            assert_eq!(re.zeta_part(&im, part).decoration(), Decoration::Com);
+        }
+
+        let re = TupperIntervalSet::from(DecInterval::new(iv(0.5, 1.5)));
+        for (im, dec) in [
+            (iv(-0.5, 0.5), Decoration::Trv),
+            (iv(0.5, 1.0), Decoration::Com),
+        ] {
+            let im = TupperIntervalSet::from(DecInterval::new(im));
+            assert_eq!(re.zeta_part(&im, ComplexPart::Re).decoration(), dec);
+        }
     }
 
     pub(super) fn iv(a: f64, b: f64) -> Interval {

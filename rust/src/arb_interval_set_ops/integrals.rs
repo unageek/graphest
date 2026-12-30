@@ -965,7 +965,7 @@ mod tests {
             let x = TupperIntervalSet::from(DecInterval::new(x));
             let y = TupperIntervalSet::from(DecInterval::new(y));
             let site = Site::new(0);
-            let zs = x.im2(&y, f, Some(site));
+            let zs = x.part2(&y, ComplexPart::Im, f, Some(site));
             assert_eq!(zs.len(), expected.len(), "{zs:?}");
             for (z, &(t, branch)) in zs.iter().zip(expected) {
                 assert!(z.x.contains(t), "{t} ∉ {}", z.x);

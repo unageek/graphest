@@ -1,7 +1,7 @@
 use crate::{
     ast::{
-        BinaryComplexOp, BinaryOp, Expr, JacobiLetter, NaryOp, QuaternaryComplexOp, QuaternaryOp,
-        SenaryComplexOp, TernaryComplexOp, TernaryOp, UnaryOp, ValueType,
+        BinaryComplexOp, BinaryOp, ComplexPart, Expr, JacobiLetter, NaryOp, QuaternaryComplexOp,
+        QuaternaryOp, SenaryComplexOp, TernaryComplexOp, TernaryOp, UnaryOp, ValueType,
     },
     binary, bool_constant, constant, error,
     interval_set::Site,
@@ -122,28 +122,34 @@ impl<'a> AssignSite<'a> {
                     | Beta
                     | Div
                     | Gcd
-                    | Im2(BinaryComplexOp::Acosh
-                        | BinaryComplexOp::Acoth
-                        | BinaryComplexOp::Asech
-                        | BinaryComplexOp::Atanh
-                        | BinaryComplexOp::Chi
-                        | BinaryComplexOp::Ci
-                        | BinaryComplexOp::Ei
-                        | BinaryComplexOp::EllipticE
-                        | BinaryComplexOp::EllipticK
-                        | BinaryComplexOp::Li
-                        | BinaryComplexOp::LnGamma
-                        | BinaryComplexOp::Sqrt)
                     | Jacobi(_, JacobiLetter::C | JacobiLetter::D | JacobiLetter::S)
                     | Lcm
                     | Log
                     | Mod
                     | ModCentered
+                    | Part2(
+                        ComplexPart::Im,
+                        BinaryComplexOp::Acosh
+                            | BinaryComplexOp::Acoth
+                            | BinaryComplexOp::Asech
+                            | BinaryComplexOp::Atanh
+                            | BinaryComplexOp::Chi
+                            | BinaryComplexOp::Ci
+                            | BinaryComplexOp::Ei
+                            | BinaryComplexOp::EllipticE
+                            | BinaryComplexOp::EllipticK
+                            | BinaryComplexOp::Li
+                            | BinaryComplexOp::LnGamma
+                            | BinaryComplexOp::Sqrt
+                    )
+                    | Part2(
+                        ComplexPart::Re,
+                        BinaryComplexOp::Acsch | BinaryComplexOp::Asinh | BinaryComplexOp::Gamma
+                    )
                     | Pow
                     | PowRational
                     | RankedMax
                     | RankedMin
-                    | Re2(BinaryComplexOp::Acsch | BinaryComplexOp::Asinh | BinaryComplexOp::Gamma)
                     | ReRecip
                     | ReSignNonnegative
                     | Root,
@@ -154,21 +160,21 @@ impl<'a> AssignSite<'a> {
             binary!(PolyLog, constant!(n), _) => {
                 n.to_f64().is_some_and(|n| n <= 0.0 && n % 2.0 == 0.0)
             }
-            ternary!(Im3(_) | Re3(_), _, _, _) => true,
+            ternary!(Part3(ComplexPart::Im | ComplexPart::Re, _), _, _, _) => true,
             quaternary!(
-                Abs4(
+                Part4(
+                    ComplexPart::Abs,
                     QuaternaryComplexOp::Beta
                         | QuaternaryComplexOp::EllipticEInc
                         | QuaternaryComplexOp::EllipticFInc
                         | QuaternaryComplexOp::EllipticPi
-                ) | Im4(_)
-                    | Re4(_),
+                ) | Part4(ComplexPart::Im | ComplexPart::Re, _),
                 _,
                 _,
                 _,
                 _
             ) => true,
-            nary!(NaryOp::Abs6(_) | NaryOp::Im6(_) | NaryOp::Re6(_), _) => true,
+            nary!(NaryOp::Part6(_, _), _) => true,
             pown!(_, n) if n % 2 == -1 => true,
             _ => false,
         }
@@ -203,7 +209,10 @@ impl<'a> CutRule<'a> {
             // Im(cosh⁻¹(x + i y)), Im(Ei(x + i y)) and Im(√(x + i y)), which are continuous in x
             // for y = 0.
             binary!(
-                Im2(BinaryComplexOp::Acosh | BinaryComplexOp::Ei | BinaryComplexOp::Sqrt),
+                Part2(
+                    ComplexPart::Im,
+                    BinaryComplexOp::Acosh | BinaryComplexOp::Ei | BinaryComplexOp::Sqrt
+                ),
                 _,
                 y
             ) => Self::Atan2Like(y, None),
@@ -211,24 +220,22 @@ impl<'a> CutRule<'a> {
             // chosen if x > p and branch 1 is chosen if x < p. If p < 0, the interval of x contains
             // only negative numbers, so the others do not perform branch cut.
             binary!(
-                Im2(BinaryComplexOp::Chi
-                    | BinaryComplexOp::Ci
-                    | BinaryComplexOp::Li
-                    | BinaryComplexOp::LnGamma),
+                Part2(
+                    ComplexPart::Im,
+                    BinaryComplexOp::Chi
+                        | BinaryComplexOp::Ci
+                        | BinaryComplexOp::Li
+                        | BinaryComplexOp::LnGamma
+                ),
                 x,
                 y
             ) => Self::Atan2Like(y, Some(x)),
             // W₀(x + i y) is continuous in x for y = 0, unlike the other branches.
-            ternary!(
-                Im3(TernaryComplexOp::LambertW) | Re3(TernaryComplexOp::LambertW),
-                k,
-                x,
-                y
-            ) => Self::Atan2Like(y, (!k.is_certainly_zero()).then_some(x)),
-            quaternary!(Abs4(f) | Im4(f) | Re4(f), x, y, a, b) => {
-                Self::Quaternary(*f, [x, y, a, b])
+            ternary!(Part3(_, TernaryComplexOp::LambertW), k, x, y) => {
+                Self::Atan2Like(y, (!k.is_certainly_zero()).then_some(x))
             }
-            nary!(Abs6(f) | Im6(f) | Re6(f), xs) => Self::Senary(*f, xs),
+            quaternary!(Part4(_, f), x, y, a, b) => Self::Quaternary(*f, [x, y, a, b]),
+            nary!(Part6(_, f), xs) => Self::Senary(*f, xs),
             _ => Self::Unique(e),
         }
     }
@@ -378,7 +385,6 @@ impl<'a> CollectStatic<'a> {
                 )),
                 binary!(op, x, y) => (|| {
                     Some(match op {
-                        Abs2(f) => ScalarBinaryOp::Abs2(*f),
                         Add => ScalarBinaryOp::Add,
                         Atan2 => ScalarBinaryOp::Atan2,
                         BesselI => ScalarBinaryOp::BesselI,
@@ -397,7 +403,6 @@ impl<'a> CollectStatic<'a> {
                         GammaIncRegularized => ScalarBinaryOp::GammaIncRegularized,
                         Gcd => ScalarBinaryOp::Gcd,
                         Hypot => ScalarBinaryOp::Hypot,
-                        Im2(f) => ScalarBinaryOp::Im2(*f),
                         Intersect => ScalarBinaryOp::Intersect,
                         InverseGammaIncLowerRegularized => {
                             ScalarBinaryOp::InverseGammaIncLowerRegularized
@@ -418,11 +423,11 @@ impl<'a> CollectStatic<'a> {
                         Mod => ScalarBinaryOp::Mod,
                         ModCentered => ScalarBinaryOp::ModCentered,
                         Mul => ScalarBinaryOp::Mul,
+                        Part2(part, f) => ScalarBinaryOp::Part2(*part, *f),
                         PolyGamma => ScalarBinaryOp::PolyGamma,
                         PolyLog => ScalarBinaryOp::PolyLog,
                         Pow => ScalarBinaryOp::Pow,
                         PowRational => ScalarBinaryOp::PowRational,
-                        Re2(f) => ScalarBinaryOp::Re2(*f),
                         ReRecip => ScalarBinaryOp::ReRecip,
                         ReSignNonnegative => ScalarBinaryOp::ReSignNonnegative,
                         Sub => ScalarBinaryOp::Sub,
@@ -432,15 +437,13 @@ impl<'a> CollectStatic<'a> {
                 })()
                 .map(|op| StaticTermKind::Binary(op, self.store_index(x), self.store_index(y))),
                 ternary!(op, x, y, z) => Some(match op {
-                    Abs3(f) => ScalarTernaryOp::Abs3(*f),
                     BetaInc => ScalarTernaryOp::BetaInc,
                     BetaIncRegularized => ScalarTernaryOp::BetaIncRegularized,
                     EllipticPiInc => ScalarTernaryOp::EllipticPiInc,
                     IfThenElse => ScalarTernaryOp::IfThenElse,
-                    Im3(f) => ScalarTernaryOp::Im3(*f),
                     InverseBetaIncRegularized => ScalarTernaryOp::InverseBetaIncRegularized,
                     MulAdd => ScalarTernaryOp::MulAdd,
-                    Re3(f) => ScalarTernaryOp::Re3(*f),
+                    Part3(part, f) => ScalarTernaryOp::Part3(*part, *f),
                 })
                 .map(|op| {
                     StaticTermKind::Ternary(
@@ -450,27 +453,19 @@ impl<'a> CollectStatic<'a> {
                         self.store_index(z),
                     )
                 }),
-                quaternary!(op, x, y, z, w) => Some(StaticTermKind::Quaternary(
-                    match op {
-                        QuaternaryOp::Abs4(f) => ScalarQuaternaryOp::Abs4(*f),
-                        QuaternaryOp::Im4(f) => ScalarQuaternaryOp::Im4(*f),
-                        QuaternaryOp::Re4(f) => ScalarQuaternaryOp::Re4(*f),
-                    },
-                    self.store_index(x),
-                    self.store_index(y),
-                    self.store_index(z),
-                    self.store_index(w),
-                )),
-                nary!(op @ (Abs6(_) | Im6(_) | Re6(_)), xs) => {
-                    let op = match op {
-                        Abs6(f) => ScalarSenaryOp::Abs6(*f),
-                        Im6(f) => ScalarSenaryOp::Im6(*f),
-                        Re6(f) => ScalarSenaryOp::Re6(*f),
-                        _ => unreachable!(),
-                    };
-                    let xs = array::from_fn(|i| self.store_index(&xs[i]));
-                    Some(StaticTermKind::Senary(op, xs))
+                quaternary!(QuaternaryOp::Part4(part, f), x, y, z, w) => {
+                    Some(StaticTermKind::Quaternary(
+                        ScalarQuaternaryOp::Part4(*part, *f),
+                        self.store_index(x),
+                        self.store_index(y),
+                        self.store_index(z),
+                        self.store_index(w),
+                    ))
                 }
+                nary!(Part6(part, f), xs) => Some(StaticTermKind::Senary(
+                    ScalarSenaryOp::Part6(*part, *f),
+                    array::from_fn(|i| self.store_index(&xs[i])),
+                )),
                 nary!(AndN | List | MaxN | MinN | OrN | Plus | Times, _) => None,
                 pown!(x, n) => Some(StaticTermKind::Pown(self.store_index(x), *n)),
                 rootn!(x, n) => Some(StaticTermKind::Rootn(self.store_index(x), *n)),
@@ -566,43 +561,39 @@ mod tests {
 
         test(
             "log(x + i y) + sqrt(x + i y) + cosh⁻¹(x + i y - 1)",
-            &[&[
-                "(Atan2 y x)",
-                "(Im2(Acosh) (Plus -1 x) y)",
-                "(Im2(Sqrt) x y)",
-            ]],
+            &[&["(Atan2 y x)", "(ImAcosh (Plus -1 x) y)", "(ImSqrt x y)"]],
         );
         test(
             "W(x + i y + 1) + W(1, x + i y) + log(x + i y)",
             &[&[
                 "(Atan2 y x)",
-                "(Im3(LambertW) 0 (Plus 1 x) y)",
-                "(Im3(LambertW) 1 x y)",
-                "(Re3(LambertW) 0 (Plus 1 x) y)",
-                "(Re3(LambertW) 1 x y)",
+                "(ImLambertW 0 (Plus 1 x) y)",
+                "(ImLambertW 1 x y)",
+                "(ReLambertW 0 (Plus 1 x) y)",
+                "(ReLambertW 1 x y)",
             ]],
         );
         test(
             "Chi(x + i y) + Ci(x + i y) + Ei(x + i y + 1) + li(x + i y) + log(x + i y)",
             &[&[
                 "(Atan2 y x)",
-                "(Im2(Chi) x y)",
-                "(Im2(Ci) x y)",
-                "(Im2(Ei) (Plus 1 x) y)",
-                "(Im2(Li) x y)",
+                "(ImChi x y)",
+                "(ImCi x y)",
+                "(ImEi (Plus 1 x) y)",
+                "(ImLi x y)",
             ]],
         );
         test(
             "logΓ(x + i y) + log(x + i y)",
-            &[&["(Atan2 y x)", "(Im2(LnGamma) x y)"]],
+            &[&["(Atan2 y x)", "(ImLnGamma x y)"]],
         );
         test(
             "F(x + i y, 3) + Π(2, x + i y, 3)",
             &[
-                &["(Im4(EllipticFInc) x y 3 0)", "(Re4(EllipticFInc) x y 3 0)"],
+                &["(ImEllipticFInc x y 3 0)", "(ReEllipticFInc x y 3 0)"],
                 &[
-                    "(Im6(EllipticPiInc) 2 0 x y 3 0)",
-                    "(Re6(EllipticPiInc) 2 0 x y 3 0)",
+                    "(ImEllipticPiInc 2 0 x y 3 0)",
+                    "(ReEllipticPiInc 2 0 x y 3 0)",
                 ],
             ],
         );

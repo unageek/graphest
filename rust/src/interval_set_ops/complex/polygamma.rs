@@ -12,21 +12,44 @@ use crate::arb_interval_set_ops::{
 use std::{cell::RefCell, f64::consts::TAU, ops::Mul};
 
 impl TupperIntervalSet {
-    /// Evaluates |ψ⁽ⁿ⁾(x + i y)|, where n is `self`.
-    pub fn abs_polygamma(&self, x: &Self, y: &Self) -> Self {
-        if let Some([u, v]) = Self::parts_if_real(|| self.polygamma(x, None), &[y]) {
-            return u.map2_continuous(&v, |u, _| u.abs());
+    /// Evaluates `part` of log Γ(x + i y), where x is `self`.
+    pub fn ln_gamma_part(&self, y: &Self, site: Option<Site>, part: ComplexPart) -> Self {
+        if self.iter().all(|x| x.x.inf() > 0.0) {
+            if let Some(w) = Self::part_from_real_fn(|| self.ln_gamma(), &[y], part) {
+                return w;
+            }
         }
-        self.polygamma_part(x, y, abs_polygamma)
+        match part {
+            ComplexPart::Abs => unreachable!(),
+            ComplexPart::Im => self.im_ln_gamma(y, site),
+            ComplexPart::Re => Self::map_n([self, y], None, |[x, y]| {
+                outside_poles([Complex::new(x, y)], |[z]| ln_gamma(z.re, z.im.abs()).re)
+            }),
+        }
+    }
+
+    /// Evaluates `part` of ψ⁽ⁿ⁾(x + i y), where n is `self`.
+    pub fn polygamma_part(
+        &self,
+        x: &Self,
+        y: &Self,
+        site: Option<Site>,
+        part: ComplexPart,
+    ) -> Self {
+        Self::part_from_real_fn(|| self.polygamma(x, site), &[y], part).unwrap_or_else(|| {
+            Self::map_n([self, x, y], None, |[n, x, y]| {
+                outside_poles([Complex::new(x, y)], |[z]| match part {
+                    ComplexPart::Abs => abs_polygamma(n.inf(), z),
+                    _ => polygamma(n.inf(), z).part(part),
+                })
+            })
+        })
     }
 
     /// Evaluates Im(log Γ(x + i y)), where x is `self`.
     ///
     /// The branch cut is (-∞, 0), on which log Γ is continuous from above.
-    pub fn im_ln_gamma(&self, y: &Self, site: Option<Site>) -> Self {
-        if let Some([_, v]) = self.ln_gamma_if_real(y) {
-            return v;
-        }
+    fn im_ln_gamma(&self, y: &Self, site: Option<Site>) -> Self {
         Self::map_n([self, y], site, |[x, y]| {
             let dec = if y.contains(0.0) && !is_pole_free(x) {
                 Decoration::Trv
@@ -55,49 +78,6 @@ impl TupperIntervalSet {
                 Interval::EMPTY
             };
             ([below, above, Interval::EMPTY], dec)
-        })
-    }
-
-    /// Evaluates Im(ψ⁽ⁿ⁾(x + i y)), where n is `self`.
-    pub fn im_polygamma(&self, x: &Self, y: &Self) -> Self {
-        if let Some([_, v]) = Self::parts_if_real(|| self.polygamma(x, None), &[y]) {
-            return v;
-        }
-        self.polygamma_part(x, y, |n, z| polygamma(n, z).im)
-    }
-
-    /// Evaluates Re(log Γ(x + i y)), where x is `self`.
-    pub fn re_ln_gamma(&self, y: &Self) -> Self {
-        if let Some([u, _]) = self.ln_gamma_if_real(y) {
-            return u;
-        }
-        Self::map_n([self, y], None, |[x, y]| {
-            outside_poles([Complex::new(x, y)], |[z]| ln_gamma(z.re, z.im.abs()).re)
-        })
-    }
-
-    /// Evaluates Re(ψ⁽ⁿ⁾(x + i y)), where n is `self`.
-    pub fn re_polygamma(&self, x: &Self, y: &Self, site: Option<Site>) -> Self {
-        if let Some([u, _]) = Self::parts_if_real(|| self.polygamma(x, site), &[y]) {
-            return u;
-        }
-        self.polygamma_part(x, y, |n, z| polygamma(n, z).re)
-    }
-
-    /// Evaluates the parts of log Γ(x + i y), where x is `self`, or returns [`None`]
-    /// unless x > 0 and y = 0.
-    fn ln_gamma_if_real(&self, y: &Self) -> Option<[Self; 2]> {
-        if self.iter().any(|x| x.x.inf() <= 0.0) {
-            return None;
-        }
-        Self::parts_if_real(|| self.ln_gamma(), &[y])
-    }
-
-    /// Evaluates `part`(n, x + i y), where n is `self`, and `part` evaluates a part
-    /// or the absolute value of ψ⁽ⁿ⁾(z) from n and z.
-    fn polygamma_part(&self, x: &Self, y: &Self, part: fn(f64, Complex) -> Interval) -> Self {
-        Self::map_n([self, x, y], None, |[n, x, y]| {
-            outside_poles([Complex::new(x, y)], |[z]| part(n.inf(), z))
         })
     }
 }
@@ -596,7 +576,7 @@ fn sin_cos_pi(x: Interval) -> (f64, [Interval; 2]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{number, rect, samples, set};
+    use crate::interval_set_ops::complex::tests::{abs, im, number, re, rect, samples, set};
     use Decoration::*;
 
     const INF: f64 = f64::INFINITY;
@@ -604,13 +584,10 @@ mod tests {
     /// Evaluates the parts of log Γ if `n` is [`None`], or those of ψ⁽ⁿ⁾ otherwise.
     fn eval(n: Option<f64>, z: Complex) -> [TupperIntervalSet; 2] {
         let [x, y] = [z.re, z.im].map(set);
-        match n {
-            Some(n) => {
-                let n = set(point(n));
-                [n.re_polygamma(&x, &y, None), n.im_polygamma(&x, &y)]
-            }
-            _ => [x.re_ln_gamma(&y), x.im_ln_gamma(&y, None)],
-        }
+        [ComplexPart::Re, ComplexPart::Im].map(|part| match n {
+            Some(n) => set(point(n)).polygamma_part(&x, &y, None, part),
+            _ => x.ln_gamma_part(&y, None, part),
+        })
     }
 
     fn intervals(x: &TupperIntervalSet) -> Vec<Interval> {
@@ -676,7 +653,7 @@ mod tests {
                     assert_eq!(intervals(&w).is_empty(), is_pole, "{n:?}, {z:?}");
                 }
                 if let Some(n) = n {
-                    let w = set(point(n)).abs_polygamma(&set(x), &set(y));
+                    let w = abs!(polygamma(set(point(n)), &set(x), &set(y), None));
                     assert_eq!(intervals(&w).is_empty(), is_pole, "{n:?}, {z:?}");
                 }
             }
@@ -728,7 +705,7 @@ mod tests {
 
         // b - 1 is not representable for the upper bound b of x.
         let x = const_interval!(-9007199254740998.0, -9007199254740994.0);
-        let im = intervals(&set(x).im_ln_gamma(&set(I_ZERO), None));
+        let im = intervals(&im!(ln_gamma(set(x), &set(I_ZERO), None)));
         assert!(im[0].sup() >= -28296951008113768.0);
     }
 
@@ -752,7 +729,7 @@ mod tests {
                 // The pole is a corner of the rectangle.
                 (const_interval!(0.0, 0.001), const_interval!(0.0, 0.001)),
             ] {
-                let w = set(point(n)).abs_polygamma(&set(x), &set(y));
+                let w = abs!(polygamma(set(point(n)), &set(x), &set(y), None));
                 let abs = intervals(&w);
                 assert!(abs.iter().all(|w| w.inf() > 700.0), "{abs:?}");
             }
@@ -781,19 +758,22 @@ mod tests {
         let zero = &set(I_ZERO);
         let undefined = &TupperIntervalSet::new();
         let x = set(const_interval!(1.0, 2.0));
-        assert_eq!(x.re_ln_gamma(zero), x.ln_gamma());
-        assert!(x.re_ln_gamma(undefined).is_empty());
-        assert!(zero.re_polygamma(&x, undefined, None).is_empty());
-        assert!(intervals(&x.im_ln_gamma(zero, site))
+        assert_eq!(re!(ln_gamma(x, zero, None)), x.ln_gamma());
+        assert!(re!(ln_gamma(x, undefined, None)).is_empty());
+        assert!(re!(polygamma(zero, &x, undefined, None)).is_empty());
+        assert!(intervals(&im!(ln_gamma(x, zero, site)))
             .iter()
             .all(|v| *v == I_ZERO));
         for n in [0.0, 1.0, 2.0] {
             let n = set(point(n));
             for x in [const_interval!(-1.25, -0.75), const_interval!(1.0, 2.0)].map(set) {
-                assert_eq!(n.abs_polygamma(&x, zero), n.polygamma(&x, None).abs());
-                assert_eq!(n.re_polygamma(&x, zero, site), n.polygamma(&x, site));
-                let v = intervals(&n.im_polygamma(&x, zero));
-                assert!(!v.is_empty() && v.iter().all(|v| *v == I_ZERO));
+                assert_eq!(
+                    abs!(polygamma(n, &x, zero, None)),
+                    n.polygamma(&x, None).abs()
+                );
+                let re = n.polygamma(&x, site);
+                assert_eq!(re!(polygamma(n, &x, zero, site)), re);
+                assert_eq!(im!(polygamma(n, &x, zero, site)), zero * &re);
             }
         }
     }

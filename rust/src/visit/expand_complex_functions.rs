@@ -1,12 +1,13 @@
 use crate::{
     ast::{
-        BinaryComplexOp, BinaryOp, Expr, NaryOp, QuaternaryComplexOp, QuaternaryOp,
+        BinaryComplexOp, BinaryOp, ComplexPart, Expr, NaryOp, QuaternaryComplexOp, QuaternaryOp,
         SenaryComplexOp, TernaryComplexOp, TernaryOp, UnaryOp, UndefinedDomain, ValueType,
     },
     binary, constant,
     context::{Context, Def, VarProps},
     nary, nullary,
     parse::parse_expr,
+    quaternary,
     real::Real,
     ternary, unary,
     vars::VarSet,
@@ -16,6 +17,7 @@ use crate::{
     },
 };
 use inari::{interval, DecInterval, Decoration};
+use itertools::Itertools;
 use std::collections::HashMap;
 
 /// Replaces each complex-valued expression with (Complex x y), where x and y are real-valued,
@@ -134,8 +136,8 @@ impl ExpandComplexFunctions {
             ["x", "y", "sinh(x)", "cos(y)", "sin(y)"].map(|body| v.make_def(&["x", "y"], body));
 
         let parts = |f| {
-            let part = |op| Expr::binary(op, x.clone(), y.clone());
-            Expr::binary(Complex, part(Re2(f)), part(Im2(f)))
+            let part = |part| Expr::binary(Part2(part, f), x.clone(), y.clone());
+            Expr::binary(Complex, part(ComplexPart::Re), part(ComplexPart::Im))
         };
         v.unary_ops.extend([
             (Acosh, parts(BinaryComplexOp::Acosh)),
@@ -181,8 +183,9 @@ impl ExpandComplexFunctions {
         v.def_unary_of_recip(Atan, "i tanh⁻¹(1 / (i (x + i y)))");
 
         let hyperbolic = |f| {
-            let part = |op| Expr::ternary(op, sinh_x.clone(), cos_y.clone(), sin_y.clone());
-            Expr::binary(Complex, part(Re3(f)), part(Im3(f)))
+            let part =
+                |part| Expr::ternary(Part3(part, f), sinh_x.clone(), cos_y.clone(), sin_y.clone());
+            Expr::binary(Complex, part(ComplexPart::Re), part(ComplexPart::Im))
         };
         v.unary_ops.extend([
             (Coth, hyperbolic(TernaryComplexOp::Coth)),
@@ -200,7 +203,7 @@ impl ExpandComplexFunctions {
 
         // Over a region containing a pole, the ranges of both parts of f contain 0,
         // thus |f| computed from them would be enclosed by [0, ∞].
-        let abs = |f| Expr::binary(Abs2(f), x.clone(), y.clone());
+        let abs = |f| Expr::binary(Part2(ComplexPart::Abs, f), x.clone(), y.clone());
         v.abs_unary_ops.extend([
             (Gamma, abs(BinaryComplexOp::Gamma)),
             (Zeta, abs(BinaryComplexOp::Zeta)),
@@ -367,13 +370,31 @@ fn complex_parts(e: &Expr) -> (Expr, Expr) {
     }
 }
 
-/// Returns `part`(op)(Re(z), Im(z), Re(w), Im(w)), where z and w have been expanded.
-fn quaternary_from_complex(
-    part: fn(QuaternaryComplexOp) -> QuaternaryOp,
-    op: BinaryOp,
-    z: &Expr,
-    w: &Expr,
-) -> Expr {
+/// Returns `true` if `x` and `y` are certainly defined at the same points because each of them
+/// is a part of f(z) for the same f and z, except for totally defined terms and factors.
+fn have_same_domain(x: &Expr, y: &Expr) -> bool {
+    use {BinaryOp::*, NaryOp::*, QuaternaryOp::*, TernaryOp::*};
+    let [x, y] = [x, y].map(|mut e| {
+        while let nary!(Plus | Times, xs) = e {
+            match xs.iter().filter(|x| !x.totally_defined).exactly_one() {
+                Ok(x) => e = x,
+                _ => break,
+            }
+        }
+        e
+    });
+    let same_function = match (x, y) {
+        (binary!(Part2(_, f), _, _), binary!(Part2(_, g), _, _)) => f == g,
+        (ternary!(Part3(_, f), _, _, _), ternary!(Part3(_, g), _, _, _)) => f == g,
+        (quaternary!(Part4(_, f), _, _, _, _), quaternary!(Part4(_, g), _, _, _, _)) => f == g,
+        (nary!(Part6(_, f), _), nary!(Part6(_, g), _)) => f == g,
+        _ => false,
+    };
+    same_function && x.children().eq(y.children())
+}
+
+/// Returns `part` of `op`(z, w), where z and w have been expanded.
+fn quaternary_from_complex(part: ComplexPart, op: BinaryOp, z: &Expr, w: &Expr) -> Expr {
     use BinaryOp::*;
     let f = match op {
         Beta => QuaternaryComplexOp::Beta,
@@ -385,7 +406,7 @@ fn quaternary_from_complex(
     };
     let (x, y) = complex_parts(z);
     let (u, v) = complex_parts(w);
-    Expr::quaternary(part(f), x, y, u, v)
+    Expr::quaternary(QuaternaryOp::Part4(part, f), x, y, u, v)
 }
 
 /// Returns z if `e` is 1/z, where z is complex.
@@ -406,14 +427,28 @@ fn reciprocal_of_complex(e: &Expr) -> Option<Expr> {
     }
 }
 
-/// Returns `part`(op)(Re(n), Im(n), Re(φ), Im(φ), Re(m), Im(m)), where op is Π(n; φ | m) and
-/// `args` is (n, φ, m), which have been expanded.
-fn senary_from_complex(part: fn(SenaryComplexOp) -> NaryOp, args: [&Expr; 3]) -> Expr {
+/// Returns `part` of Π(n; φ | m), where `args` is (n, φ, m), which have been expanded.
+fn senary_from_complex(part: ComplexPart, args: [&Expr; 3]) -> Expr {
     let xs = args.into_iter().flat_map(|z| {
         let (x, y) = complex_parts(z);
         [x, y]
     });
-    Expr::nary(part(SenaryComplexOp::EllipticPiInc), xs.collect())
+    Expr::nary(
+        NaryOp::Part6(part, SenaryComplexOp::EllipticPiInc),
+        xs.collect(),
+    )
+}
+
+/// Returns `part` of `op`(k, z), where k is real, and k and z have been expanded.
+fn ternary_from_complex(part: ComplexPart, op: BinaryOp, k: &Expr, z: &Expr) -> Expr {
+    use BinaryOp::*;
+    let f = match op {
+        LambertW => TernaryComplexOp::LambertW,
+        PolyGamma => TernaryComplexOp::PolyGamma,
+        _ => unreachable!(),
+    };
+    let (x, y) = complex_parts(z);
+    Expr::ternary(TernaryOp::Part3(part, f), k.clone(), x, y)
 }
 
 /// Returns `e` in terms of exp, log(|z|), and arg(z) if it is complex-valued log(z) or log_b(z),
@@ -515,21 +550,20 @@ impl ExpandComplexFunctions {
                 Expr::binary(Intersect, self.abs(z.clone()), self.abs(w.clone()))
             }
             binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | Jacobi(_, _)), z, m) => {
-                // |f(z | m)| → Abs4(f)(Re(z), Im(z), Re(m), Im(m))
+                // |f(z | m)| → Part4(Abs, f)(Re(z), Im(z), Re(m), Im(m))
                 let mut z = z.clone();
                 let mut m = m.clone();
                 self.visit_expr_mut(&mut z);
                 self.visit_expr_mut(&mut m);
-                quaternary_from_complex(QuaternaryOp::Abs4, *op, &z, &m)
+                quaternary_from_complex(ComplexPart::Abs, *op, &z, &m)
             }
             binary!(PolyGamma, n, z) => {
-                // |ψ(n, z)| → Abs3(ψ)(n, Re(z), Im(z))
+                // |ψ(n, z)| → Part3(Abs, ψ)(n, Re(z), Im(z))
                 let mut n = n.clone();
                 let mut z = z.clone();
                 self.visit_expr_mut(&mut n);
                 self.visit_expr_mut(&mut z);
-                let (x, y) = complex_parts(&z);
-                Expr::ternary(Abs3(TernaryComplexOp::PolyGamma), n, x, y)
+                ternary_from_complex(ComplexPart::Abs, PolyGamma, &n, &z)
             }
             binary!(Pow, z, w) if w.ty == ValueType::Real => {
                 // |z^w| /; w ∈ ℝ → |z|^w, which is undefined at z = 0 with w ≤ 0, as z^w is.
@@ -544,12 +578,12 @@ impl ExpandComplexFunctions {
                 Expr::binary(Pow, a.clone(), self.re(z.clone()))
             }
             ternary!(EllipticPiInc, n, z, m) => {
-                // |Π(n; z | m)| → Abs6(Π)(Re(n), Im(n), Re(z), Im(z), Re(m), Im(m))
+                // |Π(n; z | m)| → Part6(Abs, Π)(Re(n), Im(n), Re(z), Im(z), Re(m), Im(m))
                 let mut args = [n.clone(), z.clone(), m.clone()];
                 for arg in &mut args {
                     self.visit_expr_mut(arg);
                 }
-                senary_from_complex(NaryOp::Abs6, args.each_ref())
+                senary_from_complex(ComplexPart::Abs, args.each_ref())
             }
             ternary!(IfThenElse, c, z, w) => {
                 // |if(c, z, w)| → if(c, |z|, |w|)
@@ -687,8 +721,12 @@ impl ExpandComplexFunctions {
                 *e = x.clone();
             }
             unary!(Im, binary!(Complex, x, y)) => {
-                // Keep `x` to preserve the domain.
-                *e = Expr::zero() * x.clone() + y.clone();
+                *e = if have_same_domain(x, y) {
+                    y.clone()
+                } else {
+                    // Keep `x` to preserve the domain.
+                    Expr::zero() * x.clone() + y.clone()
+                };
             }
             unary!(Im, x) => {
                 assert_eq!(x.ty, Real);
@@ -696,8 +734,12 @@ impl ExpandComplexFunctions {
                 *e = Expr::zero() * x.clone();
             }
             unary!(Re, binary!(Complex, x, y)) => {
-                // Keep `y` to preserve the domain.
-                *e = x.clone() + Expr::zero() * y.clone();
+                *e = if have_same_domain(x, y) {
+                    x.clone()
+                } else {
+                    // Keep `y` to preserve the domain.
+                    x.clone() + Expr::zero() * y.clone()
+                };
             }
             unary!(Re, x) => {
                 assert_eq!(x.ty, Real);
@@ -749,18 +791,16 @@ impl ExpandComplexFunctions {
             {
                 *e = Expr::binary(
                     Complex,
-                    quaternary_from_complex(QuaternaryOp::Re4, *op, z, m),
-                    quaternary_from_complex(QuaternaryOp::Im4, *op, z, m),
+                    quaternary_from_complex(ComplexPart::Re, *op, z, m),
+                    quaternary_from_complex(ComplexPart::Im, *op, z, m),
                 );
             }
-            binary!(op @ (LambertW | PolyGamma), k, binary!(Complex, x, y)) => {
-                let f = match op {
-                    LambertW => TernaryComplexOp::LambertW,
-                    PolyGamma => TernaryComplexOp::PolyGamma,
-                    _ => unreachable!(),
-                };
-                let part = |op| Expr::ternary(op, k.clone(), x.clone(), y.clone());
-                *e = Expr::binary(Complex, part(Re3(f)), part(Im3(f)));
+            binary!(op @ (LambertW | PolyGamma), k, z) if e.ty == ComplexT => {
+                *e = Expr::binary(
+                    Complex,
+                    ternary_from_complex(ComplexPart::Re, *op, k, z),
+                    ternary_from_complex(ComplexPart::Im, *op, k, z),
+                );
             }
             binary!(Pow, binary!(Complex, x, y), constant!(a)) if a.to_f64() == Some(0.5) => {
                 *e = instantiate(&self.unary_ops[&Sqrt], vec![x.clone(), y.clone()]);
@@ -790,8 +830,8 @@ impl ExpandComplexFunctions {
             ternary!(EllipticPiInc, n, z, m) if e.ty == ComplexT => {
                 *e = Expr::binary(
                     Complex,
-                    senary_from_complex(NaryOp::Re6, [n, z, m]),
-                    senary_from_complex(NaryOp::Im6, [n, z, m]),
+                    senary_from_complex(ComplexPart::Re, [n, z, m]),
+                    senary_from_complex(ComplexPart::Im, [n, z, m]),
                 );
             }
             ternary!(IfThenElse, cond, t, f) if e.ty == ComplexT => {
@@ -807,27 +847,38 @@ impl ExpandComplexFunctions {
                 *e = Expr::binary(Complex, Expr::sum(xs), Expr::sum(ys));
             }
             nary!(Times, zs) if e.ty == ComplexT => {
-                // The parts of each factor, where the imaginary part is `None` if it is zero.
+                // The parts of each factor, one of which is `None` if it is zero.
+                let is_zero = |x: &Expr| matches!(x, constant!(a) if a.to_f64() == Some(0.0));
                 let mut parts = zs.iter().map(|z| match complex_parts(z) {
-                    (x, y) if matches!(&y, constant!(a) if a.to_f64() == Some(0.0)) => (x, None),
-                    (x, y) => (x, Some(y)),
+                    (x, y) if is_zero(&y) => (Some(x), None),
+                    (x, y) if is_zero(&x) => (None, Some(y)),
+                    (x, y) => (Some(x), Some(y)),
                 });
+                let add = |x: Option<Expr>, y: Option<Expr>| match (x, y) {
+                    (Some(x), Some(y)) => Some(x + y),
+                    (x, y) => x.or(y),
+                };
+                let mul = |x: &Option<Expr>, y: &Option<Expr>| Some(x.clone()? * y.clone()?);
                 let (mut x, mut y) = parts.next().unwrap();
                 for (u, v) in parts {
                     // (x + i y) (u + i v) = (x u - y v) + i (y u + x v).
-                    (x, y) = match (y, v) {
-                        (None, None) => (x * u, None),
-                        (None, Some(v)) => (x.clone() * u, Some(x * v)),
-                        (Some(y), None) => (x * u.clone(), Some(y * u)),
-                        (Some(y), Some(v)) => (
-                            x.clone() * u.clone() - y.clone() * v.clone(),
-                            Some(y * u + x * v),
-                        ),
-                    };
+                    (x, y) = (
+                        add(mul(&x, &u), mul(&y, &v).map(|yv| -yv)),
+                        add(mul(&y, &u), mul(&x, &v)),
+                    );
                 }
-                // If the product is real, keep its domain in the imaginary part.
-                let y = y.unwrap_or_else(|| Expr::zero() * x.clone());
-                *e = Expr::binary(Complex, x, y);
+                // If one of the parts is zero, keep the domain of the other in it.
+                let zero = |x: &Option<Expr>| {
+                    let x = x.clone().unwrap();
+                    if x.totally_defined {
+                        Expr::zero()
+                    } else {
+                        Expr::zero() * x
+                    }
+                };
+                let re = x.clone().unwrap_or_else(|| zero(&y));
+                let im = y.unwrap_or_else(|| zero(&x));
+                *e = Expr::binary(Complex, re, im);
             }
             _ => (),
         }
@@ -895,6 +946,15 @@ mod tests {
         );
         // The domain of sqrt(x) is preserved.
         test("Re(1 / (i sqrt(x)))", "(Times 0 (Pow x -0.5))");
+        test(
+            "Re(i (sqrt(x) + i Γ(x)))",
+            "(Plus (Times -1 (Gamma x)) (Times 0 (Plus (Pow x 0.5) (Times 0 (Gamma x)))))",
+        );
+        // Re(tanh(z)) and Im(tanh(z)) have the same domain.
+        test(
+            "Re(x tan(x + i y) + 1)",
+            "(Plus 1 (Times x (ImTanh (Sinh (Times -1 y)) (Cos x) (Sin x))))",
+        );
         test(
             "1 / ((1 + i) x y)",
             "(Complex (Times 0.5 (Pow (Times x y) -1)) (Times -0.5 (Pow (Times x y) -1)))",
@@ -997,7 +1057,7 @@ mod tests {
         );
         test(
             "(x + i) / (x - i)",
-            "(Complex (Intersect (Plus (ReRecip -1 x) (Times x (ReRecip x -1))) (Plus 1 (Times 2 (ReRecip -1 x)) (Times 0 (ReRecip x -1)))) (Intersect (Plus (Times -1 x (ReRecip -1 x)) (ReRecip x -1)) (Plus (Times 0 (ReRecip -1 x)) (Times 2 (ReRecip x -1)))))",
+            "(Complex (Intersect (Plus (ReRecip -1 x) (Times x (ReRecip x -1))) (Plus 1 (Times 2 (ReRecip -1 x)))) (Intersect (Plus (Times -1 x (ReRecip -1 x)) (ReRecip x -1)) (Times 2 (ReRecip x -1))))",
         );
         test(
             "((x + i) (x - i)) / (x^2 - 1)",
@@ -1011,57 +1071,51 @@ mod tests {
         // Not of the form (q w + r) / w.
         test(
             "sech(x + i y)",
-            "(Complex (Re3(Sech) (Sinh x) (Cos y) (Sin y)) (Im3(Sech) (Sinh x) (Cos y) (Sin y)))",
+            "(Complex (ReSech (Sinh x) (Cos y) (Sin y)) (ImSech (Sinh x) (Cos y) (Sin y)))",
         );
         test(
             "tanh(x + i π)",
-            "(Complex (Re3(Tanh) (Sinh x) -1 0) (Im3(Tanh) (Sinh x) -1 0))",
+            "(Complex (ReTanh (Sinh x) -1 0) (ImTanh (Sinh x) -1 0))",
         );
-        test("Γ(x + i y)", "(Complex (Re2(Gamma) x y) (Im2(Gamma) x y))");
+        test("Γ(x + i y)", "(Complex (ReGamma x y) (ImGamma x y))");
         test(
             "1/Γ(x + i y)",
-            "(Complex (Re2(RecipGamma) x y) (Im2(RecipGamma) x y))",
+            "(Complex (ReRecipGamma x y) (ImRecipGamma x y))",
         );
-        test(
-            "logΓ(x + i y)",
-            "(Complex (Re2(LnGamma) x y) (Im2(LnGamma) x y))",
-        );
+        test("logΓ(x + i y)", "(Complex (ReLnGamma x y) (ImLnGamma x y))");
         test(
             "ψ(x + i y)",
-            "(Complex (Re3(PolyGamma) 0 x y) (Im3(PolyGamma) 0 x y))",
+            "(Complex (RePolyGamma 0 x y) (ImPolyGamma 0 x y))",
         );
         test(
             "ψ(2, x + i y)",
-            "(Complex (Re3(PolyGamma) 2 x y) (Im3(PolyGamma) 2 x y))",
+            "(Complex (RePolyGamma 2 x y) (ImPolyGamma 2 x y))",
         );
         test(
             "Β(x + i y, u)",
-            "(Complex (Re4(Beta) x y u 0) (Im4(Beta) x y u 0))",
+            "(Complex (ReBeta x y u 0) (ImBeta x y u 0))",
         );
         test(
             "F(x + i y, u)",
-            "(Complex (Re4(EllipticFInc) x y u 0) (Im4(EllipticFInc) x y u 0))",
+            "(Complex (ReEllipticFInc x y u 0) (ImEllipticFInc x y u 0))",
         );
         test(
             "sn(x + i y, u)",
-            "(Complex (Re4(Jacobi(S, N)) x y u 0) (Im4(Jacobi(S, N)) x y u 0))",
+            "(Complex (ReJacobi(S, N) x y u 0) (ImJacobi(S, N) x y u 0))",
         );
         test(
             "1/sn(x + i y, u + i v)",
-            "(Complex (Re2(UndefinedAt0) (Re4(Jacobi(N, S)) x y u v) (Im4(Jacobi(N, S)) x y u v)) \
-             (Im2(UndefinedAt0) (Re4(Jacobi(N, S)) x y u v) (Im4(Jacobi(N, S)) x y u v)))",
+            "(Complex (ReUndefinedAt0 (ReJacobi(N, S) x y u v) (ImJacobi(N, S) x y u v)) \
+             (ImUndefinedAt0 (ReJacobi(N, S) x y u v) (ImJacobi(N, S) x y u v)))",
         );
         test(
             "sn(x, u + i v)",
-            "(Complex (Re4(Jacobi(S, N)) x 0 u v) (Im4(Jacobi(S, N)) x 0 u v))",
+            "(Complex (ReJacobi(S, N) x 0 u v) (ImJacobi(S, N) x 0 u v))",
         );
-        test(
-            "sech⁻¹(x + i y)",
-            "(Complex (Re2(Asech) x y) (Im2(Asech) x y))",
-        );
+        test("sech⁻¹(x + i y)", "(Complex (ReAsech x y) (ImAsech x y))");
         test(
             "sech⁻¹(sqrt(x + i y))",
-            "(Complex (Re2(Asech) (Re2(Sqrt) x y) (Im2(Sqrt) x y)) (Im2(Asech) (Re2(Sqrt) x y) (Im2(Sqrt) x y)))",
+            "(Complex (ReAsech (ReSqrt x y) (ImSqrt x y)) (ImAsech (ReSqrt x y) (ImSqrt x y)))",
         );
         assert_eq!(expand("cosh⁻¹((x + i y)^(-1))"), expand("sech⁻¹(x + i y)"));
         assert!(!expand("cosh⁻¹(2 / (x + i y))").contains("Asech"));
@@ -1072,9 +1126,9 @@ mod tests {
         );
         test(
             "sqrt(x + 2 i x)",
-            "(Complex (Plus (Times (Re2(Sqrt) -1 -2) (Pow (MaxN 0 (Times -1 x)) 0.5)) (Times (Re2(Sqrt) 1 2) (Pow (MaxN 0 x) 0.5))) (Plus (Times (Im2(Sqrt) -1 -2) (Pow (MaxN 0 (Times -1 x)) 0.5)) (Times (Im2(Sqrt) 1 2) (Pow (MaxN 0 x) 0.5))))",
+            "(Complex (Plus (Times (ReSqrt -1 -2) (Pow (MaxN 0 (Times -1 x)) 0.5)) (Times (ReSqrt 1 2) (Pow (MaxN 0 x) 0.5))) (Plus (Times (ImSqrt -1 -2) (Pow (MaxN 0 (Times -1 x)) 0.5)) (Times (ImSqrt 1 2) (Pow (MaxN 0 x) 0.5))))",
         );
-        test("sqrt(x + i y)", "(Complex (Re2(Sqrt) x y) (Im2(Sqrt) x y))");
+        test("sqrt(x + i y)", "(Complex (ReSqrt x y) (ImSqrt x y))");
         test(
             "x / (x + i y)",
             "(Complex (Times x (ReRecip x y)) (Times -1 x (ReRecip y x)))",
@@ -1473,19 +1527,19 @@ mod tests {
         // |z + w| is bounded by |z| + [−|w|, |w|], where z can have poles.
         test(
             "|Γ(x + i y) + x|",
-            "(Intersect (Hypot (Plus x (Re2(Gamma) x y)) (Im2(Gamma) x y)) (Plus (Times @ (Abs x)) (Abs2(Gamma) x y)))",
+            "(Intersect (Hypot (Plus x (ReGamma x y)) (ImGamma x y)) (Plus (Times @ (Abs x)) (AbsGamma x y)))",
         );
         test_same("|(x + i y)^3|", "|x + i y|^3");
-        test("|Β(x + i y, i x)|", "(Abs4(Beta) x y 0 x)");
-        test("|F(x + i y, i x)|", "(Abs4(EllipticFInc) x y 0 x)");
-        test("|sn(x + i y, i x)|", "(Abs4(Jacobi(S, N)) x y 0 x)");
-        test("||sn(x + i y, i x)||", "(Abs4(Jacobi(S, N)) x y 0 x)");
+        test("|Β(x + i y, i x)|", "(AbsBeta x y 0 x)");
+        test("|F(x + i y, i x)|", "(AbsEllipticFInc x y 0 x)");
+        test("|sn(x + i y, i x)|", "(AbsJacobi(S, N) x y 0 x)");
+        test("||sn(x + i y, i x)||", "(AbsJacobi(S, N) x y 0 x)");
         #[cfg(feature = "arb")]
         test("|sn(x + i y, sqrt(-1))|", "¿");
-        test("|Γ(x + i y)|", "(Abs2(Gamma) x y)");
-        test("|ψ(x + i y)|", "(Abs3(PolyGamma) 0 x y)");
-        test("|ψ(2, x + i y)|", "(Abs3(PolyGamma) 2 x y)");
-        test("|ζ(x + i y)|", "(Abs2(Zeta) x y)");
+        test("|Γ(x + i y)|", "(AbsGamma x y)");
+        test("|ψ(x + i y)|", "(AbsPolyGamma 0 x y)");
+        test("|ψ(2, x + i y)|", "(AbsPolyGamma 2 x y)");
+        test("|ζ(x + i y)|", "(AbsZeta x y)");
         test_same("|1/Γ(x + i y)|", "1/|Γ(x + i y)|");
         test_same("|sqrt(x + i y)|", "sqrt(|x + i y|)");
         test_same("|(x + i y)^x|", "|x + i y|^x");

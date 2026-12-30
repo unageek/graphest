@@ -1,7 +1,7 @@
 use crate::{
     ast::{
-        BinaryComplexOp, JacobiLetter, QuaternaryComplexOp, SenaryComplexOp, TernaryComplexOp,
-        UndefinedDomain,
+        BinaryComplexOp, ComplexPart, JacobiLetter, QuaternaryComplexOp, SenaryComplexOp,
+        TernaryComplexOp, UndefinedDomain,
     },
     interval_set::TupperIntervalSet,
     rational_ops,
@@ -241,22 +241,6 @@ macro_rules! impl_op {
 impl Real {
     impl_op!(abs(x), x.abs(), Some(x.abs()), Some(x.abs()));
 
-    pub fn abs2(self, y: Self, f: BinaryComplexOp) -> Self {
-        self.x.abs2(&y.x, f).into()
-    }
-
-    pub fn abs3(self, p: Self, q: Self, f: TernaryComplexOp) -> Self {
-        self.x.abs3(&p.x, &q.x, f).into()
-    }
-
-    pub fn abs4(self, y: Self, a: Self, b: Self, f: QuaternaryComplexOp) -> Self {
-        self.x.abs4(&y.x, &a.x, &b.x, f, None).into()
-    }
-
-    pub fn abs6(xs: [Self; 6], f: SenaryComplexOp) -> Self {
-        TupperIntervalSet::abs6(xs.each_ref().map(|x| &x.x), f, None).into()
-    }
-
     pub fn acos(self) -> Self {
         let y_q = match self.q {
             Some((x, RealUnit::One)) => rational_ops::acos_pi(x).map(|q| (q, RealUnit::Pi)),
@@ -421,22 +405,6 @@ impl Real {
     );
     impl_op!(if_then_else(cond, t, f));
 
-    pub fn im2(self, y: Self, f: BinaryComplexOp) -> Self {
-        self.x.im2(&y.x, f, None).into()
-    }
-
-    pub fn im3(self, p: Self, q: Self, f: TernaryComplexOp) -> Self {
-        self.x.im3(&p.x, &q.x, f, None).into()
-    }
-
-    pub fn im4(self, y: Self, a: Self, b: Self, f: QuaternaryComplexOp) -> Self {
-        self.x.im4(&y.x, &a.x, &b.x, f, None).into()
-    }
-
-    pub fn im6(xs: [Self; 6], f: SenaryComplexOp) -> Self {
-        TupperIntervalSet::im6(xs.each_ref().map(|x| &x.x), f, None).into()
-    }
-
     impl_op!(inverse_erf(x));
     impl_op!(inverse_erfc(x));
     impl_op!(inverse_beta_inc_regularized(y, a, b));
@@ -507,6 +475,30 @@ impl Real {
     }
 
     impl_op!(neg(x), -&x, Some(-x), Some(-x));
+
+    pub fn part2(self, y: Self, part: ComplexPart, f: BinaryComplexOp) -> Self {
+        self.x.part2(&y.x, part, f, None).into()
+    }
+
+    pub fn part3(self, p: Self, q: Self, part: ComplexPart, f: TernaryComplexOp) -> Self {
+        self.x.part3(&p.x, &q.x, part, f, None).into()
+    }
+
+    pub fn part4(
+        self,
+        y: Self,
+        a: Self,
+        b: Self,
+        part: ComplexPart,
+        f: QuaternaryComplexOp,
+    ) -> Self {
+        self.x.part4(&y.x, &a.x, &b.x, part, f, None).into()
+    }
+
+    pub fn part6(xs: [Self; 6], part: ComplexPart, f: SenaryComplexOp) -> Self {
+        TupperIntervalSet::part6(xs.each_ref().map(|x| &x.x), part, f, None).into()
+    }
+
     impl_op!(polygamma(n, x), n.polygamma(&x, None));
     impl_op!(polylog(n, x), n.polylog(&x, None));
 
@@ -581,22 +573,6 @@ impl Real {
     pub fn ranked_min(xs: Vec<Real>, n: Real) -> Self {
         TupperIntervalSet::ranked_min(&xs.iter().map(|x| &x.x).collect::<Vec<_>>(), &n.x, None)
             .into()
-    }
-
-    pub fn re2(self, y: Self, f: BinaryComplexOp) -> Self {
-        self.x.re2(&y.x, f, None).into()
-    }
-
-    pub fn re3(self, p: Self, q: Self, f: TernaryComplexOp) -> Self {
-        self.x.re3(&p.x, &q.x, f, None).into()
-    }
-
-    pub fn re4(self, y: Self, a: Self, b: Self, f: QuaternaryComplexOp) -> Self {
-        self.x.re4(&y.x, &a.x, &b.x, f, None).into()
-    }
-
-    pub fn re6(xs: [Self; 6], f: SenaryComplexOp) -> Self {
-        TupperIntervalSet::re6(xs.each_ref().map(|x| &x.x), f, None).into()
     }
 
     impl_op!(

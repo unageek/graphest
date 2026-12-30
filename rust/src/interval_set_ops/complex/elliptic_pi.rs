@@ -13,66 +13,39 @@ use crate::arb_interval_set_ops::{cached, cos, sin, sinh, Cache};
 use std::{array, cell::RefCell, iter::once};
 
 impl TupperIntervalSet {
-    /// Evaluates |Π(n + i ν | a + i b)|, where n is `self`.
-    pub fn abs_elliptic_pi(&self, nu: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.elliptic_pi_part(nu, a, b, site, Complex::abs)
+    /// Evaluates `part` of Π(n + i ν; x + i y | a + i b), where n is `self` and `xs` is
+    /// (ν, x, y, a, b).
+    pub fn elliptic_pi_inc_part(
+        &self,
+        xs: [&Self; 5],
+        site: Option<Site>,
+        part: ComplexPart,
+    ) -> Self {
+        let [nu, x, y, a, b] = xs;
+        let real = || self.elliptic_pi_inc(x, a);
+        Self::elliptic_part_from_real_fn(real, a, &[nu, y, b], part).unwrap_or_else(|| {
+            Self::map_n([self, nu, x, y, a, b], site, |[n, nu, x, y, a, b]| {
+                let [n, phi, m] = [(n, nu), (x, y), (a, b)].map(|(x, y)| Complex::new(x, y));
+                let (ws, dec) = incomplete(n, phi, m);
+                (ws.map(|w| w.part(part)), dec)
+            })
+        })
     }
 
-    /// Evaluates |Π(n + i ν; x + i y | a + i b)|, where n is `self` and `xs` is (ν, x, y, a, b).
-    pub fn abs_elliptic_pi_inc(&self, xs: [&Self; 5], site: Option<Site>) -> Self {
-        self.elliptic_pi_inc_part(xs, site, Complex::abs)
-    }
-
-    /// Evaluates Im(Π(n + i ν | a + i b)), where n is `self`.
-    pub fn im_elliptic_pi(&self, nu: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.elliptic_pi_part(nu, a, b, site, |w| w.im)
-    }
-
-    /// Evaluates Im(Π(n + i ν; x + i y | a + i b)), where n is `self` and `xs` is (ν, x, y, a, b).
-    pub fn im_elliptic_pi_inc(&self, xs: [&Self; 5], site: Option<Site>) -> Self {
-        self.elliptic_pi_inc_part(xs, site, |w| w.im)
-    }
-
-    /// Evaluates Re(Π(n + i ν | a + i b)), where n is `self`.
-    pub fn re_elliptic_pi(&self, nu: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.elliptic_pi_part(nu, a, b, site, |w| w.re)
-    }
-
-    /// Evaluates Re(Π(n + i ν; x + i y | a + i b)), where n is `self` and `xs` is (ν, x, y, a, b).
-    pub fn re_elliptic_pi_inc(&self, xs: [&Self; 5], site: Option<Site>) -> Self {
-        self.elliptic_pi_inc_part(xs, site, |w| w.re)
-    }
-
-    /// Evaluates `part`(Π(n + i ν | a + i b)), where n is `self`.
-    fn elliptic_pi_part(
+    /// Evaluates `part` of Π(n + i ν | a + i b), where n is `self`.
+    pub fn elliptic_pi_part(
         &self,
         nu: &Self,
         a: &Self,
         b: &Self,
         site: Option<Site>,
-        part: fn(Complex) -> Interval,
+        part: ComplexPart,
     ) -> Self {
-        Self::elliptic_if_real(|| self.elliptic_pi(a), a, &[nu, b], part).unwrap_or_else(|| {
+        let real = || self.elliptic_pi(a);
+        Self::elliptic_part_from_real_fn(real, a, &[nu, b], part).unwrap_or_else(|| {
             Self::map_n([self, nu, a, b], site, |[n, nu, a, b]| {
                 let (ws, dec) = complete(Complex::new(n, nu), Complex::new(a, b));
-                (ws.map(part), dec)
-            })
-        })
-    }
-
-    /// Evaluates `part`(Π(n + i ν; x + i y | a + i b)), where n is `self`.
-    fn elliptic_pi_inc_part(
-        &self,
-        [nu, x, y, a, b]: [&Self; 5],
-        site: Option<Site>,
-        part: fn(Complex) -> Interval,
-    ) -> Self {
-        let real = || self.elliptic_pi_inc(x, a);
-        Self::elliptic_if_real(real, a, &[nu, y, b], part).unwrap_or_else(|| {
-            Self::map_n([self, nu, x, y, a, b], site, |[n, nu, x, y, a, b]| {
-                let [n, phi, m] = [(n, nu), (x, y), (a, b)].map(|(x, y)| Complex::new(x, y));
-                let (ws, dec) = incomplete(n, phi, m);
-                (ws.map(part), dec)
+                (ws.map(|w| w.part(part)), dec)
             })
         })
     }
@@ -540,7 +513,7 @@ fn on_side(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{rect, set};
+    use crate::interval_set_ops::complex::tests::{im, re, rect, set};
     use std::f64::consts::FRAC_PI_2;
 
     const INF: f64 = f64::INFINITY;
@@ -548,21 +521,15 @@ mod tests {
     /// Returns the real part, the imaginary part, and the absolute value of Π(n; φ | m).
     fn eval(n: Complex, phi: Complex, m: Complex, site: Option<Site>) -> [TupperIntervalSet; 3] {
         let [n, nu, x, y, a, b] = [n.re, n.im, phi.re, phi.im, m.re, m.im].map(set);
-        [
-            n.re_elliptic_pi_inc([&nu, &x, &y, &a, &b], site),
-            n.im_elliptic_pi_inc([&nu, &x, &y, &a, &b], site),
-            n.abs_elliptic_pi_inc([&nu, &x, &y, &a, &b], site),
-        ]
+        [ComplexPart::Re, ComplexPart::Im, ComplexPart::Abs]
+            .map(|part| n.elliptic_pi_inc_part([&nu, &x, &y, &a, &b], site, part))
     }
 
     /// Returns the real part, the imaginary part, and the absolute value of Π(n | m).
     fn eval_complete(n: Complex, m: Complex) -> [TupperIntervalSet; 3] {
         let [n, nu, a, b] = [n.re, n.im, m.re, m.im].map(set);
-        [
-            n.re_elliptic_pi(&nu, &a, &b, None),
-            n.im_elliptic_pi(&nu, &a, &b, None),
-            n.abs_elliptic_pi(&nu, &a, &b, None),
-        ]
+        [ComplexPart::Re, ComplexPart::Im, ComplexPart::Abs]
+            .map(|part| n.elliptic_pi_part(&nu, &a, &b, None, part))
     }
 
     /// Evaluates in the same way as [`eval`] where Π(n; φ | m) is continuous.
@@ -601,13 +568,23 @@ mod tests {
             let (n_set, m_set, x_set) = (&set(n), &set(m), &set(x));
             let y = &TupperIntervalSet::from(DecInterval::new(interval!(y - 0.25, y).unwrap()));
             let pi = n_set.elliptic_pi_inc(x_set, m_set);
-            let im = n_set.im_elliptic_pi_inc([zero, x_set, zero, m_set, zero], None);
-            let re = n_set.re_elliptic_pi_inc([zero, x_set, zero, m_set, zero], None);
+            let im = im!(elliptic_pi_inc(
+                n_set,
+                [zero, x_set, zero, m_set, zero],
+                None
+            ));
+            let re = re!(elliptic_pi_inc(
+                n_set,
+                [zero, x_set, zero, m_set, zero],
+                None
+            ));
             assert_eq!(re, pi);
             assert!(is_zero(im));
-            assert!(is_zero(
-                n_set.re_elliptic_pi_inc([zero, zero, y, m_set, zero], None)
-            ));
+            assert!(is_zero(re!(elliptic_pi_inc(
+                n_set,
+                [zero, zero, y, m_set, zero],
+                None
+            ))));
 
             let is_close = |[w, _, _]: [Complex; 3], pi: TupperIntervalSet| {
                 let pi = pi.into_iter().exactly_one().unwrap().x;
@@ -616,8 +593,8 @@ mod tests {
             assert!(is_close(incomplete(real(n), real(x), real(m)).0, pi));
             if m < 1.0 {
                 let pi = n_set.elliptic_pi(m_set);
-                assert_eq!(n_set.re_elliptic_pi(zero, m_set, zero, None), pi);
-                assert!(is_zero(n_set.im_elliptic_pi(zero, m_set, zero, None)));
+                assert_eq!(re!(elliptic_pi(n_set, zero, m_set, zero, None)), pi);
+                assert!(is_zero(im!(elliptic_pi(n_set, zero, m_set, zero, None))));
                 assert!(is_close(complete(real(n), real(m)).0, pi));
             }
         }

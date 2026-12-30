@@ -4,7 +4,7 @@
 //! see [`Expansion`].
 
 use super::{
-    arithmetic::{recip_min, Complex, Disk},
+    arithmetic::{part_of, recip_min, Complex, Disk},
     polygamma::{hurwitz_zeta_bound, polygamma},
     *,
 };
@@ -15,89 +15,40 @@ use crate::arb_interval_set_ops::{
 use std::cell::RefCell;
 
 impl TupperIntervalSet {
-    /// Evaluates |B(x + i y, a + i b)|, where x is `self`.
-    pub fn abs_beta(&self, y: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.beta_part(y, a, b, site, |(_, abs)| abs)
-    }
-
-    /// Evaluates |Γ(x + i y)|, where x is `self`.
-    pub fn abs_gamma(&self, y: &Self) -> Self {
-        self.gamma_part(y, |x| x.gamma(None), gamma, |(_, abs)| abs)
-    }
-
-    /// Evaluates Im(B(x + i y, a + i b)), where x is `self`.
-    pub fn im_beta(&self, y: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.beta_part(y, a, b, site, |(w, _)| w.im)
-    }
-
-    /// Evaluates Im(Γ(x + i y)), where x is `self`.
-    pub fn im_gamma(&self, y: &Self) -> Self {
-        self.gamma_part(y, |x| x.gamma(None), gamma, |(w, _)| w.im)
-    }
-
-    /// Evaluates Im(1/Γ(x + i y)), where x is `self`.
-    pub fn im_recip_gamma(&self, y: &Self) -> Self {
-        let real = |x: &Self| x.gamma(None).recip(None);
-        self.gamma_part(y, real, recip_gamma, |(w, _)| w.im)
-    }
-
-    /// Evaluates Re(B(x + i y, a + i b)), where x is `self`.
-    pub fn re_beta(&self, y: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.beta_part(y, a, b, site, |(w, _)| w.re)
-    }
-
-    /// Evaluates Re(Γ(x + i y)), where x is `self`.
-    pub fn re_gamma(&self, y: &Self, site: Option<Site>) -> Self {
-        self.gamma_part(y, |x| x.gamma(site), gamma, |(w, _)| w.re)
-    }
-
-    /// Evaluates Re(1/Γ(x + i y)), where x is `self`.
-    pub fn re_recip_gamma(&self, y: &Self) -> Self {
-        let real = |x: &Self| x.gamma(None).recip(None);
-        self.gamma_part(y, real, recip_gamma, |(w, _)| w.re)
-    }
-
-    /// Evaluates `part`(B(x + i y, a + i b)), where x is `self`.
-    fn beta_part(
+    /// Evaluates `part` of B(x + i y, a + i b), where x is `self`.
+    pub fn beta_part(
         &self,
         y: &Self,
         a: &Self,
         b: &Self,
         site: Option<Site>,
-        part: fn((Complex, Interval)) -> Interval,
+        part: ComplexPart,
     ) -> Self {
-        Self::gamma_part_if_real(|| self.beta(a, site), &[y, b], part).unwrap_or_else(|| {
+        Self::part_from_real_fn(|| self.beta(a, site), &[y, b], part).unwrap_or_else(|| {
             Self::map_n([self, y, a, b], None, |[x, y, a, b]| {
                 let args = [Complex::new(x, y), Complex::new(a, b)];
-                outside_poles(args, |args| part(beta(args)))
+                outside_poles(args, |args| part_of(beta(args), part))
             })
         })
     }
 
-    /// Evaluates `part`(f(x + i y)), where x is `self`, f is Γ or 1/Γ, and `real` evaluates f(x).
-    fn gamma_part(
-        &self,
-        y: &Self,
-        real: impl FnOnce(&Self) -> Self,
-        f: fn(Complex) -> (Complex, Interval),
-        part: fn((Complex, Interval)) -> Interval,
-    ) -> Self {
-        Self::gamma_part_if_real(|| real(self), &[y], part).unwrap_or_else(|| {
+    /// Evaluates `part` of Γ(x + i y), where x is `self`.
+    pub fn gamma_part(&self, y: &Self, site: Option<Site>, part: ComplexPart) -> Self {
+        Self::part_from_real_fn(|| self.gamma(site), &[y], part).unwrap_or_else(|| {
             Self::map_n([self, y], None, |[x, y]| {
-                outside_poles([Complex::new(x, y)], |[z]| part(f(z)))
+                outside_poles([Complex::new(x, y)], |[z]| part_of(gamma(z), part))
             })
         })
     }
 
-    /// Evaluates `part`(`real`()), or returns [`None`] if one of `ims`, the imaginary parts
-    /// of the arguments, is not 0.
-    fn gamma_part_if_real(
-        real: impl FnOnce() -> Self,
-        ims: &[&Self],
-        part: fn((Complex, Interval)) -> Interval,
-    ) -> Option<Self> {
-        let [u, v] = Self::parts_if_real(real, ims)?;
-        Some(u.map2_continuous(&v, |u, v| part((Complex::new(u, v), u.abs()))))
+    /// Evaluates `part` of 1/Γ(x + i y), where x is `self`.
+    pub fn recip_gamma_part(&self, y: &Self, part: ComplexPart) -> Self {
+        let real = || self.gamma(None).recip(None);
+        Self::part_from_real_fn(real, &[y], part).unwrap_or_else(|| {
+            Self::map_n([self, y], None, |[x, y]| {
+                outside_poles([Complex::new(x, y)], |[z]| part_of(recip_gamma(z), part))
+            })
+        })
     }
 }
 
@@ -642,7 +593,7 @@ fn trigamma_bound(z: Complex) -> Interval {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{number, rect, samples, set};
+    use crate::interval_set_ops::complex::tests::{im, number, re, rect, samples, set};
 
     const INF: f64 = f64::INFINITY;
 
@@ -742,21 +693,15 @@ mod tests {
         let zero = &set(I_ZERO);
         let gamma = |x: Interval, y: Interval| {
             let [x, y] = [x, y].map(set);
-            [
-                x.re_gamma(&y, None),
-                x.im_gamma(&y),
-                x.abs_gamma(&y),
-                x.re_recip_gamma(&y),
-                x.im_recip_gamma(&y),
-            ]
+            let parts = [ComplexPart::Re, ComplexPart::Im, ComplexPart::Abs];
+            let gamma = parts.map(|part| x.gamma_part(&y, None, part));
+            let recip_gamma = parts.map(|part| x.recip_gamma_part(&y, part));
+            gamma.into_iter().chain(recip_gamma)
         };
         let beta = |a: Interval, b: Interval, c: Interval, d: Interval| {
             let [a, b, c, d] = [a, b, c, d].map(set);
-            [
-                a.re_beta(&b, &c, &d, None),
-                a.im_beta(&b, &c, &d, None),
-                a.abs_beta(&b, &c, &d, None),
-            ]
+            [ComplexPart::Re, ComplexPart::Im, ComplexPart::Abs]
+                .map(|part| a.beta_part(&b, &c, &d, None, part))
         };
         let is_empty = |w: &TupperIntervalSet| w.iter().all(|w| w.x.is_empty());
 
@@ -782,7 +727,7 @@ mod tests {
             assert!(re.iter().all(|w| w.x.contains(limit) && w.x.wid() < 0.1));
             assert!(im.len() == 2 && im.iter().all(|w| w.x.mig() > 900.0));
         };
-        let [re, im, ..] = gamma(point(-1.0), around(0.0));
+        let (re, im) = gamma(point(-1.0), around(0.0)).next_tuple().unwrap();
         test(&re, &im, -0.42278433509846714);
         let [re, im, _] = beta(I_ZERO, around(0.0), point(0.5), I_ZERO);
         test(&re, &im, 1.3862943611198906);
@@ -804,16 +749,16 @@ mod tests {
 
         // The values for real arguments agree with the real functions.
         let x = set(const_interval!(1.0, 2.0));
-        assert_eq!(x.re_recip_gamma(zero), x.gamma(None).recip(None));
+        assert_eq!(re!(recip_gamma(x, zero)), x.gamma(None).recip(None));
         for x in [around(-1.0), const_interval!(1.0, 2.0)] {
             let site = Some(Site::new(0));
             let [x, b] = [x, point(0.5)].map(set);
-            assert_eq!(x.re_gamma(zero, site), x.gamma(site));
-            assert_eq!(x.re_beta(zero, &b, zero, site), x.beta(&b, site));
+            assert_eq!(re!(gamma(x, zero, site)), x.gamma(site));
+            assert_eq!(re!(beta(x, zero, &b, zero, site)), x.beta(&b, site));
             for v in [
-                x.im_gamma(zero),
-                x.im_recip_gamma(zero),
-                x.im_beta(zero, &b, zero, site),
+                im!(gamma(x, zero, site)),
+                im!(recip_gamma(x, zero)),
+                im!(beta(x, zero, &b, zero, site)),
             ] {
                 assert!(!v.is_empty() && v.iter().all(|v| v.x == I_ZERO));
             }

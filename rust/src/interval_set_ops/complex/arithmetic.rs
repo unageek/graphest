@@ -79,6 +79,14 @@ impl Complex {
         Self::new(point(self.re.mid()), point(self.im.mid()))
     }
 
+    pub(super) fn part(self, part: ComplexPart) -> Interval {
+        match part {
+            ComplexPart::Abs => self.abs(),
+            ComplexPart::Im => self.im,
+            ComplexPart::Re => self.re,
+        }
+    }
+
     /// Returns 1/`self`, or [`None`] if `self` contains 0.
     pub(super) fn recip(self) -> Option<Self> {
         Some(Self::new(
@@ -430,6 +438,14 @@ impl Sub for Disk {
 
     fn sub(self, rhs: Self) -> Self {
         self + -rhs
+    }
+}
+
+/// Returns an enclosure of `part` of z from those of z and |z|.
+pub(super) fn part_of((z, abs): (Complex, Interval), part: ComplexPart) -> Interval {
+    match part {
+        ComplexPart::Abs => abs,
+        _ => z.part(part),
     }
 }
 

@@ -1,7 +1,7 @@
 use crate::{
     ast::{
-        BinaryOp, Expr, JacobiLetter, NaryOp, QuaternaryOp, TernaryOp, UnaryOp, UndefinedDomain,
-        ValueType,
+        BinaryOp, ComplexPart, Expr, JacobiLetter, NaryOp, QuaternaryOp, TernaryOp, UnaryOp,
+        UndefinedDomain, ValueType,
     },
     binary, bool_constant, constant, error, nary, nullary,
     ops::StoreIndex,
@@ -426,7 +426,7 @@ fn structural_sign(x: &Expr) -> RangeSign {
                 ..s
             }
         }
-        binary!(Abs2(_) | Hypot, _, _) => RangeSign::NONNEGATIVE,
+        binary!(Hypot | Part2(ComplexPart::Abs, _), _, _) => RangeSign::NONNEGATIVE,
         binary!(op @ (Pow | PowRational), y, b) => {
             let s = structural_sign(y);
             let b = match b {
@@ -451,9 +451,9 @@ fn structural_sign(x: &Expr) -> RangeSign {
                 None => RangeSign::UNKNOWN,
             }
         }
-        ternary!(Abs3(_), _, _, _) | quaternary!(Abs4(_), _, _, _, _) | nary!(Abs6(_), _) => {
-            RangeSign::NONNEGATIVE
-        }
+        ternary!(Part3(ComplexPart::Abs, _), _, _, _)
+        | quaternary!(Part4(ComplexPart::Abs, _), _, _, _, _)
+        | nary!(Part6(ComplexPart::Abs, _), _) => RangeSign::NONNEGATIVE,
         nary!(Times, xs) => xs
             .iter()
             .map(structural_sign)
@@ -681,8 +681,7 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | Zeta,
                 _
             ) | binary!(
-                Abs2(_)
-                    | BesselI
+                BesselI
                     | BesselJ
                     | BesselK
                     | BesselY
@@ -695,22 +694,6 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | GammaIncLower
                     | GammaIncLowerRegularized
                     | GammaIncRegularized
-                    | Im2(BinaryComplexOp::Chi
-                        | BinaryComplexOp::Ci
-                        | BinaryComplexOp::Ei
-                        | BinaryComplexOp::EllipticE
-                        | BinaryComplexOp::EllipticK
-                        | BinaryComplexOp::Erf
-                        | BinaryComplexOp::Erfc
-                        | BinaryComplexOp::FresnelC
-                        | BinaryComplexOp::FresnelS
-                        | BinaryComplexOp::Gamma
-                        | BinaryComplexOp::Li
-                        | BinaryComplexOp::LnGamma
-                        | BinaryComplexOp::RecipGamma
-                        | BinaryComplexOp::Shi
-                        | BinaryComplexOp::Sinc
-                        | BinaryComplexOp::Zeta)
                     | InverseGammaIncLowerRegularized
                     | InverseGammaIncRegularized
                     | InverseJacobiCD
@@ -721,39 +704,40 @@ pub fn find_arb_only_expr(e: &Expr) -> Option<&Expr> {
                     | InverseJacobiSN
                     | Jacobi(_, _)
                     | LambertW
+                    | Part2(
+                        _,
+                        BinaryComplexOp::Chi
+                            | BinaryComplexOp::Ci
+                            | BinaryComplexOp::Ei
+                            | BinaryComplexOp::EllipticE
+                            | BinaryComplexOp::EllipticK
+                            | BinaryComplexOp::Erf
+                            | BinaryComplexOp::Erfc
+                            | BinaryComplexOp::FresnelC
+                            | BinaryComplexOp::FresnelS
+                            | BinaryComplexOp::Gamma
+                            | BinaryComplexOp::Li
+                            | BinaryComplexOp::LnGamma
+                            | BinaryComplexOp::RecipGamma
+                            | BinaryComplexOp::Shi
+                            | BinaryComplexOp::Sinc
+                            | BinaryComplexOp::Zeta
+                    )
                     | PolyGamma
-                    | PolyLog
-                    | Re2(BinaryComplexOp::Chi
-                        | BinaryComplexOp::Ci
-                        | BinaryComplexOp::Ei
-                        | BinaryComplexOp::EllipticE
-                        | BinaryComplexOp::EllipticK
-                        | BinaryComplexOp::Erf
-                        | BinaryComplexOp::Erfc
-                        | BinaryComplexOp::FresnelC
-                        | BinaryComplexOp::FresnelS
-                        | BinaryComplexOp::Gamma
-                        | BinaryComplexOp::Li
-                        | BinaryComplexOp::LnGamma
-                        | BinaryComplexOp::RecipGamma
-                        | BinaryComplexOp::Shi
-                        | BinaryComplexOp::Sinc
-                        | BinaryComplexOp::Zeta),
+                    | PolyLog,
                 _,
                 _
             ) | ternary!(
-                Abs3(_)
-                    | BetaInc
+                BetaInc
                     | BetaIncRegularized
                     | EllipticPiInc
-                    | Im3(TernaryComplexOp::LambertW | TernaryComplexOp::PolyGamma)
                     | InverseBetaIncRegularized
-                    | Re3(TernaryComplexOp::LambertW | TernaryComplexOp::PolyGamma),
+                    | Part3(_, TernaryComplexOp::LambertW | TernaryComplexOp::PolyGamma),
                 _,
                 _,
                 _
-            ) | quaternary!(Abs4(_) | Im4(_) | Re4(_), _, _, _, _)
-                | nary!(NaryOp::Abs6(_) | NaryOp::Im6(_) | NaryOp::Re6(_), _)
+            ) | quaternary!(Part4(_, _), _, _, _, _)
+                | nary!(NaryOp::Part6(_, _), _)
         )
     })
 }

@@ -6,8 +6,9 @@ use crate::arb_interval_set_ops::{
     asinh, atan2, complex_elliptic_upper_half, complex_erf_fresnel, complex_integral_upper_half,
     complex_sinc, ln,
 };
-use crate::ast::{BinaryComplexOp, QuaternaryComplexOp, SenaryComplexOp, TernaryComplexOp};
-#[cfg(feature = "arb")]
+use crate::ast::{
+    BinaryComplexOp, ComplexPart, QuaternaryComplexOp, SenaryComplexOp, TernaryComplexOp,
+};
 use itertools::iproduct;
 
 #[cfg(feature = "arb")]
@@ -26,189 +27,111 @@ mod jacobi;
 mod polygamma;
 
 impl TupperIntervalSet {
-    /// Evaluates |f(x + i y)|, where x is `self`.
-    pub fn abs2(&self, y: &Self, f: BinaryComplexOp) -> Self {
-        match f {
-            BinaryComplexOp::Gamma => self.abs_gamma(y),
-            BinaryComplexOp::Zeta => self.abs_zeta(y),
-            _ => unreachable!(),
+    /// Evaluates `part` of coth(x + i y), where s = sinh(x) is `self`, p = cos(y), and q = sin(y).
+    pub fn coth_part(&self, p: &Self, q: &Self, site: Option<Site>, part: ComplexPart) -> Self {
+        // coth(z) = tanh(z - i π/2).
+        self.tanh_part(q, &-p, site, part)
+    }
+
+    /// Evaluates `part` of csch(x + i y), where s = sinh(x) is `self`, p = cos(y), and q = sin(y).
+    pub fn csch_part(&self, p: &Self, q: &Self, site: Option<Site>, part: ComplexPart) -> Self {
+        // csch(z) = -i sech(z - i π/2).
+        match part {
+            ComplexPart::Abs => unreachable!(),
+            ComplexPart::Im => -&self.re_sech(q, site),
+            ComplexPart::Re => self.im_sech(q, &-p, site),
         }
     }
 
-    /// Evaluates the absolute value of `f`, whose operands are `self`, `p`, and `q`.
-    pub fn abs3(&self, p: &Self, q: &Self, f: TernaryComplexOp) -> Self {
-        match f {
-            TernaryComplexOp::PolyGamma => self.abs_polygamma(p, q),
-            _ => unreachable!(),
-        }
-    }
-
-    /// Evaluates |f(x + i y, a + i b)|, where x is `self`.
-    pub fn abs4(
+    /// Evaluates `part` of f(x + i y), where x is `self`.
+    /// `part` can be `Abs` only if f is Γ, 1/Γ, or ζ.
+    pub fn part2(
         &self,
         y: &Self,
-        a: &Self,
-        b: &Self,
-        f: QuaternaryComplexOp,
+        part: ComplexPart,
+        f: BinaryComplexOp,
         site: Option<Site>,
     ) -> Self {
-        use QuaternaryComplexOp::*;
-        match f {
-            Beta => self.abs_beta(y, a, b, site),
-            EllipticEInc => self.abs_elliptic_e_inc(y, a, b, site),
-            EllipticFInc => self.abs_elliptic_f_inc(y, a, b, site),
-            EllipticPi => self.abs_elliptic_pi(y, a, b, site),
-            Jacobi(p, q) => self.abs_jacobi(y, a, b, p, q),
-        }
-    }
-
-    /// Evaluates |f(n + i ν, x + i y, m + i μ)|, where `xs` is (n, ν, x, y, m, μ).
-    pub fn abs6(xs: [&Self; 6], f: SenaryComplexOp, site: Option<Site>) -> Self {
-        let [n, xs @ ..] = xs;
-        match f {
-            SenaryComplexOp::EllipticPiInc => n.abs_elliptic_pi_inc(xs, site),
-        }
-    }
-
-    /// Evaluates Im(f(x + i y)), where x is `self`.
-    pub fn im2(&self, y: &Self, f: BinaryComplexOp, site: Option<Site>) -> Self {
         use BinaryComplexOp::*;
         match f {
-            Acosh => self.im_branch(y, &ACOSH, site),
-            Acoth => self.im_branch(y, &ACOTH, site),
-            Acsch => self.im_branch(y, &ACSCH, site),
-            Asech => self.im_branch(y, &ASECH, site),
-            Asinh => self.im_branch(y, &ASINH, site),
-            Atanh => self.im_branch(y, &ATANH, site),
-            Chi => self.im_branch(y, &CHI, site),
-            Ci => self.im_branch(y, &CI, site),
-            Ei => self.im_branch(y, &EI, site),
-            EllipticE => self.im_branch(y, &ELLIPTIC_E, site),
-            EllipticK => self.im_branch(y, &ELLIPTIC_K, site),
-            Erf | Erfc | FresnelC | FresnelS => {
-                self.map2_continuous(y, |x, y| complex_erf_fresnel(f, x, y).1)
-            }
-            Gamma => self.im_gamma(y),
-            Li => self.im_branch(y, &LI, site),
-            LnGamma => self.im_ln_gamma(y, site),
-            RecipGamma => self.im_recip_gamma(y),
-            Shi => self.im_branch(y, &SHI, site),
-            Sinc => self.map2_continuous(y, |x, y| complex_sinc(x, y).1),
-            Sqrt => self.im_branch(y, &SQRT, site),
-            UndefinedAt0 => self.map2(y, None, |x, y| (undefined_at_0(y, x), None)),
-            Zeta => self.im_zeta(y),
+            Acosh => self.acosh_part(y, site, part),
+            Acoth => self.acoth_part(y, site, part),
+            Acsch => self.acsch_part(y, site, part),
+            Asech => self.asech_part(y, site, part),
+            Asinh => self.asinh_part(y, site, part),
+            Atanh => self.atanh_part(y, site, part),
+            Chi => self.chi_part(y, site, part),
+            Ci => self.ci_part(y, site, part),
+            Ei => self.ei_part(y, site, part),
+            EllipticE => self.elliptic_e_part(y, site, part),
+            EllipticK => self.elliptic_k_part(y, site, part),
+            Erf => self.erf_part(y, part),
+            Erfc => self.erfc_part(y, part),
+            FresnelC => self.fresnel_c_part(y, part),
+            FresnelS => self.fresnel_s_part(y, part),
+            Gamma => self.gamma_part(y, site, part),
+            Li => self.li_part(y, site, part),
+            LnGamma => self.ln_gamma_part(y, site, part),
+            RecipGamma => self.recip_gamma_part(y, part),
+            Shi => self.shi_part(y, site, part),
+            Sinc => self.sinc_part(y, part),
+            Sqrt => self.sqrt_part(y, site, part),
+            UndefinedAt0 => self.undefined_at_0_part(y, part),
+            Zeta => self.zeta_part(y, part),
         }
     }
 
-    /// Evaluates the imaginary part of `f`, whose operands are `self`, `p`, and `q`.
-    pub fn im3(&self, p: &Self, q: &Self, f: TernaryComplexOp, site: Option<Site>) -> Self {
+    /// Evaluates `part` of the value of `f`, whose operands are `self`, `p`, and `q`.
+    /// `part` can be `Abs` only if f is ψ⁽ⁿ⁾.
+    pub fn part3(
+        &self,
+        p: &Self,
+        q: &Self,
+        part: ComplexPart,
+        f: TernaryComplexOp,
+        site: Option<Site>,
+    ) -> Self {
         use TernaryComplexOp::*;
         match f {
-            // coth(z) = tanh(z - i π/2).
-            Coth => self.im_tanh(q, &-p, site),
-            // csch(z) = -i sech(z - i π/2).
-            Csch => -&self.re_sech(q, site),
-            LambertW => self.im_lambert_w(p, q, site),
-            PolyGamma => self.im_polygamma(p, q),
-            Sech => self.im_sech(p, q, site),
-            Tanh => self.im_tanh(p, q, site),
+            Coth => self.coth_part(p, q, site, part),
+            Csch => self.csch_part(p, q, site, part),
+            LambertW => self.lambert_w_part(p, q, site, part),
+            PolyGamma => self.polygamma_part(p, q, site, part),
+            Sech => self.sech_part(p, q, site, part),
+            Tanh => self.tanh_part(p, q, site, part),
         }
     }
 
-    /// Evaluates Im(f(x + i y, a + i b)), where x is `self`.
-    pub fn im4(
+    /// Evaluates `part` of f(x + i y, a + i b), where x is `self`.
+    pub fn part4(
         &self,
         y: &Self,
         a: &Self,
         b: &Self,
+        part: ComplexPart,
         f: QuaternaryComplexOp,
         site: Option<Site>,
     ) -> Self {
         use QuaternaryComplexOp::*;
         match f {
-            Beta => self.im_beta(y, a, b, site),
-            EllipticEInc => self.im_elliptic_e_inc(y, a, b, site),
-            EllipticFInc => self.im_elliptic_f_inc(y, a, b, site),
-            EllipticPi => self.im_elliptic_pi(y, a, b, site),
-            Jacobi(p, q) => self.im_jacobi(y, a, b, p, q, site),
+            Beta => self.beta_part(y, a, b, site, part),
+            EllipticEInc => self.elliptic_e_inc_part(y, a, b, site, part),
+            EllipticFInc => self.elliptic_f_inc_part(y, a, b, site, part),
+            EllipticPi => self.elliptic_pi_part(y, a, b, site, part),
+            Jacobi(p, q) => self.jacobi_part(y, a, b, [p, q], site, part),
         }
     }
 
-    /// Evaluates Im(f(n + i ν, x + i y, m + i μ)), where `xs` is (n, ν, x, y, m, μ).
-    pub fn im6(xs: [&Self; 6], f: SenaryComplexOp, site: Option<Site>) -> Self {
-        let [n, xs @ ..] = xs;
-        match f {
-            SenaryComplexOp::EllipticPiInc => n.im_elliptic_pi_inc(xs, site),
-        }
-    }
-
-    /// Evaluates Re(f(x + i y)), where x is `self`.
-    pub fn re2(&self, y: &Self, f: BinaryComplexOp, site: Option<Site>) -> Self {
-        use BinaryComplexOp::*;
-        match f {
-            Acosh => self.re_branch(y, &ACOSH, site),
-            Acoth => self.re_branch(y, &ACOTH, site),
-            Acsch => self.re_branch(y, &ACSCH, site),
-            Asech => self.re_branch(y, &ASECH, site),
-            Asinh => self.re_branch(y, &ASINH, site),
-            Atanh => self.re_branch(y, &ATANH, site),
-            Chi => self.re_branch(y, &CHI, site),
-            Ci => self.re_branch(y, &CI, site),
-            Ei => self.re_branch(y, &EI, site),
-            EllipticE => self.re_branch(y, &ELLIPTIC_E, site),
-            EllipticK => self.re_branch(y, &ELLIPTIC_K, site),
-            Erf | Erfc | FresnelC | FresnelS => {
-                self.map2_continuous(y, |x, y| complex_erf_fresnel(f, x, y).0)
-            }
-            Gamma => self.re_gamma(y, site),
-            Li => self.re_branch(y, &LI, site),
-            LnGamma => self.re_ln_gamma(y),
-            RecipGamma => self.re_recip_gamma(y),
-            Shi => self.re_branch(y, &SHI, site),
-            Sinc => self.map2_continuous(y, |x, y| complex_sinc(x, y).0),
-            Sqrt => self.re_branch(y, &SQRT, site),
-            UndefinedAt0 => self.map2(y, None, |x, y| (undefined_at_0(x, y), None)),
-            Zeta => self.re_zeta(y),
-        }
-    }
-
-    /// Evaluates the real part of `f`, whose operands are `self`, `p`, and `q`.
-    pub fn re3(&self, p: &Self, q: &Self, f: TernaryComplexOp, site: Option<Site>) -> Self {
-        use TernaryComplexOp::*;
-        match f {
-            Coth => self.re_tanh(q, site),
-            Csch => self.im_sech(q, &-p, site),
-            LambertW => self.re_lambert_w(p, q, site),
-            PolyGamma => self.re_polygamma(p, q, site),
-            Sech => self.re_sech(p, site),
-            Tanh => self.re_tanh(p, site),
-        }
-    }
-
-    /// Evaluates Re(f(x + i y, a + i b)), where x is `self`.
-    pub fn re4(
-        &self,
-        y: &Self,
-        a: &Self,
-        b: &Self,
-        f: QuaternaryComplexOp,
+    /// Evaluates `part` of f(n + i ν, x + i y, m + i μ), where `xs` is (n, ν, x, y, m, μ).
+    pub fn part6(
+        xs: [&Self; 6],
+        part: ComplexPart,
+        f: SenaryComplexOp,
         site: Option<Site>,
     ) -> Self {
-        use QuaternaryComplexOp::*;
-        match f {
-            Beta => self.re_beta(y, a, b, site),
-            EllipticEInc => self.re_elliptic_e_inc(y, a, b, site),
-            EllipticFInc => self.re_elliptic_f_inc(y, a, b, site),
-            EllipticPi => self.re_elliptic_pi(y, a, b, site),
-            Jacobi(p, q) => self.re_jacobi(y, a, b, p, q, site),
-        }
-    }
-
-    /// Evaluates Re(f(n + i ν, x + i y, m + i μ)), where `xs` is (n, ν, x, y, m, μ).
-    pub fn re6(xs: [&Self; 6], f: SenaryComplexOp, site: Option<Site>) -> Self {
         let [n, xs @ ..] = xs;
         match f {
-            SenaryComplexOp::EllipticPiInc => n.re_elliptic_pi_inc(xs, site),
+            SenaryComplexOp::EllipticPiInc => n.elliptic_pi_inc_part(xs, site, part),
         }
     }
 
@@ -226,11 +149,56 @@ impl TupperIntervalSet {
         self.map2(y, site, re_sign_nonnegative)
     }
 
-    /// Evaluates Im(f(x + i y)), where x is `self`.
-    fn im_branch(&self, y: &Self, f: &PrincipalBranch, site: Option<Site>) -> Self {
-        match f.axis {
-            Axis::Imaginary => y.map2(self, None, |y, x| (f.even_part(y, x), None)),
-            Axis::Real => self.odd_part(y, f, site),
+    /// Evaluates `part` of sech(x + i y), where s = sinh(x) is `self`, p = cos(y), and q = sin(y).
+    pub fn sech_part(&self, p: &Self, q: &Self, site: Option<Site>, part: ComplexPart) -> Self {
+        match part {
+            ComplexPart::Abs => unreachable!(),
+            ComplexPart::Im => self.im_sech(p, q, site),
+            ComplexPart::Re => self.re_sech(p, site),
+        }
+    }
+
+    /// Evaluates `part` of tanh(x + i y), where s = sinh(x) is `self`, p = cos(y), and q = sin(y).
+    pub fn tanh_part(&self, p: &Self, q: &Self, site: Option<Site>, part: ComplexPart) -> Self {
+        match part {
+            ComplexPart::Abs => unreachable!(),
+            ComplexPart::Im => self.im_tanh(p, q, site),
+            ComplexPart::Re => self.re_tanh(p, site),
+        }
+    }
+
+    /// Evaluates `part` of x + i y, which is regarded as undefined at 0, where x is `self`.
+    pub fn undefined_at_0_part(&self, y: &Self, part: ComplexPart) -> Self {
+        self.map2(y, None, |x, y| {
+            let z = match part {
+                ComplexPart::Abs => unreachable!(),
+                ComplexPart::Im => undefined_at_0(y, x),
+                ComplexPart::Re => undefined_at_0(x, y),
+            };
+            (z, None)
+        })
+    }
+
+    /// Evaluates `part` of f(x + i y), where x is `self`.
+    fn branch_part(
+        &self,
+        y: &Self,
+        f: &PrincipalBranch,
+        site: Option<Site>,
+        part: ComplexPart,
+    ) -> Self {
+        let (t, s) = match f.axis {
+            Axis::Imaginary => (y, self),
+            Axis::Real => (self, y),
+        };
+        match (part, &f.axis) {
+            (ComplexPart::Abs, _) => unreachable!(),
+            (ComplexPart::Im, Axis::Imaginary) | (ComplexPart::Re, Axis::Real) => {
+                t.map2(s, None, |t, s| (f.even_part(t, s), None))
+            }
+            (ComplexPart::Im, Axis::Real) | (ComplexPart::Re, Axis::Imaginary) => {
+                Self::map_n([t, s], site, |[t, s]| f.odd_part(t, s))
+            }
         }
     }
 
@@ -307,8 +275,7 @@ impl TupperIntervalSet {
     /// enclosures of a function for branches 0 and 1 and on the branch cut, any of which may be
     /// empty, and the decoration for operands decorated with [`Decoration::Com`].
     /// The branch cut is considered to be on branch 1.
-    #[cfg(feature = "arb")]
-    fn map_n<const N: usize>(
+    pub(crate) fn map_n<const N: usize>(
         xs: [&Self; N],
         site: Option<Site>,
         f: impl Fn([Interval; N]) -> ([Interval; 3], Decoration),
@@ -336,44 +303,28 @@ impl TupperIntervalSet {
         rs
     }
 
-    /// Evaluates the odd part of `f` at (t, s), where t is `self`.
-    fn odd_part(&self, s: &Self, f: &PrincipalBranch, site: Option<Site>) -> Self {
-        let mut rs = Self::new();
-        for t in self {
-            for s in s {
-                if let Some(g) = t.g.union(s.g) {
-                    let ([z0, z1, z2], dec) = f.odd_part(t.dec_interval(), s.dec_interval());
-                    insert_intervals(&mut rs, nonempty_pieces(z0, z1, dec), g, site);
-                    if !z2.is_empty() {
-                        insert_on_branch(&mut rs, DecInterval::set_dec(z2, dec), g, site, 1);
-                    }
-                }
-            }
-        }
-        rs.normalize(false);
-        rs
-    }
-
-    /// Evaluates u and v such that u + i v is the value of a function for real arguments,
-    /// or returns [`None`] if one of `ims`, the imaginary parts of the arguments, is not 0.
-    /// `real` evaluates u without the decorations and branches of `ims`.
+    /// Evaluates `part` of a complex function by calling its tighter real version `real_fn`.
+    /// Returns [`None`] if any of `imag_args` is not 0.
+    ///
+    /// `imag_args` must be the imaginary parts of the arguments.
     #[cfg(feature = "arb")]
-    fn parts_if_real(real: impl FnOnce() -> Self, ims: &[&Self]) -> Option<[Self; 2]> {
-        if ims.iter().any(|y| y.iter().any(|y| y.x != I_ZERO)) {
+    fn part_from_real_fn(
+        real_fn: impl FnOnce() -> Self,
+        imag_args: &[&Self],
+        part: ComplexPart,
+    ) -> Option<Self> {
+        if imag_args.iter().any(|y| y.iter().any(|y| y.x != I_ZERO)) {
             return None;
         }
-        let u = real();
-        // v is 0 with the decorations and branches of u and `ims`.
-        let v = ims.iter().fold(u.clone(), |v, y| &v * y);
-        Some([&u + &v, v])
-    }
-
-    /// Evaluates Re(f(x + i y)), where x is `self`.
-    fn re_branch(&self, y: &Self, f: &PrincipalBranch, site: Option<Site>) -> Self {
-        match f.axis {
-            Axis::Imaginary => y.odd_part(self, f, site),
-            Axis::Real => self.map2(y, None, |x, y| (f.even_part(x, y), None)),
-        }
+        let u = real_fn();
+        // v is 0 with the decorations and branches of u and `imag_args`.
+        let v = imag_args.iter().fold(u.clone(), |v, y| &v * y);
+        let u = &u + &v;
+        Some(match part {
+            ComplexPart::Abs => u.abs(),
+            ComplexPart::Im => v,
+            ComplexPart::Re => u,
+        })
     }
 
     /// Evaluates Re(sech(x + i y)) = p √(1 + s^2) / (p^2 + s^2), where s = sinh(x) is `self`
@@ -387,6 +338,66 @@ impl TupperIntervalSet {
     fn re_tanh(&self, p: &Self, site: Option<Site>) -> Self {
         self.map2(p, site, |s, p| split_at_pole(s, p, re_tanh))
     }
+}
+
+macro_rules! impl_branch_part {
+    ($op:ident, $f:ident) => {
+        pub fn $op(&self, y: &Self, site: Option<Site>, part: ComplexPart) -> Self {
+            self.branch_part(y, &$f, site, part)
+        }
+    };
+}
+
+impl TupperIntervalSet {
+    impl_branch_part!(acosh_part, ACOSH);
+    impl_branch_part!(acoth_part, ACOTH);
+    impl_branch_part!(acsch_part, ACSCH);
+    impl_branch_part!(asech_part, ASECH);
+    impl_branch_part!(asinh_part, ASINH);
+    impl_branch_part!(atanh_part, ATANH);
+    impl_branch_part!(chi_part, CHI);
+    impl_branch_part!(ci_part, CI);
+    impl_branch_part!(ei_part, EI);
+    impl_branch_part!(elliptic_e_part, ELLIPTIC_E);
+    impl_branch_part!(elliptic_k_part, ELLIPTIC_K);
+    impl_branch_part!(li_part, LI);
+    impl_branch_part!(shi_part, SHI);
+    impl_branch_part!(sqrt_part, SQRT);
+}
+
+macro_rules! impl_continuous_part {
+    ($op:ident($x:ident, $y:ident), $result:expr) => {
+        pub fn $op(&self, y: &Self, part: ComplexPart) -> Self {
+            self.map2_continuous(y, |$x, $y| {
+                let (re, im) = $result;
+                match part {
+                    ComplexPart::Abs => unreachable!(),
+                    ComplexPart::Im => im,
+                    ComplexPart::Re => re,
+                }
+            })
+        }
+    };
+}
+
+impl TupperIntervalSet {
+    impl_continuous_part!(
+        erf_part(x, y),
+        complex_erf_fresnel(BinaryComplexOp::Erf, x, y)
+    );
+    impl_continuous_part!(
+        erfc_part(x, y),
+        complex_erf_fresnel(BinaryComplexOp::Erfc, x, y)
+    );
+    impl_continuous_part!(
+        fresnel_c_part(x, y),
+        complex_erf_fresnel(BinaryComplexOp::FresnelC, x, y)
+    );
+    impl_continuous_part!(
+        fresnel_s_part(x, y),
+        complex_erf_fresnel(BinaryComplexOp::FresnelS, x, y)
+    );
+    impl_continuous_part!(sinc_part(x, y), complex_sinc(x, y));
 }
 
 enum Axis {
@@ -513,9 +524,8 @@ impl PrincipalBranch {
     ///
     /// If `s` = {0}, the first two are for t > p and for t < p instead, where p is a point in `t`
     /// at which the odd part can jump.
-    fn odd_part(&self, t: DecInterval, s: DecInterval) -> ([Interval; 3], Decoration) {
-        let dec = decoration_except_at(self.undefined_at, t, s);
-        let t = t.interval().unwrap();
+    fn odd_part(&self, t: Interval, s: Interval) -> ([Interval; 3], Decoration) {
+        let dec = decoration_except_at(self.undefined_at, DecInterval::new(t), DecInterval::new(s));
         let (c, d) = (s.inf(), s.sup());
         let on_axis = c <= 0.0 && d >= 0.0;
 
@@ -1374,6 +1384,30 @@ mod tests {
     use inari::Decoration::*;
     use BinaryComplexOp::*;
 
+    // `abs!(f(x, y, …))`, `im!(f(x, y, …))`, and `re!(f(x, y, …))` expand to
+    // `x.f_part(y, …, part)`.
+    #[cfg(feature = "arb")]
+    macro_rules! abs {
+        ($f:ident($x:expr $(, $y:expr)*)) => {
+            $x.${concat($f, _part)}($($y,)* ComplexPart::Abs)
+        };
+    }
+
+    macro_rules! im {
+        ($f:ident($x:expr $(, $y:expr)*)) => {
+            $x.${concat($f, _part)}($($y,)* ComplexPart::Im)
+        };
+    }
+
+    macro_rules! re {
+        ($f:ident($x:expr $(, $y:expr)*)) => {
+            $x.${concat($f, _part)}($($y,)* ComplexPart::Re)
+        };
+    }
+
+    #[cfg(feature = "arb")]
+    pub(super) use {abs, im, re};
+
     #[cfg(feature = "arb")]
     pub(super) fn number(re: f64, im: f64) -> arithmetic::Complex {
         arithmetic::Complex::new(point(re), point(im))
@@ -1424,7 +1458,7 @@ mod tests {
     #[test]
     fn im_acosh() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.im2(y, Acosh, None)
+            im!(acosh(x, y, None))
         }
 
         test!(f, i!(-2.0), i!(0.0), (vec![Interval::PI], Dac));
@@ -1452,7 +1486,7 @@ mod tests {
     #[test]
     fn im_acoth() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.im2(y, Acoth, None)
+            im!(acoth(x, y, None))
         }
 
         test!(f, i!(2.0, 3.0), i!(0.0), (vec![i!(0.0)], Com));
@@ -1497,7 +1531,7 @@ mod tests {
     #[test]
     fn im_acsch() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.im2(y, Acsch, None)
+            im!(acsch(x, y, None))
         }
 
         test!(f, i!(0.0), i!(0.0), (vec![], Trv));
@@ -1523,7 +1557,7 @@ mod tests {
     #[test]
     fn im_asech() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.im2(y, Asech, None)
+            im!(asech(x, y, None))
         }
 
         test!(f, i!(0.0), i!(0.0), (vec![], Trv));
@@ -1556,7 +1590,7 @@ mod tests {
     #[test]
     fn im_asinh() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.im2(y, Asinh, None)
+            im!(asinh(x, y, None))
         }
 
         test!(f, i!(0.0), @odd i!(1.0), (vec![Interval::FRAC_PI_2], Com));
@@ -1571,7 +1605,7 @@ mod tests {
     #[test]
     fn im_atanh() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.im2(y, Atanh, None)
+            im!(atanh(x, y, None))
         }
 
         test!(f, i!(-0.5, 0.5), i!(0.0), (vec![i!(0.0)], Com));
@@ -1601,7 +1635,7 @@ mod tests {
     #[test]
     fn im_sqrt() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.im2(y, Sqrt, None)
+            im!(sqrt(x, y, None))
         }
 
         test!(f, i!(-4.0), i!(0.0), (vec![i!(2.0)], Dac));
@@ -1638,7 +1672,7 @@ mod tests {
                 DecInterval::new(i!(-4.0)),
                 BranchMap::new().inserted(site, Branch::new(branch)),
             ));
-            let z = x.im2(&y, Sqrt, Some(site));
+            let z = im!(sqrt(x, &y, Some(site)));
             assert_eq!(z.len(), 1);
             assert!(z.iter().all(|z| z.x.subset(expected)));
         }
@@ -1684,7 +1718,7 @@ mod tests {
     #[test]
     fn im_undefined_at_0() {
         fn f(re_x: &TupperIntervalSet, im_x: &TupperIntervalSet) -> TupperIntervalSet {
-            re_x.im2(im_x, UndefinedAt0, None)
+            im!(undefined_at_0(re_x, im_x))
         }
 
         let re_x = i!(0.0);
@@ -1752,7 +1786,7 @@ mod tests {
     #[test]
     fn re_acosh() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re2(y, Acosh, None)
+            re!(acosh(x, y, None))
         }
 
         test!(f, i!(-1.0, 1.0), i!(0.0), (vec![i!(0.0)], Com));
@@ -1767,7 +1801,7 @@ mod tests {
     #[test]
     fn re_acsch() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re2(y, Acsch, None)
+            re!(acsch(x, y, None))
         }
 
         test!(f, i!(0.0), i!(1.0, 2.0), (vec![i!(0.0)], Com));
@@ -1800,7 +1834,7 @@ mod tests {
     #[test]
     fn re_asech() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re2(y, Asech, None)
+            re!(asech(x, y, None))
         }
 
         test!(f, i!(0.0), i!(0.0), (vec![], Trv));
@@ -1816,7 +1850,7 @@ mod tests {
     #[test]
     fn re_asinh() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re2(y, Asinh, None)
+            re!(asinh(x, y, None))
         }
 
         test!(f, i!(0.0), i!(-1.0, 1.0), (vec![i!(0.0)], Com));
@@ -1850,7 +1884,7 @@ mod tests {
     #[test]
     fn re_atanh() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re2(y, Atanh, None)
+            re!(atanh(x, y, None))
         }
 
         test!(f, i!(0.0), i!(-1.0, 1.0), (vec![i!(0.0)], Com));
@@ -2021,7 +2055,7 @@ mod tests {
     #[test]
     fn re_sqrt() {
         fn f(x: &TupperIntervalSet, y: &TupperIntervalSet) -> TupperIntervalSet {
-            x.re2(y, Sqrt, None)
+            re!(sqrt(x, y, None))
         }
 
         test!(f, i!(-4.0), i!(0.0), (vec![i!(0.0)], Com));
@@ -2062,7 +2096,7 @@ mod tests {
     #[test]
     fn re_undefined_at_0() {
         fn f(re_x: &TupperIntervalSet, im_x: &TupperIntervalSet) -> TupperIntervalSet {
-            re_x.re2(im_x, UndefinedAt0, None)
+            re!(undefined_at_0(re_x, im_x))
         }
 
         let im_x = i!(0.0);
@@ -2111,8 +2145,8 @@ mod tests {
         for y in &xs {
             for x in &xs {
                 for f in [Acosh, Acoth, Acsch, Asech, Asinh, Atanh, Sqrt, UndefinedAt0] {
-                    x.im2(y, f, None);
-                    x.re2(y, f, None);
+                    x.part2(y, ComplexPart::Im, f, None);
+                    x.part2(y, ComplexPart::Re, f, None);
                 }
                 x.re_recip(y, None);
                 x.re_sign_nonnegative(y, None);

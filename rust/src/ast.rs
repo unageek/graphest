@@ -1,5 +1,6 @@
 use crate::{real::Real, vars::VarSet};
 use inari::{const_dec_interval, DecInterval, Decoration};
+use itertools::Itertools;
 use rug::Rational;
 use std::{
     cell::{OnceCell, RefCell},
@@ -41,6 +42,13 @@ impl JacobiLetter {
             self
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum ComplexPart {
+    Abs,
+    Im,
+    Re,
 }
 
 /// A complex function of two real variables, counting a complex variable as two.
@@ -223,7 +231,6 @@ pub enum UnaryOp {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum BinaryOp {
-    Abs2(BinaryComplexOp),
     Add,
     And,
     Atan2,
@@ -248,7 +255,6 @@ pub enum BinaryOp {
     Ge,
     Gt,
     Hypot,
-    Im2(BinaryComplexOp),
     Intersect,
     InverseGammaIncLowerRegularized,
     InverseGammaIncRegularized,
@@ -270,13 +276,13 @@ pub enum BinaryOp {
     ModCentered,
     Mul,
     Or,
+    Part2(ComplexPart, BinaryComplexOp),
     PolyGamma,
     PolyLog,
     Pow,
     PowRational,
     RankedMax,
     RankedMin,
-    Re2(BinaryComplexOp),
     ReRecip,
     ReSignNonnegative,
     Root,
@@ -285,35 +291,29 @@ pub enum BinaryOp {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TernaryOp {
-    Abs3(TernaryComplexOp),
     BetaInc,
     BetaIncRegularized,
     EllipticPiInc,
     IfThenElse,
-    Im3(TernaryComplexOp),
     InverseBetaIncRegularized,
     MulAdd,
-    Re3(TernaryComplexOp),
+    Part3(ComplexPart, TernaryComplexOp),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum QuaternaryOp {
-    Abs4(QuaternaryComplexOp),
-    Im4(QuaternaryComplexOp),
-    Re4(QuaternaryComplexOp),
+    Part4(ComplexPart, QuaternaryComplexOp),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum NaryOp {
-    Abs6(SenaryComplexOp),
     AndN,
-    Im6(SenaryComplexOp),
     List,
     MaxN,
     MinN,
     OrN,
+    Part6(ComplexPart, SenaryComplexOp),
     Plus,
-    Re6(SenaryComplexOp),
     Times,
 }
 
@@ -921,7 +921,6 @@ impl Expr {
                 Arg | Boole | Conj | Coth | Im | Neg | Not | Re | Recip | Sign | Sqr | Sqrt,
                 _
             ) => None,
-            binary!(Abs2(f), x, y) => Some(val(x)?.abs2(val(y)?, *f)),
             binary!(Add, x, y) => Some(val(x)? + val(y)?),
             binary!(Atan2, y, x) => Some(val(y)?.atan2(val(x)?)),
             binary!(BesselI, n, x) => Some(val(n)?.bessel_i(val(x)?)),
@@ -941,7 +940,6 @@ impl Expr {
             binary!(GammaIncRegularized, a, x) => Some(val(a)?.gamma_inc_regularized(val(x)?)),
             binary!(Gcd, x, y) => Some(val(x)?.gcd(val(y)?)),
             binary!(Hypot, x, y) => Some(val(x)?.hypot(val(y)?)),
-            binary!(Im2(f), x, y) => Some(val(x)?.im2(val(y)?, *f)),
             binary!(Intersect, x, y) => Some(val(x)?.intersect(val(y)?)),
             binary!(InverseGammaIncLowerRegularized, a, y) => {
                 Some(val(a)?.inverse_gamma_inc_lower_regularized(val(y)?))
@@ -965,6 +963,7 @@ impl Expr {
             binary!(Mod, x, y) => Some(val(x)?.modulo(val(y)?)),
             binary!(ModCentered, x, y) => Some(val(x)?.modulo_centered(val(y)?)),
             binary!(Mul, x, y) => Some(val(x)? * val(y)?),
+            binary!(Part2(part, f), x, y) => Some(val(x)?.part2(val(y)?, *part, *f)),
             binary!(PolyGamma, n, x) => Some(val(n)?.polygamma(val(x)?)),
             binary!(PolyLog, n, x) => Some(val(n)?.polylog(val(x)?)),
             binary!(Pow | PowRational, nullary!(E), x) => Some(val(x)?.exp()),
@@ -978,7 +977,6 @@ impl Expr {
                 let xs = xs.iter().map(val).collect::<Option<Vec<_>>>()?;
                 Some(Real::ranked_min(xs, val(n)?))
             }
-            binary!(Re2(f), x, y) => Some(val(x)?.re2(val(y)?, *f)),
             binary!(ReRecip, x, y) => Some(val(x)?.re_recip(val(y)?)),
             binary!(ReSignNonnegative, x, y) => Some(val(x)?.re_sign_nonnegative(val(y)?)),
             binary!(Root, nary!(List, xs), k) => {
@@ -1002,30 +1000,23 @@ impl Expr {
                 _,
                 _
             ) => None,
-            ternary!(Abs3(f), x, y, z) => Some(val(x)?.abs3(val(y)?, val(z)?, *f)),
             ternary!(BetaInc, x, a, b) => Some(val(x)?.beta_inc(val(a)?, val(b)?)),
             ternary!(BetaIncRegularized, x, a, b) => {
                 Some(val(x)?.beta_inc_regularized(val(a)?, val(b)?))
             }
             ternary!(EllipticPiInc, n, phi, m) => Some(val(n)?.elliptic_pi_inc(val(phi)?, val(m)?)),
             ternary!(IfThenElse, cond, t, f) => Some(val(cond)?.if_then_else(val(t)?, val(f)?)),
-            ternary!(Im3(f), x, y, z) => Some(val(x)?.im3(val(y)?, val(z)?, *f)),
             ternary!(InverseBetaIncRegularized, y, a, b) => {
                 Some(val(y)?.inverse_beta_inc_regularized(val(a)?, val(b)?))
             }
             ternary!(MulAdd, _, _, _) => None,
-            ternary!(Re3(f), x, y, z) => Some(val(x)?.re3(val(y)?, val(z)?, *f)),
-            quaternary!(Abs4(f), x, y, a, b) => Some(val(x)?.abs4(val(y)?, val(a)?, val(b)?, *f)),
-            quaternary!(Im4(f), x, y, a, b) => Some(val(x)?.im4(val(y)?, val(a)?, val(b)?, *f)),
-            quaternary!(Re4(f), x, y, a, b) => Some(val(x)?.re4(val(y)?, val(a)?, val(b)?, *f)),
-            nary!(op @ (Abs6(f) | Im6(f) | Re6(f)), xs) => {
+            ternary!(Part3(part, f), x, y, z) => Some(val(x)?.part3(val(y)?, val(z)?, *part, *f)),
+            quaternary!(Part4(part, f), x, y, a, b) => {
+                Some(val(x)?.part4(val(y)?, val(a)?, val(b)?, *part, *f))
+            }
+            nary!(Part6(part, f), xs) => {
                 let xs = xs.iter().map(val).collect::<Option<Vec<_>>>()?;
-                let eval = match op {
-                    Abs6(_) => Real::abs6,
-                    Im6(_) => Real::im6,
-                    _ => Real::re6,
-                };
-                Some(eval(xs.try_into().unwrap(), *f))
+                Some(Real::part6(xs.try_into().unwrap(), *part, *f))
             }
             nary!(op @ (MaxN | MinN | Plus | Times), xs) => {
                 let f = match op {
@@ -1117,31 +1108,24 @@ impl Expr {
             ) => x.totally_defined,
             binary!(
                 Add | Hypot
-                    | Im2(BinaryComplexOp::Acosh
-                        | BinaryComplexOp::Asinh
-                        | BinaryComplexOp::EllipticE
-                        | BinaryComplexOp::Erf
-                        | BinaryComplexOp::Erfc
-                        | BinaryComplexOp::FresnelC
-                        | BinaryComplexOp::FresnelS
-                        | BinaryComplexOp::Shi
-                        | BinaryComplexOp::Sinc
-                        | BinaryComplexOp::Sqrt)
                     | Intersect
                     | Jacobi(_, JacobiLetter::N)
                     | Max
                     | Min
                     | Mul
-                    | Re2(BinaryComplexOp::Acosh
-                        | BinaryComplexOp::Asinh
-                        | BinaryComplexOp::EllipticE
-                        | BinaryComplexOp::Erf
-                        | BinaryComplexOp::Erfc
-                        | BinaryComplexOp::FresnelC
-                        | BinaryComplexOp::FresnelS
-                        | BinaryComplexOp::Shi
-                        | BinaryComplexOp::Sinc
-                        | BinaryComplexOp::Sqrt)
+                    | Part2(
+                        _,
+                        BinaryComplexOp::Acosh
+                            | BinaryComplexOp::Asinh
+                            | BinaryComplexOp::EllipticE
+                            | BinaryComplexOp::Erf
+                            | BinaryComplexOp::Erfc
+                            | BinaryComplexOp::FresnelC
+                            | BinaryComplexOp::FresnelS
+                            | BinaryComplexOp::Shi
+                            | BinaryComplexOp::Sinc
+                            | BinaryComplexOp::Sqrt
+                    )
                     | ReSignNonnegative
                     | Sub,
                 x,
@@ -1370,9 +1354,7 @@ impl Expr {
                 x
             ) if real(x) => Real,
             binary!(
-                Abs2(_)
-                    | Add
-                    | Atan2
+                Add | Atan2
                     | BesselI
                     | BesselJ
                     | BesselK
@@ -1389,7 +1371,6 @@ impl Expr {
                     | GammaIncRegularized
                     | Gcd
                     | Hypot
-                    | Im2(_)
                     | Intersect
                     | InverseGammaIncLowerRegularized
                     | InverseGammaIncRegularized
@@ -1408,11 +1389,11 @@ impl Expr {
                     | Mod
                     | ModCentered
                     | Mul
+                    | Part2(_, _)
                     | PolyGamma
                     | PolyLog
                     | Pow
                     | PowRational
-                    | Re2(_)
                     | ReRecip
                     | ReSignNonnegative
                     | Sub,
@@ -1421,25 +1402,19 @@ impl Expr {
             ) if real(x) && real(y) => Real,
             binary!(RankedMax | RankedMin | Root, x, y) if real_vector(x) && real(y) => Real,
             ternary!(
-                Abs3(_)
-                    | BetaInc
+                BetaInc
                     | BetaIncRegularized
                     | EllipticPiInc
-                    | Im3(_)
                     | InverseBetaIncRegularized
                     | MulAdd
-                    | Re3(_),
+                    | Part3(_, _),
                 x,
                 y,
                 z
             ) if real(x) && real(y) && real(z) => Real,
             ternary!(IfThenElse, cond, t, f) if real(cond) && real(t) && real(f) => Real,
             quaternary!(_, x, y, z, w) if real(x) && real(y) && real(z) && real(w) => Real,
-            nary!(Abs6(_) | Im6(_) | MaxN | MinN | Plus | Re6(_) | Times, xs)
-                if xs.iter().all(real) =>
-            {
-                Real
-            }
+            nary!(MaxN | MinN | Part6(_, _) | Plus | Times, xs) if xs.iter().all(real) => Real,
             pown!(x, _) | rootn!(x, _) if real(x) => Real,
             // RealVector
             nary!(List, xs) if xs.iter().all(real) => RealVector,
@@ -1659,6 +1634,7 @@ struct Dump<'a> {
 impl<'a> fmt::Display for Dump<'a> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         let k = self.kind;
+        let args = self.e.children().map(|x| x.dump(k)).format(" ");
         match self.e {
             bool_constant!(false) => {
                 write!(f, "False")
@@ -1686,28 +1662,21 @@ impl<'a> fmt::Display for Dump<'a> {
             }
             var!(name) => write!(f, "{}", name),
             nullary!(op) => write!(f, "{:?}", op),
-            unary!(op, x) => write!(f, "({:?} {})", op, x.dump(k)),
-            binary!(op, x, y) => write!(f, "({:?} {} {})", op, x.dump(k), y.dump(k)),
-            ternary!(op, x, y, z) => {
-                write!(f, "({:?} {} {} {})", op, x.dump(k), y.dump(k), z.dump(k))
+            unary!(op, _) => write!(f, "({op:?} {args})"),
+            // `Part2(Re, Sqrt)` is formatted as `ReSqrt`, and so on.
+            binary!(BinaryOp::Part2(part, op), _, _) => write!(f, "({part:?}{op:?} {args})"),
+            binary!(op, _, _) => write!(f, "({op:?} {args})"),
+            ternary!(TernaryOp::Part3(part, op), _, _, _) => {
+                write!(f, "({part:?}{op:?} {args})")
             }
-            quaternary!(op, x, y, z, w) => {
-                let [x, y, z, w] = [x, y, z, w].map(|x| x.dump(k));
-                write!(f, "({:?} {} {} {} {})", op, x, y, z, w)
+            ternary!(op, _, _, _) => write!(f, "({op:?} {args})"),
+            quaternary!(QuaternaryOp::Part4(part, op), _, _, _, _) => {
+                write!(f, "({part:?}{op:?} {args})")
             }
-            nary!(op, xs) => {
-                write!(
-                    f,
-                    "({:?} {})",
-                    op,
-                    xs.iter()
-                        .map(|x| format!("{}", x.dump(k)))
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                )
-            }
-            pown!(x, n) => write!(f, "(Pown {} {})", x.dump(k), n),
-            rootn!(x, n) => write!(f, "(Rootn {} {})", x.dump(k), n),
+            nary!(NaryOp::Part6(part, op), _) => write!(f, "({part:?}{op:?} {args})"),
+            nary!(op, _) => write!(f, "({op:?} {args})"),
+            pown!(_, n) => write!(f, "(Pown {args} {n})"),
+            rootn!(_, n) => write!(f, "(Rootn {args} {n})"),
             error!() => write!(f, "Error"),
             uninit!() => panic!(),
         }

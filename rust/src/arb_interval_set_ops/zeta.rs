@@ -62,18 +62,22 @@ impl TupperIntervalSet {
 
     impl_arb_op!(zeta(x), zeta_pieces(x), ne!(x, 1.0));
 
-    pub fn abs_zeta(&self, im_xs: &Self) -> Self {
-        self.complex_part(im_xs, zeta_is_continuous, |x, y| {
-            [complex_zeta(x, y).abs, Interval::EMPTY]
+    /// Evaluates `part` of ζ(x + i y), where x is `self`.
+    pub fn zeta_part(&self, y: &Self, part: ComplexPart) -> Self {
+        Self::map_n([self, y], None, |[x, y]| {
+            let z = complex_zeta(x, y);
+            let [z0, z1] = match part {
+                ComplexPart::Abs => [z.abs, Interval::EMPTY],
+                ComplexPart::Im => z.im,
+                ComplexPart::Re => z.re,
+            };
+            let dec = if x.contains(1.0) && y.contains(0.0) {
+                Decoration::Trv
+            } else {
+                Decoration::Com
+            };
+            ([z0, z1, Interval::EMPTY], dec)
         })
-    }
-
-    pub fn re_zeta(&self, im_xs: &Self) -> Self {
-        self.complex_part(im_xs, zeta_is_continuous, |x, y| complex_zeta(x, y).re)
-    }
-
-    pub fn im_zeta(&self, im_xs: &Self) -> Self {
-        self.complex_part(im_xs, zeta_is_continuous, |x, y| complex_zeta(x, y).im)
     }
 }
 
@@ -701,11 +705,6 @@ fn zeta_taylor_parts(x: Interval, y: Interval, order: usize) -> (Interval, Inter
     (t.real().to_interval(), t.imag().to_interval())
 }
 
-/// Returns `false` if x + i y contains the pole of ζ.
-fn zeta_is_continuous(x: Interval, y: Interval) -> bool {
-    !(x.contains(1.0) && y.contains(0.0))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1182,9 +1181,8 @@ mod tests {
         fn re_im(a: f64, b: f64, c: f64, d: f64) -> (Vec<Interval>, Vec<Interval>) {
             let re_x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
             let im_x = TupperIntervalSet::from(dec_interval!(c, d).unwrap());
-            let re = re_x.re_zeta(&im_x).iter().map(|y| y.x).collect();
-            let im = re_x.im_zeta(&im_x).iter().map(|y| y.x).collect();
-            (re, im)
+            let part = |part| re_x.zeta_part(&im_x, part).iter().map(|y| y.x).collect();
+            (part(ComplexPart::Re), part(ComplexPart::Im))
         }
 
         // Arb does not finish for such s, where ζ(s) = 1 to within an ulp.
@@ -1207,7 +1205,11 @@ mod tests {
         let abs = |a: f64, b: f64, c: f64, d: f64| {
             let re_x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
             let im_x = TupperIntervalSet::from(dec_interval!(c, d).unwrap());
-            let abs = re_x.abs_zeta(&im_x).iter().map(|y| y.x).collect::<Vec<_>>();
+            let abs = re_x
+                .zeta_part(&im_x, ComplexPart::Abs)
+                .iter()
+                .map(|y| y.x)
+                .collect::<Vec<_>>();
             assert!(abs.len() <= 1, "{abs:?}");
             abs.first().copied()
         };

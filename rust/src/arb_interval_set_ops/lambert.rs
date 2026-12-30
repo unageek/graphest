@@ -7,26 +7,25 @@ use crate::interval_set_ops::nonempty_pieces;
 use std::f64::consts::FRAC_PI_2;
 
 impl TupperIntervalSet {
-    /// Evaluates Im(Wₖ(x + i y)), where k is `self`.
-    pub fn im_lambert_w(&self, x: &Self, y: &Self, site: Option<Site>) -> Self {
-        self.map3(x, y, site, |k, x, y| {
-            split_at_cut(k, x, y, false, im_lambert_w, |k, x, y| {
+    /// Evaluates `part` of Wₖ(x + i y), where k is `self`.
+    pub fn lambert_w_part(
+        &self,
+        x: &Self,
+        y: &Self,
+        site: Option<Site>,
+        part: ComplexPart,
+    ) -> Self {
+        self.map3(x, y, site, |k, x, y| match part {
+            ComplexPart::Abs => unreachable!(),
+            ComplexPart::Im => split_at_cut(k, x, y, false, im_lambert_w, |k, x, y| {
                 -im_lambert_w(-k, x, y)
-            })
-        })
-    }
-
-    /// Evaluates Re(Wₖ(x + i y)), where k is `self`.
-    pub fn re_lambert_w(&self, x: &Self, y: &Self, site: Option<Site>) -> Self {
-        self.map3(x, y, site, |k, x, y| {
-            split_at_cut(
-                k,
-                x,
-                y,
-                k.interval().unwrap() == ZERO,
-                re_lambert_w,
-                |k, x, y| re_lambert_w(-k, x, y),
-            )
+            }),
+            ComplexPart::Re => {
+                let continuous = k.interval().unwrap() == ZERO;
+                split_at_cut(k, x, y, continuous, re_lambert_w, |k, x, y| {
+                    re_lambert_w(-k, x, y)
+                })
+            }
         })
     }
 
@@ -558,7 +557,7 @@ mod tests {
         let x = TupperIntervalSet::from(DecInterval::new(x));
         let y = TupperIntervalSet::from(DecInterval::new(y));
         let site = Some(Site::new(0));
-        [k.re_lambert_w(&x, &y, site), k.im_lambert_w(&x, &y, site)]
+        [ComplexPart::Re, ComplexPart::Im].map(|part| k.lambert_w_part(&x, &y, site, part))
     }
 
     #[test]
@@ -715,7 +714,7 @@ mod tests {
         // The decorations of the arguments are respected.
         let [k, x_trv, y] = [i(0.0), x, iv(-0.01, 0.01)]
             .map(|x| TupperIntervalSet::from(DecInterval::set_dec(x, Trv)));
-        let im = k.im_lambert_w(&x_trv, &y, Some(Site::new(0)));
+        let im = k.lambert_w_part(&x_trv, &y, Some(Site::new(0)), ComplexPart::Im);
         test(&im, &[-im_w0, im_w0], Trv);
 
         // 4.375… is Im(W₁(1)).

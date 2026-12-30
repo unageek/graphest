@@ -5,71 +5,66 @@ use crate::arb_interval_set_ops::{cached, cos, cosh, sin, sinh, tanh, Cache};
 use std::cell::RefCell;
 
 impl TupperIntervalSet {
-    /// Evaluates |E(x + i y | a + i b)|, where x is `self`.
-    pub fn abs_elliptic_e_inc(&self, y: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.elliptic_inc(y, a, b, site, Kind::Second, Complex::abs)
-    }
-
-    /// Evaluates |F(x + i y | a + i b)|, where x is `self`.
-    pub fn abs_elliptic_f_inc(&self, y: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.elliptic_inc(y, a, b, site, Kind::First, Complex::abs)
-    }
-
-    /// Evaluates Im(E(x + i y | a + i b)), where x is `self`.
-    pub fn im_elliptic_e_inc(&self, y: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.elliptic_inc(y, a, b, site, Kind::Second, |w| w.im)
-    }
-
-    /// Evaluates Im(F(x + i y | a + i b)), where x is `self`.
-    pub fn im_elliptic_f_inc(&self, y: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.elliptic_inc(y, a, b, site, Kind::First, |w| w.im)
-    }
-
-    /// Evaluates Re(E(x + i y | a + i b)), where x is `self`.
-    pub fn re_elliptic_e_inc(&self, y: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.elliptic_inc(y, a, b, site, Kind::Second, |w| w.re)
-    }
-
-    /// Evaluates Re(F(x + i y | a + i b)), where x is `self`.
-    pub fn re_elliptic_f_inc(&self, y: &Self, a: &Self, b: &Self, site: Option<Site>) -> Self {
-        self.elliptic_inc(y, a, b, site, Kind::First, |w| w.re)
-    }
-
-    /// Evaluates `part`(f(x + i y | a + i b)), where x is `self` and f is F or E.
-    fn elliptic_inc(
+    /// Evaluates `part` of E(x + i y | a + i b), where x is `self`.
+    pub fn elliptic_e_inc_part(
         &self,
         y: &Self,
         a: &Self,
         b: &Self,
         site: Option<Site>,
+        part: ComplexPart,
+    ) -> Self {
+        self.elliptic_inc_part(y, a, b, Kind::Second, site, part)
+    }
+
+    /// Evaluates `part` of F(x + i y | a + i b), where x is `self`.
+    pub fn elliptic_f_inc_part(
+        &self,
+        y: &Self,
+        a: &Self,
+        b: &Self,
+        site: Option<Site>,
+        part: ComplexPart,
+    ) -> Self {
+        self.elliptic_inc_part(y, a, b, Kind::First, site, part)
+    }
+
+    /// Evaluates `part` of f(x + i y | a + i b), where x is `self` and f is F or E.
+    fn elliptic_inc_part(
+        &self,
+        y: &Self,
+        a: &Self,
+        b: &Self,
         kind: Kind,
-        part: fn(Complex) -> Interval,
+        site: Option<Site>,
+        part: ComplexPart,
     ) -> Self {
         let real = || match kind {
             Kind::First => self.elliptic_f_inc(a),
             Kind::Second => self.elliptic_e_inc(a),
         };
-        Self::elliptic_if_real(real, a, &[y, b], part).unwrap_or_else(|| {
+        Self::elliptic_part_from_real_fn(real, a, &[y, b], part).unwrap_or_else(|| {
             Self::map_n([self, y, a, b], site, |[x, y, a, b]| {
                 let (ws, dec) = incomplete(kind, Complex::new(x, y), Complex::new(a, b));
-                (ws.map(part), dec)
+                (ws.map(|w| w.part(part)), dec)
             })
         })
     }
 
-    /// Evaluates `part`(w), where w is an elliptic integral with the parameter `m`, if w is real
-    /// or undefined. `ims` are the imaginary parts of the arguments, and `real` evaluates w
-    /// as a function of the real parts.
-    pub(super) fn elliptic_if_real(
-        real: impl FnOnce() -> Self,
+    /// Evaluates `part` of an elliptic integral by calling its tighter real version `real_fn`.
+    /// Returns [`None`] if any of `imag_args` is not 0 or the integral is possibly non-real.
+    ///
+    /// `m` must be the real part of the elliptic parameter.
+    /// `imag_args` must be the imaginary parts of the arguments.
+    pub(super) fn elliptic_part_from_real_fn(
+        real_fn: impl FnOnce() -> Self,
         m: &Self,
-        ims: &[&Self],
-        part: fn(Complex) -> Interval,
+        imag_args: &[&Self],
+        part: ComplexPart,
     ) -> Option<Self> {
-        let [u, v] = Self::parts_if_real(real, ims)?;
-        // For m ≤ 1, w is real or undefined.
-        (u.decoration() >= Decoration::Def || m.iter().all(|m| m.x.sup() <= 1.0))
-            .then(|| u.map2_continuous(&v, |u, v| part(Complex::new(u, v))))
+        let r = Self::part_from_real_fn(real_fn, imag_args, part)?;
+        // For m ≤ 1, the integral is real or undefined.
+        (r.decoration() >= Decoration::Def || m.iter().all(|m| m.x.sup() <= 1.0)).then_some(r)
     }
 }
 
@@ -629,7 +624,7 @@ pub(super) fn strips(phi: Complex) -> (SmallVec<[(Interval, Complex); 2]>, bool)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{rect, set};
+    use crate::interval_set_ops::complex::tests::{im, re, rect, set};
 
     const INF: f64 = f64::INFINITY;
 
@@ -637,18 +632,10 @@ mod tests {
     /// where f is F or E.
     fn eval(kind: Kind, phi: Complex, m: Complex, site: Option<Site>) -> [TupperIntervalSet; 3] {
         let [x, y, a, b] = [phi.re, phi.im, m.re, m.im].map(set);
-        match kind {
-            Kind::First => [
-                x.re_elliptic_f_inc(&y, &a, &b, site),
-                x.im_elliptic_f_inc(&y, &a, &b, site),
-                x.abs_elliptic_f_inc(&y, &a, &b, site),
-            ],
-            Kind::Second => [
-                x.re_elliptic_e_inc(&y, &a, &b, site),
-                x.im_elliptic_e_inc(&y, &a, &b, site),
-                x.abs_elliptic_e_inc(&y, &a, &b, site),
-            ],
-        }
+        [ComplexPart::Re, ComplexPart::Im, ComplexPart::Abs].map(|part| match kind {
+            Kind::First => x.elliptic_f_inc_part(&y, &a, &b, site, part),
+            Kind::Second => x.elliptic_e_inc_part(&y, &a, &b, site, part),
+        })
     }
 
     /// Evaluates in the same way as [`eval`] where f(φ | m) is continuous.
@@ -677,14 +664,14 @@ mod tests {
             let x = TupperIntervalSet::from(x);
             let y = TupperIntervalSet::from(const_dec_interval!(0.25, 0.5));
             let m = &set(point(m));
-            let re = x.re_elliptic_f_inc(zero, m, zero, None);
+            let re = re!(elliptic_f_inc(x, zero, m, zero, None));
             assert_eq!(re, x.elliptic_f_inc(m));
-            let re = x.re_elliptic_e_inc(zero, m, zero, None);
+            let re = re!(elliptic_e_inc(x, zero, m, zero, None));
             assert_eq!(re, x.elliptic_e_inc(m));
-            assert!(is_zero(x.im_elliptic_f_inc(zero, m, zero, None)));
-            assert!(is_zero(x.im_elliptic_e_inc(zero, m, zero, None)));
-            assert!(is_zero(zero.re_elliptic_f_inc(&y, m, zero, None)));
-            assert!(is_zero(zero.re_elliptic_e_inc(&y, m, zero, None)));
+            assert!(is_zero(im!(elliptic_f_inc(x, zero, m, zero, None))));
+            assert!(is_zero(im!(elliptic_e_inc(x, zero, m, zero, None))));
+            assert!(is_zero(re!(elliptic_f_inc(zero, &y, m, zero, None))));
+            assert!(is_zero(re!(elliptic_e_inc(zero, &y, m, zero, None))));
         }
     }
 

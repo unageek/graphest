@@ -1,7 +1,7 @@
 //! The Jacobi elliptic functions pq(z | m) for complex z and m.
 
 use super::{
-    arithmetic::{unless_pole, Complex},
+    arithmetic::{part_of, unless_pole, Complex},
     *,
 };
 use crate::{
@@ -15,15 +15,35 @@ use std::{
 };
 
 impl TupperIntervalSet {
-    /// Evaluates |pq(x + i y | a + i b)|, where x is `self`.
-    pub fn abs_jacobi(&self, y: &Self, a: &Self, b: &Self, p: Letter, q: Letter) -> Self {
-        if let Some([u, v]) = self.jacobi_on_axes(y, a, b, p, q, None) {
-            return (&u + &v).abs();
+    /// Evaluates `part` of pq(x + i y | a + i b), where x is `self`.
+    pub fn jacobi_part(
+        &self,
+        y: &Self,
+        a: &Self,
+        b: &Self,
+        [p, q]: [Letter; 2],
+        site: Option<Site>,
+        part: ComplexPart,
+    ) -> Self {
+        // The real function tells the two sides of a pole apart.
+        if let Some([u, v]) = self.jacobi_on_axes(y, a, b, p, q, site) {
+            return match part {
+                // |u + i v| = |u + v|, since either u or v is 0.
+                ComplexPart::Abs => (&u + &v).abs(),
+                ComplexPart::Im => v,
+                ComplexPart::Re => u,
+            };
         }
+
         Self::map_n([self, y, a, b], None, |[x, y, a, b]| {
             let (z, m) = (Complex::new(x, y), Complex::new(a, b));
-            let (r, dec) = if let Some((_, r)) = jacobi(p, q, z, m) {
-                (r, Decoration::Com)
+            let (r, dec) = if let Some(w) = jacobi(p, q, z, m) {
+                (part_of(w, part), Decoration::Com)
+            } else if q == Letter::S && z == Complex::ZERO {
+                // 0 is a pole for every m.
+                (Interval::EMPTY, Decoration::Trv)
+            } else if part != ComplexPart::Abs {
+                (Interval::ENTIRE, Decoration::Trv)
             } else if let Some((_, r)) = jacobi(q, p, z, m) {
                 (r.recip(), Decoration::Trv)
             } else {
@@ -31,34 +51,6 @@ impl TupperIntervalSet {
             };
             ([r, Interval::EMPTY, Interval::EMPTY], dec)
         })
-    }
-
-    /// Evaluates Im(pq(x + i y | a + i b)), where x is `self`.
-    pub fn im_jacobi(
-        &self,
-        y: &Self,
-        a: &Self,
-        b: &Self,
-        p: Letter,
-        q: Letter,
-        site: Option<Site>,
-    ) -> Self {
-        let [_, v] = self.jacobi_parts(y, a, b, p, q, site);
-        v
-    }
-
-    /// Evaluates Re(pq(x + i y | a + i b)), where x is `self`.
-    pub fn re_jacobi(
-        &self,
-        y: &Self,
-        a: &Self,
-        b: &Self,
-        p: Letter,
-        q: Letter,
-        site: Option<Site>,
-    ) -> Self {
-        let [u, _] = self.jacobi_parts(y, a, b, p, q, site);
-        u
     }
 
     /// Evaluates u and v such that u + i v = pq(x + i y | a + i b) with the real function,
@@ -96,37 +88,6 @@ impl TupperIntervalSet {
         } else {
             None
         }
-    }
-
-    /// Evaluates u and v such that u + i v = pq(x + i y | a + i b), where x is `self`.
-    fn jacobi_parts(
-        &self,
-        y: &Self,
-        a: &Self,
-        b: &Self,
-        p: Letter,
-        q: Letter,
-        site: Option<Site>,
-    ) -> [Self; 2] {
-        // The real function tells the two sides of a pole apart.
-        if let Some(parts) = self.jacobi_on_axes(y, a, b, p, q, site) {
-            return parts;
-        }
-
-        let part = |f: fn(Complex) -> Interval| {
-            Self::map_n([self, y, a, b], None, |[x, y, a, b]| {
-                let (r, dec) = match jacobi(p, q, Complex::new(x, y), Complex::new(a, b)) {
-                    Some((w, _)) => (f(w), Decoration::Com),
-                    // 0 is a pole for every m.
-                    _ if q == Letter::S && x == I_ZERO && y == I_ZERO => {
-                        (Interval::EMPTY, Decoration::Trv)
-                    }
-                    _ => (Interval::ENTIRE, Decoration::Trv),
-                };
-                ([r, Interval::EMPTY, Interval::EMPTY], dec)
-            })
-        };
-        [part(|w| w.re), part(|w| w.im)]
     }
 }
 
@@ -685,7 +646,7 @@ fn sqrt_off_cut(x: Jet, negative: bool) -> Option<Jet> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{rect, set};
+    use crate::interval_set_ops::complex::tests::{abs, im, re, rect, set};
     use itertools::Itertools;
     use Letter::*;
 
@@ -694,11 +655,8 @@ mod tests {
     /// Returns the real part, the imaginary part, and the absolute value of pq(z | m).
     fn eval((p, q): (Letter, Letter), z: Complex, m: Complex) -> [TupperIntervalSet; 3] {
         let [x, y, a, b] = [z.re, z.im, m.re, m.im].map(set);
-        [
-            x.re_jacobi(&y, &a, &b, p, q, None),
-            x.im_jacobi(&y, &a, &b, p, q, None),
-            x.abs_jacobi(&y, &a, &b, p, q),
-        ]
+        [ComplexPart::Re, ComplexPart::Im, ComplexPart::Abs]
+            .map(|part| x.jacobi_part(&y, &a, &b, [p, q], None, part))
     }
 
     /// Evaluates in the same way as [`eval`] where pq(z | m) is defined and bounded.
@@ -745,11 +703,11 @@ mod tests {
         .map(TupperIntervalSet::from);
         let cs = x.jacobi(&m, C, S, site);
         assert_eq!(cs.len(), 2);
-        assert_eq!(x.re_jacobi(&zero, &m, &zero, C, S, site), cs);
-        assert_eq!(x.im_jacobi(&zero, &m, &zero, C, S, site), &zero * &cs);
+        assert_eq!(re!(jacobi(x, &zero, &m, &zero, [C, S], site)), cs);
+        assert_eq!(im!(jacobi(x, &zero, &m, &zero, [C, S], site)), &zero * &cs);
         // ns(i y | m) = -i cs(y | 1 - m).
-        assert_eq!(zero.im_jacobi(&x, &m, &zero, N, S, site), -&cs);
-        assert_eq!(zero.re_jacobi(&x, &m, &zero, N, S, site), &zero * &cs);
+        assert_eq!(im!(jacobi(zero, &x, &m, &zero, [N, S], site)), -&cs);
+        assert_eq!(re!(jacobi(zero, &x, &m, &zero, [N, S], site)), &zero * &cs);
 
         // The same is true if an operand that is 0 can be undefined.
         for (o, len) in [
@@ -758,22 +716,22 @@ mod tests {
         ] {
             let o = TupperIntervalSet::from(o);
             for w in [
-                o.im_jacobi(&x, &m, &zero, N, S, site),
-                zero.im_jacobi(&x, &m, &o, N, S, site),
-                x.re_jacobi(&o, &m, &zero, C, S, site),
-                x.re_jacobi(&zero, &m, &o, C, S, site),
+                im!(jacobi(o, &x, &m, &zero, [N, S], site)),
+                im!(jacobi(zero, &x, &m, &o, [N, S], site)),
+                re!(jacobi(x, &o, &m, &zero, [C, S], site)),
+                re!(jacobi(x, &zero, &m, &o, [C, S], site)),
             ] {
                 assert_eq!((w.len(), w.decoration()), (len, Decoration::Trv));
             }
-            let w = x.re_jacobi(&x, &o, &m, C, N, None);
+            let w = re!(jacobi(x, &x, &o, &m, [C, N], None));
             assert_eq!(w.decoration(), Decoration::Trv);
         }
 
         // The range over an unbounded interval is finite.
         let y = TupperIntervalSet::from(const_dec_interval!(1.0, INF));
         let cn = y.jacobi(&m, C, N, None).abs();
-        assert_eq!(y.abs_jacobi(&zero, &m, &zero, C, N), cn);
-        assert_eq!(zero.abs_jacobi(&y, &m, &zero, N, C), cn);
+        assert_eq!(abs!(jacobi(y, &zero, &m, &zero, [C, N], None)), cn);
+        assert_eq!(abs!(jacobi(zero, &y, &m, &zero, [N, C], None)), cn);
     }
 
     #[test]
