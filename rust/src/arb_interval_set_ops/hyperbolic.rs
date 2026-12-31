@@ -1,9 +1,10 @@
 use crate::{
     arb_interval_set_ops::{
-        clamp_increasing, exp_ball_is_tight, i, monotone_over, ARB_PREC, MAX_REL_WID_FOR_BALL,
+        clamp_increasing, exp_ball_is_tight, monotone_over, ARB_PREC, MAX_REL_WID_FOR_BALL,
         MAX_TO_INF, M_ONE_TO_ONE, N_INF_TO_MIN, ONE_TO_INF, ZERO, ZERO_TO_INF,
     },
     interval_set::TupperIntervalSet,
+    interval_set_ops::i,
 };
 use inari::{interval, Interval};
 

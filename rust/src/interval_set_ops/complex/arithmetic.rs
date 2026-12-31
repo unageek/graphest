@@ -5,7 +5,7 @@ use crate::{
     ast::ComplexPart,
     interval_set_ops::{
         complex::{extend, ln_hypot, re_recip, re_sqrt, recip_parts, split_at_pole},
-        hypot, point, I_ONE, I_TWO, I_ZERO,
+        hypot, i, I_ONE, I_TWO, I_ZERO,
     },
 };
 use inari::{interval, DecInterval, Interval};
@@ -83,7 +83,7 @@ impl Complex {
     }
 
     pub(super) fn mid(self) -> Self {
-        Self::new(point(self.re.mid()), point(self.im.mid()))
+        Self::new(i(self.re.mid()), i(self.im.mid()))
     }
 
     pub(super) fn part(self, part: ComplexPart) -> Interval {

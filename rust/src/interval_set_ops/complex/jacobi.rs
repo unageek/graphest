@@ -9,7 +9,7 @@ use crate::{
             arithmetic::{part_of, unless_pole, Complex},
             im_tanh, re_recip, re_sech, re_tanh, I_ONE_HALF, POSITIVE,
         },
-        point, DI_ONE, I_ONE, I_TWO, I_ZERO,
+        i, DI_ONE, I_ONE, I_TWO, I_ZERO,
     },
 };
 use inari::{DecInterval, Decoration, Interval};
@@ -276,8 +276,8 @@ impl Nome {
         let dx = zeta_derivative.abs() + self.squares[0].derivative.abs();
         Some(
             sum + Jet::new(
-                Complex::square(point(3.0) * q11_w4 * q * q.sqr().sqr()),
-                Complex::square(point(33.0) * q11_w4 * q.sqr().sqr() * dx),
+                Complex::square(i(3.0) * q11_w4 * q * q.sqr().sqr()),
+                Complex::square(i(33.0) * q11_w4 * q.sqr().sqr() * dx),
             ),
         )
     }
@@ -340,7 +340,7 @@ impl Parameter {
         let l4 = l.sqr().sqr();
         let mut q = Jet::constant(Complex::ZERO);
         for c in [1707.0, 150.0, 15.0, 2.0, 1.0] {
-            q = q * l4 + one * point(c);
+            q = q * l4 + one * i(c);
         }
         // q is a holomorphic function of l with |q| < 1 for |l| < 1/2, so by Cauchy's inequality,
         // the coefficient of lⁿ is at most 2ⁿ in absolute value. Thus the remainder
@@ -351,7 +351,7 @@ impl Parameter {
         let q = q * l
             + Jet::new(
                 Complex::square(I_TWO * x20 * x),
-                Complex::square(point(43.0) * x20 * l.derivative.abs()),
+                Complex::square(i(43.0) * x20 * l.derivative.abs()),
             );
 
         let nome = Nome::new(q);
@@ -405,15 +405,15 @@ impl Parameter {
             // DLMF 20.2.11–20.2.14, where the factor common to all the functions is omitted.
             match l {
                 C => (D, c * -Complex::I),
-                D => (C, c * self.sqrt_q * (Complex::I * point(-4.0))),
-                N => (S, c * self.sqrt_q * point(4.0)),
+                D => (C, c * self.sqrt_q * (Complex::I * i(-4.0))),
+                N => (S, c * self.sqrt_q * i(4.0)),
                 S => (N, c),
             }
         };
         let (p, a) = factor(p);
         let (q, b) = factor(q);
         let t = Trigonometric::new(zeta.value);
-        let cos = zeta.compose(t.cos_double(), -t.sin() * t.cos() * point(4.0));
+        let cos = zeta.compose(t.cos_double(), -t.sin() * t.cos() * i(4.0));
         let w = t.exp_double_abs_im();
         let num = a * self.nome.theta(p, cos, w, zeta.derivative)?;
         let den = b * self.nome.theta(q, cos, w, zeta.derivative)?;
@@ -438,7 +438,7 @@ impl Parameter {
         if n == 0.0 {
             return Some(zeta);
         }
-        Some(zeta + self.half_ln_q? * (Complex::I * point(n)))
+        Some(zeta + self.half_ln_q? * (Complex::I * i(n)))
     }
 }
 
@@ -480,7 +480,7 @@ impl Trigonometric {
         let cosh = I_ONE + I_TWO * self.sinh.sqr();
         Complex::new(
             cos * cosh,
-            point(-4.0) * self.sin * self.cos * self.sinh * self.cosh,
+            i(-4.0) * self.sin * self.cos * self.sinh * self.cosh,
         )
     }
 
@@ -778,7 +778,7 @@ mod tests {
             let mut ranges = [Interval::EMPTY; 3];
             for (z, m) in samples(z, rz).into_iter().cartesian_product(samples(m, rm)) {
                 for (range, w) in ranges.iter_mut().zip(eval_bounded(f, z, m)) {
-                    *range = range.convex_hull(point(w.mid()));
+                    *range = range.convex_hull(i(w.mid()));
                 }
             }
             let ws = eval_bounded(f, rect(z, [rz; 2]), rect(m, [rm; 2]));
@@ -797,22 +797,22 @@ mod tests {
     fn jacobi_extreme_arguments() {
         let xs = [
             I_ZERO,
-            point(5e-324),
-            point(-f64::MAX),
+            i(5e-324),
+            i(-f64::MAX),
             const_interval!(f64::MAX, INF),
             const_interval!(-1.0, INF),
             Interval::ENTIRE,
         ];
         let ms = [
-            (I_ZERO, point(5e-324)),
-            (I_ZERO, point(-f64::MAX)),
+            (I_ZERO, i(5e-324)),
+            (I_ZERO, i(-f64::MAX)),
             (I_ZERO, const_interval!(f64::MAX, INF)),
             (I_ONE, I_ZERO),
-            (I_ONE, point(5e-324)),
-            (point(1.0_f64.next_down()), I_ZERO),
-            (point(1.0_f64.next_up()), I_ZERO),
-            (point(f64::MAX), point(f64::MAX)),
-            (point(-f64::MAX), I_ONE),
+            (I_ONE, i(5e-324)),
+            (i(1.0_f64.next_down()), I_ZERO),
+            (i(1.0_f64.next_up()), I_ZERO),
+            (i(f64::MAX), i(f64::MAX)),
+            (i(-f64::MAX), I_ONE),
             (Interval::ENTIRE, Interval::ENTIRE),
         ];
         for ((f, m), (x, y)) in functions()
@@ -836,8 +836,8 @@ mod tests {
             ),
         ] {
             let [u, v, _] = eval_bounded((S, N), rect([z, z], [0.0; 2]), rect(m, [0.0; 2]));
-            assert!((u - point(re)).mag() < 1e-13 * re, "{m:?}: {u:?}");
-            assert!((v - point(im)).mag() < 1e-13 * re, "{m:?}: {v:?}");
+            assert!((u - i(re)).mag() < 1e-13 * re, "{m:?}: {u:?}");
+            assert!((v - i(im)).mag() < 1e-13 * re, "{m:?}: {v:?}");
         }
     }
 
@@ -969,9 +969,9 @@ mod tests {
     #[test]
     fn theta_remainder() {
         // θ₃(ζ, q) and ∂θ₃(ζ, q)/∂q for q = 1/8 and exp(2 |Im ζ|) = 16.
-        let nome = Nome::new(Jet::variable(Complex::new(point(0.125), I_ZERO)));
-        let cos = Jet::constant(Complex::new(point(8.03125), I_ZERO));
-        let theta = nome.theta(D, cos, point(16.0), Complex::ZERO).unwrap();
+        let nome = Nome::new(Jet::variable(Complex::new(i(0.125), I_ZERO)));
+        let cos = Jet::constant(Complex::new(i(8.03125), I_ZERO));
+        let theta = nome.theta(D, cos, i(16.0), Complex::ZERO).unwrap();
         let term = |k: i32, n: i32| (16f64.powi(k) + 16f64.powi(-k)) * 0.125f64.powi(n);
         let value = 1.0 + (1..8).map(|k| term(k, k * k)).sum::<f64>();
         let derivative = (1..8)

@@ -31,7 +31,7 @@ use crate::{
             taylor_model::TaylorModel,
             POSITIVE,
         },
-        point, I_ONE, I_TWO, I_ZERO,
+        i, I_ONE, I_TWO, I_ZERO,
     },
 };
 use bernoulli::bernoulli;
@@ -66,7 +66,7 @@ impl TupperIntervalSet {
             if s.inf() >= 0.0 && s.sup().max(1.0) * domain.wid() > 0.2 * domain.inf() {
                 let [upper, lower] = [domain.inf(), domain.sup()].map(|a| {
                     if a > 0.0 && a < f64::INFINITY {
-                        eval(point(a)).0
+                        eval(i(a)).0
                     } else {
                         ys
                     }
@@ -201,7 +201,7 @@ fn hurwitz_zeta_impl(s: Complex, a: Complex) -> (Complex, Interval) {
         let f = fourier(s_model, a_model, a, target);
         if let Some((f, l)) = f.filter(|(f, _)| f.is_bounded()) {
             let f = f.eval([s, a]);
-            let scale = exp(point(l));
+            let scale = exp(i(l));
             let w = Complex::new(f.re * scale, f.im * scale);
             let (w, abs) = intersection(bounds, (w, f.abs() * scale));
             return (w, abs.intersection(w.abs()));
@@ -237,7 +237,7 @@ fn hurwitz_zeta_impl(s: Complex, a: Complex) -> (Complex, Interval) {
 
     let zero = (Complex::ZERO, I_ZERO);
     let z_pow = if n > 0.0 {
-        power(Complex::new(a.re + point(n - 1.0), a.im), s)
+        power(Complex::new(a.re + i(n - 1.0), a.im), s)
     } else {
         zero
     };
@@ -287,14 +287,14 @@ fn hurwitz_zeta_on_tiny_box(s: TaylorModel<2>, a: TaylorModel<2>) -> Option<Tayl
     }
     // By the Schwarz lemma, |ζ(s, a) - ζ(s₀, a₀)| ≤ 2 M r / R, where s₀ = x + i y and
     // a₀ = u + i v, if |ζ| ≤ M for |s - s₀| ≤ R and |a - a₀| ≤ R.
-    let around = |x: f64, y: f64| Complex::new(point(x), point(y)) + Complex::square(point(R));
+    let around = |x: f64, y: f64| Complex::new(i(x), i(y)) + Complex::square(i(R));
     let a_range = around(u, v);
     let [s, a] = TaylorModel::variables([around(x, y), a_range]);
     let m = euler_maclaurin(s, a, a_range.re, false, 1e-6)?
         .range()
         .abs();
     let (re, im) = complex_hurwitz_zeta_at(x, y, u, v);
-    let w = Disk::from(Complex::new(re, im)) + Disk::error(I_TWO * m * point(r) / point(R));
+    let w = Disk::from(Complex::new(re, im)) + Disk::error(I_TWO * m * i(r) / i(R));
     Some(w.into())
 }
 
@@ -398,7 +398,7 @@ fn regular_part(
     n: f64,
     deflate: bool,
 ) -> Option<TaylorModel<2>> {
-    let shift = |n: f64| Complex::ONE * point(n);
+    let shift = |n: f64| Complex::ONE * i(n);
 
     // ζ(s, a) = ∑ₖ (a + k)⁻ˢ + ζ(s, a + n) for k = 0, …, n - 1. The term for k = n - 1 is omitted.
     let w = right_half(s, a + n, a_range + shift(n), deflate)?;
@@ -452,7 +452,7 @@ fn right_half(
     let v = (a_range.im != I_ZERO || fourier_converges(s, a))
         .then(|| fourier(s, a, a_range, target))
         .flatten()
-        .map(|(f, l)| f * Disk::from(Complex::ONE * exp(point(l))))
+        .map(|(f, l)| f * Disk::from(Complex::ONE * exp(i(l))))
         .or_else(|| hurwitz_zeta_on_tiny_box(s, a));
     let w = tighter(w, v);
     // The integral takes the most time. It is rarely tighter than the Fourier series for wide boxes
@@ -550,7 +550,7 @@ mod tests {
                 .cartesian_product(samples(a, r))
                 .map(|(s, a)| hurwitz_zeta(s, a))
                 .fold((Complex::EMPTY, Interval::EMPTY), |(v, r), (w, abs)| {
-                    (v.convex_hull(w.mid()), r.convex_hull(point(abs.mid())))
+                    (v.convex_hull(w.mid()), r.convex_hull(i(abs.mid())))
                 });
             for (w, range) in [(w.re, w_range.re), (w.im, w_range.im), (abs, abs_range)] {
                 assert!(range.subset(w), "{s:?}, {a:?}: {w:?}, {range:?}");
@@ -563,12 +563,12 @@ mod tests {
     #[test]
     fn hurwitz_zeta_extreme_arguments() {
         let xs = [
-            point(0.0),
-            point(5e-324),
-            point(-2.0),
-            point(171.5),
-            point(-1e160),
-            point(f64::MAX),
+            i(0.0),
+            i(5e-324),
+            i(-2.0),
+            i(171.5),
+            i(-1e160),
+            i(f64::MAX),
             const_interval!(-1e-20, 1e-300),
             const_interval!(-3.0, 1e8),
             const_interval!(-1e200, 1e200),
@@ -605,31 +605,26 @@ mod tests {
             let wid = (expected.inf() - y.inf()).max(y.sup() - expected.sup());
             assert!(expected.subset(y) && wid <= tol, "{s:?}, {a:?}: {y:?}");
         };
-        let half = point(0.5);
-        test(half, point(0.25), point(0.23996352449563096), 1e-12);
-        test(
-            point(-2.5),
-            point(0.25),
-            point(-0.008038096082003843),
-            1e-12,
-        );
+        let half = i(0.5);
+        test(half, i(0.25), i(0.23996352449563096), 1e-12);
+        test(i(-2.5), i(0.25), i(-0.008038096082003843), 1e-12);
         // ζ(-5/2, a) is not monotonic in a.
         test(
-            point(-2.5),
+            i(-2.5),
             const_interval!(0.75, 1.25),
             const_interval!(-0.0392880960820, 0.0114372604),
             0.5,
         );
         // The polynomial for s = 0, -1, -2, … is tight.
         test(
-            point(-1.0),
+            i(-1.0),
             const_interval!(2.0, 3.0),
             const_interval!(-3.0833333333333333, -1.0833333333333335),
             0.3,
         );
         // ζ(s, a) decreases in a for s > 0.
         test(
-            point(2.5),
+            i(2.5),
             const_interval!(0.25, 3.0),
             const_interval!(0.1647105619542803, 32.84745195469),
             0.01,
@@ -643,7 +638,7 @@ mod tests {
 
         let y = set(half).hurwitz_zeta(&set(const_interval!(-2.0, -1.0)), None);
         assert!(y.is_empty());
-        let y = set(point(-2.5)).hurwitz_zeta(&set(const_interval!(-1.0, 1.0)), None);
+        let y = set(i(-2.5)).hurwitz_zeta(&set(const_interval!(-1.0, 1.0)), None);
         assert_eq!(y.decoration(), Decoration::Trv);
         let [_, im, _] = eval(number(2.0, 0.0), rect([-1.0, 0.0], [0.1, 0.0]));
         assert!(im.iter().all(|y| y.x == I_ZERO));
@@ -655,7 +650,7 @@ mod tests {
     #[test]
     fn hurwitz_zeta_singular_points() {
         let around = |x: f64| interval!(x - 0.001, x + 0.001).unwrap();
-        let [half, one] = [0.5, 1.0].map(point);
+        let [half, one] = [0.5, 1.0].map(i);
         let s = Complex::new(half, one);
 
         for (s, a, dec) in [
@@ -688,7 +683,7 @@ mod tests {
         }
 
         // The limits from above and below the branch cut are separated.
-        let [re, im, _] = eval(s, Complex::new(point(-2.5), around(0.0)));
+        let [re, im, _] = eval(s, Complex::new(i(-2.5), around(0.0)));
         for (w, above, below) in [
             (re, 2.511917402436712, 0.6617080311786746),
             (im, -51.37931997436407, 0.16268775797861432),
@@ -710,7 +705,7 @@ mod tests {
 
         // ζ(3, a) approaches -∞ on the left side of a = -1 and +∞ on the right side.
         let [x, zero] = [around(-1.0), I_ZERO].map(set);
-        let y = re!(hurwitz_zeta(set(point(3.0)), &zero, &x, &zero, None));
+        let y = re!(hurwitz_zeta(set(i(3.0)), &zero, &x, &zero, None));
         assert!(y.len() == 2 && y.iter().all(|y| y.x.mig() > 1e8));
         // 1 / (s - 1) approaches ∓i ∞ on the line Re(s) = 1.
         let [y, a, one] = [around(0.0), half, one].map(set);
@@ -721,7 +716,7 @@ mod tests {
     #[test]
     fn hurwitz_zeta_unbounded() {
         let above = |x: f64| interval!(x, INF).unwrap();
-        let one = point(1.0);
+        let one = i(1.0);
         for (s, a, sup) in [
             (Complex::new(above(30.0), one), number(2.0, 1.0), 1e-8),
             (number(3.0, 1.0), Complex::new(above(1e3), one), 1e-5),
@@ -729,14 +724,14 @@ mod tests {
             // The disk of a contains points with Re(a) < 0.
             (
                 number(0.5, 3.0),
-                Complex::new(point(0.5), const_interval!(8.0, 10.0)),
+                Complex::new(i(0.5), const_interval!(8.0, 10.0)),
                 200.0,
             ),
             // Im(s) and Im(a) have opposite signs.
             (number(3.0, -1000.0), Complex::new(one, above(1e5)), 1e-9),
             // The box is too wide for Lipschitz's formula.
             (
-                Complex::new(const_interval!(-4.0, -2.0), point(-3.75)),
+                Complex::new(const_interval!(-4.0, -2.0), i(-3.75)),
                 rect([3.25, 1.5], [0.875, 1.125]),
                 1e5,
             ),
@@ -758,7 +753,7 @@ mod tests {
 
         // The boxes have one corner at which ζ(s, a) = `re` + i `im`, and |ζ(s, a)| tends to ∞
         // as |a| → ∞.
-        let half = point(0.5);
+        let half = i(0.5);
         for (s, a, re, im) in [
             (
                 number(-1.5, 0.0),

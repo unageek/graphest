@@ -1342,7 +1342,7 @@ mod tests {
     use crate::{
         interval_set::{Branch, TupperInterval},
         interval_set_ops::{
-            point,
+            i,
             tests::{i, neg, test, test2},
         },
     };
@@ -1373,7 +1373,7 @@ mod tests {
     pub(super) use {abs, im, re};
 
     pub(super) fn number(re: f64, im: f64) -> arithmetic::Complex {
-        arithmetic::Complex::new(point(re), point(im))
+        arithmetic::Complex::new(i(re), i(im))
     }
 
     /// Returns the rectangle with the center (`x`, `y`), the width 2 `rx`, and the height 2 `ry`.
@@ -1734,7 +1734,7 @@ mod tests {
                 -414.2788704235331,
             ),
         ] {
-            let z = ln_hypot(point(x), point(y));
+            let z = ln_hypot(i(x), i(y));
             assert!(
                 (z.mid() - expected).abs() < 1e-12 && z.wid() < 1e-12,
                 "{z:?}"

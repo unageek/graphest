@@ -3,11 +3,12 @@ use crate::{
         clamp_increasing, eval_until, eval_until_accurate,
         gamma::{arb_gamma, rgamma_over},
         gamma_inc::{domain_over_kinds, eval_over_kinds, ExpIntegralEParamKind},
-        i, is_accurate, monotone_over, range_by_derivatives, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN,
+        is_accurate, monotone_over, range_by_derivatives, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN,
         N_INF_TO_ONE, ONE, ONE_TO_INF, ZERO,
     },
     interval_set::{Branch, Site, TupperInterval, TupperIntervalSet},
-    interval_set_ops, Ternary,
+    interval_set_ops::{self, i},
+    Ternary,
 };
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 

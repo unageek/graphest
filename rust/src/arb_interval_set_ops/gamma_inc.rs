@@ -2,10 +2,11 @@ use crate::{
     arb_interval_set_ops::{
         eval_until_accurate,
         gamma::{arb_gamma, beta_over},
-        i, is_accurate, monotone_on_box, monotone_over, unimodal_over, ARB_PREC, MAX_TO_INF,
+        is_accurate, monotone_on_box, monotone_over, unimodal_over, ARB_PREC, MAX_TO_INF,
         N_INF_TO_MIN, N_INF_TO_ONE, N_INF_TO_ZERO, ONE, ONE_TO_INF, ZERO, ZERO_TO_INF, ZERO_TO_ONE,
     },
     interval_set::TupperIntervalSet,
+    interval_set_ops::i,
     Ternary,
 };
 use inari::{interval, Interval};

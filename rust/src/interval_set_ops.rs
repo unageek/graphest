@@ -226,6 +226,10 @@ fn exponentiation_parity(y: f64) -> Parity {
     }
 }
 
+pub(crate) fn i(x: f64) -> Interval {
+    interval!(x, x).unwrap()
+}
+
 /// Returns `(z0, Some(z1))` decorated with `dec`, or a single one of them if the other is empty.
 pub(crate) fn nonempty_pieces(
     z0: Interval,
@@ -241,10 +245,6 @@ pub(crate) fn nonempty_pieces(
     } else {
         (z0, Some(z1))
     }
-}
-
-fn point(x: f64) -> Interval {
-    interval!(x, x).unwrap()
 }
 
 fn ternary_to_intervals(t: Ternary) -> (DecInterval, Option<DecInterval>) {

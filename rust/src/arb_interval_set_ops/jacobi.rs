@@ -1,11 +1,12 @@
 use crate::{
     arb::{Acb, Arb},
     arb_interval_set_ops::{
-        eval_until_accurate, i, monotone_on_box, odd_from_nonneg, ARB_PREC, M_ONE_TO_ONE,
+        eval_until_accurate, monotone_on_box, odd_from_nonneg, ARB_PREC, M_ONE_TO_ONE,
         N_INF_TO_M_ONE, N_INF_TO_ONE, N_INF_TO_ZERO, ONE, ONE_TO_INF, ZERO, ZERO_TO_INF,
     },
     ast::JacobiLetter as Letter,
     interval_set::{Branch, Site, TupperInterval, TupperIntervalSet},
+    interval_set_ops::i,
 };
 use inari::{interval, DecInterval, Decoration, Interval};
 use smallvec::SmallVec;

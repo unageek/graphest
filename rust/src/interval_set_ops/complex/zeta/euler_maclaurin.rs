@@ -20,7 +20,7 @@ use crate::{
             taylor_model::TaylorModel,
             zeta::{power, power_sum},
         },
-        point, I_ONE, I_TWO, I_ZERO,
+        i, I_ONE, I_TWO, I_ZERO,
     },
 };
 use inari::Interval;
@@ -118,7 +118,7 @@ pub(super) fn euler_maclaurin(
     let w_pow = w.power(s)?;
     let mut w_range = Complex::from(w.range());
     // The disk of w can contain points with Re(w) < 0 even if the box does not.
-    w_range.re = w_range.re.intersection(re + point(n));
+    w_range.re = w_range.re.intersection(re + i(n));
     // It can be `None`, so it is calculated before the sum, which can take much more time.
     let last_factor = last_factor(s, w.recip()?, w_range)?;
     let rest = if deflate {
@@ -199,7 +199,7 @@ fn remainder_bound(s: Complex, w: Complex) -> Option<Interval> {
     // Let s = σ + i t, K = σ + 2m - 2, and u = |w| / |w + x|. The integrand is
     // |w|⁻²ᵐ u² uᴷ e^(t (ph(w + x) - ph(w))), and the integral of u² is at most π/2 |w|.
     // It remains to bound uᴷ e^(t (ph(w + x) - ph(w))), where ph(w + x) is between 0 and ph(w).
-    let k = s.re + point(2.0 * M - 2.0);
+    let k = s.re + i(2.0 * M - 2.0);
     if k.inf() <= 0.0 || w.re.inf() < 0.0 {
         return None;
     }

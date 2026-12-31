@@ -1,6 +1,6 @@
 use crate::{
     interval_set::{BranchMap, Site, TupperInterval, TupperIntervalSet},
-    interval_set_ops::{insert_intervals, point, ranks, I_ONE, I_ZERO},
+    interval_set_ops::{i, insert_intervals, ranks, I_ONE, I_ZERO},
 };
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::Itertools;
@@ -143,10 +143,8 @@ fn binomial(n: usize, k: usize) -> Interval {
         Some(c.checked_mul((n - k + j) as u64)? / j as u64)
     });
     match c {
-        Some(c) if c <= 1 << 53 => point(c as f64),
-        _ => (1..=k).fold(I_ONE, |c, j| {
-            c * point((n - k + j) as f64) / point(j as f64)
-        }),
+        Some(c) if c <= 1 << 53 => i(c as f64),
+        _ => (1..=k).fold(I_ONE, |c, j| c * i((n - k + j) as f64) / i(j as f64)),
     }
 }
 
@@ -162,7 +160,7 @@ fn boundary(p: &[Interval], a: f64, b: f64, positive: bool) -> f64 {
             .fold((0.0, 0.0), |(y, dy), c| (y * x + c.inf(), dy * x + y))
     };
     let has_sign = |x: f64| {
-        let y = horner(p, point(x));
+        let y = horner(p, i(x));
         if positive {
             y.inf() > 0.0
         } else {
@@ -318,7 +316,7 @@ fn de_casteljau(b: &[Interval]) -> (Poly, Poly) {
 /// Returns an enclosure of p⁽ᵏ⁾(m + h) / k! over h ∈ [-r, r], where `c` are
 /// the coefficients of p(m + h) as a polynomial in h.
 fn derivative_range(c: &[Interval], k: usize, r: f64) -> Interval {
-    let r = point(r);
+    let r = i(r);
     let mut y = c[k];
     // r^(j - k).
     let mut r_pow = I_ONE;
@@ -362,7 +360,7 @@ fn exact_multiple_root(p: &[Interval], y: Interval, k: usize) -> Option<f64> {
         .map(|j| binomial(j, k - 1) * p[j])
         .collect::<Poly>();
     let has_sign = |x: f64, positive: bool| {
-        let y = horner(&q, point(x));
+        let y = horner(&q, i(x));
         if positive {
             y.inf() > 0.0
         } else {
@@ -387,9 +385,8 @@ fn exact_multiple_root(p: &[Interval], y: Interval, k: usize) -> Option<f64> {
     // Tests the numbers in [a, b] with fewer significant bits first, since p(x), p'(x), …,
     // p⁽ᵏ⁻¹⁾(x) can be computed exactly only if x has few of them: zero, and then the odd
     // multiples of g, where g is a power of two that is halved at each step.
-    let is_root = |x: f64| {
-        horner(p, point(x)) == I_ZERO && taylor_shift(p, x)[..k].iter().all(|&c| c == I_ZERO)
-    };
+    let is_root =
+        |x: f64| horner(p, i(x)) == I_ZERO && taylor_shift(p, x)[..k].iter().all(|&c| c == I_ZERO);
     if a <= 0.0 && 0.0 <= b && is_root(0.0) {
         return Some(0.0);
     }
@@ -538,7 +535,7 @@ fn label_subinterval(
         let z1 = suffix.map_or(t1, |(s, _)| s);
         // The first and the last Bernstein coefficients are the values at t0 and t1.
         if b_lo[0] == I_ZERO || b_hi[0] == I_ZERO {
-            out.push((point(t0), Label::Zero));
+            out.push((i(t0), Label::Zero));
         }
         if let Some((s, label)) = prefix {
             out.push((interval!(t0, s).unwrap(), label));
@@ -550,7 +547,7 @@ fn label_subinterval(
             out.push((interval!(s, t1).unwrap(), label));
         }
         if b_lo[b_lo.len() - 1] == I_ZERO || b_hi[b_hi.len() - 1] == I_ZERO {
-            out.push((point(t1), Label::Zero));
+            out.push((i(t1), Label::Zero));
         }
         return true;
     }
@@ -564,8 +561,8 @@ fn label_subinterval(
 /// If `at_zero` is `false`, the roots at t = 0 are ignored.
 fn label_unit_interval(f: &[Interval], at_zero: bool, out: &mut Segments) {
     // For t ≥ 0, the values of the polynomials at t form the interval [lo(t), hi(t)].
-    let lo = f.iter().map(|f| point(f.inf())).collect::<Poly>();
-    let hi = f.iter().map(|f| point(f.sup())).collect::<Poly>();
+    let lo = f.iter().map(|f| i(f.inf())).collect::<Poly>();
+    let hi = f.iter().map(|f| i(f.sup())).collect::<Poly>();
     // Removes the factor tⁱ, which does not change the sign for t > 0, so that a multiple root
     // at t = 0 is not approached by bisection.
     let strip = |p: &[Interval]| {
@@ -696,7 +693,7 @@ fn step_towards(a: f64, b: f64, n: u64) -> f64 {
 
 /// Returns the coefficients of p(m + h) as a polynomial in h.
 fn taylor_shift(p: &[Interval], m: f64) -> Poly {
-    let m = point(m);
+    let m = i(m);
     let mut c = Poly::from_slice(p);
     let n = c.len() - 1;
     for i in 0..n {
@@ -728,7 +725,7 @@ mod tests {
     // Checks that the result is a single interval with decoration `d` that contains `y`
     // and exceeds it by at most `ulps` ulps at each endpoint.
     fn check(a: &[Interval], k: f64, y: Interval, d: Decoration, ulps: u64) {
-        let r = eval(a, point(k), None);
+        let r = eval(a, i(k), None);
         let r = r.iter().exactly_one().unwrap();
         assert!(y.subset(r.x), "{:?} ⊄ {:?}", y, r.x);
         assert!(
@@ -747,109 +744,108 @@ mod tests {
     }
 
     fn check_undefined(a: &[Interval], k: f64) {
-        let r = eval(a, point(k), None);
+        let r = eval(a, i(k), None);
         assert!(r.is_empty());
     }
 
     #[test]
     fn root() {
-        let p = point;
-        let i = |a: f64, b: f64| interval!(a, b).unwrap();
+        let iv = |a: f64, b: f64| interval!(a, b).unwrap();
 
         // Simple roots.
-        let a = [p(-6.0), p(11.0), p(-6.0), p(1.0)];
-        check(&a, 1.0, p(1.0), Dac, 4);
-        check(&a, 2.0, p(2.0), Dac, 32);
-        check(&a, 3.0, p(3.0), Dac, 32);
+        let a = [i(-6.0), i(11.0), i(-6.0), i(1.0)];
+        check(&a, 1.0, i(1.0), Dac, 4);
+        check(&a, 2.0, i(2.0), Dac, 32);
+        check(&a, 3.0, i(3.0), Dac, 32);
         check_undefined(&a, 4.0);
-        let a = [p(-2.0), p(0.0), p(1.0)];
+        let a = [i(-2.0), i(0.0), i(1.0)];
         let sqrt2 = const_interval!(1.414213562373095, 1.4142135623730951);
         check(&a, 1.0, -sqrt2, Dac, 4);
         check(&a, 2.0, sqrt2, Dac, 4);
-        let a = [p(-1e20), p(0.0), p(1.0)];
-        check(&a, 1.0, p(-1e10), Dac, 4);
-        check(&a, 2.0, p(1e10), Dac, 4);
-        let a = [p(1.0), p(0.0), p(1.0)];
+        let a = [i(-1e20), i(0.0), i(1.0)];
+        check(&a, 1.0, i(-1e10), Dac, 4);
+        check(&a, 2.0, i(1e10), Dac, 4);
+        let a = [i(1.0), i(0.0), i(1.0)];
         check_undefined(&a, 1.0);
 
         // Multiple roots are counted with multiplicity.
-        let a = [p(0.0), p(0.0), p(0.0), p(1.0)];
+        let a = [i(0.0), i(0.0), i(0.0), i(1.0)];
         for k in 1..=3 {
-            check(&a, k as f64, p(0.0), Dac, 0);
+            check(&a, k as f64, i(0.0), Dac, 0);
         }
         check_undefined(&a, 4.0);
         // (y - 1)² (y - 2)².
-        let a = [p(4.0), p(-12.0), p(13.0), p(-6.0), p(1.0)];
-        check(&a, 1.0, p(1.0), Dac, 0);
-        check(&a, 2.0, p(1.0), Dac, 0);
-        check(&a, 3.0, p(2.0), Dac, 0);
-        check(&a, 4.0, p(2.0), Dac, 0);
+        let a = [i(4.0), i(-12.0), i(13.0), i(-6.0), i(1.0)];
+        check(&a, 1.0, i(1.0), Dac, 0);
+        check(&a, 2.0, i(1.0), Dac, 0);
+        check(&a, 3.0, i(2.0), Dac, 0);
+        check(&a, 4.0, i(2.0), Dac, 0);
         // (y + 1/2)³ (y - 3).
-        let a = [p(-0.375), p(-2.125), p(-3.75), p(-1.5), p(1.0)];
-        check(&a, 3.0, p(-0.5), Dac, 0);
-        check(&a, 4.0, p(3.0), Dac, 8);
+        let a = [i(-0.375), i(-2.125), i(-3.75), i(-1.5), i(1.0)];
+        check(&a, 3.0, i(-0.5), Dac, 0);
+        check(&a, 4.0, i(3.0), Dac, 8);
 
         // 3 (y + 11/4)² (y² + y + 9/8).
         let a = [
-            p(3267.0 / 128.0),
-            p(165.0 / 4.0),
-            p(681.0 / 16.0),
-            p(19.5),
-            p(3.0),
+            i(3267.0 / 128.0),
+            i(165.0 / 4.0),
+            i(681.0 / 16.0),
+            i(19.5),
+            i(3.0),
         ];
-        check(&a, 1.0, p(-2.75), Dac, 0);
-        check(&a, 2.0, p(-2.75), Dac, 0);
+        check(&a, 1.0, i(-2.75), Dac, 0);
+        check(&a, 2.0, i(-2.75), Dac, 0);
         check_undefined(&a, 3.0);
 
         // Large roots of a polynomial of a high degree.
-        let mut a = vec![p(0.0); 11];
-        a[0] = p(-(2.0_f64.powi(200)));
-        a[10] = p(1.0);
-        check(&a, 1.0, p(-(2.0_f64.powi(20))), Dac, 4);
-        check(&a, 2.0, p(2.0_f64.powi(20)), Dac, 4);
-        let mut a = vec![p(0.0); 172];
-        a[0] = p(-1.0);
-        a[171] = p(1.0);
-        check(&a, 1.0, p(1.0), Dac, 0);
+        let mut a = vec![i(0.0); 11];
+        a[0] = i(-(2.0_f64.powi(200)));
+        a[10] = i(1.0);
+        check(&a, 1.0, i(-(2.0_f64.powi(20))), Dac, 4);
+        check(&a, 2.0, i(2.0_f64.powi(20)), Dac, 4);
+        let mut a = vec![i(0.0); 172];
+        a[0] = i(-1.0);
+        a[171] = i(1.0);
+        check(&a, 1.0, i(1.0), Dac, 0);
 
         // Coefficients close to the overflow threshold, which used to exhaust the stack.
         let a = [
-            i(1e-300, 7.0),
-            i(0.24, 1.0),
-            i(-6.72, 1.0),
-            i(-1.7e308, -0.1),
-            i(-2.37, 5e-324),
-            p(1.7e308),
+            iv(1e-300, 7.0),
+            iv(0.24, 1.0),
+            iv(-6.72, 1.0),
+            iv(-1.7e308, -0.1),
+            iv(-2.37, 5e-324),
+            i(1.7e308),
         ];
-        eval(&a, p(5.0), None);
+        eval(&a, i(5.0), None);
 
         // The real root of y⁵ + y - x for x ∈ [1, 1.01].
-        let a = [i(-1.01, -1.0), p(1.0), p(0.0), p(0.0), p(0.0), p(1.0)];
+        let a = [iv(-1.01, -1.0), i(1.0), i(0.0), i(0.0), i(0.0), i(1.0)];
         let y = const_interval!(0.7548776662466927, 0.7586655939714523);
         check(&a, 1.0, y, Dac, 4);
 
         // The roots of y² - 3y + x merge and disappear at x = 9/4.
-        let a = [i(2.0, 2.5), p(-3.0), p(1.0)];
-        check(&a, 1.0, i(1.0, 2.0), Trv, 4);
-        check(&a, 2.0, i(1.0, 2.0), Trv, 4);
-        let r = eval(&a, p(3.0), None);
+        let a = [iv(2.0, 2.5), i(-3.0), i(1.0)];
+        check(&a, 1.0, iv(1.0, 2.0), Trv, 4);
+        check(&a, 2.0, iv(1.0, 2.0), Trv, 4);
+        let r = eval(&a, i(3.0), None);
         assert!(r.is_empty() && r.decoration() == Trv);
 
         // The smallest root of y³ - 3y + x jumps at x = -2, where the smaller two of the roots
         // merge and disappear.
-        let a = [i(-2.001, -1.999), p(-3.0), p(0.0), p(1.0)];
-        let r = eval(&a, p(1.0), Some(Site::new(0)));
+        let a = [iv(-2.001, -1.999), i(-3.0), i(0.0), i(1.0)];
+        let r = eval(&a, i(1.0), Some(Site::new(0)));
         assert_eq!(r.len(), 2);
         assert_eq!(r.decoration(), Def);
         let ys = r.iter().map(|y| (y.x, y.g)).collect::<Vec<_>>();
         let g0 = BranchMap::new().inserted(Site::new(0), Branch::new(0));
         let g1 = BranchMap::new().inserted(Site::new(0), Branch::new(1));
-        assert!(ys[0].0.subset(i(-1.1, -0.9)) && ys[0].1 == g0);
-        assert!(ys[1].0.subset(i(1.9, 2.1)) && ys[1].1 == g1);
+        assert!(ys[0].0.subset(iv(-1.1, -0.9)) && ys[0].1 == g0);
+        assert!(ys[1].0.subset(iv(1.9, 2.1)) && ys[1].1 == g1);
 
         // 1 + a y for a ∈ [-1/1000, 1/1000], whose root goes to infinity as a → 0.
-        let a = [p(1.0), i(-1e-3, 1e-3)];
-        let r = eval(&a, p(1.0), None);
+        let a = [i(1.0), iv(-1e-3, 1e-3)];
+        let r = eval(&a, i(1.0), None);
         let ys = r.iter().map(|y| y.x).collect::<Vec<_>>();
         assert_eq!(r.decoration(), Trv);
         assert_eq!(ys.len(), 2);
@@ -857,15 +853,15 @@ mod tests {
         assert!(ys[1].sup() == f64::INFINITY && ys[1].inf() <= 1e3 && ys[1].inf() > 999.0);
 
         // 1 + a y + y² for a ∈ [3, +∞], whose larger root lies in [(-3 + √5)/2, 0).
-        let a = [p(1.0), i(3.0, f64::INFINITY), p(1.0)];
-        let r = eval(&a, p(2.0), None);
-        assert!(r.iter().any(|y| y.x.subset(i(-0.4, 0.0))));
+        let a = [i(1.0), iv(3.0, f64::INFINITY), i(1.0)];
+        let r = eval(&a, i(2.0), None);
+        assert!(r.iter().any(|y| y.x.subset(iv(-0.4, 0.0))));
 
         // Undefined cases.
-        check_undefined(&[p(1.0)], 1.0);
-        check_undefined(&[p(0.0), p(0.0)], 1.0);
-        check_undefined(&[p(1.0), p(1.0)], 0.0);
-        check_undefined(&[p(1.0), p(1.0)], 1.5);
-        check_undefined(&[p(1.0), p(1.0)], 2.0);
+        check_undefined(&[i(1.0)], 1.0);
+        check_undefined(&[i(0.0), i(0.0)], 1.0);
+        check_undefined(&[i(1.0), i(1.0)], 0.0);
+        check_undefined(&[i(1.0), i(1.0)], 1.5);
+        check_undefined(&[i(1.0), i(1.0)], 2.0);
     }
 }

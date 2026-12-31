@@ -1,11 +1,12 @@
 use crate::{
     arb_interval_set_ops::{
-        cached, eval_until_accurate, hyperbolic::asinh, i, integrals::find_zero, monotone_on_box,
+        cached, eval_until_accurate, hyperbolic::asinh, integrals::find_zero, monotone_on_box,
         monotone_over, odd_from_nonneg, trig::atan2, Cache, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN,
         N_INF_TO_ONE, N_INF_TO_ZERO, ONE, ONE_HALF, ONE_TO_INF, ZERO, ZERO_TO_INF,
     },
     ast::BinaryComplexOp,
     interval_set::TupperIntervalSet,
+    interval_set_ops::i,
     Ternary,
 };
 use inari::{const_interval, interval, Interval};

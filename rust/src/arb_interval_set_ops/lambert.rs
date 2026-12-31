@@ -2,14 +2,14 @@ use crate::{
     arb_interval_set_ops::{
         cached,
         exp_log::arb_exp,
-        i, monotone_over,
+        monotone_over,
         trig::{arb_sin_cos, atan2},
         unimodal_over, Cache, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN, N_INF_TO_ZERO, ONE, ZERO,
         ZERO_TO_INF,
     },
     ast::ComplexPart,
     interval_set::{Site, TupperIntervalSet},
-    interval_set_ops::nonempty_pieces,
+    interval_set_ops::{i, nonempty_pieces},
     Ternary,
 };
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};

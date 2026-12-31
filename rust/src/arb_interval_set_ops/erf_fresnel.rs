@@ -1,12 +1,12 @@
 use crate::{
     arb_interval_set_ops::{
-        cached, clamp_decreasing, clamp_increasing, eval_until, eval_until_accurate, i,
-        is_accurate, monotone_over, odd_from_nonneg, Cache, ARB_PREC, MAX_TO_INF, M_ONE_TO_ONE,
-        N_INF_TO_MIN, ONE, ONE_HALF, ZERO, ZERO_TO_INF,
+        cached, clamp_decreasing, clamp_increasing, eval_until, eval_until_accurate, is_accurate,
+        monotone_over, odd_from_nonneg, Cache, ARB_PREC, MAX_TO_INF, M_ONE_TO_ONE, N_INF_TO_MIN,
+        ONE, ONE_HALF, ZERO, ZERO_TO_INF,
     },
     ast::BinaryComplexOp,
     interval_set::TupperIntervalSet,
-    interval_set_ops,
+    interval_set_ops::{self, i},
 };
 use inari::{const_interval, interval, Interval};
 use itertools::Itertools;

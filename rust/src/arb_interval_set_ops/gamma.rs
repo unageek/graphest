@@ -1,10 +1,10 @@
 use crate::{
     arb_interval_set_ops::{
-        eval_until_accurate, i, monotone_over, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN, N_INF_TO_ZERO,
-        ONE, ZERO, ZERO_TO_INF,
+        eval_until_accurate, monotone_over, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN, N_INF_TO_ZERO, ONE,
+        ZERO, ZERO_TO_INF,
     },
     interval_set::{Branch, BranchMap, Site, TupperInterval, TupperIntervalSet},
-    interval_set_ops,
+    interval_set_ops::{self, i},
 };
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::Itertools;

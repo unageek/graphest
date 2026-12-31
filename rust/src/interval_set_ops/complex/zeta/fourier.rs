@@ -22,7 +22,7 @@ use crate::{
             taylor_model::TaylorModel,
             zeta::{add, euler_maclaurin::asymptotic, power_sum, right_half, target_error},
         },
-        point, I_ONE, I_ZERO,
+        i, I_ONE, I_ZERO,
     },
 };
 use inari::{const_interval, interval, Interval};
@@ -55,7 +55,7 @@ pub(super) fn fourier(
         return None;
     }
     let b = a - m;
-    let b_range = a_range - Complex::ONE * point(m);
+    let b_range = a_range - Complex::ONE * i(m);
     let w = -s + 1.0;
     let [f0, f1] = if a_range.im == I_ZERO {
         let n = number_of_terms(s, target);
@@ -78,8 +78,8 @@ pub(super) fn fourier(
             .map(|ln_b| (-s * ln_b - l).exp())
             .filter(|w| w.linear().rad() <= w.c.mig())
             .unwrap_or_else(|| {
-                let b = Complex::new((b_range.re + point(k)).max(I_ZERO), b_range.im);
-                Disk::from((-(s_range * b.ln()) - Complex::ONE * point(l)).exp()).into()
+                let b = Complex::new((b_range.re + i(k)).max(I_ZERO), b_range.im);
+                Disk::from((-(s_range * b.ln()) - Complex::ONE * i(l)).exp()).into()
             });
         sum - term
     });
@@ -104,7 +104,7 @@ pub(super) fn lipschitz(
         return None;
     }
     let b = a - m;
-    let b_range = a_range - Complex::ONE * point(m);
+    let b_range = a_range - Complex::ONE * i(m);
     let ln_target = target_error(s, a).ln();
     let n = (1..=MAX_TERMS).find(|&n| {
         let n = f64::from(n);
@@ -168,13 +168,13 @@ fn ln_error_bound(s: Complex, a: Complex, n: u32) -> Interval {
     // and eᶻ = -eˣ on the line,
     //   |e₊| ≤ (2π)^(-σ) e^(-h Im(a)) ∫ |z|^(σ-1) e^(t θ + Re(a) x) / (1 + eˣ) dx,
     // where the integral of |z|^(σ-1) is at most π h^σ.
-    let h = Interval::PI * point(f64::from(2 * n + 1));
+    let h = Interval::PI * i(f64::from(2 * n + 1));
     // It remains to bound e^(t θ + Re(a) x) / (1 + eˣ). It is at most 1 if t x ≤ 0. Otherwise, it is
     // at most e^(|t| tan⁻¹(u) - β h u), where u = |x| / h, β = 1 - Re(a) for t > 0, and β = Re(a)
     // for t < 0. Since tan⁻¹(u) ≤ tan⁻¹(c) + (u - c) / (1 + c²) for any c ≥ 0, the exponent is
     // at most |t| (tan⁻¹(c) - c / (1 + c²)) if |t| / (1 + c²) ≤ β h.
     let growth = |t: Interval, beta: Interval| {
-        let [t, beta] = [t.sup().max(0.0), beta.inf()].map(point);
+        let [t, beta] = [t.sup().max(0.0), beta.inf()].map(i);
         if beta.inf() <= 0.0 {
             return t * Interval::FRAC_PI_2;
         }
@@ -182,7 +182,7 @@ fn ln_error_bound(s: Complex, a: Complex, n: u32) -> Interval {
         t * (atan2(c, I_ONE) - c / (I_ONE + c.sqr()))
     };
     let growth = growth(s.im, I_ONE - a.re).max(growth(-s.im, a.re));
-    ln(Interval::PI) + s.re * ln(point(f64::from(n) + 0.5)) - h * a.im + growth
+    ln(Interval::PI) + s.re * ln(i(f64::from(n) + 0.5)) - h * a.im + growth
 }
 
 /// Returns the maximum n for which the models of e^(2πi n x) are useful.
@@ -215,7 +215,7 @@ fn number_of_terms_of_partial_sums(
     if max == 0 {
         return None;
     }
-    let [s_mid, a_mid] = [[sigma, t], [x, y]].map(|[x, y]| Complex::new(point(x), point(y)));
+    let [s_mid, a_mid] = [[sigma, t], [x, y]].map(|[x, y]| Complex::new(i(x), i(y)));
     // The logarithm of the larger error, where the common factor |Γ(w) (2π)⁻ʷ| is left out.
     let ln_error = |n: u32| {
         let [e0, e1] = [(s_mid, a_mid), (s_mid.conj(), a_mid.conj())]
@@ -281,7 +281,7 @@ fn periodic_zeta(x: TaylorModel<2>, w: TaylorModel<2>, n: u32) -> Option<TaylorM
 /// or [`None`] if it is not found.
 fn periodic_zeta_tail_bound(x: Complex, w: Complex, n: u32) -> Option<Interval> {
     // Let q = |e^(2πi x)| ≤ 1, σ = Re(w), and m = n + 1. The first term is qᵐ m^(-σ).
-    let m = point(f64::from(n) + 1.0);
+    let m = i(f64::from(n) + 1.0);
     let ln_q = -Interval::TAU * x.im.max(I_ZERO);
     let first = exp(m * ln_q - w.re * ln(m));
     // If c = σ - 1 > 0, the sum is at most qᵐ (m^(-σ) + ∫ₘ^∞ t^(-σ) dt) = qᵐ m^(-σ) (1 + m / c).
@@ -335,7 +335,7 @@ mod tests {
             let [s_model, a_model] = TaylorModel::variables([s_range, a_range]);
             let target = target_error(s_model, a_model);
             let (f, l) = fourier(s_model, a_model, a_range, target).unwrap();
-            let w = f.eval([s_range, a_range]) * (Complex::ONE * exp(point(l)));
+            let w = f.eval([s_range, a_range]) * (Complex::ONE * exp(i(l)));
             let range = samples(s, r)
                 .into_iter()
                 .cartesian_product(grid(a[0]))

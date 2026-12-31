@@ -9,7 +9,7 @@ use crate::{
     arb_interval_set_ops::{atan2, complex_exp_at, complex_ln_at, exp, ln},
     interval_set_ops::{
         complex::{arithmetic::Complex, I_ONE_HALF},
-        point, I_ONE, I_TWO,
+        i, I_ONE, I_TWO,
     },
 };
 use inari::{const_interval, interval, Interval};
@@ -55,7 +55,7 @@ impl Disk {
     /// or [`None`] if `self` contains i or -i or is too close to them. |c| must be at most 1.
     pub(super) fn atan(self) -> Option<Self> {
         // DLMF 4.23.36
-        let [x, y] = [self.re, self.im].map(point);
+        let [x, y] = [self.re, self.im].map(i);
         let [a, b] = [I_ONE + y, I_ONE - y];
         let x2 = x.sqr();
         let re = atan2(I_TWO * x, a * b - x2);
@@ -232,7 +232,7 @@ impl From<Complex> for Disk {
 impl From<Disk> for Complex {
     fn from(z: Disk) -> Self {
         if z.rad.is_finite() {
-            Self::new(point(z.re), point(z.im)) + Self::square(point(z.rad))
+            Self::new(i(z.re), i(z.im)) + Self::square(i(z.rad))
         } else {
             Self::ENTIRE
         }

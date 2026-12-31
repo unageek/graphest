@@ -3,13 +3,14 @@ use crate::{
         cached, clamp_increasing,
         exp_log::arb_exp,
         hyperbolic::arb_tanh,
-        i, monotone_over, odd_from_nonneg,
+        monotone_over, odd_from_nonneg,
         trig::{arb_sin_cos, atan2},
         unimodal_over, Cache, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN, N_INF_TO_ZERO, ONE, ONE_HALF,
         ZERO, ZERO_TO_INF,
     },
     ast::BinaryComplexOp,
     interval_set::TupperIntervalSet,
+    interval_set_ops::i,
 };
 use inari::{const_interval, interval, Interval};
 use itertools::Itertools;

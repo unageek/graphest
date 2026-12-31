@@ -18,7 +18,7 @@ use crate::{
             polygamma::{hurwitz_zeta_bound, polygamma},
             I_ONE_HALF, NEGATIVE, POSITIVE,
         },
-        hypot, point, I_ONE, I_TWO, I_ZERO,
+        hypot, i, I_ONE, I_TWO, I_ZERO,
     },
 };
 use inari::{const_interval, interval, Decoration, Interval};
@@ -123,7 +123,7 @@ impl Expansion {
         let one = Complex::ONE;
         let pi_i = Complex::I * Interval::PI;
         let n = z0.re.mid().round();
-        let [zeta, zeta0] = [z, z0].map(|z| Complex::new(z.re - point(n), z.im));
+        let [zeta, zeta0] = [z, z0].map(|z| Complex::new(z.re - i(n), z.im));
         let g = Self::stirling((one - z0).into());
         // Returns the expansion for π / sin(π ζ) = exp(l + s (ζ - ζ₀) + δ) / h, where |δ| ≤ `e`.
         let expansion = |l: Complex, s: Complex, e: Interval, h: Complex| {
@@ -163,7 +163,7 @@ impl Expansion {
         if zeta_abs.sup() <= 0.75 {
             // π / sin(π ζ) = exp(π² ζ²/6 + ε) / ζ (DLMF 4.22.1),
             // where |ε| ≤ 0.9 |ζ|⁴ for |ζ| ≤ 3/4.
-            let c = Interval::PI.sqr() / point(6.0);
+            let c = Interval::PI.sqr() / i(6.0);
             let e = c * (I_TWO * half_r2) + const_interval!(0.9, 0.9) * zeta_abs.sqr().sqr();
             return expansion(zeta0.sqr() * c, zeta0 * (I_TWO * c), e, zeta);
         }
@@ -235,7 +235,7 @@ fn abs_beta_by_integral(a: Complex, b: Complex) -> Interval {
         return POSITIVE;
     }
     // |B(a, b)| ≤ B(Re(a), Re(b)), which is decreasing in both arguments (DLMF 5.12.1).
-    let sup = beta_over(point(a.re.inf()), point(b.re.inf()));
+    let sup = beta_over(i(a.re.inf()), i(b.re.inf()));
     // Let Im(a) ≥ m and Im(b) ≤ -m for m ≥ 0, exchanging a and b if necessary. On the ray
     // t = r exp(2 i θ), 0 ≤ θ < π/2, |t^(a-1)| = r^(Re(a)-1) exp(-2 θ Im(a)),
     // |1 + t| ≥ (1 + r) cos(θ), and 0 ≤ ph(1 + t) ≤ 2 θ. Therefore, rotating the path
@@ -245,8 +245,8 @@ fn abs_beta_by_integral(a: Complex, b: Complex) -> Interval {
     let m = |a: Complex, b: Complex| a.im.inf().min(-b.im.sup());
     let m = m(a, b).max(m(b, a)).max(0.0);
     let s = a.re + b.re;
-    let tan = point((m / (0.5 * s.sup())).min(f64::MAX));
-    let decay = exp(s * ln_hypot(I_ONE, tan) - I_TWO * point(m) * atan2(tan, I_ONE));
+    let tan = i((m / (0.5 * s.sup())).min(f64::MAX));
+    let decay = exp(s * ln_hypot(I_ONE, tan) - I_TWO * i(m) * atan2(tan, I_ONE));
     interval!(0.0, (sup * decay.min(I_ONE)).sup()).unwrap()
 }
 
@@ -273,7 +273,7 @@ fn abs_gamma_on_line(x: Interval, y: f64) -> Interval {
     } else if y == f64::INFINITY {
         return POSITIVE;
     }
-    let pi_y = Interval::PI * point(y);
+    let pi_y = Interval::PI * i(y);
     let cosh = cosh(pi_y);
     // Γ(x) / √cosh(π y) ≤ |Γ(x + i y)| ≤ Γ(x) for x ≥ 1/2 (DLMF 5.6.6, 5.6.7).
     let c = interval!(1.0, cosh.sqrt().sup()).unwrap();
@@ -288,7 +288,7 @@ fn abs_gamma_on_line(x: Interval, y: f64) -> Interval {
     // |Γ(z)| = π / |sin(π z) Γ(1 - z)| (DLMF 5.5.3), and
     // sinh(π |Im(z)|) ≤ |sin(π z)| ≤ cosh(π Im(z)) (DLMF 4.18.5).
     let left = Interval::PI / (sinh(pi_y).convex_hull(cosh) * right(I_ONE - x));
-    let (_, abs, _) = gamma_by_expansion(Complex::new(x, point(y)));
+    let (_, abs, _) = gamma_by_expansion(Complex::new(x, i(y)));
     abs.intersection(right(x).convex_hull(left))
 }
 
@@ -377,13 +377,13 @@ fn beta_near_pole(a: Complex, b: Complex) -> Complex {
         // B(a, b) = (1/a + 1/b) exp(g), where g = log(Γ(1 + a) Γ(1 + b) / Γ(1 + a + b))
         // = -a b ∫₀¹ ∫₀¹ ψ'(1 + a t + b u) dt du. Since |ψ'(w)| ≤ ψ'(Re(w)) ≤ ψ'(1/2) < 5
         // (DLMF 5.15.1), |exp(g) - 1| ≤ 1.2 |g| ≤ 6 |a b|, so |B(a, b) - 1/a - 1/b| ≤ 6 |a + b|.
-        let e = point(6.0) * (a + b).abs();
+        let e = i(6.0) * (a + b).abs();
         return a.recip_hull() + b.recip_hull() + Complex::square(e);
     }
     // B(ζ - n, b) = Γ(ζ - n) Γ(b) / Γ(b - n + ζ) = r exp(s ζ + e) / ζ, where
     // r = (1 - b) (2 - b) ⋯ (n - b) / n! and s = ψ(n + 1) - ψ(b - n); see `gamma_near_pole`
     // for Γ(ζ - n). log Γ(b - n + ζ) is expanded at ζ = 0.
-    let w = b - Complex::ONE * point(n);
+    let w = b - Complex::ONE * i(n);
     let z = w.convex_hull(w + zeta);
     let trigamma = if z.re.inf() >= 0.0 {
         trigamma_bound(z)
@@ -395,11 +395,11 @@ fn beta_near_pole(a: Complex, b: Complex) -> Complex {
         return Complex::ENTIRE;
     }
     let r = (1..=n as u32).fold(Complex::ONE, |r, k| {
-        let k = point(k.into());
+        let k = i(k.into());
         r * (Complex::ONE * k - b) * k.recip()
     });
-    let s = polygamma(0.0, Complex::ONE * point(n + 1.0)) - polygamma(0.0, w);
-    laurent(zeta, r, s, point(3.0) + trigamma * I_ONE_HALF)
+    let s = polygamma(0.0, Complex::ONE * i(n + 1.0)) - polygamma(0.0, w);
+    laurent(zeta, r, s, i(3.0) + trigamma * I_ONE_HALF)
 }
 
 /// Returns enclosures of w = f exp(l + ∑ₖ sₖ dₖ) h₁ / h₂ and |w| for `sd` = \[(s₁, d₁), …\],
@@ -469,9 +469,9 @@ fn gamma_near_pole(z: Complex) -> Complex {
         // |e| ≤ (π²/6 + 0.9 |ζ|² + max |ψ'(n + 1 - ζ)| / 2) |ζ|² < 3 |ζ|² (DLMF 4.22.1), since
         // |ψ'(w)| ≤ ψ'(Re(w)) ≤ ψ'(3/4) < 2.55 for w = n + 1 - ζ (DLMF 5.15.1).
         let sign = if n % 2.0 == 0.0 { 1.0 } else { -1.0 };
-        let r = rgamma_over(point(n + 1.0)) * point(sign);
-        let s = polygamma(0.0, Complex::ONE * point(n + 1.0));
-        laurent(zeta, Complex::ONE * r, s, point(3.0))
+        let r = rgamma_over(i(n + 1.0)) * i(sign);
+        let s = polygamma(0.0, Complex::ONE * i(n + 1.0));
+        laurent(zeta, Complex::ONE * r, s, i(3.0))
     })
 }
 
@@ -514,7 +514,7 @@ fn ln_gamma_quotient(a: Complex, b: Complex) -> Complex {
 /// Returns n and an enclosure of `z` + n for the pole -n of Γ if |`z` + n| ≤ 1/4.
 fn near_pole(z: Complex) -> Option<(f64, Complex)> {
     let n = -z.re.mid().round();
-    let zeta = Complex::new(z.re + point(n), z.im);
+    let zeta = Complex::new(z.re + i(n), z.im);
     (n >= 0.0 && zeta.abs().sup() <= 0.25).then_some((n, zeta))
 }
 
@@ -525,7 +525,7 @@ fn one_minus_exp(z: Complex) -> Complex {
     let [s, c] = [sin, cos].map(|f| f(Interval::PI * z.re));
     let t = tanh(Interval::PI * z.im);
     // s² + t c² = t + (1 - t) s², which is increasing in both s² and t.
-    let re = |s2: f64, t: f64| point(t) + (I_ONE - point(t)) * point(s2);
+    let re = |s2: f64, t: f64| i(t) + (I_ONE - i(t)) * i(s2);
     let s2 = s.sqr();
     let re = interval!(re(s2.inf(), t.inf()).inf(), re(s2.sup(), t.sup()).sup()).unwrap();
     Complex::new(re, (t - I_ONE) * s * c) * (I_TWO / (I_ONE + t))
@@ -664,16 +664,16 @@ mod tests {
     #[test]
     fn beta_and_gamma_extreme_arguments() {
         let xs = [
-            point(0.0),
-            point(5e-324),
-            point(-1e-140),
-            point(-2.0),
-            point(171.5),
-            point(1e16),
-            point(-1e160),
+            i(0.0),
+            i(5e-324),
+            i(-1e-140),
+            i(-2.0),
+            i(171.5),
+            i(1e16),
+            i(-1e160),
             // The exponents in the expansions of Γ are finite, but their sum overflows.
-            point(4e307),
-            point(f64::MAX),
+            i(4e307),
+            i(f64::MAX),
             const_interval!(-1e-20, 1e-300),
             const_interval!(-3.0, 1e8),
             const_interval!(f64::MAX, f64::INFINITY),
@@ -717,7 +717,7 @@ mod tests {
         };
         let is_empty = |w: &TupperIntervalSet| w.iter().all(|w| w.x.is_empty());
 
-        for w in gamma(point(-1.0), I_ZERO) {
+        for w in gamma(i(-1.0), I_ZERO) {
             assert!(is_empty(&w) && w.decoration() == Decoration::Trv);
         }
         for w in gamma(around(-1.0), around(0.0)) {
@@ -727,10 +727,10 @@ mod tests {
             assert_eq!(w.decoration(), Decoration::Com);
         }
 
-        for w in beta(point(-1.0), I_ZERO, point(0.5), point(1.0)) {
+        for w in beta(i(-1.0), I_ZERO, i(0.5), i(1.0)) {
             assert!(is_empty(&w) && w.decoration() == Decoration::Trv);
         }
-        for w in beta(point(0.5), point(1.0), around(-1.0), around(0.0)) {
+        for w in beta(i(0.5), i(1.0), around(-1.0), around(0.0)) {
             assert!(!is_empty(&w) && w.decoration() == Decoration::Trv);
         }
         // On the vertical line through a pole, the real part has a finite limit,
@@ -739,14 +739,14 @@ mod tests {
             assert!(re.iter().all(|w| w.x.contains(limit) && w.x.wid() < 0.1));
             assert!(im.len() == 2 && im.iter().all(|w| w.x.mig() > 900.0));
         };
-        let (re, im) = gamma(point(-1.0), around(0.0)).next_tuple().unwrap();
+        let (re, im) = gamma(i(-1.0), around(0.0)).next_tuple().unwrap();
         test(&re, &im, -0.42278433509846714);
-        let [re, im, _] = beta(I_ZERO, around(0.0), point(0.5), I_ZERO);
+        let [re, im, _] = beta(I_ZERO, around(0.0), i(0.5), I_ZERO);
         test(&re, &im, 1.3862943611198906);
-        let [re, im, _] = beta(point(-0.5), I_ZERO, point(-1.0), around(0.0));
+        let [re, im, _] = beta(i(-0.5), I_ZERO, i(-1.0), around(0.0));
         test(&re, &im, -0.420558458320164);
         // On the horizontal line, the parts are exchanged.
-        let [re, im, _] = beta(around(0.0), I_ZERO, point(1.0), point(1.0));
+        let [re, im, _] = beta(around(0.0), I_ZERO, i(1.0), i(1.0));
         test(&im, &re, -1.0766740474685812);
         // B(i y, i y) → 0 in the real part as y → 0.
         for w in &beta(I_ZERO, around(0.0), I_ZERO, around(0.0))[0] {
@@ -754,7 +754,7 @@ mod tests {
         }
 
         // B(a, b) = 0 at a + b = -1.
-        for w in beta(around(-0.25), around(1.0), point(-0.75), point(-1.0)) {
+        for w in beta(around(-0.25), around(1.0), i(-0.75), i(-1.0)) {
             assert_eq!(w.decoration(), Decoration::Com);
             assert!(w.iter().all(|w| w.x.contains(0.0) && w.x.mag() < 0.1));
         }
@@ -764,7 +764,7 @@ mod tests {
         assert_eq!(re!(recip_gamma(x, zero)), x.gamma(None).recip(None));
         for x in [around(-1.0), const_interval!(1.0, 2.0)] {
             let site = Some(Site::new(0));
-            let [x, b] = [x, point(0.5)].map(set);
+            let [x, b] = [x, i(0.5)].map(set);
             assert_eq!(re!(gamma(x, zero, site)), x.gamma(site));
             assert_eq!(re!(beta(x, zero, &b, zero, site)), x.beta(&b, site));
             for v in [
@@ -781,7 +781,7 @@ mod tests {
     fn beta_and_gamma_unbounded() {
         let above = |x: f64| interval!(x, INF).unwrap();
         let below = |x: f64| interval!(-INF, x).unwrap();
-        let [half, one] = [point(0.5), point(1.0)];
+        let [half, one] = [i(0.5), i(1.0)];
 
         for (z, sup) in [
             (Complex::new(below(-10.0), one), 1e-6),

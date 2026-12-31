@@ -1,9 +1,10 @@
 use crate::{
     arb_interval_set_ops::{
-        cached, i, monotone_over, Cache, ARB_PREC, MAX_REL_WID_FOR_BALL, MAX_TO_INF, M_ONE_TO_ONE,
+        cached, monotone_over, Cache, ARB_PREC, MAX_REL_WID_FOR_BALL, MAX_TO_INF, M_ONE_TO_ONE,
         N_INF_TO_ZERO, ONE, ONE_HALF, ZERO, ZERO_TO_INF,
     },
     interval_set::{Site, TupperIntervalSet},
+    interval_set_ops::i,
 };
 use inari::{const_interval, interval, Interval};
 use std::{cell::RefCell, f64::consts::PI};

@@ -13,7 +13,7 @@ use crate::{
     arb_interval_set_ops::{atan2, cos, exp, ln},
     interval_set_ops::{
         complex::{arithmetic::Complex, disk::Disk, taylor_model::TaylorModel, zeta::power_sum},
-        point, I_ONE, I_TWO, I_ZERO,
+        i, I_ONE, I_TWO, I_ZERO,
     },
 };
 use inari::Interval;
@@ -28,20 +28,20 @@ fn ln_integral_bound(s: Complex, z: Complex) -> Interval {
     // Let s = -ν + i t. Then log|(z + i x)⁻ˢ| = ν log|z + i x| + t ph(z + i x). Each of the two
     // terms is bounded by a linear function of |x| whose slope is at most 5/2. The integral that
     // remains is ∫ e^(5 |x|) π/2 sech²(π x) dx ≤ 4π / (2π - 5) < e^2.3.
-    let max_slope = point(2.5);
+    let max_slope = i(2.5);
     let nu = -s.re;
-    let t = point(s.im.mag());
-    let [abs, x] = [z.abs().sup(), z.re.inf()].map(point);
+    let t = i(s.im.mag());
+    let [abs, x] = [z.abs().sup(), z.re.inf()].map(i);
     // log|z + i x| ≤ log(|z| + |x|) ≤ log(r) - 1 + (|z| + |x|) / r for any r > 0.
     // The slope is ν / r.
-    let r = abs.max(point(nu.sup()) / max_slope);
+    let r = abs.max(i(nu.sup()) / max_slope);
     let ln_abs = ln(r) - I_ONE + abs / r;
     // |ph(z + i x) - ph(z)| ≤ 2 tan⁻¹(|x| / (2 Re(z)))
     // ≤ 2 (tan⁻¹(c) - c / (1 + c²)) + |x| / (Re(z) (1 + c²)) for any c ≥ 0.
     // The slope is |t| / (Re(z) (1 + c²)).
     let c = (t / (max_slope * x) - I_ONE).max(I_ZERO).sqrt();
     let ph = I_TWO * (atan2(c, I_ONE) - c / (I_ONE + c.sqr()));
-    nu * ln_abs + s.im * z.ln().im + t * ph + point(2.3)
+    nu * ln_abs + s.im * z.ln().im + t * ph + i(2.3)
 }
 
 /// Returns an upper bound of log(I(d) + I(-d)) for the function f of s and z(0) = `z`, where `s1` is
@@ -51,8 +51,8 @@ fn ln_shifted_integrals_bound(s1: Complex, z: Complex) -> Option<Interval> {
         return None;
     }
     // |sech²(π (x ± i d))| ≤ sech²(π x) / cos²(π d).
-    let [b0, b1] = [-D, D].map(|d| ln_integral_bound(s1, z + Complex::ONE * point(d)));
-    Some(b0.max(b1) + Interval::LN_2 - I_TWO * ln(cos(Interval::PI * point(D))))
+    let [b0, b1] = [-D, D].map(|d| ln_integral_bound(s1, z + Complex::ONE * i(d)));
+    Some(b0.max(b1) + Interval::LN_2 - I_TWO * ln(cos(Interval::PI * i(D))))
 }
 
 /// Returns the model of ζ(s, a), or [`None`] if the box is too wide or |s| is too large.
@@ -114,13 +114,13 @@ fn tail_bound(s1: Complex, z: Complex, q: Interval, sign: f64, n: f64) -> Option
     // with |x| if Im(z(x)) is 0 or has the same sign as `sign`. If it is -λ < 0, the sum is at most
     // 1 / (e^(λ / n) - 1) ≤ n / λ.
     let lambda = Interval::TAU * (I_ONE - I_TWO * q) - s1.abs() / z.abs();
-    ((z.im * point(sign)).inf() >= 0.0 && lambda.inf() > 0.0).then(|| point(n) / lambda)
+    ((z.im * i(sign)).inf() >= 0.0 && lambda.inf() > 0.0).then(|| i(n) / lambda)
 }
 
 /// Returns an upper bound of the error of the trapezoidal rule, where `ln_bound` is
 /// log(I(d) + I(-d)).
 fn trapezoidal_error_bound(ln_bound: Interval, n: f64) -> Interval {
-    exp(ln_bound) / (exp(Interval::TAU * point(n) * point(D)) - I_ONE)
+    exp(ln_bound) / (exp(Interval::TAU * i(n) * i(D)) - I_ONE)
 }
 
 /// Returns the model of 1/n ∑ₖ f(k / n), or [`None`] if the box is too wide or too many terms
@@ -134,7 +134,7 @@ fn trapezoidal_sum(
 ) -> Option<TaylorModel<2>> {
     const MAX_NODES: u32 = 2500;
     let disk = |x: Interval| Disk::from(Complex::ONE * x);
-    let step = disk(exp(-Interval::TAU / point(n)));
+    let step = disk(exp(-Interval::TAU / i(n)));
     let s1_range = Complex::from(s1.range());
     let mut sum = TaylorModel::from(0.0);
     let mut abs_sum = 0.0;
@@ -145,7 +145,7 @@ fn trapezoidal_sum(
         let mut k = k0;
         loop {
             // π/2 sech²(π x) = 2π q / (1 + q)², where q = e^(-2π |x|).
-            let x = point(sign * f64::from(k)) / point(n);
+            let x = i(sign * f64::from(k)) / i(n);
             let zx = z + Disk::from(Complex::I * x);
             // z(x)¹⁻ˢ alone can overflow, so q is included in the exponent.
             let ln_q = disk(-Interval::TAU * x.abs());
@@ -161,7 +161,7 @@ fn trapezoidal_sum(
                 .then(|| tail_bound(s1_range, zx.range().into(), q.abs(), sign, n))
                 .flatten();
             if let Some(tail) = tail {
-                let rest = point(size) * tail;
+                let rest = i(size) * tail;
                 if rest.sup() <= target * abs_sum {
                     sum = sum + Disk::error(rest);
                     break;
@@ -174,7 +174,7 @@ fn trapezoidal_sum(
             q = q * step;
         }
     }
-    Some(sum * disk(Interval::TAU / point(n)))
+    Some(sum * disk(Interval::TAU / i(n)))
 }
 
 #[cfg(test)]
@@ -215,7 +215,7 @@ mod tests {
                 let bounds = (0..=200)
                     .filter_map(|k| {
                         let x = node(k);
-                        let q = point((-TAU * x.abs()).exp());
+                        let q = i((-TAU * x.abs()).exp());
                         Some((k, tail_bound(s1, number(x0, y0 + x), q, sign, n)?))
                     })
                     .collect_vec();

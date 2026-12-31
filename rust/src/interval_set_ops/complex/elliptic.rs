@@ -10,7 +10,7 @@ use crate::{
         complex::{
             arithmetic::Complex, carlson::carlson_fd, re_sqrt, I_ONE_HALF, NEGATIVE, POSITIVE,
         },
-        point, I_ONE, I_TWO, I_ZERO,
+        i, I_ONE, I_TWO, I_ZERO,
     },
 };
 use inari::{const_interval, interval, Decoration, Interval};
@@ -251,7 +251,7 @@ fn flat_end(y: Interval, m: Complex) -> Option<(Interval, Interval)> {
     if y.wid() <= 1.0 || y.contains(0.0) {
         return None;
     }
-    let y0 = point(if y.inf() > 0.0 { y.inf() } else { y.sup() });
+    let y0 = i(if y.inf() > 0.0 { y.inf() } else { y.sup() });
     let m_sinh2 = m.abs() * sinh(y0).sqr();
     // If |m| sinh²(y₀) ≥ 2 and |y| ≥ |y₀|, then |∂F/∂φ| = |1 - m sin²(x + i y)|^(-1/2)
     // ≤ (|m| sinh²(y) - 1)^(-1/2) ≤ √(2/|m|) / sinh|y|, whose integral is
@@ -330,7 +330,7 @@ fn incomplete_on_side(kind: Kind, arg: &Argument, m: Complex, side: Option<Side>
     if let Some((y0, slope)) = flat_end(y, m) {
         // Let P be the path from φ₀ = x₀ + i y₀ to x + i y₀ to x + i y,
         // where |m sin²φ| ≥ |m| sinh²(y₀) ≥ 2.
-        let x0 = point(x.mid());
+        let x0 = i(x.mid());
         let arg0 = Argument::new(Complex::new(x0, y0));
         let [d0, w0, _] = eval(&arg0, m);
         let dw = match kind {
@@ -390,7 +390,7 @@ fn incomplete_on_side(kind: Kind, arg: &Argument, m: Complex, side: Option<Side>
 fn legendre(kind: Kind, arg: &Argument, d: Complex, m: Complex) -> [Complex; 2] {
     let (s, c, t) = (arg.sin, arg.cos, Complex::new(arg.sech, I_ZERO));
     let s2 = s.sqr();
-    let sixth = s2 * s * (I_ONE / point(6.0));
+    let sixth = s2 * s * (I_ONE / i(6.0));
     match kind {
         Kind::First => {
             // DLMF 19.25.5, 19.25.6
@@ -621,7 +621,7 @@ pub(super) fn strips(phi: Complex) -> (SmallVec<[(Interval, Complex); 2]>, bool)
         return (smallvec![(k, Complex::new(HALF_PERIODS, phi.im))], true);
     }
     let strip = |k: f64| {
-        let k = point(k);
+        let k = i(k);
         let x = (phi.re - k * Interval::PI).intersection(HALF_PERIODS);
         (k, Complex::new(x, phi.im))
     };
@@ -684,7 +684,7 @@ mod tests {
             // and are imaginary on the imaginary axis near φ = 0.
             let x = TupperIntervalSet::from(x);
             let y = TupperIntervalSet::from(const_dec_interval!(0.25, 0.5));
-            let m = &set(point(m));
+            let m = &set(i(m));
             let re = re!(elliptic_f_inc(x, zero, m, zero, None));
             assert_eq!(re, x.elliptic_f_inc(m));
             let re = re!(elliptic_e_inc(x, zero, m, zero, None));
@@ -741,7 +741,7 @@ mod tests {
         // do not depend on whether the points on the other side are included.
         let width = |x: Interval| {
             let phi = Complex::new(x, const_interval!(0.5, 0.52));
-            let m = Complex::new(point(0.8), I_ZERO);
+            let m = Complex::new(i(0.8), I_ZERO);
             let [u, _, _] = eval(Kind::First, phi, m, Some(Site::new(0)));
             u.iter().next().unwrap().x.wid()
         };
@@ -750,11 +750,10 @@ mod tests {
 
         // For wide φ, the bounds for an inexact constant m are as tight as for an exact one.
         for kind in [Kind::First, Kind::Second] {
-            let [exact, inexact] =
-                [point(-2.1), const_interval!(-2.1, -2.0999999999999996)].map(|a| {
-                    let phi = Complex::new(const_interval!(0.0, 0.75), point(0.5));
-                    eval_continuous(kind, phi, Complex::new(a, I_ZERO)).wid()
-                });
+            let [exact, inexact] = [i(-2.1), const_interval!(-2.1, -2.0999999999999996)].map(|a| {
+                let phi = Complex::new(const_interval!(0.0, 0.75), i(0.5));
+                eval_continuous(kind, phi, Complex::new(a, I_ZERO)).wid()
+            });
             assert!(inexact < 1.1 * exact, "{kind:?}: {inexact:?}, {exact:?}");
         }
 
@@ -785,8 +784,8 @@ mod tests {
         };
 
         // Im(1 - m sin²φ) changes its sign at Im(φ) = 0 or Im(m) = 0.
-        let real = |x: f64| Complex::new(point(x), I_ZERO);
-        let across_axis = |x: f64| Complex::new(point(x), around(0.0));
+        let real = |x: f64| Complex::new(i(x), I_ZERO);
+        let across_axis = |x: f64| Complex::new(i(x), around(0.0));
         for (kind, im) in [
             (Kind::First, -0.9783482668180918),
             (Kind::Second, 0.2894029791098482),
@@ -835,23 +834,23 @@ mod tests {
     fn elliptic_inc_extreme_arguments() {
         let xs = [
             I_ZERO,
-            point(5e-324),
-            point(-f64::MAX),
+            i(5e-324),
+            i(-f64::MAX),
             const_interval!(f64::MAX, INF),
             const_interval!(-1.0, INF),
             Interval::ENTIRE,
         ];
         let ms = [
             (I_ZERO, I_ZERO),
-            (I_ZERO, point(5e-324)),
-            (I_ZERO, point(-f64::MAX)),
+            (I_ZERO, i(5e-324)),
+            (I_ZERO, i(-f64::MAX)),
             (I_ZERO, const_interval!(f64::MAX, INF)),
             (I_ONE, I_ZERO),
-            (I_ONE, point(5e-324)),
-            (point(1.0_f64.next_down()), I_ZERO),
-            (point(1.0_f64.next_up()), I_ZERO),
-            (point(f64::MAX), point(f64::MAX)),
-            (point(-f64::MAX), I_ONE),
+            (I_ONE, i(5e-324)),
+            (i(1.0_f64.next_down()), I_ZERO),
+            (i(1.0_f64.next_up()), I_ZERO),
+            (i(f64::MAX), i(f64::MAX)),
+            (i(-f64::MAX), I_ONE),
             (Interval::ENTIRE, I_ZERO),
             (Interval::ENTIRE, Interval::ENTIRE),
         ];
@@ -864,8 +863,8 @@ mod tests {
         }
 
         // F(φ | m) → i K(1 - m) as Im(φ) → +∞ for 0 < m < 1.
-        let m = Complex::new(point(0.5), I_ZERO);
-        for y in [point(f64::MAX), const_interval!(40.0, INF)] {
+        let m = Complex::new(i(0.5), I_ZERO);
+        for y in [i(f64::MAX), const_interval!(40.0, INF)] {
             let phi = Complex::new(const_interval!(1.0, 1.25), y);
             let w = eval_continuous(Kind::First, phi, m);
             assert!((w - rect([0.0, 1.8540746773013719], [0.0; 2])).abs().sup() < 1e-13);

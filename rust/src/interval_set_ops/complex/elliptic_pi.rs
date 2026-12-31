@@ -15,7 +15,7 @@ use crate::{
             },
             I_ONE_HALF, NEGATIVE, POSITIVE,
         },
-        hypot, point, I_ONE, I_TWO, I_ZERO,
+        hypot, i, I_ONE, I_TWO, I_ZERO,
     },
 };
 use inari::{Decoration, Interval};
@@ -125,7 +125,7 @@ fn complete_for_wide_m(n: Complex, m: Complex, n_side: Option<Side>) -> Option<C
     let r = m_recip.abs();
     let e_over_m =
         (e * m_recip).intersection(Complex::square(Interval::FRAC_PI_2 * (r.sqr() + r).sqrt()));
-    let third = I_ONE / point(3.0);
+    let third = I_ONE / i(3.0);
     Some(k * (Complex::ONE + g * m_recip * (rf - n * rd * third)) - g * e_over_m * rf)
 }
 
@@ -149,7 +149,7 @@ fn complete_for_wide_n(n: Complex, m: Complex, m_side: Option<Side>) -> Option<C
         [x2, m - omega, -omega].map(|z| Jet::new(z.into(), [])),
     )?;
     let k = elliptic::complete(Kind::First, m);
-    let third = I_ONE / point(3.0);
+    let third = I_ONE / i(3.0);
     let w = u * (k - x2 * Complex::from(j.value) * third);
     if position_of_complement(n) == Position::On {
         // The values of the last term on both sides of the branch cut cancel out.
@@ -221,7 +221,7 @@ fn flat_end(n: Complex, phi: Complex, m: Complex) -> Option<(Interval, Interval)
     if y.wid().max(phi.re.wid()) <= 0.5 || y.contains(0.0) {
         return None;
     }
-    let y0 = point(if y.inf() > 0.0 { y.inf() } else { y.sup() });
+    let y0 = i(if y.inf() > 0.0 { y.inf() } else { y.sup() });
     let sinh2 = sinh(y0).sqr();
     let [a, b] = [n, m].map(|w| w.abs() * sinh2);
     // If |n| sinh²(y₀) ≥ 2, |m| sinh²(y₀) ≥ 2, and |y| ≥ |y₀|, then
@@ -366,7 +366,7 @@ fn legendre<const N: usize>(
 
     // DLMF 19.25.14
     let [rf, rd] = carlson_fd(x, z, d, (one - m) * s2, -m * s2);
-    let third = I_ONE / point(3.0);
+    let third = I_ONE / i(3.0);
     let s3 = s2 * s * third;
     let w = s * rf + s3 * n * j;
     let mut dw = [Complex::ZERO; N];
@@ -421,7 +421,7 @@ fn on_side(
         let find_corner = |z: Complex, side: Option<Side>| {
             iproduct!([z.re.inf(), z.re.sup()], [z.im.inf(), z.im.sup()])
                 .filter(|(x, y)| x.is_finite() && y.is_finite())
-                .map(|(x, y)| Complex::new(point(x), point(y)))
+                .map(|(x, y)| Complex::new(i(x), i(y)))
                 .find(|z| is_on_side(arg.radicand(*z), side))
         };
         if let (Some(n0), Some(m0)) = (find_corner(n, n_side), find_corner(m, m_side)) {
@@ -462,7 +462,7 @@ fn on_side(
             Argument::new(phi0)
         };
         let ends = iproduct!([x.inf(), x.sup()], ys)
-            .map(|(x, y)| Argument::new(Complex::new(point(x), point(*y))));
+            .map(|(x, y)| Argument::new(Complex::new(i(x), i(*y))));
         once(mid).chain(ends).find(|arg| {
             is_on_side(arg.radicand(n0), n_side) && is_on_side(arg.radicand(m0), m_side)
         })
@@ -470,7 +470,7 @@ fn on_side(
 
     if let Some((y0, slope)) = flat_end(n, arg.phi, m) {
         let x = arg.phi.re;
-        return match find_point(Complex::new(point(x.mid()), y0), &[y0.mid()]) {
+        return match find_point(Complex::new(i(x.mid()), y0), &[y0.mid()]) {
             Some(arg0) => {
                 // `r` contains the real and imaginary parts of the integral of ∂Π/∂φ
                 // along the path from x₀ + i y₀ to x + i y₀ to x + i y.
@@ -563,7 +563,7 @@ mod tests {
     }
 
     fn real(x: f64) -> Complex {
-        Complex::new(point(x), I_ZERO)
+        Complex::new(i(x), I_ZERO)
     }
 
     #[test]
@@ -582,7 +582,7 @@ mod tests {
         ] {
             // Π(n | m) and Π(n; φ | m) agree with the real functions on the real axis,
             // and the latter is imaginary on the imaginary axis.
-            let set = |x: f64| TupperIntervalSet::from(DecInterval::new(point(x)));
+            let set = |x: f64| TupperIntervalSet::from(DecInterval::new(i(x)));
             let (n_set, m_set, x_set) = (&set(n), &set(m), &set(x));
             let y = &TupperIntervalSet::from(DecInterval::new(interval!(y - 0.25, y).unwrap()));
             let pi = n_set.elliptic_pi_inc(x_set, m_set);
@@ -797,19 +797,19 @@ mod tests {
     fn elliptic_pi_extreme_arguments() {
         let xs = [
             I_ZERO,
-            point(5e-324),
-            point(-f64::MAX),
+            i(5e-324),
+            i(-f64::MAX),
             const_interval!(f64::MAX, INF),
             Interval::ENTIRE,
         ];
         let ms = [
             (I_ZERO, I_ZERO),
-            (I_ZERO, point(5e-324)),
+            (I_ZERO, i(5e-324)),
             (I_ZERO, const_interval!(f64::MAX, INF)),
             (I_ONE, I_ZERO),
-            (I_ONE, point(5e-324)),
-            (point(1.0_f64.next_up()), I_ZERO),
-            (point(-f64::MAX), point(f64::MAX)),
+            (I_ONE, i(5e-324)),
+            (i(1.0_f64.next_up()), I_ZERO),
+            (i(-f64::MAX), i(f64::MAX)),
             (const_interval!(-INF, -f64::MAX), I_ZERO),
             (const_interval!(f64::MAX, INF), I_ZERO),
             (Interval::ENTIRE, I_ZERO),
@@ -825,7 +825,7 @@ mod tests {
 
         // The limit of Π(n; φ | m) as Im(φ) → +∞ does not depend on Re(φ) for n, m < 1.
         let half = real(0.5);
-        for y in [point(f64::MAX), const_interval!(40.0, INF)] {
+        for y in [i(f64::MAX), const_interval!(40.0, INF)] {
             let phi = Complex::new(const_interval!(1.0, 1.25), y);
             let w = eval_continuous(half, phi, half);
             assert!((w - rect([0.0, 1.0068615925073928], [0.0; 2])).abs().sup() < 1e-13);
@@ -837,7 +837,7 @@ mod tests {
         assert!(w0.im.subset(w.im) && w.im.wid() < 0.4, "{w0:?} {w:?}");
 
         // q is close to (-∞, 0) in `carlson_j`.
-        let arg = Argument::new(Complex::new(point(FRAC_PI_2), point(40.0)));
+        let arg = Argument::new(Complex::new(i(FRAC_PI_2), i(40.0)));
         let pieces = in_strip(real(1e6), &arg, real(1e6));
         assert!(pieces.iter().all(|piece| piece.value.wid() < 1e-12));
 
@@ -892,8 +892,8 @@ mod tests {
         assert_eq!(complete(two, two).1, Decoration::Trv);
         for (n, phi) in [
             (two, real(1.25)),
-            (two, Complex::new(point(4.0), I_ONE)),
-            (-two, Complex::new(I_ZERO, point(1.5))),
+            (two, Complex::new(i(4.0), I_ONE)),
+            (-two, Complex::new(I_ZERO, i(1.5))),
         ] {
             assert_eq!(incomplete(n, phi, n).1, Decoration::Trv);
         }

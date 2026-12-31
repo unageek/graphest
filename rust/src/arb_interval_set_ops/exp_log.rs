@@ -1,9 +1,10 @@
 use crate::{
     arb::Acb,
     arb_interval_set_ops::{
-        clamp_increasing, exp_ball_is_tight, i, monotone_over, ARB_PREC, MAX_TO_INF, ZERO_TO_INF,
+        clamp_increasing, exp_ball_is_tight, monotone_over, ARB_PREC, MAX_TO_INF, ZERO_TO_INF,
     },
     interval_set::{Site, TupperIntervalSet},
+    interval_set_ops::i,
 };
 use graphest_flint_sys::{acb_exp, acb_log};
 use inari::{interval, Interval};

@@ -7,7 +7,7 @@ use crate::interval_set_ops::{
         gamma::{trigamma_bound, Expansion},
         I_ONE_HALF,
     },
-    point,
+    i,
 };
 use std::{
     array::from_fn,
@@ -46,7 +46,7 @@ impl<const N: usize> TaylorModel<N> {
         xs.into_iter()
             .zip(self.p)
             .fold(self.c.into(), |w: Complex, (x, p)| {
-                w + Complex::from(p) * ((x - x.mid()) * point(Disk::from(x).rad()).recip())
+                w + Complex::from(p) * ((x - x.mid()) * i(Disk::from(x).rad()).recip())
             })
     }
 

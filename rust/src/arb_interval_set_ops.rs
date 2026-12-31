@@ -1,4 +1,7 @@
-use crate::interval_set::{BranchMap, TupperInterval, TupperIntervalSet};
+use crate::{
+    interval_set::{BranchMap, TupperInterval, TupperIntervalSet},
+    interval_set_ops::i,
+};
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::Itertools;
 use std::{cell::RefCell, thread::LocalKey};
@@ -187,10 +190,6 @@ macro_rules! acb_fn_parts {
             (w.real().to_interval(), w.imag().to_interval())
         }
     };
-}
-
-fn i(x: f64) -> Interval {
-    interval!(x, x).unwrap()
 }
 
 /// The precision in bits at which Arb evaluates functions.

@@ -1,10 +1,10 @@
 use crate::{
     arb_interval_set_ops::{
-        eval_until, eval_until_accurate, i, is_accurate, monotone_over, unimodal_over, ARB_PREC,
+        eval_until, eval_until_accurate, is_accurate, monotone_over, unimodal_over, ARB_PREC,
         MAX_TO_INF, ZERO, ZERO_TO_INF,
     },
     interval_set::TupperIntervalSet,
-    interval_set_ops,
+    interval_set_ops::{self, i},
 };
 use inari::{const_interval, interval, Interval};
 

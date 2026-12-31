@@ -15,7 +15,7 @@ use crate::{
             gamma::{outside_poles, Expansion, HALF_LN_TAU},
             im_tanh, ln_hypot, re_tanh, I_ONE_HALF, MAX_TO_INF, POSITIVE,
         },
-        point, I_ONE, I_ZERO,
+        i, I_ONE, I_ZERO,
     },
 };
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
@@ -111,11 +111,11 @@ fn abs_polygamma(n: f64, z: Complex) -> Interval {
     // r = ψ⁽ⁿ⁾(1 + ζ) + (-1)ⁿ (ψ⁽ⁿ⁾(1 - z) - ψ⁽ⁿ⁾(1 - ζ)) (DLMF 5.5.2, 5.15.5),
     // so n! / |ζ|ⁿ⁺¹ - |r| ≤ |ψ⁽ⁿ⁾(z)| ≤ n! / |ζ|ⁿ⁺¹ + |r|.
     let one = Complex::ONE;
-    let zeta = z + one * point(-x.round());
+    let zeta = z + one * i(-x.round());
     let d = polygamma(n, one - z) - polygamma(n, one - zeta);
     let r = polygamma(n, one + zeta) + if n % 2.0 == 0.0 { d } else { -d };
-    let ln_factorial = ln_gamma_and_digamma(one * point(n + 1.0))[0].re;
-    let pole_term = exp(ln_factorial - point(n + 1.0) * ln(zeta.abs()));
+    let ln_factorial = ln_gamma_and_digamma(one * i(n + 1.0))[0].re;
+    let pole_term = exp(ln_factorial - i(n + 1.0) * ln(zeta.abs()));
     abs.intersection(pole_term + const_interval!(-1.0, 1.0) * r.abs())
 }
 
@@ -131,9 +131,9 @@ fn between(g0: Interval, g1: Interval, slope: Interval, len: f64) -> Interval {
     // Let -p ≤ g' ≤ q. The lower bound is the value at which the line through (a, g(a))
     // with slope -p and the line through (b, g(b)) with slope q intersect, and the upper bound
     // is that for the slopes q and -p.
-    let [p, q] = [-slope.inf(), slope.sup()].map(point);
+    let [p, q] = [-slope.inf(), slope.sup()].map(i);
     let t = q / (p + q);
-    let e = t * p * point(len);
+    let e = t * p * i(len);
     let inf = t * g0 + (I_ONE - t) * g1 - e;
     let sup = (I_ONE - t) * g0 + t * g1 + e;
     interval!(inf.inf(), sup.sup()).unwrap()
@@ -188,7 +188,7 @@ fn endpoints(x: Interval) -> [Interval; 2] {
         } else if x == f64::NEG_INFINITY {
             -MAX_TO_INF
         } else {
-            point(x)
+            i(x)
         }
     })
 }
@@ -263,7 +263,7 @@ pub(super) fn hurwitz_zeta_bound(p: f64, z: Complex, c: f64) -> Interval {
     } else {
         (z.im.abs(), Interval::PI)
     };
-    let c = point(c);
+    let c = i(c);
     let t = c * recip_min(r);
     power(t, p - 1.0, Interval::sqr) * (t + integral * c)
 }
@@ -276,7 +276,7 @@ fn im_ln_gamma_on_axis(x: Interval) -> [Interval; 2] {
     }
     // Im(log Γ(x)) = π min(⌊x⌋, 0) unless x is a pole.
     let on = |x: Interval| {
-        let max = point(x.sup().ceil().min(1.0)) - I_ONE;
+        let max = i(x.sup().ceil().min(1.0)) - I_ONE;
         Interval::PI * interval!(x.inf().floor().min(0.0), max.sup()).unwrap()
     };
     match split_at_gamma_pole(x)[..] {
@@ -310,7 +310,7 @@ fn ln_gamma_and_digamma(z: Complex) -> [Complex; 2] {
         // log Γ(z) = (z - 1/2) (log(z) - 1) + (log(2π) - 1)/2 + e₁ and ψ(z) = log(z) + e₂,
         // where |e₁| and |e₂| are less than 10⁻⁹⁹ (DLMF 5.11.1, 5.11.2, §5.11(ii)).
         let ln = z.ln();
-        let e = Complex::square(point(1e-99));
+        let e = Complex::square(i(1e-99));
         let half = Complex::ONE * I_ONE_HALF;
         let c = Complex::ONE * HALF_LN_TAU - half;
         [(z - half) * (ln - Complex::ONE) + c + e, ln + e]
@@ -325,7 +325,7 @@ fn ln_gamma_and_digamma(z: Complex) -> [Complex; 2] {
             let [x, y] = [z.re, z.im].map(|x| x.mid());
             let im = y * (x.hypot(y).ln() - 1.0) + (x - 0.5) * y.atan2(x);
             let k = ((im - w.im.mid()) / TAU).round();
-            w.im += Interval::TAU * point(k);
+            w.im += Interval::TAU * i(k);
         }
         [w, g.s.into()]
     };
@@ -404,7 +404,7 @@ fn ln_pi_csc(x: Interval, y: Interval) -> Complex {
     } else {
         arg
     };
-    Complex::new(re_ln_pi_csc(sin.abs(), y), Interval::PI * point(n) - arg)
+    Complex::new(re_ln_pi_csc(sin.abs(), y), Interval::PI * i(n) - arg)
 }
 
 /// Returns an enclosure of π cot(π (`x` + i `y`)), where y ≥ 0.
@@ -458,7 +458,7 @@ fn polygamma_by_expansion(n: f64, z: Complex) -> Complex {
     let one = Complex::ONE;
     let z0 = z.mid();
     let m = (-z0.re.mid().round()).max(0.0);
-    let [zeta, zeta0] = [z, z0].map(|z| z + one * point(m));
+    let [zeta, zeta0] = [z, z0].map(|z| z + one * i(m));
 
     // Below, S and P are multiplied by cᵖ to avoid overflow and underflow.
     let zeta_abs = zeta.abs();
@@ -470,8 +470,8 @@ fn polygamma_by_expansion(n: f64, z: Complex) -> Complex {
     if c == f64::INFINITY {
         return Complex::ENTIRE;
     }
-    let ln_gamma_p = ln_gamma_and_digamma(one * point(p))[0].re;
-    let scale = exp(ln_gamma_p - point(p) * ln(point(c)));
+    let ln_gamma_p = ln_gamma_and_digamma(one * i(p))[0].re;
+    let scale = exp(ln_gamma_p - i(p) * ln(i(c)));
     let scale = if is_even { scale } else { -scale };
     // |P(ζ)| = |(2π)ᵖ / Γ(p) ∑ₖ kᵖ⁻¹ exp(±2πi k ζ)| for k = 1, 2, … and ±Im(ζ) > 0
     // (Lipschitz's formula). If y = 2π |Im(ζ)| > p, the ratios of the absolute values of
@@ -479,7 +479,7 @@ fn polygamma_by_expansion(n: f64, z: Complex) -> Complex {
     // Likewise, |P''(ζ)| ≤ (2π)² b if y > p + 2.
     let y = Interval::TAU * z.im.abs();
     let periodic_bound = (m > 0.0 && y.inf() > p)
-        .then(|| exp(Interval::LN_2 + point(p) * ln(Interval::TAU * point(c)) - ln_gamma_p - y));
+        .then(|| exp(Interval::LN_2 + i(p) * ln(Interval::TAU * i(c)) - ln_gamma_p - y));
     let mut bound = hurwitz_zeta_bound(p, z, c);
     if let Some(b) = periodic_bound {
         bound = bound.min(b + hurwitz_zeta_bound(p, one - z, c));
@@ -492,7 +492,7 @@ fn polygamma_by_expansion(n: f64, z: Complex) -> Complex {
     // Each of the functions is enclosed by s₀ - s₁ (z - z₀) + e for [s₀, s₁, e]. For S(p, z),
     // s₁ = p S(p + 1, z₀), and |e| ≤ p (p + 1) / 2 |z - z₀|² max |S(p + 2, z)| (Taylor's theorem).
     let dz = z - z0;
-    let e_scale = I_ONE_HALF * point(p) * point(p + 1.0) * (dz.abs() / point(c)).sqr();
+    let e_scale = I_ONE_HALF * i(p) * i(p + 1.0) * (dz.abs() / i(c)).sqr();
     let zero = Disk::from(0.0);
     let expand = |z: Complex, z0: Complex| {
         let [s0, s1] = hurwitz_zeta(p, z0.into(), c);
@@ -529,12 +529,12 @@ fn polygamma_by_expansion(n: f64, z: Complex) -> Complex {
     rest = add(rest, expand(one + zeta, one + zeta0));
 
     // The range of ζ⁻ᵖ is tight near the pole, and its expansion is tight elsewhere.
-    let pole_term = power(zeta.recip_hull() * point(c), p, Complex::sqr);
+    let pole_term = power(zeta.recip_hull() * i(c), p, Complex::sqr);
     w = w.intersection(pole_term + range(add(rest, reflected)));
     if let Some(recip) = Disk::from(zeta0).recip() {
         let t = recip * c;
         let t0 = power(t, p, Disk::sqr);
-        let e = e_scale * power(point(c) * recip_min(zeta_abs), p + 2.0, Interval::sqr);
+        let e = e_scale * power(i(c) * recip_min(zeta_abs), p + 2.0, Interval::sqr);
         let [s0, s1, e] = add(rest, [t0, t0 * t * p / c, Disk::error(e)]);
         let e = Disk::new(0.0, 0.0, e.rad().min(e_periodic));
         w = w.intersection(range(add([s0, s1, e], reflected)));
@@ -579,7 +579,7 @@ fn re_ln_pi_csc(abs_sin: Interval, y: Interval) -> Interval {
 /// Returns an integer n close to `x` and enclosures of sin(π (x - n)) and cos(π (x - n)).
 fn sin_cos_pi(x: Interval) -> (f64, [Interval; 2]) {
     let n = x.mid().round();
-    let t = Interval::PI * (x - point(n));
+    let t = Interval::PI * (x - i(n));
     (n, [sin(t), cos(t)])
 }
 
@@ -596,7 +596,7 @@ mod tests {
     fn eval(n: Option<f64>, z: Complex) -> [TupperIntervalSet; 2] {
         let [x, y] = [z.re, z.im].map(set);
         [ComplexPart::Re, ComplexPart::Im].map(|part| match n {
-            Some(n) => set(point(n)).polygamma_part(&x, &y, None, part),
+            Some(n) => set(i(n)).polygamma_part(&x, &y, None, part),
             _ => x.ln_gamma_part(&y, None, part),
         })
     }
@@ -642,14 +642,14 @@ mod tests {
     #[test]
     fn polygamma_extreme_arguments() {
         let xs = [
-            point(0.0),
-            point(5e-324),
-            point(-1e-140),
-            point(-2.0),
-            point(171.5),
-            point(1e16),
-            point(-1e160),
-            point(f64::MAX),
+            i(0.0),
+            i(5e-324),
+            i(-1e-140),
+            i(-2.0),
+            i(171.5),
+            i(1e16),
+            i(-1e160),
+            i(f64::MAX),
             const_interval!(-1e-20, 1e-300),
             const_interval!(-3.0, 1e8),
             const_interval!(f64::MAX, INF),
@@ -664,7 +664,7 @@ mod tests {
                     assert_eq!(intervals(&w).is_empty(), is_pole, "{n:?}, {z:?}");
                 }
                 if let Some(n) = n {
-                    let w = abs!(polygamma(set(point(n)), &set(x), &set(y), None));
+                    let w = abs!(polygamma(set(i(n)), &set(x), &set(y), None));
                     assert_eq!(intervals(&w).is_empty(), is_pole, "{n:?}, {z:?}");
                 }
             }
@@ -694,7 +694,7 @@ mod tests {
         test(x, tiny, &[(3, 3), (-3, -3)], Def);
         test(x, const_interval!(-1e-9, -1e-10), &[(3, 3)], Com);
         test(const_interval!(0.25, 0.75), tiny, &[(0, 0)], Com);
-        test(point(-2.0), I_ZERO, &[], Trv);
+        test(i(-2.0), I_ZERO, &[], Trv);
         // The value for x > p is on branch 0 and that for x < p is on branch 1, where p is a pole.
         test(
             const_interval!(-2.25, -1.75),
@@ -740,13 +740,13 @@ mod tests {
                 // The pole is a corner of the rectangle.
                 (const_interval!(0.0, 0.001), const_interval!(0.0, 0.001)),
             ] {
-                let w = abs!(polygamma(set(point(n)), &set(x), &set(y), None));
+                let w = abs!(polygamma(set(i(n)), &set(x), &set(y), None));
                 let abs = intervals(&w);
                 assert!(abs.iter().all(|w| w.inf() > 700.0), "{abs:?}");
             }
         }
         // On the vertical line through a pole, one of the parts of ψ⁽ⁿ⁾ has a finite limit.
-        let z = Complex::new(point(-1.0), around(0.0));
+        let z = Complex::new(i(-1.0), around(0.0));
         for (n, i, limit) in [
             (0.0, 0, 0.42278433509846714),
             (1.0, 1, 0.0),
@@ -776,7 +776,7 @@ mod tests {
             .iter()
             .all(|v| *v == I_ZERO));
         for n in [0.0, 1.0, 2.0] {
-            let n = set(point(n));
+            let n = set(i(n));
             for x in [const_interval!(-1.25, -0.75), const_interval!(1.0, 2.0)].map(set) {
                 assert_eq!(
                     abs!(polygamma(n, &x, zero, None)),
@@ -864,7 +864,7 @@ mod tests {
             {
                 let tol = 1e-11 * f64::hypot(re, im);
                 for (w, expected) in eval(n, number(z.0, z.1)).iter().zip([re, im]) {
-                    let w = intervals(w)[0] - point(expected);
+                    let w = intervals(w)[0] - i(expected);
                     assert!(
                         w.contains(0.0) || w.mig() < 1e-4 * tol,
                         "{n:?}, {z:?}, {w:?}"
