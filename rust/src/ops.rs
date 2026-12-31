@@ -640,7 +640,6 @@ impl StaticForm {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::mem::size_of;
 
     #[test]
     fn struct_size() {

@@ -1,8 +1,4 @@
-use crate::{
-    ast::ComplexPart,
-    interval_set::{Branch, BranchMap, Site, TupperInterval, TupperIntervalSet},
-    interval_set_ops, Ternary,
-};
+use crate::interval_set::{BranchMap, TupperInterval, TupperIntervalSet};
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::Itertools;
 use std::{cell::RefCell, thread::LocalKey};
@@ -10,41 +6,41 @@ use std::{cell::RefCell, thread::LocalKey};
 macro_rules! ge {
     ($x:expr, $y:expr) => {{
         const _: () = assert!(f64::NEG_INFINITY < $y && $y < f64::INFINITY);
-        Ternary::from(($x.inf() >= $y, $x.sup() >= $y))
+        $crate::Ternary::from(($x.inf() >= $y, $x.sup() >= $y))
     }};
 }
 
 macro_rules! gt {
     ($x:expr, $y:expr) => {{
         const _: () = assert!(f64::NEG_INFINITY < $y && $y < f64::INFINITY);
-        Ternary::from(($x.inf() > $y, $x.sup() > $y))
+        $crate::Ternary::from(($x.inf() > $y, $x.sup() > $y))
     }};
 }
 
 macro_rules! le {
     ($x:expr, $y:expr) => {{
         const _: () = assert!(f64::NEG_INFINITY < $y && $y < f64::INFINITY);
-        Ternary::from(($x.sup() <= $y, $x.inf() <= $y))
+        $crate::Ternary::from(($x.sup() <= $y, $x.inf() <= $y))
     }};
 }
 
 macro_rules! lt {
     ($x:expr, $y:expr) => {{
         const _: () = assert!(f64::NEG_INFINITY < $y && $y < f64::INFINITY);
-        Ternary::from(($x.sup() < $y, $x.inf() < $y))
+        $crate::Ternary::from(($x.sup() < $y, $x.inf() < $y))
     }};
 }
 
 macro_rules! ne {
     ($x:expr, $y:expr) => {{
         const _: () = assert!(f64::NEG_INFINITY < $y && $y < f64::INFINITY);
-        Ternary::from((!$x.contains($y), $x != const_interval!($y, $y)))
+        $crate::Ternary::from((!$x.contains($y), $x != inari::const_interval!($y, $y)))
     }};
 }
 
 macro_rules! impl_arb_op {
     ($op:ident($x:ident), $result:expr) => {
-        impl_arb_op!($op($x), $result, Ternary::True);
+        impl_arb_op!($op($x), $result, $crate::Ternary::True);
     };
 
     ($op:ident($x:ident), $result:expr, $def:expr) => {
@@ -56,14 +52,17 @@ macro_rules! impl_arb_op {
                 if def.possibly_true() {
                     let dec = if def.certainly_true() {
                         // Assuming the restriction of f to x is continuous.
-                        Decoration::Dac.min(x.d)
+                        inari::Decoration::Dac.min(x.d)
                     } else {
-                        Decoration::Trv
+                        inari::Decoration::Trv
                     };
-                    rs.insert_pieces(IntoPieces::into_pieces($result), dec, x.g);
+                    rs.insert_pieces($result, dec, x.g);
                 } else {
                     // Lowers the decoration to Trv, since f is undefined on x.
-                    rs.insert(TupperInterval::new(DecInterval::EMPTY, x.g));
+                    rs.insert($crate::interval_set::TupperInterval::new(
+                        inari::DecInterval::EMPTY,
+                        x.g,
+                    ));
                 }
             }
             rs.normalize(false);
@@ -83,13 +82,16 @@ macro_rules! impl_arb_op {
                         if def.possibly_true() {
                             let dec = if def.certainly_true() {
                                 // Assuming the restriction of f to x × y is continuous.
-                                Decoration::Dac.min(x.d).min(y.d)
+                                inari::Decoration::Dac.min(x.d).min(y.d)
                             } else {
-                                Decoration::Trv
+                                inari::Decoration::Trv
                             };
-                            rs.insert_pieces(IntoPieces::into_pieces($result), dec, g);
+                            rs.insert_pieces($result, dec, g);
                         } else {
-                            rs.insert(TupperInterval::new(DecInterval::EMPTY, g));
+                            rs.insert($crate::interval_set::TupperInterval::new(
+                                inari::DecInterval::EMPTY,
+                                g,
+                            ));
                         }
                     }
                 }
@@ -113,13 +115,16 @@ macro_rules! impl_arb_op {
                             if def.possibly_true() {
                                 let dec = if def.certainly_true() {
                                     // Assuming the restriction of f to x × y × z is continuous.
-                                    Decoration::Dac.min(x.d).min(y.d).min(z.d)
+                                    inari::Decoration::Dac.min(x.d).min(y.d).min(z.d)
                                 } else {
-                                    Decoration::Trv
+                                    inari::Decoration::Trv
                                 };
-                                rs.insert_pieces(IntoPieces::into_pieces($result), dec, g);
+                                rs.insert_pieces($result, dec, g);
                             } else {
-                                rs.insert(TupperInterval::new(DecInterval::EMPTY, g));
+                                rs.insert($crate::interval_set::TupperInterval::new(
+                                    inari::DecInterval::EMPTY,
+                                    g,
+                                ));
                             }
                         }
                     }
@@ -133,7 +138,7 @@ macro_rules! impl_arb_op {
 
 macro_rules! arb_fn {
     ($vis:vis $f:ident($x:ident $(,$y:ident)*), $arb_f:ident($($args:expr),*), $range:expr) => {
-        $vis fn $f($x: Interval, $($y: Interval,)*) -> Interval {
+        $vis fn $f($x: inari::Interval, $($y: inari::Interval,)*) -> inari::Interval {
             use crate::arb::Arb;
             let mut $x = Arb::from_interval($x);
             $(let mut $y = Arb::from_interval($y);)*
@@ -151,7 +156,7 @@ macro_rules! arb_fn {
 
 macro_rules! acb_fn_reals {
     ($f:ident($x:ident $(,$y:ident)*), $acb_f:ident($($args:expr),*), $range:expr) => {
-        fn $f($x: Interval, $($y: Interval,)*) -> Interval {
+        fn $f($x: inari::Interval, $($y: inari::Interval,)*) -> inari::Interval {
             use crate::arb::{Acb, Arb};
             let mut $x = Acb::from(Arb::from_interval($x));
             $(let mut $y = Acb::from(Arb::from_interval($y));)*
@@ -170,14 +175,14 @@ macro_rules! acb_fn_reals {
 macro_rules! acb_fn_parts {
     ($v:vis $f:ident, $f_acb:ident) => {
         /// Returns an enclosure of u + i v = f(x + i y) as (u, v) for the function f.
-        $v fn $f(x: Interval, y: Interval) -> (Interval, Interval) {
+        $v fn $f(x: inari::Interval, y: inari::Interval) -> (inari::Interval, inari::Interval) {
             use crate::arb::{Acb, Arb};
             let x = Arb::from_interval(x);
             let y = Arb::from_interval(y);
             let mut z = Acb::from_parts(x, y);
             let mut w = Acb::new();
             unsafe {
-                graphest_flint_sys::$f_acb(w.as_mut_ptr(), z.as_mut_ptr(), ARB_PREC);
+                graphest_flint_sys::$f_acb(w.as_mut_ptr(), z.as_mut_ptr(), $crate::arb_interval_set_ops::ARB_PREC);
             }
             (w.real().to_interval(), w.imag().to_interval())
         }
@@ -303,7 +308,8 @@ impl TupperIntervalSet {
 
     /// Inserts the nonempty intervals in `ys` with the decoration `d`, or an empty interval
     /// if all of them are empty, i.e., the function is undefined, to lower the decoration to Trv.
-    fn insert_pieces(&mut self, ys: [Interval; 2], d: Decoration, g: BranchMap) {
+    fn insert_pieces(&mut self, ys: impl IntoPieces, d: Decoration, g: BranchMap) {
+        let ys = ys.into_pieces();
         if ys.iter().all(|y| y.is_empty()) {
             self.insert(TupperInterval::new(DecInterval::EMPTY, g));
         }
@@ -516,6 +522,7 @@ mod precision;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{ast::ComplexPart, interval_set::Site};
     use inari::*;
 
     #[test]

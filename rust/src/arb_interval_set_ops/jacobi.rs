@@ -1,8 +1,13 @@
-use super::*;
 use crate::{
     arb::{Acb, Arb},
+    arb_interval_set_ops::{
+        eval_until_accurate, i, monotone_on_box, odd_from_nonneg, ARB_PREC, M_ONE_TO_ONE,
+        N_INF_TO_M_ONE, N_INF_TO_ONE, N_INF_TO_ZERO, ONE, ONE_TO_INF, ZERO, ZERO_TO_INF,
+    },
     ast::JacobiLetter as Letter,
+    interval_set::{Branch, Site, TupperInterval, TupperIntervalSet},
 };
+use inari::{interval, DecInterval, Decoration, Interval};
 use smallvec::SmallVec;
 use std::array::from_fn;
 
@@ -295,7 +300,12 @@ fn inverse_jacobi_corner(
     q: Letter,
     min_squares: [(Letter, f64); 3],
 ) -> Interval {
-    use {graphest_flint_sys::*, Letter::*};
+    use graphest_flint_sys::{
+        acb_elliptic_rf, arb_add, arb_div, arb_is_finite, arb_is_positive, arb_max, arb_mul,
+        arb_set_d, arb_sub,
+    };
+    use Letter::*;
+
     // K denotes the least u > 0 at which cs(u | m) or ds(u | m) is 0.
     if x < 0.0 {
         // If p ≠ s and pq(· | m) takes negative values, then pq(2K - u | m) = -pq(u | m), and
@@ -462,7 +472,11 @@ fn reduced_amplitude(
     lower: bool,
     upper: bool,
 ) -> Option<(i64, Interval)> {
-    use graphest_flint_sys::*;
+    use graphest_flint_sys::{
+        acb_set_arb, arb_agm, arb_const_pi, arb_div, arb_inv, arb_mul, arb_mul_2exp_si, arb_neg,
+        arb_one, arb_set, arb_set_d, arb_sqrt, arb_sub_ui, arb_submul_si, slong,
+    };
+
     if u == 0.0 || (m == 1.0 && a == Amplitude::Chi) {
         // For m = 1, k' = 0, and χ → 0.
         return Some((0, ZERO));
@@ -625,7 +639,9 @@ fn sin_cos(u: Interval, m: Interval, a: Amplitude) -> (Interval, Interval) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arb_interval_set_ops::tests::assert_tight;
+    use crate::{arb_interval_set_ops::tests::assert_tight, interval_set::BranchMap};
+    use inari::const_interval;
+    use itertools::Itertools;
     use Letter::*;
 
     type F = fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet;

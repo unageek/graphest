@@ -1,7 +1,4 @@
-use std::{
-    collections::{HashMap, VecDeque},
-    mem::size_of,
-};
+use std::collections::{HashMap, VecDeque};
 
 pub trait BytesAllocated {
     /// Returns the approximate amount of memory allocated by `self` in bytes.

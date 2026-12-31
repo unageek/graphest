@@ -26,11 +26,13 @@
 //! To measure a new function, add a [`Function`] to [`functions`] with the same call and range
 //! as in its `arb_fn!` or `acb_fn_reals!`, and inputs within its domain.
 
-use super::{
-    integrals::{CI_RANGE, SI_RANGE},
-    ARB_PREC, M_ONE_TO_ONE, ONE_TO_INF, ZERO_TO_INF,
+use crate::{
+    arb::{Acb, Arb},
+    arb_interval_set_ops::{
+        integrals::{CI_RANGE, SI_RANGE},
+        ARB_PREC, M_ONE_TO_ONE, ONE_TO_INF, ZERO_TO_INF,
+    },
 };
-use crate::arb::{Acb, Arb};
 use graphest_flint_sys::*;
 use inari::{const_interval, interval, Interval};
 use std::{env, hint::black_box, os::raw::c_int, ptr::null_mut, str::FromStr, time::Instant};

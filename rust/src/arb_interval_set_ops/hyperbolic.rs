@@ -1,4 +1,11 @@
-use super::*;
+use crate::{
+    arb_interval_set_ops::{
+        clamp_increasing, exp_ball_is_tight, i, monotone_over, ARB_PREC, MAX_REL_WID_FOR_BALL,
+        MAX_TO_INF, M_ONE_TO_ONE, N_INF_TO_MIN, ONE_TO_INF, ZERO, ZERO_TO_INF,
+    },
+    interval_set::TupperIntervalSet,
+};
+use inari::{interval, Interval};
 
 /// |sinh(x)| > f64::MAX and cosh(x) > f64::MAX for |x| ≥ `SINH_OVERFLOW_X` (sinh(711) ≈ 3.0e308).
 const SINH_OVERFLOW_X: f64 = 711.0;
@@ -175,6 +182,7 @@ mod tests {
     use super::*;
     use crate::arb_interval_set_ops::tests::{assert_tight, eval, iv};
     use inari::*;
+    use itertools::Itertools;
 
     #[test]
     fn acosh() {

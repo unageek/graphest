@@ -1,4 +1,12 @@
-use super::*;
+use crate::{
+    arb_interval_set_ops::{
+        eval_until, eval_until_accurate, i, monotone_over, odd_from_nonneg, range_by_derivatives,
+        ARB_PREC, MAX_TO_INF, M_ONE_TO_ONE, N_INF_TO_MIN, ONE, ZERO, ZERO_TO_INF,
+    },
+    interval_set::TupperIntervalSet,
+    interval_set_ops, Ternary,
+};
+use inari::{const_interval, interval, Interval};
 
 // Arb fails to enclose Iₙ(x) for |x| ≥ 2^900 ≈ 8.5 × 10^270. Where Iₙ is monotone,
 // we evaluate it at ±`BESSEL_I_MAX_ARB_X` instead; |Iₙ(10^20)| > `f64::MAX` unless n is huge.
@@ -492,6 +500,7 @@ mod tests {
     use super::*;
     use crate::arb_interval_set_ops::tests::assert_tight;
     use inari::*;
+    use itertools::Itertools;
 
     fn bessel_k_single(n: f64, x: Interval) -> DecInterval {
         let n = TupperIntervalSet::from(dec_interval!(n, n).unwrap());

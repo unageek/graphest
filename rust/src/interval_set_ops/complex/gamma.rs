@@ -3,16 +3,26 @@
 //! They are evaluated with an expansion of Γ about the centers of the rectangles;
 //! see [`Expansion`].
 
-use super::{
-    arithmetic::{part_of, recip_min, Complex},
-    disk::Disk,
-    polygamma::{hurwitz_zeta_bound, polygamma},
-    *,
+use crate::{
+    arb_interval_set_ops::{
+        atan2, beta_over, cached, cos, cosh, exp, is_pole_free, rgamma_over, sin, sinh,
+        split_at_gamma_pole, tanh, Cache,
+    },
+    ast::ComplexPart,
+    interval_set::{Site, TupperIntervalSet},
+    interval_set_ops::{
+        complex::{
+            arithmetic::{part_of, recip_min, Complex},
+            disk::Disk,
+            ln_hypot,
+            polygamma::{hurwitz_zeta_bound, polygamma},
+            I_ONE_HALF, NEGATIVE, POSITIVE,
+        },
+        hypot, point, I_ONE, I_TWO, I_ZERO,
+    },
 };
-use crate::arb_interval_set_ops::{
-    beta_over, cached, cos, cosh, exp, is_pole_free, rgamma_over, sin, sinh, split_at_gamma_pole,
-    tanh, Cache,
-};
+use inari::{const_interval, interval, Decoration, Interval};
+use smallvec::{smallvec, SmallVec};
 use std::cell::RefCell;
 
 impl TupperIntervalSet {
@@ -595,6 +605,7 @@ pub(super) fn trigamma_bound(z: Complex) -> Interval {
 mod tests {
     use super::*;
     use crate::interval_set_ops::complex::tests::{im, number, re, rect, samples, set};
+    use itertools::Itertools;
 
     const INF: f64 = f64::INFINITY;
 

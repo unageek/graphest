@@ -1,7 +1,12 @@
-use graphest_fftw_sys::*;
-use std::ffi::c_void;
-use std::ops::{Index, IndexMut};
-use std::slice::{from_raw_parts, from_raw_parts_mut};
+use graphest_fftw_sys::{
+    fftwf_alloc_real, fftwf_destroy_plan, fftwf_execute, fftwf_free, fftwf_plan,
+    fftwf_plan_dft_c2r_2d, fftwf_plan_dft_r2c_2d,
+};
+use std::{
+    ffi::c_void,
+    ops::{Index, IndexMut},
+    slice::{from_raw_parts, from_raw_parts_mut},
+};
 
 // From https://www.fftw.org/fftw3_doc/Introduction.html
 //

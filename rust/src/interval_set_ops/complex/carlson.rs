@@ -1,6 +1,9 @@
 //! Carlson's symmetric elliptic integrals (DLMF §19.16(i)) for complex arguments.
 
-use super::{arithmetic::Complex, disk::Disk, *};
+use crate::interval_set_ops::{
+    complex::{arithmetic::Complex, disk::Disk},
+    I_ZERO,
+};
 use std::{
     f64::consts::PI,
     ops::{Add, Div, Mul, Neg, Sub},

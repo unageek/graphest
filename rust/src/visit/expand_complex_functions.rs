@@ -888,6 +888,7 @@ impl ExpandComplexFunctions {
 mod tests {
     use super::*;
     use crate::visit;
+    use std::f64::consts::FRAC_PI_2;
 
     #[test]
     fn expand_complex_functions() {
@@ -1405,7 +1406,7 @@ mod tests {
         // On the branch cuts.
         let a = 1.3169578969248166; // acosh(2)
         let b = 0.5493061443340549; // atanh(1/2)
-        let p = std::f64::consts::FRAC_PI_2;
+        let p = FRAC_PI_2;
         test("sin⁻¹(2 + 0 i)", p, -a, 1e-14);
         test("sin⁻¹(-2 + 0 i)", -p, a, 1e-14);
         test("cos⁻¹(2 + 0 i)", 0.0, a, 1e-14);

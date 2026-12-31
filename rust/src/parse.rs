@@ -17,7 +17,7 @@ use nom::{
     Err, Finish, IResult, Input, Mode, OutputMode, PResult, Parser,
 };
 use rug::{Integer, Rational};
-use std::{cell::RefCell, collections::HashMap, ops::Range};
+use std::{cell::RefCell, collections::HashMap, mem, ops::Range};
 
 #[derive(Clone, Debug)]
 enum ErrorKind<'a> {
@@ -183,7 +183,7 @@ fn expr_list(i: InputWithContext) -> ParseResult<Vec<Expr>> {
 
     fold_many0(
         preceded(delimited(space0, char(','), space0), cut(expr)),
-        move || vec![std::mem::take(&mut x)],
+        move || vec![mem::take(&mut x)],
         |mut xs, x| {
             xs.push(x);
             xs
@@ -464,7 +464,7 @@ fn multiplicative_expr(i: InputWithContext) -> ParseResult<Expr> {
             // x y
             pair(value("*", space0), power_expr),
         )),
-        move || std::mem::take(&mut x),
+        move || mem::take(&mut x),
         move |xs, (op, y)| {
             let range = xs.source_range.start..y.source_range.end;
             builtin.apply(op, vec![xs, y]).with_source_range(range)
@@ -489,7 +489,7 @@ fn additive_expr(i: InputWithContext) -> ParseResult<Expr> {
             ),
             cut(multiplicative_expr),
         ),
-        move || std::mem::take(&mut x),
+        move || mem::take(&mut x),
         move |xs, (op, y)| {
             let range = xs.source_range.start..y.source_range.end;
             builtin.apply(op, vec![xs, y]).with_source_range(range)
@@ -519,7 +519,7 @@ fn relational_expr(i: InputWithContext) -> ParseResult<Expr> {
                 ),
                 cut(additive_expr),
             ),
-            move || (vec![], vec![std::mem::take(&mut side)]),
+            move || (vec![], vec![mem::take(&mut side)]),
             |(mut ops, mut sides), (op, side)| {
                 ops.push(op);
                 sides.push(side);
@@ -557,7 +557,7 @@ fn and_expr(i: InputWithContext) -> ParseResult<Expr> {
             delimited(space0, alt((tag("&&"), tag("∧"))), space0),
             cut(relational_expr),
         ),
-        move || std::mem::take(&mut x),
+        move || mem::take(&mut x),
         move |xs, y| {
             let range = xs.source_range.start..y.source_range.end;
             builtin.apply("&&", vec![xs, y]).with_source_range(range)
@@ -575,7 +575,7 @@ fn or_expr(i: InputWithContext) -> ParseResult<Expr> {
             delimited(space0, alt((tag("||"), tag("∨"))), space0),
             cut(and_expr),
         ),
-        move || std::mem::take(&mut x),
+        move || mem::take(&mut x),
         move |xs, y| {
             let range = xs.source_range.start..y.source_range.end;
             builtin.apply("||", vec![xs, y]).with_source_range(range)

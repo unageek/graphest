@@ -12,7 +12,7 @@ use crate::{
 };
 use inari::Decoration;
 use rug::Rational;
-use std::{collections::HashMap, marker::Sized, mem::take, ops::Mul, slice};
+use std::{collections::HashMap, mem::take, ops::Mul, slice};
 
 mod collect_static;
 mod expand_boole;

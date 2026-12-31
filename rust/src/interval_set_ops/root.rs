@@ -1,5 +1,7 @@
-use super::{insert_intervals, point, ranks, I_ONE, I_ZERO};
-use crate::interval_set::{BranchMap, Site, TupperInterval, TupperIntervalSet};
+use crate::{
+    interval_set::{BranchMap, Site, TupperInterval, TupperIntervalSet},
+    interval_set_ops::{insert_intervals, point, ranks, I_ONE, I_ZERO},
+};
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::Itertools;
 use smallvec::{smallvec, SmallVec};

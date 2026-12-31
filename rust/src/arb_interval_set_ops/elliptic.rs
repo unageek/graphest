@@ -1,6 +1,15 @@
-use super::{integrals::find_zero, *};
-use crate::ast::BinaryComplexOp;
-use std::f64::consts::PI;
+use crate::{
+    arb_interval_set_ops::{
+        cached, eval_until_accurate, hyperbolic::asinh, i, integrals::find_zero, monotone_on_box,
+        monotone_over, odd_from_nonneg, trig::atan2, Cache, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN,
+        N_INF_TO_ONE, N_INF_TO_ZERO, ONE, ONE_HALF, ONE_TO_INF, ZERO, ZERO_TO_INF,
+    },
+    ast::BinaryComplexOp,
+    interval_set::TupperIntervalSet,
+    Ternary,
+};
+use inari::{const_interval, interval, Interval};
+use std::{cell::RefCell, f64::consts::PI};
 
 const FRAC_PI_2_RD: f64 = 1.5707963267948966; // π/2, rounded down.
 
@@ -763,7 +772,9 @@ fn elliptic_inc_boundary(
     sin_cos2: impl Fn(&mut crate::arb::Arb, &mut crate::arb::Arb, graphest_flint_sys::slong),
 ) -> Interval {
     use crate::arb::{Acb, Arb};
-    use graphest_flint_sys::*;
+    use graphest_flint_sys::{
+        acb_div_ui, acb_elliptic_rf, acb_elliptic_rj, acb_mul_arb, acb_one, acb_set_arb, acb_sub,
+    };
     let mut s = Arb::new();
     let mut c2 = Arb::new();
     let mut x = Acb::new();
@@ -1095,8 +1106,13 @@ fn elliptic_k_upper_half(x: Interval, y: Interval) -> (Interval, Interval) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arb_interval_set_ops::tests::{assert_tight, iv};
+    use crate::{
+        arb_interval_set_ops::tests::{assert_tight, iv},
+        ast::ComplexPart,
+        interval_set::Site,
+    };
     use inari::*;
+    use itertools::Itertools;
     use std::f64::consts::FRAC_PI_4;
 
     /// Checks that `zs` consists of enclosures of the ranges `ys`, whose endpoints may have

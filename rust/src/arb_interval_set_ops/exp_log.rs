@@ -1,6 +1,12 @@
-use super::*;
-use crate::arb::Acb;
+use crate::{
+    arb::Acb,
+    arb_interval_set_ops::{
+        clamp_increasing, exp_ball_is_tight, i, monotone_over, ARB_PREC, MAX_TO_INF, ZERO_TO_INF,
+    },
+    interval_set::{Site, TupperIntervalSet},
+};
 use graphest_flint_sys::{acb_exp, acb_log};
+use inari::{interval, Interval};
 
 /// exp(x) > f64::MAX for x ≥ `EXP_OVERFLOW_X` (exp(710) ≈ 2.2e308), and
 /// 0 < exp(x) < 2^-1074 for x ≤ `EXP_UNDERFLOW_X` (exp(-745) ≈ 2.8e-324).

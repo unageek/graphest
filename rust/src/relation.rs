@@ -12,7 +12,13 @@ use crate::{
     parse::{format_error, parse_expr},
     unary, var, vars,
     vars::{VarIndex, VarSet, VarType},
-    visit::*,
+    visit::{
+        expand_boole, expand_complex_functions, factor_integer_params, find_explicit_relation,
+        find_invalid_argument, find_unknown_type_expr, fold_symbolic_constants, fuse_mul_add,
+        horner_form, mod_eq_transform, normalize_not_exprs, normalize_relational_exprs,
+        post_transform, pre_transform, replace_all, simplify, strip_source_ranges,
+        sub_div_transform, AssignSite, CollectRealExprs, CollectStatic,
+    },
 };
 use inari::{const_dec_interval, DecInterval, Decoration, Interval};
 use std::{array::from_fn, collections::HashMap, mem::take, str::FromStr, vec};

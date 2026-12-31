@@ -1,14 +1,20 @@
 //! The real and imaginary parts of complex functions.
 
-use super::*;
 use crate::{
     arb_interval_set_ops::{
         asinh, atan2, complex_elliptic_upper_half, complex_erf_fresnel,
         complex_integral_upper_half, complex_sinc, ln,
     },
     ast::{BinaryComplexOp, ComplexPart, QuaternaryComplexOp, SenaryComplexOp, TernaryComplexOp},
+    interval_set::{BranchMap, Site, TupperIntervalSet},
+    interval_set_ops::{
+        hypot, insert_intervals, insert_on_branch, nonempty_pieces, scaled_sum_of_squares,
+        sum_of_squares_is_safe, DI_ZERO, I_ONE, I_TWO, I_ZERO, SQR_SAFE_MAX,
+    },
 };
+use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::iproduct;
+use smallvec::{smallvec, SmallVec};
 
 mod arithmetic;
 mod carlson;
@@ -1332,11 +1338,16 @@ fn undefined_at_0(x: DecInterval, y: DecInterval) -> DecInterval {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        super::tests::{i, neg, test, test2},
-        *,
+    use super::*;
+    use crate::{
+        interval_set::{Branch, TupperInterval},
+        interval_set_ops::{
+            point,
+            tests::{i, neg, test, test2},
+        },
     };
     use inari::Decoration::*;
+    use itertools::Itertools;
     use BinaryComplexOp::*;
 
     // `abs!(f(x, y, …))`, `im!(f(x, y, …))`, and `re!(f(x, y, …))` expand to

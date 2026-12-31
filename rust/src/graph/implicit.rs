@@ -4,7 +4,11 @@ use crate::{
     eval_result::EvalArgs,
     geom::{Box2D, CachedTransformation1D, Transform, Transformation2D, TransformationMode},
     graph::{
-        common::*, Graph, GraphingError, GraphingErrorKind, GraphingStatistics, Padding, Ternary,
+        common::{
+            point_interval, simple_fraction, subdivide_m, subdivide_n, subdivide_n_theta,
+            subdivide_t_implicit, subpixel_outer, PixelState, QueuedBlockIndex,
+        },
+        Graph, GraphingError, GraphingErrorKind, GraphingStatistics, Padding,
     },
     image::{Image, PixelIndex, PixelRange},
     interval_set::{DecSignSet, SignSet},
@@ -14,12 +18,10 @@ use crate::{
     traits::BytesAllocated,
     vars,
     vars::VarSet,
+    Ternary,
 };
 use inari::{const_interval, interval, Decoration, Interval};
-use std::{
-    convert::TryFrom,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 const XY: VarSet = vars!(VarSet::X | VarSet::Y);
 

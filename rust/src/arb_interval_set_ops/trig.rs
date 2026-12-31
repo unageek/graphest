@@ -1,5 +1,12 @@
-use super::*;
-use std::f64::consts::PI;
+use crate::{
+    arb_interval_set_ops::{
+        cached, i, monotone_over, Cache, ARB_PREC, MAX_REL_WID_FOR_BALL, MAX_TO_INF, M_ONE_TO_ONE,
+        N_INF_TO_ZERO, ONE, ONE_HALF, ZERO, ZERO_TO_INF,
+    },
+    interval_set::{Site, TupperIntervalSet},
+};
+use inari::{const_interval, interval, Interval};
+use std::{cell::RefCell, f64::consts::PI};
 
 // argmin_{x > 0} sinc(x), rounded down.
 const SINC_ARGMIN_RD: f64 = 4.493409457909063;
@@ -458,8 +465,15 @@ fn atan2_quadrant_range(y: Interval, x: Interval) -> Interval {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arb_interval_set_ops::tests::{assert_tight, eval, iv};
+    use crate::{
+        arb_interval_set_ops::{
+            tests::{assert_tight, eval, iv},
+            ONE_TO_INF,
+        },
+        ast::ComplexPart,
+    };
     use inari::*;
+    use itertools::Itertools;
 
     /// Asserts that the hull of `y` contains `inner` and is contained in `outer`,
     /// and that the decoration of `y` is `dec`.

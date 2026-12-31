@@ -1,15 +1,24 @@
 //! The log-gamma function log Γ(z) and its derivatives ψ(z) and ψ⁽ⁿ⁾(z)
 //! for complex z.
 
-use super::{
-    arithmetic::{recip_min, Complex},
-    disk::Disk,
-    gamma::{outside_poles, Expansion, HALF_LN_TAU},
-    *,
+use crate::{
+    arb_interval_set_ops::{
+        atan2, cached, cos, cosh, exp, is_pole_free, ln, sin, sinh, split_at_gamma_pole, tanh,
+        Cache,
+    },
+    ast::ComplexPart,
+    interval_set::{Site, TupperIntervalSet},
+    interval_set_ops::{
+        complex::{
+            arithmetic::{recip_min, Complex},
+            disk::Disk,
+            gamma::{outside_poles, Expansion, HALF_LN_TAU},
+            im_tanh, ln_hypot, re_tanh, I_ONE_HALF, MAX_TO_INF, POSITIVE,
+        },
+        point, I_ONE, I_ZERO,
+    },
 };
-use crate::arb_interval_set_ops::{
-    cached, cos, cosh, exp, is_pole_free, sin, sinh, split_at_gamma_pole, tanh, Cache,
-};
+use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use std::{cell::RefCell, f64::consts::TAU, ops::Mul};
 
 impl TupperIntervalSet {
@@ -578,6 +587,7 @@ fn sin_cos_pi(x: Interval) -> (f64, [Interval; 2]) {
 mod tests {
     use super::*;
     use crate::interval_set_ops::complex::tests::{abs, im, number, re, rect, samples, set};
+    use itertools::Itertools;
     use Decoration::*;
 
     const INF: f64 = f64::INFINITY;

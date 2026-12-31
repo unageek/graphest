@@ -1,7 +1,21 @@
 //! The incomplete elliptic integrals F(φ | m) and E(φ | m) for complex φ and m.
 
-use super::{arithmetic::Complex, carlson::carlson_fd, *};
-use crate::arb_interval_set_ops::{cached, cos, cosh, sin, sinh, tanh, Cache};
+use crate::{
+    arb_interval_set_ops::{
+        cached, complex_elliptic_upper_half, cos, cosh, sin, sinh, tanh, Cache,
+    },
+    ast::{BinaryComplexOp, ComplexPart},
+    interval_set::{Site, TupperIntervalSet},
+    interval_set_ops::{
+        complex::{
+            arithmetic::Complex, carlson::carlson_fd, re_sqrt, I_ONE_HALF, NEGATIVE, POSITIVE,
+        },
+        point, I_ONE, I_TWO, I_ZERO,
+    },
+};
+use inari::{const_interval, interval, Decoration, Interval};
+use itertools::{iproduct, Itertools};
+use smallvec::{smallvec, SmallVec};
 use std::cell::RefCell;
 
 impl TupperIntervalSet {
@@ -624,7 +638,14 @@ pub(super) fn strips(phi: Complex) -> (SmallVec<[(Interval, Complex); 2]>, bool)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{im, re, rect, set};
+    use crate::{
+        interval_set::{Branch, BranchMap},
+        interval_set_ops::{
+            complex::tests::{im, re, rect, set},
+            DI_ZERO,
+        },
+    };
+    use inari::const_dec_interval;
 
     const INF: f64 = f64::INFINITY;
 

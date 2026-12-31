@@ -1,13 +1,18 @@
 //! The Jacobi elliptic functions pq(z | m) for complex z and m.
 
-use super::{
-    arithmetic::{part_of, unless_pole, Complex},
-    *,
-};
 use crate::{
     arb_interval_set_ops::{cached, cos, cosh, exp, sin, sinh, Cache},
-    ast::JacobiLetter as Letter,
+    ast::{ComplexPart, JacobiLetter as Letter},
+    interval_set::{Site, TupperIntervalSet},
+    interval_set_ops::{
+        complex::{
+            arithmetic::{part_of, unless_pole, Complex},
+            im_tanh, re_recip, re_sech, re_tanh, I_ONE_HALF, POSITIVE,
+        },
+        point, DI_ONE, I_ONE, I_TWO, I_ZERO,
+    },
 };
+use inari::{DecInterval, Decoration, Interval};
 use std::{
     cell::RefCell,
     ops::{Add, Mul, Neg, Sub},
@@ -646,7 +651,11 @@ fn sqrt_off_cut(x: Jet, negative: bool) -> Option<Jet> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{abs, im, re, rect, set};
+    use crate::interval_set_ops::{
+        complex::tests::{abs, im, re, rect, set},
+        DI_ZERO,
+    };
+    use inari::{const_dec_interval, const_interval, interval};
     use itertools::Itertools;
     use Letter::*;
 

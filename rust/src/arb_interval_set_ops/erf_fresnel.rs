@@ -1,6 +1,16 @@
-use super::*;
-use crate::ast::BinaryComplexOp;
-use std::{ptr::null_mut, rc::Rc};
+use crate::{
+    arb_interval_set_ops::{
+        cached, clamp_decreasing, clamp_increasing, eval_until, eval_until_accurate, i,
+        is_accurate, monotone_over, odd_from_nonneg, Cache, ARB_PREC, MAX_TO_INF, M_ONE_TO_ONE,
+        N_INF_TO_MIN, ONE, ONE_HALF, ZERO, ZERO_TO_INF,
+    },
+    ast::BinaryComplexOp,
+    interval_set::TupperIntervalSet,
+    interval_set_ops,
+};
+use inari::{const_interval, interval, Interval};
+use itertools::Itertools;
+use std::{cell::RefCell, ptr::null_mut, rc::Rc};
 
 // [C(-1), C(1)], rounded outward.
 const FRESNEL_C_RANGE: Interval = const_interval!(-0.7798934003768229, 0.7798934003768229);
@@ -480,7 +490,10 @@ fn erf_fresnel_slope(f: BinaryComplexOp, x: Interval, y: Interval) -> Interval {
 /// is reused, but the result can be inaccurate for large |x + i y| or small |f(x + i y)|.
 fn erf_fresnel_taylor(f: BinaryComplexOp, x: f64, y: f64) -> (Interval, Interval) {
     use crate::arb::{Acb, AcbPoly, Arb};
-    use graphest_flint_sys::*;
+    use graphest_flint_sys::{
+        acb_hypgeom_erf_series, acb_hypgeom_erfc_series, acb_hypgeom_fresnel_series,
+        acb_poly_evaluate, acb_poly_set_coeff_acb, acb_poly_set_coeff_si,
+    };
     use BinaryComplexOp::*;
     // The coordinates of the centers of the expansions are multiples of H.
     const H: f64 = 0.125;
@@ -698,6 +711,7 @@ fn fresnel_s(x: Interval) -> Interval {
 mod tests {
     use super::*;
     use crate::arb_interval_set_ops::tests::{assert_tight, eval, iv};
+    use inari::{DecInterval, Decoration};
 
     #[test]
     fn complex_erf_fresnel_bounds() {

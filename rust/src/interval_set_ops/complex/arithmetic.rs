@@ -1,7 +1,14 @@
 //! Interval arithmetic for complex numbers.
 
-use super::*;
-use crate::arb_interval_set_ops::{cos, exp, sin};
+use crate::{
+    arb_interval_set_ops::{atan2, cos, exp, sin},
+    ast::ComplexPart,
+    interval_set_ops::{
+        complex::{extend, ln_hypot, re_recip, re_sqrt, recip_parts, split_at_pole},
+        hypot, point, I_ONE, I_TWO, I_ZERO,
+    },
+};
+use inari::{interval, DecInterval, Interval};
 use std::ops::{Add, Mul, Neg, Sub};
 
 /// The rectangle { x + i y | x ∈ `re`, y ∈ `im` }.

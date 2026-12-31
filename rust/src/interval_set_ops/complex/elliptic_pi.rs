@@ -1,16 +1,26 @@
 //! The elliptic integrals of the third kind Π(n | m) and Π(n; φ | m) for complex n, φ, and m.
 
-use super::{
-    arithmetic::Complex,
-    carlson::{carlson_fd, carlson_j, Jet},
-    disk::Disk,
-    elliptic::{
-        self, merge, pieces, position_of_complement, root, split_at_0, strips, Argument, Kind,
-        Piece, Position, Side,
+use crate::{
+    arb_interval_set_ops::{atan2, cached, cos, sin, sinh, Cache},
+    ast::ComplexPart,
+    interval_set::{Site, TupperIntervalSet},
+    interval_set_ops::{
+        complex::{
+            arithmetic::Complex,
+            carlson::{carlson_fd, carlson_j, Jet},
+            disk::Disk,
+            elliptic::{
+                self, merge, pieces, position_of_complement, root, split_at_0, strips, Argument,
+                Kind, Piece, Position, Side,
+            },
+            I_ONE_HALF, NEGATIVE, POSITIVE,
+        },
+        hypot, point, I_ONE, I_TWO, I_ZERO,
     },
-    *,
 };
-use crate::arb_interval_set_ops::{cached, cos, sin, sinh, Cache};
+use inari::{Decoration, Interval};
+use itertools::{iproduct, Itertools};
+use smallvec::SmallVec;
 use std::{array, cell::RefCell, iter::once};
 
 impl TupperIntervalSet {
@@ -514,7 +524,14 @@ fn on_side(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{im, re, rect, set};
+    use crate::{
+        interval_set::{Branch, BranchMap},
+        interval_set_ops::{
+            complex::tests::{im, re, rect, set},
+            DI_ZERO,
+        },
+    };
+    use inari::{const_interval, interval, DecInterval};
     use std::f64::consts::FRAC_PI_2;
 
     const INF: f64 = f64::INFINITY;

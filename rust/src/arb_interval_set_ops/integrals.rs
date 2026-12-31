@@ -1,6 +1,19 @@
-use super::{exp_log::arb_exp, hyperbolic::arb_tanh, trig::arb_sin_cos, *};
-use crate::ast::BinaryComplexOp;
-use std::{f64::consts::PI, iter::once};
+use crate::{
+    arb_interval_set_ops::{
+        cached, clamp_increasing,
+        exp_log::arb_exp,
+        hyperbolic::arb_tanh,
+        i, monotone_over, odd_from_nonneg,
+        trig::{arb_sin_cos, atan2},
+        unimodal_over, Cache, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN, N_INF_TO_ZERO, ONE, ONE_HALF,
+        ZERO, ZERO_TO_INF,
+    },
+    ast::BinaryComplexOp,
+    interval_set::TupperIntervalSet,
+};
+use inari::{const_interval, interval, Interval};
+use itertools::Itertools;
+use std::{cell::RefCell, f64::consts::PI, iter::once};
 
 // [-∞, Ci(π/2)], rounded outward.
 pub(super) const CI_RANGE: Interval = const_interval!(f64::NEG_INFINITY, 0.47200065143956865);
@@ -703,7 +716,12 @@ fn si_nonneg(x: Interval) -> Interval {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arb_interval_set_ops::tests::{assert_tight, eval, iv};
+    use crate::{
+        arb_interval_set_ops::tests::{assert_tight, eval, iv},
+        ast::ComplexPart,
+        interval_set::{Branch, BranchMap, Site},
+    };
+    use inari::{DecInterval, Decoration};
 
     /// Checks that `f(x)` is a single interval with decoration `d` that contains `y`
     /// and is contained in `y` widened by 4 ulps on each side.

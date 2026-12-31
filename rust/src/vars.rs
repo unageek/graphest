@@ -1,4 +1,4 @@
-use bitflags::*;
+use bitflags::bitflags;
 
 bitflags! {
     /// A set of free variables.

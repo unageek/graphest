@@ -4,7 +4,11 @@ use crate::{
     eval_result::EvalArgs,
     geom::{Box2D, Transform, Transformation1D, TransformationMode},
     graph::{
-        common::*, Graph, GraphingError, GraphingErrorKind, GraphingStatistics, Padding, Ternary,
+        common::{
+            point_interval, point_interval_possibly_infinite, subdivide_m, subdivide_n,
+            subdivide_t_parametric, PixelState, QueuedBlockIndex,
+        },
+        Graph, GraphingError, GraphingErrorKind, GraphingStatistics, Padding,
     },
     image::{Image, PixelIndex, PixelRange},
     interval_set::TupperIntervalSet,
@@ -13,12 +17,12 @@ use crate::{
     set_arg,
     traits::BytesAllocated,
     vars::VarSet,
+    Ternary,
 };
 use inari::{const_interval, interval, Decoration, Interval};
 use itertools::Itertools;
 use smallvec::SmallVec;
 use std::{
-    convert::TryFrom,
     mem::swap,
     time::{Duration, Instant},
 };

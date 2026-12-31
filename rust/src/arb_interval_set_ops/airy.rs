@@ -1,4 +1,12 @@
-use super::*;
+use crate::{
+    arb_interval_set_ops::{
+        eval_until, eval_until_accurate, i, is_accurate, monotone_over, unimodal_over, ARB_PREC,
+        MAX_TO_INF, ZERO, ZERO_TO_INF,
+    },
+    interval_set::TupperIntervalSet,
+    interval_set_ops,
+};
+use inari::{const_interval, interval, Interval};
 
 // [Ai(a'_2), Ai(a'_1)], rounded outward.
 const AI_RANGE: Interval = const_interval!(-0.419015478032564, 0.5356566560156999);

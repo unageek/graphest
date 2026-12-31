@@ -1,10 +1,19 @@
-use super::{
-    exp_log::arb_exp,
-    trig::{arb_sin_cos, atan2},
-    *,
+use crate::{
+    arb_interval_set_ops::{
+        cached,
+        exp_log::arb_exp,
+        i, monotone_over,
+        trig::{arb_sin_cos, atan2},
+        unimodal_over, Cache, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN, N_INF_TO_ZERO, ONE, ZERO,
+        ZERO_TO_INF,
+    },
+    ast::ComplexPart,
+    interval_set::{Site, TupperIntervalSet},
+    interval_set_ops::nonempty_pieces,
+    Ternary,
 };
-use crate::interval_set_ops::nonempty_pieces;
-use std::f64::consts::FRAC_PI_2;
+use inari::{const_interval, interval, DecInterval, Decoration, Interval};
+use std::{cell::RefCell, f64::consts::FRAC_PI_2};
 
 impl TupperIntervalSet {
     /// Evaluates `part` of Wₖ(x + i y), where k is `self`.
@@ -548,7 +557,10 @@ fn w(n: i64, x: f64, y: f64) -> (Interval, Interval) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arb_interval_set_ops::tests::iv;
+    use crate::{
+        arb_interval_set_ops::tests::iv,
+        interval_set::{Branch, BranchMap},
+    };
     use inari::dec_interval;
 
     /// Returns an enclosure of u + i v = Wₖ(x + i y) as [u, v].

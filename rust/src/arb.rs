@@ -1,6 +1,12 @@
-use graphest_flint_sys::*;
+use graphest_flint_sys::{
+    acb_clear, acb_get_imag, acb_get_real, acb_init, acb_poly_clear, acb_poly_init,
+    acb_poly_struct, acb_ptr, acb_set_arb, acb_set_arb_arb, acb_set_d_d, acb_srcptr, acb_struct,
+    arb_clear, arb_get_interval_arf, arb_init, arb_ptr, arb_set_d, arb_set_interval_arf,
+    arb_srcptr, arb_struct, arb_zero_pm_inf, arf_clear, arf_get_d, arf_init, arf_ptr, arf_rnd_t,
+    arf_set_d, arf_srcptr, arf_struct, mag_get_d, mag_ptr,
+};
 use inari::{interval, Interval};
-use std::{mem::MaybeUninit, ops::Drop};
+use std::mem::MaybeUninit;
 
 // Notes:
 //
@@ -259,7 +265,8 @@ impl Drop for AcbPoly {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use inari::{const_interval, Interval};
+    use graphest_flint_sys::arb_contains_arf;
+    use inari::const_interval;
 
     #[test]
     fn inclusion_property() {

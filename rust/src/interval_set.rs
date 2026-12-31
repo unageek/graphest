@@ -2,13 +2,11 @@ use crate::{
     geom::{Transform, TransformInPlace, Transformation1D},
     traits::BytesAllocated,
 };
-use bitflags::*;
+use bitflags::bitflags;
 use inari::{DecInterval, Decoration, Interval};
 use smallvec::SmallVec;
 use std::{
-    convert::From,
     hash::{Hash, Hasher},
-    iter::{Extend, FromIterator},
     mem::transmute,
     slice::Iter,
 };

@@ -1,4 +1,13 @@
-use super::*;
+use crate::{
+    arb_interval_set_ops::{
+        eval_until_accurate, i, monotone_over, ARB_PREC, MAX_TO_INF, N_INF_TO_MIN, N_INF_TO_ZERO,
+        ONE, ZERO, ZERO_TO_INF,
+    },
+    interval_set::{Branch, BranchMap, Site, TupperInterval, TupperIntervalSet},
+    interval_set_ops,
+};
+use inari::{const_interval, interval, DecInterval, Decoration, Interval};
+use itertools::Itertools;
 use smallvec::{smallvec, SmallVec};
 use std::{cell::OnceCell, iter::once};
 
@@ -247,7 +256,7 @@ fn arb_beta_point(a: f64, b: f64) -> Interval {
     let mut t = Arb::new();
     eval_until_accurate(ARB_PREC, 16 * ARB_PREC, |prec| {
         unsafe {
-            use graphest_flint_sys::*;
+            use graphest_flint_sys::{arb_add, arb_gamma, arb_mul, arb_rgamma};
             arb_add(t.as_mut_ptr(), a.as_ptr(), b.as_ptr(), prec);
             arb_rgamma(y.as_mut_ptr(), t.as_ptr(), prec);
             arb_gamma(t.as_mut_ptr(), a.as_ptr(), prec);

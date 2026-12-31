@@ -13,7 +13,7 @@ use crate::{
 };
 use inari::{interval, DecInterval, Decoration, Interval};
 use rug::{Integer, Rational};
-use std::collections::HashMap;
+use std::{collections::HashMap, slice::from_ref};
 
 /// The parameters t, m, and n.
 const PARAMS: VarSet = vars!(VarSet::M | VarSet::N | VarSet::T);
@@ -903,7 +903,7 @@ fn split_bounded_factors(
     is_bounded: &mut impl FnMut(&Expr) -> bool,
 ) -> (Vec<Expr>, Expr) {
     let mut factors = vec![];
-    flatten_operands(NaryOp::Times, std::slice::from_ref(e), &mut factors);
+    flatten_operands(NaryOp::Times, from_ref(e), &mut factors);
     let (bounded, others): (Vec<Expr>, Vec<Expr>) = factors.into_iter().cloned().partition(|x| {
         // A function of the parameters, not a parameter itself, a power, or a sum.
         !matches!(

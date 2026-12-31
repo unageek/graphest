@@ -1,6 +1,6 @@
 use crate::region::Region;
 use inari::{interval, Interval};
-use std::cell::Cell;
+use std::{array::from_fn, cell::Cell};
 
 /// A one-dimensional geometric region that represents a line segment.
 ///
@@ -180,7 +180,7 @@ impl CachedTransformation1D {
     pub fn new(t: Transformation1D) -> Self {
         Self {
             t,
-            cache: std::array::from_fn(|_| Cell::new((f64::NAN, Interval::EMPTY))),
+            cache: from_fn(|_| Cell::new((f64::NAN, Interval::EMPTY))),
         }
     }
 }

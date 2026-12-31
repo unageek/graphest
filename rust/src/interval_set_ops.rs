@@ -10,10 +10,7 @@ use inari::{const_dec_interval, const_interval, interval, DecInterval, Decoratio
 use itertools::Itertools;
 use rug::Float;
 use smallvec::{smallvec, SmallVec};
-use std::{
-    convert::From,
-    ops::{Add, Mul, Neg, Sub},
-};
+use std::ops::{Add, Mul, Neg, Sub};
 
 mod complex;
 pub(crate) use complex::riemann_zeta;
