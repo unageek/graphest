@@ -1725,8 +1725,7 @@ mod tests {
             );
         };
 
-        // Arb's Γ(a) over a ball around the minimum point of Γ, which is patched to bound the
-        // propagated error over the whole ball. Γ(1.4616371449683623) = 0.88560319442160085….
+        // An interval around the minimum point of Γ. Γ(1.4616371449683623) = 0.88560319442160085….
         let (y, _) = f(
             upper,
             const_interval!(1.4616271449683623, 1.4616371449683623),

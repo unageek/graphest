@@ -70,7 +70,7 @@ impl TupperIntervalSet {
                 if t <= 0.0 || t == f64::INFINITY {
                     MAX_TO_INF
                 } else {
-                    arb_ln_gamma_point(t)
+                    arb_ln_gamma(i(t))
                 }
             };
             if b <= interval_set_ops::GAMMA_ARGMIN_RD {
@@ -362,8 +362,9 @@ fn arb_digamma_point(x: f64) -> Interval {
     if x == f64::INFINITY {
         return MAX_TO_INF;
     }
-    // Arb loses precision near the poles and the zeros, e.g., it gives only 12 bits
-    // of ψ(-4 - 2^-50) at 64-bit precision. So we retry with higher precision.
+    // Arb loses precision near the negative zeros, e.g., at 64-bit precision, it gives only 13 bits
+    // of ψ(x) for x = -0.5040830082644554, the f64 number nearest to the zero in (-1, 0).
+    // So we retry with higher precision.
     let x = Arb::from_interval(i(x));
     let mut y = Arb::new();
     eval_until_accurate(ARB_PREC, 16 * ARB_PREC, |prec| {
@@ -386,8 +387,8 @@ fn gamma_off_poles(x: Interval) -> Interval {
     let a = x.inf();
     let b = x.sup();
     if a > 0.0 {
-        // Over a ball, Arb bounds the variation of Γ by the radius times max |ψ|, which is loose
-        // around the minimum point of Γ, whereas the endpoints give the exact range.
+        // Over a narrow ball, Arb bounds the variation of Γ by the radius times max |ψ|, which is
+        // loose around the minimum point of Γ, whereas the endpoints give the exact range.
         interval_set_ops::gamma_nonneg(x, |t| arb_gamma(i(t)))
     } else {
         let positive = gamma_is_positive(a);
@@ -436,23 +437,11 @@ fn abs_gamma_neg_unit(a: f64, b: f64) -> Interval {
     interval!(inf, ga.sup().max(gb.sup())).unwrap()
 }
 
-/// Returns an enclosure of log Γ(x).
-///
-/// `x` must be positive and finite.
-fn arb_ln_gamma_point(x: f64) -> Interval {
-    use crate::arb::Arb;
-    // Arb loses precision near the zeros 1 and 2, e.g., it gives only 10 bits
-    // of log Γ(1 + 2^-52) at 64-bit precision. So we retry with higher precision.
-    let x = Arb::from_interval(i(x));
-    let mut y = Arb::new();
-    eval_until_accurate(ARB_PREC, 4 * ARB_PREC, |prec| {
-        unsafe {
-            graphest_flint_sys::arb_lgamma(y.as_mut_ptr(), x.as_ptr(), prec);
-        }
-        y.to_interval()
-            .intersection(const_interval!(LN_GAMMA_MIN_RD, f64::INFINITY))
-    })
-}
+arb_fn!(
+    arb_ln_gamma(x),
+    arb_lgamma(x, x, ARB_PREC),
+    const_interval!(LN_GAMMA_MIN_RD, f64::INFINITY)
+);
 
 /// Returns an enclosure of ψ^(`n`) over `x`, excluding the poles, where `n` must be odd.
 fn polygamma_odd(n: f64, x: Interval) -> Interval {
@@ -571,8 +560,8 @@ fn arb_polygamma_point(n: f64, x: f64) -> Interval {
     } else if x >= -32.0 {
         arb_polygamma_sum(n, &[(1, 0, x)])
     } else {
-        // Arb takes time proportional to -x for x < 0, and gives, e.g., [-∞, +∞]
-        // for ψ^(1)(-10^9 - 0.3) even at 1024 bits. So we use
+        // For x < 0, Arb takes time proportional to -x if n > 5, and gives, e.g., [-∞, +∞]
+        // for ψ^(100)(-10^9 - 0.3) even at 1024 bits. So we use
         // ψ^(n)(x) = ψ^(n)(u) + (-1)^n (ψ^(n)(1 - x) - ψ^(n)(1 - u)), where u = x - ⌊x⌋,
         // by applying DLMF 5.15.5 repeatedly. u and 1 - u are exact.
         let u = x - x.floor();
@@ -594,7 +583,7 @@ fn arb_polygamma_sum(n: f64, terms: &[(i64, i64, f64)]) -> Interval {
         .collect::<SmallVec<[_; 3]>>();
     let mut y = Acb::new();
     let mut t = Acb::new();
-    // As with ψ, Arb can lose precision near the poles and the zeros.
+    // As with ψ, Arb can lose precision near the zeros.
     eval_until_accurate(ARB_PREC, 16 * ARB_PREC, |prec| {
         unsafe {
             acb_zero(y.as_mut_ptr());
@@ -817,10 +806,11 @@ mod tests {
                 -9007199254740992.0,
                 -9007199254740991.0,
             ),
+            // The f64 number nearest to the zero in (-1, 0).
             (
-                -0.4999999990686774,
-                0.036489982299759506,
-                0.03648998229975951,
+                -0.5040830082644554,
+                7.289763902976895e-17,
+                7.289763902976896e-17,
             ),
             (0.25, -4.2274535333762655, -4.227453533376265),
         ];
@@ -877,15 +867,11 @@ mod tests {
             .unwrap()
             .x;
         assert!(y.sup() <= -3.14, "{y:?}");
-        // Arb's enclosure over a ball, which graphest-flint-sys patches to bound the propagated
-        // error over the whole ball. Γ(1.4616331449683623) = 0.88560319441131718….
-        let y = arb_gamma(const_interval!(1.4616311449683623, 1.4616331449683623));
-        assert!(y.sup() >= 0.8856031944113173, "{y:?}");
     }
 
     #[test]
     fn ln_gamma_point() {
-        // Around the zeros 1 and 2, where Arb loses precision.
+        // Around the zeros 1 and 2.
         // (x, the tightest enclosure of log Γ(x))
         let cases = [
             (
@@ -905,7 +891,7 @@ mod tests {
             ),
         ];
         for (x, inf, sup) in cases {
-            assert_tight(arb_ln_gamma_point(x), inf, sup);
+            assert_tight(arb_ln_gamma(i(x)), inf, sup);
         }
     }
 

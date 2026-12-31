@@ -4,15 +4,13 @@ use graphest_build::{
 };
 use std::{env, fs, path::PathBuf, process::Command};
 
-// The main branch as of 2026-12-20.
-const FLINT_GIT_COMMIT: &str = "e04444e3147165ce78dacdf667f31c336102a844";
-const FLINT_SHA256: &str = "348ebbb3cb09d9a24cdc3660a326f1df1c111562f463c0e90647ee414f2dad66";
+// The main branch as of 2026-12-31.
+const FLINT_GIT_COMMIT: &str = "392e19a4b9bb0a95b4ad125a283400d8ef46792a";
+const FLINT_SHA256: &str = "6491b7e09944364cb08fb93fb9b225194aee3e0bd0c221b4493ca849d6a7afe5";
 // Patches in the `patches` directory, applied to FLINT in this order.
 const FLINT_PATCHES: &[&str] = &[
     // `acb_elliptic_pi` loses accuracy for n > 1 near 1 - m = (1 - n)², and fails on it.
     "elliptic_pi_n_gt_1.patch",
-    // `arb_hypgeom_gamma_taylor` bounds |ψ| only at the midpoint of a narrow ball.
-    "gamma_taylor_propagated_error.patch",
 ];
 // Setting CFLAGS replaces FLINT's default flags, including -O3 and -std=c11.
 // GCC 15 and later default to C23, in which GCC 15.2.0 miscompiles FLINT (flintlib/flint#2340).
