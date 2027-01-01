@@ -23,6 +23,8 @@ mod carlson;
 mod disk;
 mod elliptic;
 mod elliptic_pi;
+mod exp_integral;
+mod expansion;
 mod gamma;
 mod jacobi;
 mod polygamma;
@@ -126,6 +128,7 @@ impl TupperIntervalSet {
             EllipticEInc => self.elliptic_e_inc_part(y, a, b, site, part),
             EllipticFInc => self.elliptic_f_inc_part(y, a, b, site, part),
             EllipticPi => self.elliptic_pi_part(y, a, b, site, part),
+            ExpIntegralE => self.exp_integral_e_part(y, a, b, site, part),
             HurwitzZeta => self.hurwitz_zeta_part(y, a, b, site, part),
             Jacobi(p, q) => self.jacobi_part(y, a, b, [p, q], site, part),
             PolyLog => self.polylog_part(y, a, b, site, part),

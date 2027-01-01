@@ -331,6 +331,7 @@ fn can_have_poles(e: &Expr) -> bool {
                     | BesselK
                     | BesselY
                     | Beta
+                    | ExpIntegralE
                     | HurwitzZeta
                     | Jacobi(_, _)
                     | PolyGamma
@@ -400,6 +401,7 @@ fn quaternary_from_complex(part: ComplexPart, op: BinaryOp, z: &Expr, w: &Expr) 
         EllipticEInc => QuaternaryComplexOp::EllipticEInc,
         EllipticFInc => QuaternaryComplexOp::EllipticFInc,
         EllipticPi => QuaternaryComplexOp::EllipticPi,
+        ExpIntegralE => QuaternaryComplexOp::ExpIntegralE,
         HurwitzZeta => QuaternaryComplexOp::HurwitzZeta,
         Jacobi(p, q) => QuaternaryComplexOp::Jacobi(p, q),
         PolyLog => QuaternaryComplexOp::PolyLog,
@@ -550,7 +552,7 @@ impl ExpandComplexFunctions {
                 // |intersect(z, w)| → intersect(|z|, |w|)
                 Expr::binary(Intersect, self.abs(z.clone()), self.abs(w.clone()))
             }
-            binary!(op @ (BesselI | BesselJ | BesselK | BesselY | Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m) =>
+            binary!(op @ (BesselI | BesselJ | BesselK | BesselY | Beta | EllipticEInc | EllipticFInc | EllipticPi | ExpIntegralE | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m) =>
             {
                 // |f(z | m)| → Part4(Abs, f)(Re(z), Im(z), Re(m), Im(m))
                 let mut z = z.clone();
@@ -788,7 +790,7 @@ impl ExpandComplexFunctions {
                     Expr::binary(Intersect, y, v),
                 );
             }
-            binary!(op @ (BesselI | BesselJ | BesselK | BesselY | Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m)
+            binary!(op @ (BesselI | BesselJ | BesselK | BesselY | Beta | EllipticEInc | EllipticFInc | EllipticPi | ExpIntegralE | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m)
                 if e.ty == ComplexT =>
             {
                 *e = Expr::binary(

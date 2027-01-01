@@ -20,7 +20,7 @@ use crate::{
     interval_set::{Site, TupperIntervalSet},
     interval_set_ops::{
         complex::{
-            arithmetic::{add, intersection, mul, part_of, power, split_interval, Complex},
+            arithmetic::{add, intersection, mul, mul_power, part_of, split_interval, Complex},
             disk::Disk,
             taylor_model::{target_error, TaylorModel},
             zeta::{
@@ -37,7 +37,7 @@ use inari::{const_interval, interval, Decoration, Interval};
 use power_series::{error_bound, power_series};
 use std::cell::RefCell;
 
-mod log_series;
+pub(super) mod log_series;
 pub(super) mod power_series;
 
 impl TupperIntervalSet {
@@ -109,7 +109,7 @@ fn gamma_power(s: Complex, mu: Complex) -> Option<(Complex, Interval)> {
     if s.im == I_ZERO {
         c.im = I_ZERO;
     }
-    Some(mul((c, abs), power(-mu, Complex::ONE - s)))
+    Some(mul_power((c, abs), -mu, s - Complex::ONE))
 }
 
 /// Returns the models of Liₛ(z) - Γ(1 - s) (-μ)ˢ⁻¹ and Liₛ(z), or [`None`] if the box is too wide.
@@ -369,6 +369,12 @@ fn polylog_by_monotonicity(s: Interval, x: Interval) -> Interval {
     // - For s ≥ -1, it decreases with s, since T increases stochastically with s,
     //   and x / (1 - x q)² increases with q. For x ≥ -1, it increases with x, since the derivative
     //   of x / (1 - x q)² is (1 + x q) / (1 - x q)³.
+    // - For -1 < s < 0, it also increases with x for 1/s ≤ x < -1. Let b = -1/x, h(q) be
+    //   the derivative above, and g(q) = (q / (1 - q))ᵇ. The derivative of Liₛ(x) is
+    //   E[h(q)] = ∫ h(q) (-log(q))ˢ dq / Γ(s + 1), where q goes from 0 to 1. The sign of h(q) is
+    //   that of b - q, (-log(q))ˢ / g(q) decreases with q since b ≥ -s, and ∫ h(q) g(q) dq = 0
+    //   since h(q) g(q) is the derivative of q (1 - q) g(q) / ((1 + b) (1 - x q)²).
+    //   Therefore, E[h(q)] ≥ 0.
     // - For s > 0, it increases with x, since so does x / (eᵗ - x) in DLMF 25.12.11,
     //   and so does Li₀(x) = x / (1 - x).
     // - For s < -1, the terms of the power series of ∂Liₛ(x)/∂x and -∂Liₛ(x)/∂s are nonnegative
@@ -377,7 +383,7 @@ fn polylog_by_monotonicity(s: Interval, x: Interval) -> Interval {
     let x_min = if s.inf() >= 0.0 {
         f64::NEG_INFINITY
     } else if s.inf() >= -1.0 {
-        -1.0
+        i(s.inf()).recip().sup()
     } else {
         -exp((s - I_ONE) * Interval::LN_2).inf()
     };
@@ -487,7 +493,7 @@ fn polylog_on_wide_box(s: Complex, z: Complex) -> (Complex, Interval) {
 }
 
 /// Returns the models of f and g for which Γ(1 - s) = f eᵍ, or [`None`] if the box is too wide.
-fn reflected_gamma(s: TaylorModel<2>) -> Option<(TaylorModel<2>, TaylorModel<2>)> {
+pub(super) fn reflected_gamma(s: TaylorModel<2>) -> Option<(TaylorModel<2>, TaylorModel<2>)> {
     let [sigma, t] = s.center();
     if sigma <= 0.5 {
         // Γ(w) = Γ(w + 1) / w.
@@ -659,6 +665,12 @@ mod tests {
             i(-1.0),
             const_interval!(-1.0, 0.5),
             const_interval!(-0.25, 2.0),
+            1e-12,
+        );
+        test(
+            const_interval!(-0.015625, 0.0),
+            const_interval!(-1.625, -1.5),
+            const_interval!(-0.6190476190476191, -0.5945143478299657),
             1e-12,
         );
         test(

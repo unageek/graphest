@@ -215,6 +215,23 @@ pub(super) fn mul(
     ((z * w).intersection(Complex::square(abs)), abs)
 }
 
+/// Returns enclosures of c wⁿ and |c wⁿ| from those of (c, |c|), where 0ⁿ = 0.
+pub(super) fn mul_power(
+    (c, abs): (Complex, Interval),
+    w: Complex,
+    n: Complex,
+) -> (Complex, Interval) {
+    let product = mul((c, abs), power(w, -n));
+    if c == Complex::ZERO || w == Complex::ZERO {
+        return product;
+    }
+    // If |wⁿ| is unbounded, the product of the rectangles is the whole plane unless c is real.
+    // c wⁿ = σ e^(log(σ c) + n log(w)) for σ = ±1.
+    let sign = i(if c.re.sup() < 0.0 { -1.0 } else { 1.0 });
+    let v = ((c * sign).ln() + n * w.ln()).exp() * sign;
+    intersection(product, (v, v.abs()))
+}
+
 /// Returns an enclosure of `part` of z from those of z and |z|.
 pub(super) fn part_of((z, abs): (Complex, Interval), part: ComplexPart) -> Interval {
     match part {

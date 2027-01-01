@@ -19,6 +19,7 @@ use crate::{
         complex::{
             arithmetic::{intersection, part_of, split_interval, Complex},
             disk::Disk,
+            expansion::expansion,
             scaled::Scaled,
             taylor_model::TaylorModel,
             I_ONE_HALF,
@@ -27,7 +28,6 @@ use crate::{
     },
 };
 use bounds::ln_bound;
-use expansion::expansion;
 use inari::{const_interval, interval, Decoration, Interval};
 use large_argument::large_argument;
 use large_order::large_order;
@@ -35,12 +35,12 @@ use near_zero::near_zero;
 use power_series::power_series;
 use std::cell::RefCell;
 
-mod bounds;
-mod expansion;
+pub(super) mod bounds;
 mod large_argument;
 mod large_order;
 mod near_zero;
 mod power_series;
+pub(super) mod recurrence;
 
 impl TupperIntervalSet {
     /// Evaluates Iₙ(x) for real n and x, where n is `self`. It is undefined for x < 0.

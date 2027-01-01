@@ -7,6 +7,7 @@ t!(t_4a7327bae15f487e92618570bf23a35c, "Re(Ai(x + i y)) = 0");
 t!(
     t_c4f707c77e8745958f663eb333891a27,
     "|Ai(x + i y)| + Re(Ai'(x + i y)) = Im(Bi(x + i y))",
+    @bounds(-5, 5, -5, 5),
 );
 t!(t_e46074d3fb3d4876aa7cde273ded0a34, "y = sin⁻¹(x)");
 t!(t_9301c82b5f894f16b9b5122c09221aee, "y = sinh⁻¹(x)");
@@ -71,6 +72,21 @@ t!(t_5dcc09e13c7f4c2fb51d8b8c77d816d2, "y = En(-1, x)");
 t!(t_e9ffca0c24054ec49b3eda439b0352f7, "y = En(0, x)");
 t!(t_8498a48a2d9844ecb4262a9c41fc8b97, "y = En(1/2, x)");
 t!(t_cc5f0a9a4fa845c08b8501f3602e8b30, "y = En(2, x)");
+t!(
+    t_6cc11a8183ef4d9ba0b77ff8f3ea0210,
+    "Im(En(1/2 + i, x + i y)) = 0",
+    @bounds(-10.013, 9.987, -10.021, 9.979),
+);
+t!(
+    t_74b536bcf614411daa87ec1cb5c50fce,
+    "Re(En(200 - 20 i, x + i y)) = 0",
+    @bounds(-10.013, 9.987, -10.021, 9.979),
+);
+t!(
+    t_97796cb264af44afb484251aa937a5b2,
+    "|En(x + i y, x + i y)| = 1",
+    @bounds(-10.013, 9.987, -10.021, 9.979),
+);
 t!(t_ae7ed0eb236e4e579b04aadf26a2d767, "y = erf(x)");
 t!(
     t_f6fc94690625429e93f941473a460ba8,

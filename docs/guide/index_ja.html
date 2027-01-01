@@ -3124,16 +3124,15 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <a href="https://functions.wolfram.com/GammaBetaErf/CoshIntegral/">MFS</a></p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>En(n, x)</code></p>
+<p><code>En(ν, z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(E_ν(z) = \displaystyle\int_1^∞ \dfrac{e^{−z t}}{t^ν} \, dt\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">一般化指数積分。<br>
-\(n\) は実数の定数でなければなりません。<br>
-\(n = 0, −1, −2, …\) では \(E_n(x) = x^{n − 1} Γ(1 − n, x)\) であり、これは \(x &lt; 0\) でも定義されます。</p></td>
+積分が発散する場合、\(E_ν(z)\) は解析接続によって定義されます。<br>
+\(\Re ν ≤ 1 ∧ z = 0\) の場合は定義されません。<br>
+実関数としては、\(ν\) が 0 以下の整数の定数でない場合は、\(z &lt; 0\) では定義されません。<br>
+分岐切断: \(ν ∉ ℤ_{≤ 0}\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/En-Function.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/">MFS</a></p></td>
 </tr>
@@ -3175,7 +3174,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(J_ν(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Bessel_function">第 1 種ベッセル関数</a>。<br>
 \(z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ\) の場合は定義されません。<br>
-実数の \(ν\) と \(z\) に対しては、\(ν\) が整数の定数でなければ、\(z &lt; 0\) の場合は定義されません。<br>
+実関数としては、\(ν\) が整数の定数でない場合は、\(z &lt; 0\) では定義されません。<br>
 分岐切断: \(ν ∉ ℤ\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/BesselFunctionoftheFirstKind.html">MW</a>
 <a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/">MFS</a></p></td>
@@ -3187,7 +3186,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(Y_ν(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">第 2 種ベッセル関数。<br>
 \(z = 0\) の場合は定義されません。ただし、\(ν = −1/2, −3/2, …\) では、\(Y_ν(0) = 0\) です。<br>
-実数の \(ν\) と \(z\) に対しては、\(z &lt; 0\) の場合は定義されません。<br>
+実関数としては、\(z &lt; 0\) では定義されません。<br>
 分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html">MW</a>
 <a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselY/">MFS</a></p></td>
@@ -3199,7 +3198,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(I_ν(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">第 1 種変形ベッセル関数。<br>
 \(z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ\) の場合は定義されません。<br>
-実数の \(ν\) と \(z\) に対しては、\(ν\) が整数の定数でなければ、\(z &lt; 0\) の場合は定義されません。<br>
+実関数としては、\(ν\) が整数の定数でない場合は、\(z &lt; 0\) では定義されません。<br>
 分岐切断: \(ν ∉ ℤ\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ModifiedBesselFunctionoftheFirstKind.html">MW</a>
 <a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/">MFS</a></p></td>
@@ -3211,7 +3210,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(K_ν(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">第 2 種変形ベッセル関数。<br>
 \(z = 0\) の場合は定義されません。<br>
-実数の \(ν\) と \(z\) に対しては、\(z &lt; 0\) の場合は定義されません。<br>
+実関数としては、\(z &lt; 0\) では定義されません。<br>
 分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html">MW</a>
 <a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselK/">MFS</a></p></td>
@@ -3543,7 +3542,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(ζ(s, a)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Hurwitz_zeta_function">フルヴィッツのゼータ関数</a>。<br>
 \(\Re s ≥ 0 ∧ a ∈ ℤ_{≤ 0}\) の場合は定義されません。<br>
-実数の \(s\) と \(a\) に対しては、\(s\) が整数の定数でなければ、\(a &lt; 0\) の場合は定義されません。<br>
+実関数としては、\(s\) が整数の定数でない場合は、\(a &lt; 0\) では定義されません。<br>
 分岐切断: \(s ∉ ℤ\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/HurwitzZetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/">MFS</a><sup><a href="#mfs-note-zeta">3</a></sup></p></td>
@@ -3555,7 +3554,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Li}_s(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Polylogarithm">多重対数関数</a>。<br>
 \(\Re s ≤ 1 ∧ z = 1\) の場合は定義されません。<br>
-実数の \(s\) と \(z\) に対しては、\(s\) が 0 以下の整数の定数でなければ、\(z &gt; 1\) の場合は定義されません。<br>
+実関数としては、\(s\) が 0 以下の整数の定数でない場合は、\(z &gt; 1\) では定義されません。<br>
 分岐切断: \(s ∉ ℤ_{≤ 0}\) を固定したとき \((1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Polylogarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/">MFS</a></p></td>
@@ -3641,7 +3640,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div id="footer">
 <div id="footer-text">
-最終更新 2027-01-01 15:12:44 +0900
+最終更新 2027-01-01 20:37:48 +0900
 </div>
 </div>
 

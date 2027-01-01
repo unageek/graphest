@@ -12,6 +12,7 @@ use crate::{
     interval_set_ops::{
         complex::{
             arithmetic::{supremum, Complex},
+            bessel::large_order::large_order,
             I_ONE_HALF,
         },
         i, I_ONE, I_TWO, I_ZERO,
@@ -55,6 +56,20 @@ pub(super) fn ln_bound(f: QuaternaryComplexOp, n: Complex, z: Complex) -> f64 {
         .filter(|x| !x.is_empty())
         .map(Interval::sup)
         .fold(f64::INFINITY, f64::min)
+}
+
+/// Does the same as [`ln_bound`], but the bound is tighter for Y if |Im(n)| is large.
+pub(in crate::interval_set_ops::complex) fn ln_bound_for_expansion(
+    f: QuaternaryComplexOp,
+    n: Complex,
+    z: Complex,
+) -> f64 {
+    let bound = ln_bound(f, n, z);
+    if f != QuaternaryComplexOp::BesselY {
+        // `ln_bound` is not tight for K either, but using `large_order` makes graphs slower.
+        return bound;
+    }
+    large_order(f, n, z).map_or(bound, |y| bound.min(ln(y).sup()))
 }
 
 /// Returns an upper bound of log(∫₀^∞ e^(ν t - p cosh(t)) dt) for p > 0.

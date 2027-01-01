@@ -673,13 +673,6 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
         })
     };
     e.subexprs().find_map(|e| match e {
-        binary!(ExpIntegralE, n, _) => {
-            if is_real_constant(n) {
-                None
-            } else {
-                Some((n, "the order must be a real constant"))
-            }
-        }
         binary!(
             GammaInc
                 | GammaIncLower

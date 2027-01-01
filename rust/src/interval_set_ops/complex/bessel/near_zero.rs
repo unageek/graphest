@@ -5,7 +5,7 @@ use crate::{
     ast::QuaternaryComplexOp,
     interval_set_ops::{
         complex::{
-            arithmetic::{add, intersection, mul, power, Complex},
+            arithmetic::{add, mul_power, Complex},
             bessel::{exp_i_pi, power_series::sum},
             disk::Disk,
             scaled::Scaled,
@@ -76,19 +76,6 @@ fn integer_order(f: QuaternaryComplexOp, m: f64, z: Complex) -> Option<(Complex,
     let first = mul_power((c, c.abs()), w, -Complex::ONE * i(m));
     let rest = Complex::square(a.abs() * rest);
     Some(add(first, (rest, rest.abs())))
-}
-
-/// Returns enclosures of c wⁿ and |c wⁿ| from those of (c, |c|).
-fn mul_power((c, abs): (Complex, Interval), w: Complex, n: Complex) -> (Complex, Interval) {
-    let product = mul((c, abs), power(w, -n));
-    if c == Complex::ZERO {
-        return product;
-    }
-    // If |wⁿ| is unbounded, the product of the rectangles is the whole plane unless c is real.
-    // c wⁿ = σ e^(log(σ c) + n log(w)) for σ = ±1.
-    let sign = i(if c.re.sup() < 0.0 { -1.0 } else { 1.0 });
-    let v = ((c * sign).ln() + n * w.ln()).exp() * sign;
-    intersection(product, (v, v.abs()))
 }
 
 /// Returns enclosures of fₙ(z) and |fₙ(z)|, or [`None`] if |z| is not small or the box is too wide.

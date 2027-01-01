@@ -1,8 +1,9 @@
-//! Expansions of the Bessel functions in the order and the argument.
+//! Expansions of the Bessel functions and Eₙ(z) in the order and the argument.
 //!
 //! A cell is the region where |n - n₀| ≤ ρ and |z - z₀| ≤ h. For n = n₀ + ρ s and z = z₀ + h t,
-//! fₙ(z) is expanded over the cell as ∑ₖ bₖ(s) tᵏ = ∑ⱼₖ cⱼₖ sʲ tᵏ. bₖ(s) is obtained from fₙ(z₀)
-//! and fₙ₊₁(z₀) by a recurrence relation. By the trapezoidal rule for Cauchy's integral,
+//! fₙ(z) is expanded over the cell as ∑ₖ bₖ(s) tᵏ = ∑ⱼₖ cⱼₖ sʲ tᵏ. bₖ(s) is obtained
+//! by a recurrence relation from fₙ(z₀) and fₙ₊₁(z₀) for the Bessel functions, and from Eₙ(z₀)
+//! and exp(-z₀) for Eₙ(z). By the trapezoidal rule for Cauchy's integral,
 //! cⱼₖ ≈ (1/N) ∑ₛ bₖ(s) s⁻ʲ, where s runs over N equally spaced points on the unit circle.
 //! It converges rapidly as N → ∞ since fₙ(z) is an entire function of n.
 //!
@@ -10,13 +11,14 @@
 
 use crate::{
     arb::Acb,
-    arb_interval_set_ops::{complex_bessel_at, exp, ln, roots_of_unity},
+    arb_interval_set_ops::{exp, ln, roots_of_unity},
     ast::QuaternaryComplexOp,
     interval_set_ops::{
         complex::{
             arithmetic::Complex,
-            bessel::{bounds::ln_bound, large_order::large_order},
+            bessel::{bounds, recurrence},
             disk::Disk,
+            exp_integral,
             scaled::Scaled,
             taylor_model::{target_error, TaylorModel},
         },
@@ -55,22 +57,20 @@ impl Cell {
             let [re, im] = x.map(i);
             Complex::new(re, im) + Complex::square(i(r))
         });
-        let mut bound = ln_bound(f, n, z);
-        if f == QuaternaryComplexOp::BesselY {
-            // `ln_bound` is not tight for K and Y if |Im(n)| is large, but using `large_order`
-            // for K makes graphs slower.
-            if let Some(y) = large_order(f, n, z) {
-                bound = bound.min(ln(y).sup());
-            }
-        }
+        let bound = match f {
+            QuaternaryComplexOp::ExpIntegralE => exp_integral::ln_bound(n, z),
+            _ => bounds::ln_bound_for_expansion(f, n, z),
+        };
         interval!(f64::NEG_INFINITY, bound).unwrap()
     }
 
-    /// Returns fₙ(z₀) and fₙ₊₁(z₀) for n = n₀ + ρ s.
+    /// Returns the values from which bₖ(s) are calculated for n = n₀ + ρ s.
     fn values(&self, f: QuaternaryComplexOp, s: &Acb) -> [Acb; 2] {
         let n = s.mul_add(self.rho, self.n0);
-        let next = n.mul_add(1.0, [1.0, 0.0]);
-        [n, next].map(|n| complex_bessel_at(f, &n, self.z0))
+        match f {
+            QuaternaryComplexOp::ExpIntegralE => exp_integral::initial_values(&n, self.z0),
+            _ => recurrence::initial_values(f, &n, self.z0),
+        }
     }
 }
 
@@ -91,16 +91,22 @@ impl Expansion {
     fn new(f: QuaternaryComplexOp, cell: Cell, accuracy: f64) -> Option<Self> {
         let Cell { n0, rho, z0, h } = cell;
         let [n0_disk, z0_disk] = [n0, z0].map(point);
-        let r = length_scale(n0_disk.mag(), z0_disk.mig());
+        let r = radius(f, n0, z0_disk.mig());
         if h > 0.5 * r {
             return None;
         }
 
         let center = cell.values(f, &Acb::new());
-        // Returns bₖ(s) / 2^`exponent` for n = n₀ + ρ s, where `values` are fₙ(z₀) and fₙ₊₁(z₀).
+        // Returns bₖ(s) / 2^`exponent` for n = n₀ + ρ s, where `values` are given
+        // by `Cell::values`.
         let coefficients = |n: Disk, values: &[Acb; 2], exponent: i32, h: f64, terms: usize| {
             let values = values.each_ref().map(|v| v.mul_pow2(-exponent).into());
-            taylor_coefficients(f, n, z0_disk, h, values, terms)
+            match f {
+                QuaternaryComplexOp::ExpIntegralE => {
+                    exp_integral::taylor_coefficients(n, z0_disk, h, values, terms)
+                }
+                _ => recurrence::taylor_coefficients(f, n, z0_disk, h, values, terms),
+            }
         };
         let exponent = {
             let k = center[0].log2_mag().max(center[1].log2_mag()).trunc();
@@ -108,7 +114,7 @@ impl Expansion {
                 return None;
             }
             // |f(z₀)| can be much smaller than |f| around z₀.
-            let b = coefficients(n0_disk, &center, k as i32, r, 2)?;
+            let b = coefficients(n0_disk, &center, k as i32, h, 2)?;
             (k + (b[0].mag() + b[1].mag()).log2()).round()
         };
         let ln_m = |rho: f64, r: f64| cell.ln_bound(f, rho, r) - i(exponent) * Interval::LN_2;
@@ -127,7 +133,7 @@ impl Expansion {
             // at which Kₙ(z) and Yₙ(z) are harder to evaluate.
             let roots = roots_of_unity(2 * nodes);
             // f_conj(n)(z) = conj(fₙ(z)) for z > 0.
-            let is_real = n0[1] == 0.0 && z0[1] == 0.0;
+            let is_real = n0[1] == 0.0 && z0[1] == 0.0 && z0[0] > 0.0;
             let values = (0..if is_real { nodes / 2 } else { nodes })
                 .map(|m| cell.values(f, &roots[2 * m + 1]))
                 .collect::<Vec<_>>();
@@ -210,6 +216,9 @@ const NODES: [usize; 7] = [12, 16, 20, 24, 32, 40, 48];
 /// The candidates for R; see [`number_of_nodes`].
 const RADII: [f64; 7] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0];
 
+/// The number of terms in t for which r and h are chosen. Larger cells need more terms.
+const TERMS: f64 = 28.0;
+
 /// Returns approximations of cⱼₖ for j < N and each k. `columns` are bₖ(s) for s = ωᵐ⁺¹ᐟ²
 /// and m < N, or m < N/2 if bₖ(conj(s)) = conj(bₖ(s)), where ω = e^(2 i π / N).
 /// `roots` are ω⁰, ω¹ᐟ², …, and ωᴺ⁻¹ᐟ².
@@ -231,13 +240,32 @@ fn cauchy_integrals(columns: &[Vec<Disk>], roots: &[Disk]) -> Vec<Vec<Disk>> {
         .collect()
 }
 
+/// Returns the maximum value of h for which about [`TERMS`] terms in t give `accuracy`.
+fn cell_size(f: QuaternaryComplexOp, n: [f64; 2], abs_z: f64, accuracy: f64) -> f64 {
+    let a = growth_rate(f, n, abs_z);
+    let r = radius(f, n, abs_z);
+    // For this h, the truncation error in `radius` is equal to `accuracy`.
+    let h = r * ((accuracy.ln() - a * r) / TERMS).exp();
+    // r is nearly constant over the cell if h ≤ r / 4.
+    let h = h.min(0.25 * r);
+    if f == QuaternaryComplexOp::ExpIntegralE && n[0] > 0.0 {
+        // The rounding errors of the recurrence grow by a factor of about
+        // (1 + h / |z|)^Re(n) ≤ e^(h Re(n) / |z|). Limiting them to less than 1e-10 would require
+        // too many cells.
+        h.min((accuracy.max(1e-10) / f64::EPSILON).ln() * abs_z / n[0])
+    } else {
+        h
+    }
+}
+
 /// Returns the center of `x`.
 fn coordinates(x: Disk) -> [f64; 2] {
     TaylorModel::<2>::from(x).center()
 }
 
-/// Returns the model of fₙ(z), or [`None`] if the box is too wide. Re(z) must be nonnegative
-/// at the center of the box.
+/// Returns the model of fₙ(z), or [`None`] if the box is too wide. At the center of the box,
+/// Re(z) must be nonnegative for the Bessel functions, and Im(z) must be nonnegative for Eₙ(z)
+/// if Re(z) is negative, unless n = 0, -1, -2, ….
 pub(super) fn expansion(
     f: QuaternaryComplexOp,
     n: TaylorModel<2>,
@@ -254,10 +282,10 @@ pub(super) fn expansion(
     } else {
         n
     };
-    // f_conj(n)(conj(z)) = conj(fₙ(z)).
+    // f_conj(n)(conj(z)) = conj(fₙ(z)) unless z is on the branch cut.
     let is_reflected = {
-        let [n, z] = [n, z].map(|x| x.center()[1]);
-        z < 0.0 || z == 0.0 && n < 0.0
+        let [x, y] = z.center();
+        y < 0.0 || y == 0.0 && x > 0.0 && n.center()[1] < 0.0
     };
     let [n_range, z_range] = [n, z].map(|x| {
         let x = x.range();
@@ -268,7 +296,8 @@ pub(super) fn expansion(
         }
     });
     let (abs_n, abs_z) = (n_range.center().mag(), z_range.center().mig());
-    let r = length_scale(abs_n, abs_z);
+    let n_center = coordinates(n_range);
+    let r = radius(f, n_center, abs_z);
     let target = target_error(n, z * r.recip());
 
     let accuracy = if target >= COARSE_ACCURACY {
@@ -278,8 +307,10 @@ pub(super) fn expansion(
     };
     let n_point = nearly_point(n_range, abs_n.max(1.0));
     let (z0, h) = {
-        // The expansion converges rapidly if h ≤ r / 4.
-        let h = (r / 4.0).log2().floor().exp2();
+        let h = cell_size(f, n_center, abs_z, accuracy)
+            .log2()
+            .floor()
+            .exp2();
         [h, 2.0 * h]
             .into_iter()
             .find_map(|h| side_of_cell(z_range, h))?
@@ -324,11 +355,17 @@ pub(super) fn expansion(
     Some(best?.eval(n, z, is_reflected))
 }
 
-/// Returns a length such that |fₙ(z)| changes by a factor of at most about e¹⁰ if the change of z
-/// is less than it. It is at most |z| / 2.
-fn length_scale(abs_n: f64, abs_z: f64) -> f64 {
+/// Returns a such that |fₙ(z)| changes by a factor of at most about e^(a d) if the change of z
+/// is at most d, where n = x + i y.
+fn growth_rate(f: QuaternaryComplexOp, [x, y]: [f64; 2], abs_z: f64) -> f64 {
     // |fₙ'(z)| is at most about (1 + |n| / |z|) |fₙ(z)|, except around the zeros of fₙ(z).
-    (0.5 * abs_z).min(10.0 / (1.0 + abs_n / abs_z))
+    // For Eₙ(z), it hardly depends on x if x > 0.
+    let abs_n = if f == QuaternaryComplexOp::ExpIntegralE && x > 0.0 {
+        y.abs()
+    } else {
+        f64::hypot(x, y)
+    };
+    1.0 + abs_n / abs_z
 }
 
 /// Returns x₀ and r if `x` is in the disk of radius r centered at x₀, where r is negligible
@@ -400,6 +437,13 @@ fn point(x: [f64; 2]) -> Disk {
     Disk::new(x[0], x[1], 0.0)
 }
 
+/// Returns r for [`number_of_terms`], which is at most |z| / 2 since z = 0 can be a singularity.
+fn radius(f: QuaternaryComplexOp, n: [f64; 2], abs_z: f64) -> f64 {
+    // The truncation error relative to |fₙ(z)| is about e^(a r) (h / r)ᴷ, where a is given by
+    // `growth_rate`, and K is `TERMS`. It is the smallest for r = K / a.
+    (TERMS / growth_rate(f, n, abs_z)).min(0.5 * abs_z)
+}
+
 /// Returns x₀ and r if `x` is in the disk of radius r centered at x₀, where x₀ is the point
 /// closest to `x` whose coordinates are multiples of r.
 fn side_of_cell(x: Disk, r: f64) -> Option<([f64; 2], f64)> {
@@ -407,60 +451,25 @@ fn side_of_cell(x: Disk, r: f64) -> Option<([f64; 2], f64)> {
     ((x - point(x0)).mag() <= r).then_some((x0, r))
 }
 
-/// Returns bₖ for k < `terms`, where fₙ(z₀ + h t) = ∑ₖ bₖ tᵏ, or [`None`] if z₀ is too close to 0.
-/// `values` are fₙ(z₀) and fₙ₊₁(z₀).
-fn taylor_coefficients(
-    f: QuaternaryComplexOp,
-    n: Disk,
-    z0: Disk,
-    h: f64,
-    values: [Disk; 2],
-    terms: usize,
-) -> Option<Vec<Disk>> {
-    use QuaternaryComplexOp::*;
-    // fₙ'(z) = (n / z) fₙ(z) ± fₙ₊₁(z) (DLMF 10.6.2, 10.29.2).
-    let q = z0.recip()? * h;
-    let [v0, v1] = values;
-    let v1 = v1 * h;
-    let b1 = n * q * v0 + if f == BesselI { v1 } else { -v1 };
-    let mut b = vec![v0, b1];
-    // By Bessel's equation z² f'' + z f' + (σ z² - n²) f = 0 (DLMF 10.2.1, 10.25.1),
-    // (k + 1) (k + 2) bₖ₊₂ = -((k + 1) (2k + 1) q bₖ₊₁ + ((k² - n²) q² + σ h²) bₖ
-    //                         + 2 σ h² q bₖ₋₁ + σ h² q² bₖ₋₂), where q = h / z₀.
-    let h2 = Disk::from(h)
-        * h
-        * if matches!(f, BesselJ | BesselY) {
-            1.0
-        } else {
-            -1.0
-        };
-    let (q2, n2) = (q.sqr(), n.sqr());
-    let (c1, c2) = (h2 * q * 2.0, h2 * q2);
-    for k in 2..terms {
-        let j = (k - 2) as f64;
-        let mut sum = q * b[k - 1] * ((j + 1.0) * (2.0 * j + 1.0))
-            + ((Disk::from(j * j) - n2) * q2 + h2) * b[k - 2];
-        if k >= 3 {
-            sum = sum + c1 * b[k - 3];
-        }
-        if k >= 4 {
-            sum = sum + c2 * b[k - 4];
-        }
-        b.push(-sum / ((j + 1.0) * (j + 2.0)));
-    }
-    b.truncate(terms);
-    Some(b)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::{bessel::bessel, tests::number};
+    use crate::interval_set_ops::complex::tests::number;
     use itertools::Itertools;
     use QuaternaryComplexOp::*;
 
     #[test]
-    fn bessel_expansion() {
+    fn expansion_large_order() {
+        let xs = [number(900.0, 1.0), number(5.2, 3.3)];
+        let [n, z] = TaylorModel::variables(xs);
+        let w = expansion(ExpIntegralE, n, z).unwrap();
+        let (_, abs) = w.eval(xs);
+        // The rounding errors of the recurrence are limited by `cell_size`.
+        assert!(abs.wid() < 1e-12 * abs.mag(), "{abs:?}");
+    }
+
+    #[test]
+    fn expansion_values() {
         for (f, n0, rho, z0, h) in [
             (BesselI, [-3.5, 2.0], 0.5, [6.0, 7.0], 1.0),
             (BesselJ, [0.5, 1.0], 0.5, [8.0, 3.0], 1.0),
@@ -470,6 +479,11 @@ mod tests {
             (BesselY, [5.0, 20.0], 1.0, [2.0, 0.0], 0.125),
             // n is a constant.
             (BesselJ, [0.25, 0.0], 0.0, [3.0, 4.0], 1.0),
+            (ExpIntegralE, [0.5, 1.0], 0.5, [3.0, 4.0], 1.0),
+            (ExpIntegralE, [2.0, 0.0], 0.5, [5.0, 0.0], 1.0),
+            (ExpIntegralE, [100.0, 1.0], 0.5, [30.0, 15.0], 2.0),
+            // z₀ is on the branch cut.
+            (ExpIntegralE, [-1.5, 0.0], 0.5, [-6.0, 0.0], 1.0),
         ] {
             let cell = Cell { n0, rho, z0, h };
             for accuracy in [1e-15, 1e-5] {
@@ -477,12 +491,24 @@ mod tests {
                 let max_error = 10.0 * accuracy + 1e-12;
                 let points = [[0.0, 0.0], [0.75, 0.5], [-0.5, 0.75], [0.25, -0.875]];
                 for (s, t) in points.into_iter().cartesian_product(points) {
-                    let n = number(n0[0] + rho * s[0], n0[1] + rho * s[1]);
-                    let z = number(z0[0] + h * t[0], z0[1] + h * t[1]);
+                    let n = [n0[0] + rho * s[0], n0[1] + rho * s[1]];
+                    let z = [z0[0] + h * t[0], z0[1] + h * t[1]];
+                    if z[0] < 0.0 && z[1] < 0.0 {
+                        // The expansion gives the analytic continuation from above the branch cut.
+                        continue;
+                    }
+                    let point = Cell {
+                        n0: n,
+                        rho: 0.0,
+                        z0: z,
+                        h: 0.0,
+                    };
+                    let [w, _] = point.values(f, &Acb::new());
+                    let [n, z] = [n, z].map(|x| number(x[0], x[1]));
                     let [n_model, z_model] = TaylorModel::variables([n, z]);
                     let (v, _) = e.eval(n_model, z_model, false).eval([n, z]);
-                    let (w, _) = bessel(f, n, z);
-                    for (x, y) in [(w.re, v.re), (w.im, v.im)] {
+                    for (x, y) in [(w.real(), v.re), (w.imag(), v.im)] {
+                        let x = x.to_interval();
                         assert!(!x.disjoint(y), "{f:?}, {n:?}, {z:?}: {x:?}, {y:?}");
                         let error = y.rad() / f64::from(e.exponent).exp2();
                         assert!(error < max_error, "{f:?}, {n:?}, {z:?}: {error}");
@@ -493,7 +519,7 @@ mod tests {
     }
 
     #[test]
-    fn bessel_number_of_nodes() {
+    fn expansion_number_of_nodes() {
         // For f = eⁿ, |f| ≤ e^R if |n| ≤ R, and cⱼ₀ = ρʲ / j!.
         for (rho, accuracy) in [(0.5, 1e-15), (2.0, 1e-3), (2.0, 1e-15)] {
             let (nodes, error) = number_of_nodes(rho, i, accuracy).unwrap();

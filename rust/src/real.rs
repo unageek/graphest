@@ -406,7 +406,25 @@ impl Real {
     impl_op!(erfc(x));
     impl_op!(erfi(x));
     impl_op!(exp(x));
-    impl_op!(exp_integral_e(n, x));
+
+    pub fn exp_integral_e(self, x: Self) -> Self {
+        // If n = 0, -1, -2, …, Eₙ(x) is defined for x < 0 as well.
+        let is_integer = self.is_integer();
+        if is_integer.certainly_false()
+            || self.x.iter().all(|n| n.x.inf() > 0.0)
+            || x.x.iter().all(|x| x.x.inf() > 0.0)
+        {
+            return self.x.exp_integral_e(&x.x).into();
+        }
+        let [y, b] = [Self::zero(), Self::zero()];
+        let z = self.part4(y, x, b, ComplexPart::Re, QuaternaryComplexOp::ExpIntegralE);
+        if is_integer.certainly_true() {
+            z
+        } else {
+            z.or_undefined()
+        }
+    }
+
     impl_op!(floor(x), x.floor(None), Some(x.floor()), None);
     impl_op!(fresnel_c(x));
     impl_op!(fresnel_s(x));
@@ -798,6 +816,10 @@ mod tests {
             assert!(y.iter().any(|y| y.x.contains(expected)), "{y:?}");
             assert_eq!(y.decoration(), dec);
         };
+        // E₋₁(-2) = -e²/4.
+        let e = -1.8472640247326626;
+        test(real(-1, 1).exp_integral_e(real(-2, 1)), e, Decoration::Dac);
+        test(inexact(-1).exp_integral_e(real(-2, 1)), e, Decoration::Trv);
         // ζ(2, -1/2) = π²/2 + 4.
         let zeta = 8.934802200544679;
         test(real(2, 1).hurwitz_zeta(real(-1, 2)), zeta, Decoration::Dac);
@@ -810,7 +832,12 @@ mod tests {
         test(real(1, 1).bessel_i(real(-2, 1)), i, Decoration::Dac);
         test(real(-2, 1).polylog(real(3, 1)), -1.5, Decoration::Dac);
         test(inexact(-2).polylog(real(3, 1)), -1.5, Decoration::Trv);
-        // J₂(0), ζ(2, 1/2), and Li₋₂(1/2) are defined even if the orders are not integers.
+        // E₋₁(1), J₂(0), ζ(2, 1/2), and Li₋₂(1/2) are defined even if the orders are not integers.
+        test(
+            inexact(-1).exp_integral_e(Real::one()),
+            0.7357588823428847,
+            Decoration::Dac,
+        );
         test(inexact(2).bessel_j(Real::zero()), 0.0, Decoration::Dac);
         test(
             inexact(2).hurwitz_zeta(real(1, 2)),
@@ -819,6 +846,8 @@ mod tests {
         );
         test(inexact(-2).polylog(real(1, 2)), 6.0, Decoration::Dac);
         for y in [
+            real(-1, 2).exp_integral_e(real(-1, 2)),
+            real(1, 1).exp_integral_e(real(-1, 2)),
             real(1, 2).bessel_j(real(-1, 2)),
             real(1, 2).hurwitz_zeta(real(-1, 2)),
             real(-1, 2).polylog(real(3, 1)),

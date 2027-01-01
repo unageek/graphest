@@ -113,6 +113,7 @@ pub enum QuaternaryComplexOp {
     EllipticEInc,
     EllipticFInc,
     EllipticPi,
+    ExpIntegralE,
     HurwitzZeta,
     Jacobi(JacobiLetter, JacobiLetter),
     PolyLog,
@@ -1289,6 +1290,7 @@ impl Expr {
                     | EllipticEInc
                     | EllipticFInc
                     | EllipticPi
+                    | ExpIntegralE
                     | HurwitzZeta
                     | Intersect
                     | Jacobi(_, _)

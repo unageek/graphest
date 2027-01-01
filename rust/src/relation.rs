@@ -1203,8 +1203,6 @@ mod tests {
             rel.parse::<Relation>().is_ok()
         }
 
-        assert!(f("y = En(2.1, x)"));
-        assert!(!f("y = En(x, 1)"));
         for name in ["Γ", "γ", "P", "Q", "P⁻¹", "Q⁻¹"] {
             assert!(f(&format!("y = {}(1.5, x)", name)));
             assert!(f(&format!("y = {}(1/3, x)", name)));

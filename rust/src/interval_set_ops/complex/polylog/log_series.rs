@@ -15,7 +15,7 @@
 //! and 1 + ε q = ∏ⱼ (1 + ε / j)⁻¹ for j = 1, …, n - 1.
 
 use crate::{
-    arb_interval_set_ops::{cached, cosh, exp, ln, Cache},
+    arb_interval_set_ops::{cached_with_capacity, cosh, exp, ln, Cache},
     interval_set_ops::{
         complex::{
             arithmetic::Complex,
@@ -31,6 +31,10 @@ use inari::{interval, Interval};
 use std::{cell::RefCell, f64::consts::TAU};
 
 type Coefficients = [TaylorModel<2>; CHUNK_LEN];
+
+/// The maximum number of the cached results of [`coefficients`]. If s depends on an integer
+/// parameter, those for many values of s are needed by turns.
+const CACHE_CAPACITY: usize = 256;
 
 /// The number of the coefficients calculated at a time.
 const CHUNK_LEN: usize = 16;
@@ -65,7 +69,7 @@ const LN_GAMMA_COEFFICIENTS: [f64; 24] = [
 
 /// The approximate upper limit of Re(s) for which the expansion is used. If Re(s) is larger,
 /// the power series converges rapidly.
-const MAX_N: f64 = 32.0;
+pub(in crate::interval_set_ops::complex) const MAX_N: f64 = 32.0;
 
 /// The maximum number of the terms with Re(s) < k.
 const MAX_TERMS: u32 = 64;
@@ -129,7 +133,7 @@ pub(super) fn regular_part(s: Complex, mu: TaylorModel<2>, target: f64) -> Optio
 
 /// Returns the model of the first term, or [`None`] if the box is too wide. `s_range` is the range
 /// of s.
-pub(super) fn singular_part(
+pub(in crate::interval_set_ops::complex) fn singular_part(
     s: TaylorModel<2>,
     mu: TaylorModel<2>,
     s_range: Complex,
@@ -150,8 +154,11 @@ pub(super) fn singular_part(
 }
 
 /// Returns enclosures of the first term and its absolute value, or [`None`] if they are
-/// not bounded. `mu` can contain 0.
-pub(super) fn singular_part_on_wide_box(s: Complex, mu: Complex) -> Option<(Complex, Interval)> {
+/// not found. `mu` can contain 0.
+pub(in crate::interval_set_ops::complex) fn singular_part_on_wide_box(
+    s: Complex,
+    mu: Complex,
+) -> Option<(Complex, Interval)> {
     let Some(n) = nearby_pole(s) else {
         return gamma_power(s, mu);
     };
@@ -188,7 +195,7 @@ pub(super) fn singular_part_on_wide_box(s: Complex, mu: Complex) -> Option<(Comp
 
 /// Returns the models of the coefficients of μᵏ for the j-th `CHUNK_LEN` values of k.
 fn coefficients(s: Complex, j: usize) -> Option<Coefficients> {
-    cached(&COEFFICIENTS, (s, j), || {
+    cached_with_capacity(&COEFFICIENTS, CACHE_CAPACITY, (s, j), || {
         let [s_model, _] = TaylorModel::variables([s, Complex::ONE]);
         let pole = nearby_pole(s);
         let start = j * CHUNK_LEN;
@@ -226,7 +233,7 @@ fn ln_gamma_over_e(e: TaylorModel<2>) -> Option<TaylorModel<2>> {
 }
 
 /// Returns n in the module documentation if |ε| is small and n ≤ `MAX_N`.
-fn nearby_pole(s: Complex) -> Option<f64> {
+pub(in crate::interval_set_ops::complex) fn nearby_pole(s: Complex) -> Option<f64> {
     let n = s.re.mid().round();
     ((1.0..=MAX_N).contains(&n) && is_near(s, n, 0.125)).then_some(n)
 }

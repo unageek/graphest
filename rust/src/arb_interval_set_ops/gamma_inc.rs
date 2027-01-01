@@ -1,4 +1,5 @@
 use crate::{
+    arb::Acb,
     arb_interval_set_ops::{
         eval_until_accurate,
         gamma::{arb_gamma, beta_over},
@@ -36,35 +37,6 @@ impl TupperIntervalSet {
             beta_inc_regularized_param_kinds(a, b),
             x,
             beta_inc_regularized_domain
-        )
-    );
-
-    impl_arb_op!(
-        exp_integral_e(n, x),
-        {
-            use ExpIntegralEParamKind::*;
-            let kinds = || ExpIntegralEParamKind::possible_kinds(n);
-            let eval = |x: Interval| {
-                eval_over_kinds(kinds(), x, exp_integral_e_value, exp_integral_e_domain)
-            };
-            // Eₙ is real on both sides of x = 0 only if n = 0, -1, -2, …,
-            // where the two sides are kept apart.
-            let two_sided = kinds().is_some_and(|mut kinds| {
-                kinds.any(|(kind, _)| matches!(kind, NonPositiveEven | NegativeOdd))
-            });
-            if two_sided && x.inf() < 0.0 && x.sup() > 0.0 {
-                [
-                    eval(x.intersection(N_INF_TO_ZERO)),
-                    eval(x.intersection(ZERO_TO_INF)),
-                ]
-            } else {
-                [eval(x), Interval::EMPTY]
-            }
-        },
-        domain_over_kinds(
-            ExpIntegralEParamKind::possible_kinds(n),
-            x,
-            exp_integral_e_domain
         )
     );
 
@@ -255,53 +227,6 @@ fn arb_inverse_gamma_inc_regularized(a: f64, y: f64) -> Interval {
     })
 }
 
-/// The kind of the order n of Eₙ(x), on which its domain and monotonicity depend.
-#[derive(Clone, Copy)]
-enum ExpIntegralEParamKind {
-    /// n = 0, -2, -4, …
-    NonPositiveEven,
-    /// n = -1, -3, -5, …
-    NegativeOdd,
-    /// n ≤ 1 ∧ n ∉ {0, -1, -2, …}.
-    OneOrNonIntegerBelowOne,
-    /// n > 1.
-    AboveOne,
-}
-
-impl ExpIntegralEParamKind {
-    /// Returns the possible kinds of n, given its enclosure `n`.
-    ///
-    /// Each kind is paired with an enclosure of the values of n of that kind.
-    /// Returns `None` if `n` contains more than one nonpositive integer.
-    fn possible_kinds(n: Interval) -> Option<impl Iterator<Item = (Self, Interval)>> {
-        let a = n.inf();
-        let b = n.sup();
-        let m = a.ceil();
-        let k = b.floor().min(0.0);
-        if m < k {
-            return None;
-        }
-
-        Some(
-            [
-                (m == k).then(|| {
-                    let kind = if k % 2.0 == 0.0 {
-                        Self::NonPositiveEven
-                    } else {
-                        Self::NegativeOdd
-                    };
-                    (kind, i(k))
-                }),
-                (!(a == k && k == b) && a <= 1.0)
-                    .then(|| (Self::OneOrNonIntegerBelowOne, n.intersection(N_INF_TO_ONE))),
-                (b > 1.0).then(|| (Self::AboveOne, n.intersection(ONE_TO_INF))),
-            ]
-            .into_iter()
-            .flatten(),
-        )
-    }
-}
-
 arb_fn!(
     arb_expint(n, x),
     arb_hypgeom_expint(n, n, x, ARB_PREC),
@@ -327,35 +252,25 @@ fn arb_exp_integral_e(n: Interval, x: Interval) -> Interval {
     }
 }
 
-/// Returns an enclosure of Eₙ(x), where n is of the kind `kind`.
-fn exp_integral_e_value(kind: ExpIntegralEParamKind, n: Interval, x: Interval) -> Interval {
-    use ExpIntegralEParamKind::*;
-    let y_nonneg = if x.sup() > 0.0 || x.sup() == 0.0 && matches!(kind, AboveOne) {
-        exp_integral_e_decreasing(n, x.intersection(ZERO_TO_INF))
-    } else {
-        Interval::EMPTY
-    };
-    let y_neg = if x.inf() < 0.0 {
-        let x = x.intersection(N_INF_TO_ZERO);
-        match kind {
-            NonPositiveEven => exp_integral_e_neg_unimodal(n, x),
-            NegativeOdd => exp_integral_e_neg_increasing(n, x),
-            OneOrNonIntegerBelowOne | AboveOne => Interval::EMPTY,
-        }
-    } else {
-        Interval::EMPTY
-    };
-    y_nonneg.convex_hull(y_neg)
+/// Returns an enclosure of Eₛ(z).
+pub(crate) fn complex_exp_integral_e_at(s: &Acb, z: [f64; 2]) -> Acb {
+    use graphest_flint_sys::acb_hypgeom_expint;
+    let z = Acb::from_f64s(z[0], z[1]);
+    let mut w = Acb::new();
+    unsafe {
+        acb_hypgeom_expint(w.as_mut_ptr(), s.as_ptr(), z.as_ptr(), ARB_PREC);
+    }
+    w
 }
 
-/// Returns whether Eₙ(x) is defined on `x`, where n is of the kind `kind`.
-fn exp_integral_e_domain(kind: ExpIntegralEParamKind, x: Interval) -> Ternary {
-    use ExpIntegralEParamKind::*;
-    match kind {
-        NonPositiveEven | NegativeOdd => ne!(x, 0.0),
-        OneOrNonIntegerBelowOne => gt!(x, 0.0),
-        // Eₙ(0) = 1/(n - 1).
-        AboveOne => ge!(x, 0.0),
+/// Returns an enclosure of Eₙ(x). `x` must be nonnegative, or nonpositive if n = 0, -1, -2, ….
+pub(crate) fn exp_integral_e(n: Interval, x: Interval) -> Interval {
+    if x.inf() >= 0.0 {
+        exp_integral_e_decreasing(n, x)
+    } else if n.inf() % 2.0 == 0.0 {
+        exp_integral_e_neg_unimodal(n, x)
+    } else {
+        exp_integral_e_neg_increasing(n, x)
     }
 }
 
@@ -368,10 +283,13 @@ fn exp_integral_e_decreasing(n: Interval, x: Interval) -> Interval {
             // Eₙ(x) → +∞ as x → 0⁺ for n ≤ 1, whereas Eₙ(0) = 1/(n - 1) > 0 for n > 1.
             ZERO_TO_INF
         } else {
-            // For x ≥ 0, Eₙ(x) = ∫_1^∞ e^(-x t) t^(-n) dt is decreasing in n, and tends to 0
-            // as n → +∞. It is evaluated at the endpoints of `n`, which is tighter than over the ball.
+            // For x ≥ 0, Eₙ(x) = ∫_1^∞ e^(-x t) t^(-n) dt is decreasing in n, and tends to +∞
+            // as n → -∞ and to 0 as n → +∞. It is evaluated at the endpoints of `n`,
+            // which is tighter than over the ball.
             monotone_over(n, false, |n| {
-                if n == f64::INFINITY {
+                if n == f64::NEG_INFINITY {
+                    MAX_TO_INF
+                } else if n == f64::INFINITY {
                     ZERO
                 } else {
                     arb_exp_integral_e(i(n), i(t))
@@ -1540,108 +1458,6 @@ mod tests {
             assert!(y.x.contains(1.0) && (y.x - ONE).mag() < 1e-14, "{y:?}");
             assert_eq!(y.d, Dac);
         }
-    }
-
-    #[test]
-    fn exp_integral_e() {
-        use Decoration::*;
-        let f = |n: Interval, (a, b): (f64, f64)| {
-            let n = TupperIntervalSet::from(DecInterval::new(n));
-            let ys = n.exp_integral_e(&TupperIntervalSet::from(dec_interval!(a, b).unwrap()));
-            let hull = ys.iter().fold(Interval::EMPTY, |h, y| h.convex_hull(y.x));
-            ys.iter().next().map(|y| (hull, y.d))
-        };
-        let p = |n: f64| interval!(n, n).unwrap();
-        // Checks that `y` contains [y0, y1] and is at most `tol` wider.
-        let check = |y: Interval, y0: f64, y1: f64, tol: f64| {
-            assert!(
-                y.inf() <= y0 && y1 <= y.sup() && y.wid() <= y1 - y0 + tol,
-                "{y:?}"
-            );
-        };
-
-        // Eₙ is decreasing on [0, +∞).
-        let (y, d) = f(p(2.0), (1.0, 1.0)).unwrap();
-        check(y, 0.14849550677592202, 0.14849550677592205, 1e-16);
-        assert_eq!(d, Dac);
-        let (y, d) = f(p(3.0), (0.0, 1.0)).unwrap();
-        check(y, 0.10969196719776013, 0.5, 1e-15);
-        assert_eq!(d, Dac);
-        let (y, _) = f(p(0.5), (2.0, 2.0)).unwrap();
-        check(y, 0.057026123992892044, 0.05702612399289205, 1e-16);
-        // Eₙ(x) → +∞ as x → 0⁺ for n ≤ 1.
-        assert_eq!(f(p(1.0), (0.0, 1.0)).unwrap().0.sup(), f64::INFINITY);
-        // Arb fails to compute this one.
-        let (y, _) = f(p(1e6), (1e-300, 1e-300)).unwrap();
-        check(y, 1.000001000001e-6, 1.0000010000010001e-6, 2e-12);
-
-        // Enclosures of 21/10, 1/3 and 1/10.
-        let (y, d) = f(const_interval!(2.0999999999999996, 2.1), (0.0, 0.0)).unwrap();
-        check(y, 0.9090909090909091, 0.9090909090909092, 1e-15);
-        assert_eq!(d, Dac);
-        let (y, _) = f(
-            const_interval!(0.3333333333333333, 0.33333333333333337),
-            (1.0, 1.0),
-        )
-        .unwrap();
-        check(y, 0.30442944778415865, 0.3044294477841587, 1e-15);
-        let (y, _) = f(const_interval!(0.09999999999999999, 0.1), (1.0, 1.0)).unwrap();
-        check(y, 0.34688495375197775, 0.3468849537519778, 1e-15);
-        // An enclosure of 1 + 10^-20, for which Eₙ(0) = 1/(n - 1) = 10^20, unlike for n = 1.
-        let (y, d) = f(const_interval!(1.0, 1.0000000000000002), (0.0, 0.0)).unwrap();
-        assert!(y.sup() == f64::INFINITY && d == Trv);
-        // Huge orders.
-        let (y, _) = f(p(1e20), (1.0, 1.0)).unwrap();
-        check(y, 3.678794411714423e-21, 3.678794411714424e-21, 1e-35);
-        let (y, _) = f(const_interval!(1e20, 1.0000000000000002e20), (1.0, 1.0)).unwrap();
-        check(y, 3.678794411714423e-21, 3.678794411714424e-21, 1e-35);
-
-        // For n = -1, -3, -5, …, Eₙ is increasing on (-∞, 0).
-        let (y, d) = f(p(-1.0), (-2.0, -0.5)).unwrap();
-        check(y, -1.8472640247326626, 3.2974425414002564, 1e-14);
-        assert_eq!(d, Dac);
-        // For n = 0, -2, -4, …, Eₙ has a single maximum on (-∞, 0),
-        // E_0(-1) = -e and E_-2(-1.5960…) = -1.6445….
-        let (y, d) = f(p(0.0), (-2.0, -0.5)).unwrap();
-        assert!(
-            y.inf() <= -3.694528049465325 && -2.718281828459045 <= y.sup(),
-            "{y:?}"
-        );
-        assert_eq!(d, Dac);
-        let (y, _) = f(p(-2.0), (-2.0, -1.0)).unwrap();
-        assert!(
-            y.inf() <= -2.7182818284590455 && -1.6445377625414788 <= y.sup(),
-            "{y:?}"
-        );
-        let (y, _) = f(p(-2.0), (-1.6, -1.59)).unwrap();
-        assert!(-1.6445377625414788 <= y.sup() && y.sup() < -1.63, "{y:?}");
-
-        // E_0 < 0 on (-∞, 0) and E_0 > 0 on (0, +∞), which are kept apart.
-        let ys = TupperIntervalSet::from(dec_interval!(0.0, 0.0).unwrap())
-            .exp_integral_e(&TupperIntervalSet::from(dec_interval!(-1.0, 1.0).unwrap()));
-        assert_eq!(ys.len(), 2);
-        assert!(ys.iter().all(|y| !y.x.contains(0.0)));
-        // E_2 is undefined on (-∞, 0).
-        let ys = TupperIntervalSet::from(dec_interval!(2.0, 2.0).unwrap())
-            .exp_integral_e(&TupperIntervalSet::from(dec_interval!(-1.0, 1.0).unwrap()));
-        assert_eq!(ys.len(), 1);
-
-        // Domains.
-        assert_eq!(f(p(1.0), (0.0, 0.0)), None);
-        assert_eq!(f(p(1.0), (-1.0, 1.0)).unwrap().1, Trv);
-        assert_eq!(f(p(0.5), (-2.0, -1.0)), None);
-        assert_eq!(f(p(1e-17), (-2.0, -1.0)), None);
-        assert_eq!(f(p(0.0), (0.0, 0.0)), None);
-        assert_eq!(f(p(0.0), (-1.0, 1.0)).unwrap().1, Trv);
-
-        // An inexact parameter, which is evaluated at its endpoints.
-        let (y, _) = f(interval!("[0.33333333333333333333]").unwrap(), (3.0, 3.0)).unwrap();
-        assert_tight(y, 0.015246016484964984, 0.015246016484964986);
-        // An unbounded parameter, where Eₙ(x) → 0 as n → +∞. E₂(1) = 0.14849550677592204….
-        let (y, _) = f(interval!(2.0, f64::INFINITY).unwrap(), (1.0, 2.0)).unwrap();
-        assert!(y.inf() == 0.0 && y.sup() >= 0.14849550677592205, "{y:?}");
-        let (y, _) = f(interval!(2.0, f64::INFINITY).unwrap(), (0.0, 1.0)).unwrap();
-        assert!(y.inf() == 0.0 && y.sup() >= 1.0, "{y:?}");
     }
 
     #[test]

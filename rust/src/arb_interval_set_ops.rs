@@ -238,6 +238,7 @@ pub(crate) use {
     erf_fresnel::complex_erf_fresnel,
     exp_log::{complex_exp_at, complex_ln_at, exp, ln},
     gamma::{beta_over, is_pole_free, rgamma_over, split_at_gamma_pole},
+    gamma_inc::{complex_exp_integral_e_at, exp_integral_e},
     hyperbolic::{asinh, cosh, sinh, tanh},
     integrals::complex_integral_upper_half,
     trig::{atan2, complex_sinc, cos, sin},
@@ -505,14 +506,23 @@ pub(crate) fn cached<K: Copy + PartialEq, T: Clone>(
     x: K,
     f: impl FnOnce() -> T,
 ) -> T {
-    const CAPACITY: usize = 16;
+    cached_with_capacity(cache, 16, x, f)
+}
+
+/// Does the same as [`cached`], but keeps the last `capacity` results.
+pub(crate) fn cached_with_capacity<K: Copy + PartialEq, T: Clone>(
+    cache: &'static LocalKey<Cache<K, T>>,
+    capacity: usize,
+    x: K,
+    f: impl FnOnce() -> T,
+) -> T {
     if let Some(r) = cache.with_borrow(|c| c.iter().find(|(k, _)| *k == x).map(|(_, r)| r.clone()))
     {
         return r;
     }
     let r = f();
     cache.with_borrow_mut(|c| {
-        if c.len() == CAPACITY {
+        if c.len() == capacity {
             c.remove(0);
         }
         c.push((x, r.clone()));

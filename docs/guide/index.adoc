@@ -1315,12 +1315,13 @@ Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/Chi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[MFS]
 
-4+s|Real Functions
-|`En(n, x)`
-|stem:[E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt]
+|`En(ν, z)`
+|stem:[E_ν(z) = \displaystyle\int_1^∞ \dfrac{e^{−z t}}{t^ν} \, dt]
 |The generalized exponential integral. +
-stem:[n] must be a real constant. +
-For stem:[n = 0, −1, −2, …], stem:[E_n(x) = x^{n − 1} Γ(1 − n, x)], which is also defined for stem:[x < 0].
+Where the integral diverges, stem:[E_ν(z)] is defined by analytic continuation. +
+Undefined if stem:[\Re ν ≤ 1 ∧ z = 0]. +
+As a real function, undefined for stem:[z < 0] unless stem:[ν] is a nonpositive integer constant. +
+Branch cuts: for a fixed stem:[ν ∉ ℤ_{≤ 0}], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/En-Function.html[MW]
 https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 |===
@@ -1341,7 +1342,7 @@ https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 |stem:[J_ν(z)]
 |The https://en.wikipedia.org/wiki/Bessel_function[Bessel function] of the first kind. +
 Undefined if stem:[z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ]. +
-For real stem:[ν] and stem:[z], undefined if stem:[z < 0] unless stem:[ν] is an integer constant. +
+As a real function, undefined for stem:[z < 0] unless stem:[ν] is an integer constant. +
 Branch cuts: for a fixed stem:[ν ∉ ℤ], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/BesselFunctionoftheFirstKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/[MFS]
@@ -1350,7 +1351,7 @@ https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/[MFS]
 |stem:[Y_ν(z)]
 |The Bessel function of the second kind. +
 Undefined if stem:[z = 0], except for stem:[ν = −1/2, −3/2, …], where stem:[Y_ν(0) = 0]. +
-For real stem:[ν] and stem:[z], undefined if stem:[z < 0]. +
+As a real function, undefined for stem:[z < 0]. +
 Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselY/[MFS]
@@ -1359,7 +1360,7 @@ https://functions.wolfram.com/Bessel-TypeFunctions/BesselY/[MFS]
 |stem:[I_ν(z)]
 |The modified Bessel function of the first kind. +
 Undefined if stem:[z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ]. +
-For real stem:[ν] and stem:[z], undefined if stem:[z < 0] unless stem:[ν] is an integer constant. +
+As a real function, undefined for stem:[z < 0] unless stem:[ν] is an integer constant. +
 Branch cuts: for a fixed stem:[ν ∉ ℤ], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/ModifiedBesselFunctionoftheFirstKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/[MFS]
@@ -1368,7 +1369,7 @@ https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/[MFS]
 |stem:[K_ν(z)]
 |The modified Bessel function of the second kind. +
 Undefined if stem:[z = 0]. +
-For real stem:[ν] and stem:[z], undefined if stem:[z < 0]. +
+As a real function, undefined for stem:[z < 0]. +
 Branch cuts: stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselK/[MFS]
@@ -1591,7 +1592,7 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 |stem:[ζ(s, a)]
 |The https://en.wikipedia.org/wiki/Hurwitz_zeta_function[Hurwitz zeta function]. +
 Undefined if stem:[\Re s ≥ 0 ∧ a ∈ ℤ_{≤ 0}]. +
-For real stem:[s] and stem:[a], undefined if stem:[a < 0] unless stem:[s] is an integer constant. +
+As a real function, undefined for stem:[a < 0] unless stem:[s] is an integer constant. +
 Branch cuts: for a fixed stem:[s ∉ ℤ], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/HurwitzZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/[MFS]{empty}^<<mfs-note-zeta,3>>^
@@ -1600,7 +1601,7 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/[MFS]{empty}^
 |stem:[\operatorname{Li}_s(z)]
 |The https://en.wikipedia.org/wiki/Polylogarithm[polylogarithm]. +
 Undefined if stem:[\Re s ≤ 1 ∧ z = 1]. +
-For real stem:[s] and stem:[z], undefined if stem:[z > 1] unless stem:[s] is a nonpositive integer constant. +
+As a real function, undefined for stem:[z > 1] unless stem:[s] is a nonpositive integer constant. +
 Branch cuts: for a fixed stem:[s ∉ ℤ_{≤ 0}], stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/Polylogarithm.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]

@@ -1318,12 +1318,13 @@ https://functions.wolfram.com/GammaBetaErf/SinhIntegral/[MFS]
 |https://mathworld.wolfram.com/Chi.html[MW]
 https://functions.wolfram.com/GammaBetaErf/CoshIntegral/[MFS]
 
-4+s|実関数
-|`En(n, x)`
-|stem:[E_n(x) = \displaystyle\int_1^∞ \dfrac{e^{−x t}}{t^n} \, dt]
+|`En(ν, z)`
+|stem:[E_ν(z) = \displaystyle\int_1^∞ \dfrac{e^{−z t}}{t^ν} \, dt]
 |一般化指数積分。 +
-stem:[n] は実数の定数でなければなりません。 +
-stem:[n = 0, −1, −2, …] では stem:[E_n(x) = x^{n − 1} Γ(1 − n, x)] であり、これは stem:[x < 0] でも定義されます。
+積分が発散する場合、stem:[E_ν(z)] は解析接続によって定義されます。 +
+stem:[\Re ν ≤ 1 ∧ z = 0] の場合は定義されません。 +
+実関数としては、stem:[ν] が 0 以下の整数の定数でない場合は、stem:[z < 0] では定義されません。 +
+分岐切断: stem:[ν ∉ ℤ_{≤ 0}] を固定したとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/En-Function.html[MW]
 https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 |===
@@ -1344,7 +1345,7 @@ https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 |stem:[J_ν(z)]
 |link:https://en.wikipedia.org/wiki/Bessel_function[第 1 種ベッセル関数]。 +
 stem:[z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ] の場合は定義されません。 +
-実数の stem:[ν] と stem:[z] に対しては、stem:[ν] が整数の定数でなければ、stem:[z < 0] の場合は定義されません。 +
+実関数としては、stem:[ν] が整数の定数でない場合は、stem:[z < 0] では定義されません。 +
 分岐切断: stem:[ν ∉ ℤ] を固定したとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/BesselFunctionoftheFirstKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/[MFS]
@@ -1353,7 +1354,7 @@ https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/[MFS]
 |stem:[Y_ν(z)]
 |第 2 種ベッセル関数。 +
 stem:[z = 0] の場合は定義されません。ただし、stem:[ν = −1/2, −3/2, …] では、stem:[Y_ν(0) = 0] です。 +
-実数の stem:[ν] と stem:[z] に対しては、stem:[z < 0] の場合は定義されません。 +
+実関数としては、stem:[z < 0] では定義されません。 +
 分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselY/[MFS]
@@ -1362,7 +1363,7 @@ https://functions.wolfram.com/Bessel-TypeFunctions/BesselY/[MFS]
 |stem:[I_ν(z)]
 |第 1 種変形ベッセル関数。 +
 stem:[z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ] の場合は定義されません。 +
-実数の stem:[ν] と stem:[z] に対しては、stem:[ν] が整数の定数でなければ、stem:[z < 0] の場合は定義されません。 +
+実関数としては、stem:[ν] が整数の定数でない場合は、stem:[z < 0] では定義されません。 +
 分岐切断: stem:[ν ∉ ℤ] を固定したとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/ModifiedBesselFunctionoftheFirstKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/[MFS]
@@ -1371,7 +1372,7 @@ https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/[MFS]
 |stem:[K_ν(z)]
 |第 2 種変形ベッセル関数。 +
 stem:[z = 0] の場合は定義されません。 +
-実数の stem:[ν] と stem:[z] に対しては、stem:[z < 0] の場合は定義されません。 +
+実関数としては、stem:[z < 0] では定義されません。 +
 分岐切断: stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselK/[MFS]
@@ -1594,7 +1595,7 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta/[MFS]
 |stem:[ζ(s, a)]
 |link:https://en.wikipedia.org/wiki/Hurwitz_zeta_function[フルヴィッツのゼータ関数]。 +
 stem:[\Re s ≥ 0 ∧ a ∈ ℤ_{≤ 0}] の場合は定義されません。 +
-実数の stem:[s] と stem:[a] に対しては、stem:[s] が整数の定数でなければ、stem:[a < 0] の場合は定義されません。 +
+実関数としては、stem:[s] が整数の定数でない場合は、stem:[a < 0] では定義されません。 +
 分岐切断: stem:[s ∉ ℤ] を固定したとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/HurwitzZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/[MFS]{empty}^<<mfs-note-zeta,3>>^
@@ -1603,7 +1604,7 @@ https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/[MFS]{empty}^
 |stem:[\operatorname{Li}_s(z)]
 |link:https://en.wikipedia.org/wiki/Polylogarithm[多重対数関数]。 +
 stem:[\Re s ≤ 1 ∧ z = 1] の場合は定義されません。 +
-実数の stem:[s] と stem:[z] に対しては、stem:[s] が 0 以下の整数の定数でなければ、stem:[z > 1] の場合は定義されません。 +
+実関数としては、stem:[s] が 0 以下の整数の定数でない場合は、stem:[z > 1] では定義されません。 +
 分岐切断: stem:[s ∉ ℤ_{≤ 0}] を固定したとき stem:[(1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/Polylogarithm.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]

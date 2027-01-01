@@ -17,9 +17,10 @@ use std::mem::take;
 ///
 /// - Replace arithmetic expressions with more optimal ones suitable for evaluation.
 ///   It completely removes [`NaryOp::Plus`] and [`NaryOp::Times`].
-/// - Replace Iₙ(x), Jₙ(x), ζ(n, x), and Liₙ(x), where n is a constant that can be an integer,
-///   with expressions that are defined on larger domains. The constants in n must have been folded
-///   by [`fold_symbolic_constants`], so that as many integers as possible are known to be ones.
+/// - Replace Eₙ(x), Iₙ(x), Jₙ(x), ζ(n, x), and Liₙ(x), where n is a constant that can be
+///   an integer, with expressions that are defined on larger domains. The constants in n must have
+///   been folded by [`fold_symbolic_constants`], so that as many integers as possible are known
+///   to be ones.
 /// - Replace n with |n| in Iₙ(z), Jₙ(z), and Yₙ(z) if n is an integer but not a constant.
 /// - Replace [`NaryOp::AndN`], [`NaryOp::MaxN`], [`NaryOp::MinN`], and [`NaryOp::OrN`]
 ///   with their binary counterparts.
@@ -44,7 +45,11 @@ impl VisitMut for PostTransform {
         match &*e {
             // This precedes the transformation of n, since `Expr::eval` does not support
             // all of the operations that can result from it.
-            binary!(BesselI | BesselJ | HurwitzZeta | PolyLog, n, _) if n.constant => {
+            binary!(
+                BesselI | BesselJ | ExpIntegralE | HurwitzZeta | PolyLog,
+                n,
+                _
+            ) if n.constant => {
                 extend_to_integer_order(e);
             }
             binary!(BesselI | BesselJ | BesselY, n, _) if !n.constant && is_integer_expr(n) => {
@@ -165,9 +170,10 @@ impl VisitMut for PostTransform {
     }
 }
 
-/// Transforms `e`, which is Iₙ(x), Jₙ(x), ζ(n, x), or Liₙ(x) for a constant n and real x,
-/// such that
+/// Transforms `e`, which is Eₙ(x), Iₙ(x), Jₙ(x), ζ(n, x), or Liₙ(x) for a constant n
+/// and real x, such that
 ///
+/// - Eₙ(x) is also defined for x < 0 if n ∈ ℤ_{≤ 0},
 /// - Iₙ(x) and Jₙ(x) are also defined for x ≤ 0 if n ∈ ℤ,
 /// - ζ(n, x) is also defined for x < 0 if n ∈ ℤ, and
 /// - Liₙ(x) is also defined for x > 1 if n ∈ ℤ_{≤ 0}.
@@ -179,7 +185,7 @@ fn extend_to_integer_order(e: &mut Expr) {
     let value = n.eval();
     let is_integer = value.map_or(Ternary::Uncertain, Real::is_integer);
     let is_positive = value.is_some_and(|n| n.interval_set().iter().all(|n| n.x.inf() > 0.0));
-    if is_integer.certainly_false() || *op == PolyLog && is_positive {
+    if is_integer.certainly_false() || matches!(op, ExpIntegralE | PolyLog) && is_positive {
         return;
     }
     // `is_in_domain` is the condition under which f(n, x) is defined even if n is not an integer.
@@ -200,6 +206,10 @@ fn extend_to_integer_order(e: &mut Expr) {
                 -x.clone(),
             ),
         ),
+        ExpIntegralE => (
+            QuaternaryComplexOp::ExpIntegralE,
+            Expr::unary(BooleLtZero, -x.clone()),
+        ),
         HurwitzZeta => (
             QuaternaryComplexOp::HurwitzZeta,
             Expr::unary(BooleLtZero, -x.clone()),
@@ -210,6 +220,7 @@ fn extend_to_integer_order(e: &mut Expr) {
         ),
         _ => unreachable!(),
     };
+    // Eₙ(x) /; n ∈ ℤ_{≤ 0} → Re(Eₙ(x + 0 i))
     // Iₙ(x) /; n ∈ ℤ → Re(Iₙ(x + 0 i))
     // Jₙ(x) /; n ∈ ℤ → Re(Jₙ(x + 0 i))
     // ζ(n, x) /; n ∈ ℤ → Re(ζ(n, x + 0 i))
@@ -353,6 +364,8 @@ mod tests {
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
 
+        test("En(-2, x)", "(ReExpIntegralE -2 0 x 0)");
+        test("En(2, x)", "(ExpIntegralE 2 x)");
         test("I(2, x)", "(ReBesselI 2 0 x 0)");
         test("J(-2, x)", "(ReBesselJ -2 0 x 0)");
         test("J(1/2, x)", "(BesselJ 0.5 x)");

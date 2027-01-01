@@ -77,6 +77,12 @@ impl<const N: usize> Add for Scaled<N> {
     }
 }
 
+impl<const N: usize> From<TaylorModel<N>> for Scaled<N> {
+    fn from(model: TaylorModel<N>) -> Self {
+        Self { model, exponent: 0 }
+    }
+}
+
 impl<const N: usize> Mul for Scaled<N> {
     type Output = Self;
 
