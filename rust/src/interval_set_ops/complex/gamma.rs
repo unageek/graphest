@@ -5,7 +5,7 @@
 
 use crate::{
     arb_interval_set_ops::{
-        atan2, beta_over, cached, cos, cosh, exp, is_pole_free, rgamma_over, sin, sinh,
+        atan2, beta_over, cached, cos, exp, is_pole_free, rgamma_over, sin, sinh,
         split_at_gamma_pole, tanh, Cache,
     },
     ast::ComplexPart,
@@ -15,7 +15,7 @@ use crate::{
             arithmetic::{part_of, recip_min, Complex},
             disk::Disk,
             ln_hypot,
-            polygamma::{hurwitz_zeta_bound, polygamma},
+            polygamma::{hurwitz_zeta_bound, ln_gamma, polygamma},
             I_ONE_HALF, NEGATIVE, POSITIVE,
         },
         hypot, i, I_ONE, I_TWO, I_ZERO,
@@ -253,43 +253,8 @@ fn abs_beta_by_integral(a: Complex, b: Complex) -> Interval {
 /// Returns an enclosure of |Γ(`z`)|, which is tighter than that given by [`expand`]
 /// if `z` is wide.
 fn abs_gamma(z: Complex) -> Interval {
-    thread_local! {
-        static CACHE: Cache<Complex, Interval> = const { RefCell::new(Vec::new()) };
-    }
-    cached(&CACHE, z, || {
-        // |Γ(x + i y)| is decreasing in |y| (DLMF 5.8.3).
-        let y = z.im.abs();
-        let [min, max] = [y.sup(), y.inf()].map(|y| abs_gamma_on_line(z.re, y));
-        interval!(min.inf(), max.sup()).unwrap()
-    })
-}
-
-/// Returns an enclosure of |Γ(`x` + i `y`)|, where `y` must be nonnegative.
-fn abs_gamma_on_line(x: Interval, y: f64) -> Interval {
-    if y == 0.0 {
-        let abs = rgamma_over(x).abs().recip();
-        // `abs` is empty if 1/Γ is 0 on `x`.
-        return if abs.is_empty() { POSITIVE } else { abs };
-    } else if y == f64::INFINITY {
-        return POSITIVE;
-    }
-    let pi_y = Interval::PI * i(y);
-    let cosh = cosh(pi_y);
-    // Γ(x) / √cosh(π y) ≤ |Γ(x + i y)| ≤ Γ(x) for x ≥ 1/2 (DLMF 5.6.6, 5.6.7).
-    let c = interval!(1.0, cosh.sqrt().sup()).unwrap();
-    let right = |x: Interval| {
-        let x = x.intersection(const_interval!(0.5, f64::INFINITY));
-        if x.is_empty() {
-            x
-        } else {
-            rgamma_over(x).recip() / c
-        }
-    };
-    // |Γ(z)| = π / |sin(π z) Γ(1 - z)| (DLMF 5.5.3), and
-    // sinh(π |Im(z)|) ≤ |sin(π z)| ≤ cosh(π Im(z)) (DLMF 4.18.5).
-    let left = Interval::PI / (sinh(pi_y).convex_hull(cosh) * right(I_ONE - x));
-    let (_, abs, _) = gamma_by_expansion(Complex::new(x, i(y)));
-    abs.intersection(right(x).convex_hull(left))
+    // |Γ(z)| = |Γ(conj(z))| = exp(Re(log Γ(z))).
+    exp(ln_gamma(z.re, z.im.abs()).re)
 }
 
 /// Returns enclosures of B(a, b) and |B(a, b)|, where each of `args` = \[a, b\] must contain
@@ -446,20 +411,15 @@ fn gamma(z: Complex) -> (Complex, Interval) {
         static CACHE: Cache<Complex, (Complex, Interval)> = const { RefCell::new(Vec::new()) };
     }
     cached(&CACHE, z, || {
-        let (w, mut abs, is_loose) = gamma_by_expansion(z);
+        let z0 = z.mid();
+        let g = Expansion::new(z, z0, false);
+        let (w, mut abs, is_loose) = expand(g.f, g.l, [(g.s, z - z0)], [Complex::ONE, g.h]);
         if is_loose {
             abs = abs.intersection(abs_gamma(z));
         }
         let w = w.intersection(gamma_near_pole(z));
         (w.intersection(Complex::square(abs)), abs)
     })
-}
-
-/// Returns the same as [`expand`] for Γ(`z`), where `z` must contain a point at which Γ is defined.
-fn gamma_by_expansion(z: Complex) -> (Complex, Interval, bool) {
-    let z0 = z.mid();
-    let g = Expansion::new(z, z0, false);
-    expand(g.f, g.l, [(g.s, z - z0)], [Complex::ONE, g.h])
 }
 
 /// Returns an enclosure of Γ(`z`), which is ℂ away from the poles; see [`laurent`].

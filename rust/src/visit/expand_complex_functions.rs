@@ -54,8 +54,7 @@ impl ExpandComplexFunctions {
                     ),
                 )
                 .def(["complex"], Def::binary(BinaryOp::Complex))
-                .def(["hypot"], Def::binary(BinaryOp::Hypot))
-                .def(["intersect"], Def::binary(BinaryOp::Intersect)),
+                .def(["hypot"], Def::binary(BinaryOp::Hypot)),
             unary_ops: HashMap::new(),
             abs_unary_ops: HashMap::new(),
             recip_unary_ops: HashMap::new(),
@@ -181,9 +180,10 @@ impl ExpandComplexFunctions {
         v.def_unary_of_recip(Acos, "π/2 - sin⁻¹(1 / (x + i y))");
         v.def_unary_of_recip(Atan, "i tanh⁻¹(1 / (i (x + i y)))");
 
+        let hyperbolic_part =
+            |part, f| Expr::ternary(Part3(part, f), sinh_x.clone(), cos_y.clone(), sin_y.clone());
         let hyperbolic = |f| {
-            let part =
-                |part| Expr::ternary(Part3(part, f), sinh_x.clone(), cos_y.clone(), sin_y.clone());
+            let part = |part| hyperbolic_part(part, f);
             Expr::binary(Complex, part(ComplexPart::Re), part(ComplexPart::Im))
         };
         v.unary_ops.extend([
@@ -203,9 +203,15 @@ impl ExpandComplexFunctions {
         // Over a region containing a pole, the ranges of both parts of f contain 0,
         // thus |f| computed from them would be enclosed by [0, ∞].
         let abs_gamma = Part2(ComplexPart::Abs, BinaryComplexOp::Gamma);
-        v.abs_unary_ops
-            .insert(Gamma, Expr::binary(abs_gamma, x.clone(), y.clone()));
+        let abs_hyperbolic = |f| hyperbolic_part(ComplexPart::Abs, f);
+        v.abs_unary_ops.extend([
+            (Coth, abs_hyperbolic(TernaryComplexOp::Coth)),
+            (Gamma, Expr::binary(abs_gamma, x.clone(), y.clone())),
+            (Tanh, abs_hyperbolic(TernaryComplexOp::Tanh)),
+        ]);
+        v.def_abs_unary(Cot, "|coth(i (x + i y))|");
         v.def_abs_unary(Digamma, "|ψ(0, x + i y)|");
+        v.def_abs_unary(Tan, "|tanh(i (x + i y))|");
 
         // If 1/f(z) were computed from enclosures of Re(f(z)) and Im(f(z)), it would be unbounded
         // whenever both of them contain 0, which can happen even if |f(z)| is large.
@@ -217,34 +223,6 @@ impl ExpandComplexFunctions {
         ]);
         v.def_recip_unary(Cos, "1 / cosh(i (x + i y))");
         v.def_recip_unary(Sin, "i / sinh(i (x + i y))");
-
-        // |tan(x + i y)|^2 = (cosh(2y) - cos(2x)) / (cosh(2y) + cos(2x))
-        //                  = (sin(x)^2 + sinh(y)^2) / (cos(x)^2 + sinh(y)^2)
-        // The latter form avoids cancellation near the zeros and the poles, and the former is
-        // tighter elsewhere, so the enclosures of the two forms are intersected.
-        // Every term is divided by cosh(2y) to keep it bounded, and sinh(y)^2 / cosh(2y)
-        // is written as tanh(y)^2 / (1 + tanh(y)^2) to avoid overflow.
-        //
-        // Over a region containing a pole, the ranges of both parts of tan contain 0,
-        // thus |tan| computed from them would be enclosed by [0, ∞], whereas this is tight.
-        let num = |x: &str, y: &str| {
-            format!("intersect(1 - cos(2{x}) / cosh(2{y}), 2 (sin({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2)))")
-        };
-        let den = |x: &str, y: &str| {
-            format!("intersect(1 + cos(2{x}) / cosh(2{y}), 2 (cos({x})^2 / cosh(2{y}) + tanh({y})^2 / (1 + tanh({y})^2)))")
-        };
-        v.def_abs_unary(Tan, &format!("sqrt({} / {})", num("x", "y"), den("x", "y")));
-        // |cot(x + i y)| = 1/|tan(x + i y)|.
-        v.def_abs_unary(Cot, &format!("sqrt({} / {})", den("x", "y"), num("x", "y")));
-        // |tanh(x + i y)| = |tan(y + i x)|, and |coth(x + i y)| = |cot(y + i x)|.
-        v.def_abs_unary(
-            Tanh,
-            &format!("sqrt({} / {})", num("y", "x"), den("y", "x")),
-        );
-        v.def_abs_unary(
-            Coth,
-            &format!("sqrt({} / {})", den("y", "x"), num("y", "x")),
-        );
 
         v
     }
@@ -1542,6 +1520,10 @@ mod tests {
         test("|sn(x + i y, i x)|", "(AbsJacobi(S, N) x y 0 x)");
         test("||sn(x + i y, i x)||", "(AbsJacobi(S, N) x y 0 x)");
         test("|sn(x + i y, sqrt(-1))|", "¿");
+        test(
+            "|tan(x + i y)|",
+            "(AbsTanh (Sinh (Times -1 y)) (Cos x) (Sin x))",
+        );
         test("|Γ(x + i y)|", "(AbsGamma x y)");
         test("|ψ(x + i y)|", "(AbsPolyGamma 0 x y)");
         test("|ψ(2, x + i y)|", "(AbsPolyGamma 2 x y)");

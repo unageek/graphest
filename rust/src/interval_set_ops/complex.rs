@@ -85,7 +85,7 @@ impl TupperIntervalSet {
     }
 
     /// Evaluates `part` of the value of `f`, whose operands are `self`, `p`, and `q`.
-    /// `part` can be `Abs` only if f is ψ⁽ⁿ⁾.
+    /// `part` can be `Abs` only if f is coth, tanh, or ψ⁽ⁿ⁾.
     pub fn part3(
         &self,
         p: &Self,
@@ -166,7 +166,7 @@ impl TupperIntervalSet {
     /// Evaluates `part` of tanh(x + i y), where s = sinh(x) is `self`, p = cos(y), and q = sin(y).
     pub fn tanh_part(&self, p: &Self, q: &Self, site: Option<Site>, part: ComplexPart) -> Self {
         match part {
-            ComplexPart::Abs => unreachable!(),
+            ComplexPart::Abs => self.map3(p, q, site, |s, p, q| (abs_tanh(s, p, q), None)),
             ComplexPart::Im => self.im_tanh(p, q, site),
             ComplexPart::Re => self.re_tanh(p, site),
         }
@@ -796,6 +796,18 @@ const SQRT: PrincipalBranch = PrincipalBranch {
     undefined_at: &[],
 };
 
+/// Returns an enclosure of √((q^2 + s^2) / (p^2 + s^2)), where p^2 + q^2 = 1.
+fn abs_tanh(s: DecInterval, p: DecInterval, q: DecInterval) -> DecInterval {
+    let dec = decoration_except_at(&[0.0], s, p).min(q.decoration());
+    let [s, p, q] = [s, p, q].map(|x| x.interval().unwrap());
+    // The value is equal to √(2 / (1 + r) - 1), where r = (p^2 - q^2) / (1 + 2 s^2).
+    // The bounds of this form are tight except near the zeros and the poles, where r is close
+    // to 1 and -1, respectively, and the terms cancel. The other form avoids the cancellation.
+    let r = (p.sqr() - q.sqr()) / (I_ONE + I_TWO * s.sqr());
+    let z = (I_TWO / (I_ONE + r) - I_ONE).sqrt();
+    DecInterval::set_dec(z.intersection(hypot(q, s) / hypot(p, s)), dec)
+}
+
 /// Returns an enclosure of atan2(`y`, `x`) + `k` π/2, where `k` is -1, 0 or 1.
 ///
 /// `x` and `y` must be nonnegative.
@@ -1414,6 +1426,47 @@ mod tests {
         assert!(
             (z.inf() - expected.inf()).abs() <= 1e-15 && (z.sup() - expected.sup()).abs() <= 1e-15,
             "{z:?}"
+        );
+    }
+
+    #[test]
+    fn abs_tanh() {
+        fn f(q: Interval) -> impl Fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet {
+            move |p, s| abs!(tanh(s, p, &DecInterval::new(q).into(), None))
+        }
+
+        let q = i!(1.0);
+        test!(&f(q), i!(0.0), i!(0.0), (vec![], Trv));
+        test!(
+            &f(q),
+            i!(0.0),
+            i!(-1.0, 1.0),
+            (vec![i!(1.4142135623730947, f64::INFINITY)], Trv)
+        );
+        test!(&f(q), i!(0.0), @even i!(1e-200), (vec![i!(9.999999999999998e199, 1.0000000000000005e200)], Com));
+
+        let q = i!(0.0);
+        test!(&f(q), @even i!(1.0), i!(0.0), (vec![i!(0.0)], Com));
+        test!(&f(q), @even i!(1.0), @even i!(1e-200), (vec![i!(9.999999999999995e-201, 1.0000000000000001e-200)], Com));
+
+        // The bound at 1 is attained only as |s| → ∞.
+        let s = i!(1e200, f64::INFINITY);
+        test!(&f(i!(0.0, 0.5)), i!(0.5, 1.0), @even s, (vec![i!(0.9999999999999997, 1.0)], Dac));
+        test!(&f(i!(0.5, 1.0)), i!(0.0, 0.5), @even s, (vec![i!(1.0, 1.0000000000000002)], Dac));
+
+        // For |s| = 1, the values are √(1.36 / 1.64) at p = 0.8 and √(1.64 / 1.36) at p = 0.6.
+        let s = i!(-1.0, 1.0);
+        test_bounds(
+            f(i!(0.0, 0.6)),
+            i!(0.8, 1.0),
+            s,
+            i!(0.0, 0.9106416928094864),
+        );
+        test_bounds(
+            f(i!(0.8)),
+            i!(0.6),
+            s,
+            i!(1.0981267472114393, 1.3333333333333333),
         );
     }
 

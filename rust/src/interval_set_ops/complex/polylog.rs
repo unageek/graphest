@@ -408,11 +408,15 @@ fn polylog_by_monotonicity(s: Interval, x: Interval) -> Interval {
 fn polylog_on_wide_box(s: Complex, z: Complex) -> (Complex, Interval) {
     let one_minus_z = Complex::ONE - z;
     // For s = 0, ζ(1 - s, a) is not defined. For s = 1, the bounds below are infinite
-    // if |z| can be 1.
+    // if |z| can be 1. For s = -1, they are usually looser than the closed form.
     let closed_form = if s == Complex::ZERO {
         Some(one_minus_z.recip_hull() - Complex::ONE)
     } else if s == Complex::ONE {
         Some(-one_minus_z.ln())
+    } else if s == -Complex::ONE {
+        // Li₋₁(z) = z / (1 - z)² = (w - 1/2)² - 1/4, where w = 1 / (1 - z).
+        let half = Complex::ONE * I_ONE_HALF;
+        Some((one_minus_z.recip_hull() - half).sqr() - half.sqr())
     } else {
         None
     };
@@ -568,6 +572,7 @@ mod tests {
             ([0.5, -4.0], [5.5, 11.0], [0.0, 7.0], 6.0),
             ([-2.0, 0.0], [0.0, -0.8], [0.0, 0.5], 7.0),
             ([1.0, 0.0], [-1.0, 0.0], [0.0, 0.7], 1.5),
+            ([-1.0, 0.0], [-1.1, 0.2], [0.0, 1.25], 3.0),
         ] {
             let bounds = |s: Complex, z: Complex| eval(s, z).map(|x| hull(&x));
             let ys = bounds(rect(s, [r_s; 2]), rect(z, [r_z; 2]));

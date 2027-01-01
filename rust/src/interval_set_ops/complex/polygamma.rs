@@ -286,7 +286,7 @@ fn im_ln_gamma_on_axis(x: Interval) -> [Interval; 2] {
 }
 
 /// Returns an enclosure of the limit of log Γ(`x` + i t) as t → `y`⁺, where y ≥ 0.
-fn ln_gamma(x: Interval, y: Interval) -> Complex {
+pub(super) fn ln_gamma(x: Interval, y: Interval) -> Complex {
     thread_local! {
         static CACHE: Cache<[Interval; 2], Complex> = const { RefCell::new(Vec::new()) };
     }
@@ -364,30 +364,42 @@ fn ln_gamma_left(x: Interval, y: Interval) -> Complex {
     let (_, [sin, _]) = sin_cos_pi(x);
     let ys = endpoints(y);
     // Re(ψ(z)) is the derivative of the parts of log Γ(z) along the edges. If it changes its sign,
-    // especially near the poles, `between` is loose for log Γ but not for g.
+    // especially near the poles, `between` is loose, so the bounds of s and g are also used.
     // Im(s(z)) is monotonic on the vertical edges.
     ln_gamma_from_edges(
         |j| {
             let w = between(w(0, j).re, w(1, j).re, psi, x.wid());
-            let g = between(g(1, j).re, g(0, j).re, psi_c, x.wid());
+            let g = ln_gamma_on_edge(g_psi_c[1][j], g_psi_c[0][j], x.wid(), ComplexPart::Re);
             w.intersection(re_ln_pi_csc(sin.abs(), ys[j]) - g)
         },
         |i| {
             let w = between(w(i, 0).im, w(i, 1).im, psi, y.wid());
-            let g = between(g(i, 0).im, g(i, 1).im, psi_c, y.wid());
+            let g = ln_gamma_on_edge(g_psi_c[i][0], g_psi_c[i][1], y.wid(), ComplexPart::Im);
             w.intersection(s[i][0].im.convex_hull(s[i][1].im) + g)
         },
     )
 }
 
+/// Returns an enclosure of Re(log Γ) over a horizontal edge or Im(log Γ) over a vertical edge,
+/// depending on `part`, where x ≥ 1/2 and y ≥ 0. `w0` and `w1` must be enclosures of log Γ and ψ
+/// at the ends of the edge, and `len` must be an upper bound of its length. x and y at the end
+/// for `w1` must not be less than those at the end for `w0`.
+fn ln_gamma_on_edge(w0: [Complex; 2], w1: [Complex; 2], len: f64, part: ComplexPart) -> Interval {
+    // The derivative of `part` along the edge is Re(ψ), which is increasing; see `digamma_right`.
+    // Therefore, `part` is convex.
+    let [[g0, psi0], [g1, psi1]] = [w0, w1];
+    let [g0, g1] = [g0, g1].map(|g| g.part(part));
+    let slope = interval!(psi0.re.inf(), psi1.re.sup()).unwrap();
+    let inf = between(g0, g1, slope, len).inf();
+    interval!(inf, g0.sup().max(g1.sup())).unwrap()
+}
+
 /// Does the same as [`ln_gamma`] for x ≥ 1/2.
 fn ln_gamma_right(x: Interval, y: Interval) -> Complex {
     let g = corners(x, y, |x, y| ln_gamma_and_digamma(Complex::new(x, y)));
-    // Re(ψ(x + i y)) is increasing in x and y; see `digamma_right`.
-    let psi = interval!(g[0][0][1].re.inf(), g[1][1][1].re.sup()).unwrap();
     ln_gamma_from_edges(
-        |j| between(g[0][j][0].re, g[1][j][0].re, psi, x.wid()),
-        |i| between(g[i][0][0].im, g[i][1][0].im, psi, y.wid()),
+        |j| ln_gamma_on_edge(g[0][j], g[1][j], x.wid(), ComplexPart::Re),
+        |i| ln_gamma_on_edge(g[i][0], g[i][1], y.wid(), ComplexPart::Im),
     )
 }
 
@@ -796,6 +808,8 @@ mod tests {
         let unit = const_interval!(0.0, 1.0);
         let upper = const_interval!(1.0, 10.0);
 
+        // log Γ(1) = log Γ(2) = 0.
+        assert!(ln_gamma(const_interval!(1.0, 2.0), above(0.0)).re.sup() < 1e-10);
         assert!(ln_gamma(above(100.0), unit).re.inf() > 350.0);
         assert!(ln_gamma(above(100.0), above(1.0)).im.inf() > 4.0);
         assert!(ln_gamma(const_interval!(-2.0, 2.0), above(100.0)).re.sup() < -100.0);
