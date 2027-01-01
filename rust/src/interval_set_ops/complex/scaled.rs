@@ -7,7 +7,7 @@ use crate::interval_set_ops::{
 use inari::{interval, Interval};
 use std::{
     f64::consts::LOG2_E,
-    ops::{Add, Mul},
+    ops::{Add, Mul, Neg, Sub},
 };
 
 /// The product of `model` and 2^`exponent`, which neither overflows nor underflows
@@ -21,6 +21,14 @@ pub(super) struct Scaled<const N: usize> {
 impl<const N: usize> Scaled<N> {
     /// The maximum absolute value of the exponents of the results.
     pub(super) const MAX_EXPONENT: i32 = 1 << 24;
+
+    /// Returns the constant model of the value at the center of the box.
+    pub(super) fn center(self) -> Scaled<0> {
+        Scaled {
+            model: self.model.c.into(),
+            exponent: self.exponent,
+        }
+    }
 
     /// Returns e^`x`, or [`None`] if `x` is too large.
     pub(super) fn exp(x: TaylorModel<N>) -> Option<Self> {
@@ -61,6 +69,14 @@ impl<const N: usize> Scaled<N> {
             self.model * f64::from(k).exp2()
         } else {
             (self.model.range().centered() * (-1000.0f64).exp2()).into()
+        }
+    }
+
+    /// Returns 0 with the least exponent, so that adding it preserves tiny values.
+    pub(super) fn zero() -> Self {
+        Self {
+            model: TaylorModel::from(0.0),
+            exponent: -Self::MAX_EXPONENT,
         }
     }
 }
@@ -113,6 +129,25 @@ impl<const N: usize> Mul<Disk> for Scaled<N> {
             model: self.model * rhs,
             ..self
         }
+    }
+}
+
+impl<const N: usize> Neg for Scaled<N> {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        Self {
+            model: -self.model,
+            ..self
+        }
+    }
+}
+
+impl<const N: usize> Sub for Scaled<N> {
+    type Output = Self;
+
+    fn sub(self, rhs: Self) -> Self {
+        self + -rhs
     }
 }
 

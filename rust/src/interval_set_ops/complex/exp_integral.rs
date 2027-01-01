@@ -21,10 +21,8 @@ use crate::{
             },
             disk::Disk,
             expansion::expansion,
-            polylog::{
-                log_series::{self, nearby_pole, singular_part, singular_part_on_wide_box},
-                reflected_gamma,
-            },
+            gamma::reflected_gamma,
+            polylog::log_series::{self, nearby_pole, singular_part, singular_part_on_wide_box},
             scaled::Scaled,
             taylor_model::{target_error, TaylorModel},
             I_ONE_HALF,
@@ -66,7 +64,7 @@ impl TupperIntervalSet {
 
 /// The maximum value of |s| for which [`series`], [`fn@expansion`], and [`near_zero`] are used.
 /// For larger ones, they can take too much time.
-const MAX_ABS_S: f64 = 1e3;
+pub(super) const MAX_ABS_S: f64 = 1e3;
 
 /// The maximum number of terms of [`series`].
 const MAX_TERMS: u32 = 64;
@@ -76,10 +74,17 @@ fn at_most(x: Interval) -> Interval {
     interval!(f64::NEG_INFINITY, x.sup()).unwrap()
 }
 
-fn decoration(s: Complex, z: Complex) -> Decoration {
-    if z.contains(0.0) && s.re.inf() <= 1.0 {
+/// Returns the decoration of a function of z whose branch cut is (-∞, 0), on which it is continuous
+/// from above, if `is_single_valued` is `false`. `is_defined_at_zero` must be `true` only if
+/// it is defined and continuous at z = 0 except for the branch cut.
+pub(super) fn decoration(
+    z: Complex,
+    is_defined_at_zero: bool,
+    is_single_valued: bool,
+) -> Decoration {
+    if z.contains(0.0) && !is_defined_at_zero {
         Decoration::Trv
-    } else if !z.im.contains(0.0) || z.re.inf() >= 0.0 || is_meromorphic(s) {
+    } else if !z.im.contains(0.0) || z.re.inf() >= 0.0 || is_single_valued {
         Decoration::Com
     } else if z.im.inf() == 0.0 {
         Decoration::Dac
@@ -91,7 +96,7 @@ fn decoration(s: Complex, z: Complex) -> Decoration {
 /// Returns enclosures of Eₛ(z) and |Eₛ(z)|. Eₛ(z) must be defined at some point in `s` × `z`.
 /// `z` must not intersect both sides of the branch cut. If it intersects the cut, the values
 /// on the cut are the limits from the side of `z`, or from above if `z` is on the cut.
-fn exp_integral_e(s: Complex, z: Complex) -> (Complex, Interval) {
+pub(super) fn exp_integral_e(s: Complex, z: Complex) -> (Complex, Interval) {
     thread_local! {
         static CACHE: Cache<[Complex; 2], (Complex, Interval)> = const { RefCell::new(Vec::new()) };
     }
@@ -152,16 +157,17 @@ fn is_meromorphic(s: Complex) -> bool {
 }
 
 /// Returns `true` if [`series`] is used for `s` and `z`. Otherwise, [`fn@expansion`] is used.
-fn is_suitable_for_series(s: Complex, z: Complex) -> bool {
+pub(super) fn is_suitable_for_series(s: Complex, z: Complex) -> bool {
     // If Re(s) > 0, the terms of the series can nearly cancel unless |z| is small.
     // Their poles at s = 1, 2, … are removed only up to `MAX_N`.
     let max_abs_z = if s.re.sup() <= 0.0 { 1.0 } else { 0.5 };
     z.abs().sup() <= max_abs_z && s.re.sup() <= log_series::MAX_N
 }
 
-/// Returns enclosures of Eₛ(z) and |Eₛ(z)|, or [`None`] if they are not found. They are narrow
-/// relative to the ranges if |s| is much smaller than |z|, or |z| is much smaller than |s|.
-fn leading_term(s: Complex, z: Complex) -> Option<(Complex, Interval)> {
+/// Returns enclosures of p and 1 - δ for which Eₛ(z) = (e⁻ᶻ / p) (1 - δ), or [`None`] if |δ| can be
+/// 1 or greater. p is z if |z| is larger than |s - 1|, which is indicated by the last value,
+/// and s - 1 otherwise.
+pub(super) fn leading_factors(s: Complex, z: Complex) -> Option<(Complex, Complex, bool)> {
     // By DLMF 8.19.12, Eₛ(z) = (e⁻ᶻ / p) (1 - δ) for δ = q eᶻ Eᵣ(z), where (p, q, r) is
     // (z, s, s + 1) or (s - 1, z, s - 1).
     let is_z_large = z.abs().mid() >= (s - Complex::ONE).abs().mid();
@@ -173,8 +179,9 @@ fn leading_term(s: Complex, z: Complex) -> Option<(Complex, Interval)> {
             (s1, z, s1)
         }
     };
-    let scaled_abs =
-        |s: Complex| exp(ln_scaled_abs_by_rays(s, z).intersection(ln_abs_by_arc(s, z) + z.re));
+    let scaled_abs = |s: Complex| {
+        exp(ln_scaled_abs_by_rays(s, z, I_ZERO).intersection(ln_abs_by_arc(s, z) + z.re))
+    };
     let (p, q, r) = terms(s);
     // The same formula gives another bound of |eᶻ Eᵣ(z)|, which is smaller if |Im(s)| is large.
     let bound = {
@@ -182,10 +189,16 @@ fn leading_term(s: Complex, z: Complex) -> Option<(Complex, Interval)> {
         (I_ONE + q.abs() * scaled_abs(r)) * recip_min(p.abs())
     };
     let abs_delta = (q.abs() * scaled_abs(r).min(bound)).sup();
-    if abs_delta >= 1.0 {
-        return None;
-    }
-    let delta = Complex::square(i(abs_delta));
+    (abs_delta < 1.0).then(|| {
+        let delta = Complex::square(i(abs_delta));
+        (p, Complex::ONE + delta, is_z_large)
+    })
+}
+
+/// Returns enclosures of Eₛ(z) and |Eₛ(z)|, or [`None`] if they are not found. They are narrow
+/// relative to the ranges if |s| is much smaller than |z|, or |z| is much smaller than |s|.
+fn leading_term(s: Complex, z: Complex) -> Option<(Complex, Interval)> {
+    let (p, factor, is_z_large) = leading_factors(s, z)?;
     // log|e⁻ᶻ / p|.
     let ln_term = if is_z_large && z.abs().inf() >= 1.0 {
         // |e⁻ᶻ / z| decreases with Re(z) and |Im(z)| if |z| ≥ 1.
@@ -197,8 +210,8 @@ fn leading_term(s: Complex, z: Complex) -> Option<(Complex, Interval)> {
     } else {
         -z.re - ln(p.abs())
     };
-    let ln_abs = ln_term + ln(I_ONE + delta.re);
-    let arg = (Complex::ONE + delta).ln().im - z.im - p.ln().im;
+    let ln_abs = ln_term + ln(factor.re);
+    let arg = factor.ln().im - z.im - p.ln().im;
     Some((Complex::new(ln_abs, arg).exp(), exp(ln_abs)))
 }
 
@@ -228,17 +241,18 @@ fn ln_abs_by_arc(s: Complex, z: Complex) -> Interval {
 /// Returns an upper bound of log|Eₛ(z)|, or ∞ if it is not found. Where Im(z) < 0 and Re(z) < 0,
 /// it is a bound of the analytic continuation of Eₛ(z) from above the branch cut.
 pub(super) fn ln_bound(s: Complex, z: Complex) -> f64 {
-    (ln_scaled_abs_by_rays(s, z) - z.re)
+    (ln_scaled_abs_by_rays(s, z, I_ZERO) - z.re)
         .intersection(ln_abs_by_arc(s, z))
         .sup()
 }
 
-/// Returns an enclosure of log|eᶻ Eₛ(z)|. See [`ln_bound`] for Im(z) < 0 and Re(z) < 0.
-fn ln_scaled_abs_by_rays(s: Complex, z: Complex) -> Interval {
+/// Returns an enclosure of log|eᶻ Eₛ(z)| + θ Im(s), where θ is in `theta`.
+/// See [`ln_bound`] for Im(z) < 0 and Re(z) < 0.
+pub(super) fn ln_scaled_abs_by_rays(s: Complex, z: Complex, theta: Interval) -> Interval {
     // Eₛ(z) = ∫ e^(-z t) t⁻ˢ dt along t = 1 + r e^(-iφ) for r ≥ 0 and 0 ≤ φ < π
-    // if c = Re(z e^(-iφ)) > 0. Since -φ ≤ arg(t) ≤ 0, |t⁻ˢ| ≤ |t|^(-σ) e^(φ u),
-    // where σ = Re(s) and u = max(-Im(s), 0).
-    let (sigma, u) = (s.re, (-s.im).max(I_ZERO));
+    // if c = Re(z e^(-iφ)) > 0. Since -φ ≤ arg(t) ≤ 0, |t⁻ˢ| ≤ |t|^(-σ) e^(φ max(-v, 0)),
+    // where σ = Re(s) and v = Im(s).
+    let (sigma, v) = (s.re, s.im);
     let k = (-sigma.inf()).max(0.0);
     let half_sqrt_3 = i(3.0).sqrt() * I_ONE_HALF;
     // sin(φ) and cos(φ) for φ = j π/6.
@@ -256,7 +270,7 @@ fn ln_scaled_abs_by_rays(s: Complex, z: Complex) -> Interval {
         if j == 0 && c >= 0.0 && sigma.inf() > 1.0 {
             // |Eₛ(z)| ≤ E_σ(x) ≤ e⁻ˣ / (x + σ - 1) for x = Re(z), since
             // (σ - 1) E_σ(x) + x E_σ₋₁(x) = e⁻ˣ (DLMF 8.19.12) and E_σ₋₁(x) ≥ E_σ(x).
-            return -ln(i(c) + sigma - I_ONE);
+            return theta * v - ln(i(c) + sigma - I_ONE);
         }
         if c <= 0.0 || k == f64::INFINITY {
             return Interval::ENTIRE;
@@ -277,7 +291,10 @@ fn ln_scaled_abs_by_rays(s: Complex, z: Complex) -> Interval {
             let q_c = c * (I_ONE - I_ONE_HALF / i(k + 1.0).sqrt());
             i(k) * (ln(i(k) / q_c) - I_ONE) + q_c - ln(c - q_c)
         };
-        phi * u + ln_power + ln_integral
+        // φ max(-v, 0) + θ v.
+        let [neg, pos] = split_interval(v, 0.0);
+        let ln_factor = ((theta - phi) * neg).convex_hull(theta * pos);
+        ln_factor + ln_power + ln_integral
     };
     directions
         .into_iter()
@@ -330,7 +347,7 @@ fn pieces(s: Complex, z: Complex, part: ComplexPart) -> ([Interval; 3], Decorati
         let w = Complex::new(re, s.im).recip_hull();
         [part_of((w, w.abs()), part), Interval::EMPTY]
     } else {
-        split(s, z).map(|z| {
+        split(z, is_meromorphic(s)).map(|z| {
             if z.is_empty() {
                 Interval::EMPTY
             } else {
@@ -338,12 +355,13 @@ fn pieces(s: Complex, z: Complex, part: ComplexPart) -> ([Interval; 3], Decorati
             }
         })
     };
-    ([y0, y1, Interval::EMPTY], decoration(s, z))
+    let dec = decoration(z, s.re.inf() > 1.0, is_meromorphic(s));
+    ([y0, y1, Interval::EMPTY], dec)
 }
 
 /// Returns the model of the sum over k in [`series`], or [`None`] if the box is too wide.
 /// The truncation error is at most `target`.
-fn regular_part(
+pub(super) fn regular_part(
     s: TaylorModel<2>,
     z: TaylorModel<2>,
     s_range: Complex,
@@ -382,7 +400,7 @@ fn regular_part(
 /// [`polylog::log_series`], in which μ = -z.
 ///
 /// [`polylog::log_series`]: crate::interval_set_ops::complex::polylog::log_series
-fn series(s: TaylorModel<2>, z: TaylorModel<2>, s_range: Complex) -> Option<Scaled<2>> {
+pub(super) fn series(s: TaylorModel<2>, z: TaylorModel<2>, s_range: Complex) -> Option<Scaled<2>> {
     let singular = if nearby_pole(s_range).is_some() {
         singular_part(s, -z, s_range)?.into()
     } else {
@@ -392,13 +410,14 @@ fn series(s: TaylorModel<2>, z: TaylorModel<2>, s_range: Complex) -> Option<Scal
     Some(singular + regular_part(s, z, s_range, target_error(s, z))?.into())
 }
 
-/// Splits `z` at the branch cut if it intersects both sides of it, or at 0 if it is on the real
-/// or imaginary axis, since the parts of Eₛ(z) can tend to ∞ with different signs on both sides
-/// of 0. One of the results can be empty.
-fn split(s: Complex, z: Complex) -> [Complex; 2] {
+/// Splits z at the branch cut (-∞, 0) if it intersects both sides of it, unless
+/// `is_single_valued` is `true`, or at 0 if it is on the real or imaginary axis, since the parts
+/// of the function can tend to ∞ with different signs on both sides of 0. One of the results can be
+/// empty.
+pub(super) fn split(z: Complex, is_single_valued: bool) -> [Complex; 2] {
     let contains_zero = |x: Interval| x.inf() < 0.0 && x.sup() > 0.0;
     let intersects_both_sides = z.re.inf() < 0.0 && z.im.inf() < 0.0 && z.im.sup() >= 0.0;
-    if intersects_both_sides && !is_meromorphic(s) || z.re == I_ZERO && contains_zero(z.im) {
+    if intersects_both_sides && !is_single_valued || z.re == I_ZERO && contains_zero(z.im) {
         split_interval(z.im, 0.0).map(|y| Complex::new(z.re, y))
     } else if z.im == I_ZERO && contains_zero(z.re) {
         split_interval(z.re, 0.0).map(|x| Complex::new(x, z.im))
@@ -433,7 +452,7 @@ pub(super) fn taylor_coefficients(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{number, rect, samples, set};
+    use crate::interval_set_ops::complex::tests::{hull, number, rect, samples, set};
     use itertools::{iproduct, Itertools};
     use std::array::from_fn;
     use Decoration::*;
@@ -445,10 +464,6 @@ mod tests {
         let [x, y, a, b] = [s.re, s.im, z.re, z.im].map(set);
         [ComplexPart::Re, ComplexPart::Im, ComplexPart::Abs]
             .map(|part| x.exp_integral_e_part(&y, &a, &b, None, part))
-    }
-
-    fn hull(x: &TupperIntervalSet) -> Interval {
-        x.iter().fold(Interval::EMPTY, |x, y| x.convex_hull(y.x))
     }
 
     #[test]

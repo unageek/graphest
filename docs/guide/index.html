@@ -2811,81 +2811,113 @@ Branch cuts: \((−∞, 0)\), continuous from above.</p></td>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Complex Functions<sup><a href="#real-note-incomplete">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Gamma(a, x)</code> or <code>Γ(a, x)</code><sup><a href="#key-Gamma-incomplete">1</a></sup><br>
-<code>gamma(a, x)</code> or <code>γ(a, x)</code><sup><a href="#key-gamma-incomplete">2</a>,<a href="#gamma-note">3</a></sup></p>
+<p><code>Gamma(a, z)</code> or <code>Γ(a, z)</code><sup><a href="#key-Gamma-incomplete">2</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(a, x)\)<br>
-\(γ(a, x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">upper and lower incomplete gamma functions</a>.<br>
-\(a\) must be a real constant.<br>
-\(γ(a, x)\) is undefined if \(a ∈ ℤ_{≤ 0}\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(a, z)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">upper incomplete gamma function</a>.<br>
+Undefined if \(z = 0 ∧ \Re a ≤ 0\).<br>
+As a real function, undefined for \(z &lt; 0\) unless \(a\) is a positive integer constant.<br>
+Branch cuts: for a fixed \(a ∉ ℤ_{&gt; 0}\), \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/Gamma2/">MFS</a><br>
-<a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Gamma2/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>gamma(a, z)</code> or <code>γ(a, z)</code><sup><a href="#key-gamma-incomplete">3</a>,<a href="#gamma-note">4</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(γ(a, z)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">lower incomplete gamma function</a>.<br>
+Undefined if \(a ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0)\).<br>
+As a real function, undefined for \(z &lt; 0\) unless \(a\) is a positive integer constant.<br>
+Branch cuts: for a fixed \(a ∉ ℤ_{&gt; 0}\), \((−∞, 0)\), continuous from above.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Gamma3/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Q(a, x)</code><br>
-<code>P(a, x)</code></p>
+<p><code>Q(a, z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q(a, x) = \dfrac{Γ(a, x)}{Γ(a)}\)<br>
-\(P(a, x) = \dfrac{γ(a, x)}{Γ(a)}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables">regularized upper and lower incomplete gamma functions</a>.<br>
-\(a\) must be a real constant.<br>
-\(Q(a, x) = 0\) and \(P(a, x) = 1\) for \(x ≠ 0\) where \(Γ(a)\) is not defined.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q(a, z) = \dfrac{Γ(a, z)}{Γ(a)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables">regularized upper incomplete gamma function</a>.<br>
+\(Q(a, z) = 0\) for \(z ≠ 0\) where \(Γ(a)\) is not defined.<br>
+Undefined if \(z = 0 ∧ \Re a ≤ 0\).<br>
+As a real function, undefined for \(z &lt; 0\) unless \(a\) is an integer constant.<br>
+Branch cuts: for a fixed \(a ∉ ℤ\), \((−∞, 0)\), continuous from above.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized/">MFS</a><br>
-<a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>P(a, z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(P(a, z) = \dfrac{γ(a, z)}{Γ(a)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables">regularized lower incomplete gamma function</a>.<br>
+\(P(a, z) = 1\) for \(z ≠ 0\) where \(Γ(a)\) is not defined.<br>
+Undefined if \(z = 0 ∧ \Re a ≤ 0\).<br>
+As a real function, undefined for \(z &lt; 0\) unless \(a\) is an integer constant.<br>
+Branch cuts: for a fixed \(a ∉ ℤ\), \((−∞, 0)\), continuous from above.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Q⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">4</a></sup><br>
-<code>P⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">4</a></sup></p>
+<p><code>Beta(z, a, b)</code> or <code>Β(z, a, b)</code><sup><a href="#key-Beta-incomplete">5</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q^{-1}(a, y)\)<br>
-\(P^{-1}(a, y)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The inverses of \(Q(a, x)\) and \(P(a, x)\) in \(x ≥ 0\).<br>
-\(a\) must be a real constant.<br>
-Undefined if \(a ≤ 0\).</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/">MFS</a><br>
-<a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/">MFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Beta(x, a, b)</code> or <code>Β(x, a, b)</code><sup><a href="#key-Beta-incomplete">5</a></sup></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_x(a, b)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_z(a, b)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">incomplete beta function</a>.<br>
-\(a\) and \(b\) must be real constants.<br>
-Undefined if \(a ∈ ℤ_{≤ 0}\).</p></td>
+Undefined if \(a ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0) ∨ (z = 1 ∧ \Re b ≤ 0)\).<br>
+As a real function, undefined for \(z &lt; 0\) unless \(a\) is a positive integer constant, and for \(z &gt; 1\) unless \(b\) is a positive integer constant.<br>
+Branch cuts: for a fixed \(a ∉ ℤ_{&gt; 0}\), \((−∞, 0)\), continuous from above; for a fixed \(b ∉ ℤ_{&gt; 0}\), \((1, ∞)\), continuous from below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteBetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Beta3/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>I(x, a, b)</code></p>
+<p><code>I(z, a, b)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_x(a, b) = \dfrac{\mathrm{B}_x(a, b)}{\mathrm{B}(a, b)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_z(a, b) = \dfrac{\mathrm{B}_z(a, b)}{\mathrm{B}(a, b)}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The <a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">regularized incomplete beta function</a>.<br>
-\(a\) and \(b\) must be real constants.<br>
-\(I_x(a, b) = 1\) for \(x ≠ 0\) where \(Γ(a + b)\) is defined but \(Γ(a)\) is not.<br>
-\(I_x(a, b) = 0\) for \(x ≠ 1\) where \(Γ(a + b)\) is defined but \(Γ(b)\) is not.</p></td>
+Undefined if \(a + b ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0) ∨ (z = 1 ∧ \Re b ≤ 0)\).<br>
+Otherwise, \(I_z(a, b) = 1\) if \(a ∈ ℤ_{≤ 0}\), and \(I_z(a, b) = 0\) if \(b ∈ ℤ_{≤ 0}\).<br>
+As a real function, undefined for \(z &lt; 0\) unless \(a\) is an integer constant or \(b\) is a nonpositive integer constant, and for \(z &gt; 1\) unless \(b\) is an integer constant or \(a\) is a nonpositive integer constant.<br>
+Branch cuts: for a fixed \(a ∉ ℤ\), \((−∞, 0)\), continuous from above; for a fixed \(b ∉ ℤ\), \((1, ∞)\), continuous from below.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedBetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/BetaRegularized/">MFS</a></p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>Real Functions</strong></p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>I⁻¹(y, a, b)</code><sup><a href="#key-inverse-incomplete">4</a></sup></p>
+<p><code>Q⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">6</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q^{-1}(a, y)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The inverse regularized upper incomplete gamma function.<br>
+The range is \([0, ∞)\).<br>
+Undefined if \(a ≤ 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>P⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">6</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(P^{-1}(a, y)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The inverse regularized lower incomplete gamma function.<br>
+The range is \([0, ∞)\).<br>
+Undefined if \(a ≤ 0\).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>I⁻¹(y, a, b)</code><sup><a href="#key-inverse-incomplete">6</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(I_y^{-1}(a, b)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The inverse of \(I_x(a, b)\) in \(0 ≤ x ≤ 1\).<br>
-\(a\) and \(b\) must be real constants.<br>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The inverse regularized incomplete beta function.<br>
+The range is \([0, 1]\).<br>
 Undefined if \(a ≤ 0 ∨ b ≤ 0\).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/">MFS</a></p></td>
 </tr>
@@ -2894,19 +2926,22 @@ Undefined if \(a ≤ 0 ∨ b ≤ 0\).</p></td>
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-Gamma-incomplete"></a><sup>1</sup> Type <code>Γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> on Windows.</p>
+<p><a id="real-note-incomplete"></a><sup>1</sup> Complex functions are interpreted as real functions when all arguments are real.</p>
 </div>
 <div class="paragraph">
-<p><a id="key-gamma-incomplete"></a><sup>2</sup> Type <code>γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>G</kbd></span> on Windows.</p>
+<p><a id="key-Gamma-incomplete"></a><sup>2</sup> Type <code>Γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> on Windows.</p>
 </div>
 <div class="paragraph">
-<p><a id="gamma-note"></a><sup>3</sup> <code>gamma</code> or <code>γ</code> also denotes the Euler–Mascheroni constant, so <code>γ(x)</code> is interpreted as \(γ\) times \(x\).</p>
+<p><a id="key-gamma-incomplete"></a><sup>3</sup> Type <code>γ</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>G</kbd></span> on Windows.</p>
 </div>
 <div class="paragraph">
-<p><a id="key-inverse-incomplete"></a><sup>4</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> on Windows.</p>
+<p><a id="gamma-note"></a><sup>4</sup> <code>gamma</code> or <code>γ</code> also denotes the Euler–Mascheroni constant, so <code>γ(x)</code> is interpreted as \(γ\) times \(x\).</p>
 </div>
 <div class="paragraph">
 <p><a id="key-Beta-incomplete"></a><sup>5</sup> Type <code>Β</code> (Beta) with <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> on Windows.</p>
+</div>
+<div class="paragraph">
+<p><a id="key-inverse-incomplete"></a><sup>6</sup> Type <code>⁻¹</code> with <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span> on macOS or <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> on Windows.</p>
 </div>
 </div>
 </div>
@@ -3605,7 +3640,7 @@ Branch cuts: for \(k = 0\), \((−∞, −1/e)\), continuous from above; for \(k
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2027-01-01 20:36:31 +0900
+Last updated 2027-01-02 22:06:00 +0900
 </div>
 </div>
 

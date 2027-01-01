@@ -171,6 +171,10 @@ impl<'a> AssignSite<'a> {
                         | QuaternaryComplexOp::EllipticFInc
                         | QuaternaryComplexOp::EllipticPi
                         | QuaternaryComplexOp::ExpIntegralE
+                        | QuaternaryComplexOp::GammaInc
+                        | QuaternaryComplexOp::GammaIncLower
+                        | QuaternaryComplexOp::GammaIncLowerRegularized
+                        | QuaternaryComplexOp::GammaIncRegularized
                         | QuaternaryComplexOp::HurwitzZeta
                         | QuaternaryComplexOp::PolyLog
                 ) | Part4(ComplexPart::Im | ComplexPart::Re, _),

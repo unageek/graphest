@@ -1139,77 +1139,100 @@ https://functions.wolfram.com/GammaBetaErf/Beta/[MFS]
 |===
 |入力 |解釈 |備考 |リンク
 
-4+s|実関数
-|`Gamma(a, x)` または ``Γ(a, x)``^<<key-Gamma-incomplete,1>>^ +
-`gamma(a, x)` または ``γ(a, x)``^<<key-gamma-incomplete,2>>,<<gamma-note,3>>^
-|stem:[Γ(a, x)] +
-stem:[γ(a, x)]
-|link:https://en.wikipedia.org/wiki/Incomplete_gamma_function[上側不完全ガンマ関数と下側不完全ガンマ関数]。 +
-stem:[a] は実数の定数でなければなりません。 +
-stem:[a ∈ ℤ_{≤ 0}] の場合、stem:[γ(a, x)] は定義されません。
+4+s|複素関数^<<real-note-incomplete,1>>^
+|`Gamma(a, z)` または ``Γ(a, z)``^<<key-Gamma-incomplete,2>>^
+|stem:[Γ(a, z)]
+|link:https://en.wikipedia.org/wiki/Incomplete_gamma_function[上側不完全ガンマ関数]。 +
+stem:[z = 0 ∧ \Re a ≤ 0] の場合は定義されません。 +
+実関数としては、stem:[a] が正の整数の定数でない場合は、stem:[z < 0] では定義されません。 +
+分岐切断: stem:[a ∉ ℤ_{> 0}] を固定したとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
-https://functions.wolfram.com/GammaBetaErf/Gamma2/[MFS] +
-https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Gamma2/[MFS]
+
+|`gamma(a, z)` または ``γ(a, z)``^<<key-gamma-incomplete,3>>,<<gamma-note,4>>^
+|stem:[γ(a, z)]
+|link:https://en.wikipedia.org/wiki/Incomplete_gamma_function[下側不完全ガンマ関数]。 +
+stem:[a ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0)] の場合は定義されません。 +
+実関数としては、stem:[a] が正の整数の定数でない場合は、stem:[z < 0] では定義されません。 +
+分岐切断: stem:[a ∉ ℤ_{> 0}] を固定したとき stem:[(−∞, 0)] で上側から連続。
+|https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma3/[MFS]
 
-|`Q(a, x)` +
-`P(a, x)`
-|stem:[Q(a, x) = \dfrac{Γ(a, x)}{Γ(a)}] +
-stem:[P(a, x) = \dfrac{γ(a, x)}{Γ(a)}]
-|link:https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[正則化された上側不完全ガンマ関数と下側不完全ガンマ関数]。 +
-stem:[a] は実数の定数でなければなりません。 +
-stem:[Γ(a)] が定義されていないところでは、stem:[x ≠ 0] に対して stem:[Q(a, x) = 0]、stem:[P(a, x) = 1] です。
+|`Q(a, z)`
+|stem:[Q(a, z) = \dfrac{Γ(a, z)}{Γ(a)}]
+|link:https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[正則化された上側不完全ガンマ関数]。 +
+stem:[Γ(a)] が定義されていないところでは、stem:[z ≠ 0] に対して stem:[Q(a, z) = 0] です。 +
+stem:[z = 0 ∧ \Re a ≤ 0] の場合は定義されません。 +
+実関数としては、stem:[a] が整数の定数でない場合は、stem:[z < 0] では定義されません。 +
+分岐切断: stem:[a ∉ ℤ] を固定したとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
-https://functions.wolfram.com/GammaBetaErf/GammaRegularized/[MFS] +
-https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/GammaRegularized/[MFS]
+
+|`P(a, z)`
+|stem:[P(a, z) = \dfrac{γ(a, z)}{Γ(a)}]
+|link:https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[正則化された下側不完全ガンマ関数]。 +
+stem:[Γ(a)] が定義されていないところでは、stem:[z ≠ 0] に対して stem:[P(a, z) = 1] です。 +
+stem:[z = 0 ∧ \Re a ≤ 0] の場合は定義されません。 +
+実関数としては、stem:[a] が整数の定数でない場合は、stem:[z < 0] では定義されません。 +
+分岐切断: stem:[a ∉ ℤ] を固定したとき stem:[(−∞, 0)] で上側から連続。
+|https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/[MFS]
 
-|``Q⁻¹(a, y)``^<<key-inverse-incomplete,4>>^ +
-``P⁻¹(a, y)``^<<key-inverse-incomplete,4>>^
-|stem:[Q^{-1}(a, y)] +
-stem:[P^{-1}(a, y)]
-|stem:[x ≥ 0] における stem:[Q(a, x)] と stem:[P(a, x)] の逆関数。 +
-stem:[a] は実数の定数でなければなりません。 +
-stem:[a ≤ 0] の場合は定義されません。
-|https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/[MFS] +
-https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/[MFS]
-
-|`Beta(x, a, b)` または ``Β(x, a, b)``^<<key-Beta-incomplete,5>>^
-|stem:[\mathrm{B}_x(a, b)]
+|`Beta(z, a, b)` または ``Β(z, a, b)``^<<key-Beta-incomplete,5>>^
+|stem:[\mathrm{B}_z(a, b)]
 |link:https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[不完全ベータ関数]。 +
-stem:[a] と stem:[b] は実数の定数でなければなりません。 +
-stem:[a ∈ ℤ_{≤ 0}] の場合は定義されません。
+stem:[a ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0) ∨ (z = 1 ∧ \Re b ≤ 0)] の場合は定義されません。 +
+実関数としては、stem:[a] が正の整数の定数でない場合は、stem:[z < 0] では定義されません。また、stem:[b] が正の整数の定数でない場合は、stem:[z > 1] では定義されません。 +
+分岐切断: stem:[a ∉ ℤ_{> 0}] を固定したとき stem:[(−∞, 0)] で上側から連続。stem:[b ∉ ℤ_{> 0}] を固定したとき stem:[(1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/IncompleteBetaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Beta3/[MFS]
 
-|`I(x, a, b)`
-|stem:[I_x(a, b) = \dfrac{\mathrm{B}_x(a, b)}{\mathrm{B}(a, b)}]
+|`I(z, a, b)`
+|stem:[I_z(a, b) = \dfrac{\mathrm{B}_z(a, b)}{\mathrm{B}(a, b)}]
 |link:https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[正則化された不完全ベータ関数]。 +
-stem:[a] と stem:[b] は実数の定数でなければなりません。 +
-stem:[Γ(a + b)] が定義されていて stem:[Γ(a)] が定義されていないところでは、stem:[x ≠ 0] に対して stem:[I_x(a, b) = 1] です。 +
-stem:[Γ(a + b)] が定義されていて stem:[Γ(b)] が定義されていないところでは、stem:[x ≠ 1] に対して stem:[I_x(a, b) = 0] です。
+stem:[a + b ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0) ∨ (z = 1 ∧ \Re b ≤ 0)] の場合は定義されません。 +
+それ以外では、stem:[a ∈ ℤ_{≤ 0}] の場合は stem:[I_z(a, b) = 1]、stem:[b ∈ ℤ_{≤ 0}] の場合は stem:[I_z(a, b) = 0] です。 +
+実関数としては、stem:[a] が整数の定数でなく、stem:[b] が 0 以下の整数の定数でもない場合は、stem:[z < 0] では定義されません。また、stem:[b] が整数の定数でなく、stem:[a] が 0 以下の整数の定数でもない場合は、stem:[z > 1] では定義されません。 +
+分岐切断: stem:[a ∉ ℤ] を固定したとき stem:[(−∞, 0)] で上側から連続。stem:[b ∉ ℤ] を固定したとき stem:[(1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/RegularizedBetaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/BetaRegularized/[MFS]
 
-|``I⁻¹(y, a, b)``^<<key-inverse-incomplete,4>>^
+4+s|実関数
+|``Q⁻¹(a, y)``^<<key-inverse-incomplete,6>>^
+|stem:[Q^{-1}(a, y)]
+|正則化された上側不完全ガンマ関数の逆関数。 +
+値域は stem:[[0, ∞)] です。 +
+stem:[a ≤ 0] の場合は定義されません。
+|https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/[MFS]
+
+|``P⁻¹(a, y)``^<<key-inverse-incomplete,6>>^
+|stem:[P^{-1}(a, y)]
+|正則化された下側不完全ガンマ関数の逆関数。 +
+値域は stem:[[0, ∞)] です。 +
+stem:[a ≤ 0] の場合は定義されません。
+|https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/[MFS]
+
+|``I⁻¹(y, a, b)``^<<key-inverse-incomplete,6>>^
 |stem:[I_y^{-1}(a, b)]
-|stem:[0 ≤ x ≤ 1] における stem:[I_x(a, b)] の逆関数。 +
-stem:[a] と stem:[b] は実数の定数でなければなりません。 +
+|正則化された不完全ベータ関数の逆関数。 +
+値域は stem:[[0, 1\]] です。 +
 stem:[a ≤ 0 ∨ b ≤ 0] の場合は定義されません。
 |https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/[MFS]
 |===
 
 [.footnotes]
 --
-[[key-Gamma-incomplete]]^1^ `Γ` は、macOS では kbd:[⌥ + ⇧ + G]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + G] で入力します。
+[[real-note-incomplete]]^1^ 複素関数は、すべての引数が実数のとき、実関数として解釈されます。
 
-[[key-gamma-incomplete]]^2^ `γ` は、macOS では kbd:[⌥ + G]、Windows では kbd:[{nbsp}Alt{nbsp} + G] で入力します。
+[[key-Gamma-incomplete]]^2^ `Γ` は、macOS では kbd:[⌥ + ⇧ + G]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + G] で入力します。
 
-[[gamma-note]]^3^ `gamma` と `γ` はオイラー＝マスケローニ定数も表すため、`γ(x)` は stem:[γ] と stem:[x] の積と解釈されます。
+[[key-gamma-incomplete]]^3^ `γ` は、macOS では kbd:[⌥ + G]、Windows では kbd:[{nbsp}Alt{nbsp} + G] で入力します。
 
-[[key-inverse-incomplete]]^4^ `⁻¹` は、macOS では kbd:[⌥ + −]、Windows では kbd:[{nbsp}Alt{nbsp} + −] で入力します。
+[[gamma-note]]^4^ `gamma` と `γ` はオイラー＝マスケローニ定数も表すため、`γ(x)` は stem:[γ] と stem:[x] の積と解釈されます。
 
 [[key-Beta-incomplete]]^5^ `Β` (ベータ) は、macOS では kbd:[⌥ + ⇧ + B]、Windows では kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] で入力します。
+
+[[key-inverse-incomplete]]^6^ `⁻¹` は、macOS では kbd:[⌥ + −]、Windows では kbd:[{nbsp}Alt{nbsp} + −] で入力します。
 --
 
 ==== 誤差関数とフレネル積分

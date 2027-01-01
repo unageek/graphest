@@ -19,6 +19,7 @@ use smallvec::{smallvec, SmallVec};
 mod airy;
 mod arithmetic;
 mod bessel;
+mod beta_inc;
 mod carlson;
 mod disk;
 mod elliptic;
@@ -26,6 +27,7 @@ mod elliptic_pi;
 mod exp_integral;
 mod expansion;
 mod gamma;
+mod gamma_inc;
 mod jacobi;
 mod polygamma;
 mod polylog;
@@ -129,22 +131,27 @@ impl TupperIntervalSet {
             EllipticFInc => self.elliptic_f_inc_part(y, a, b, site, part),
             EllipticPi => self.elliptic_pi_part(y, a, b, site, part),
             ExpIntegralE => self.exp_integral_e_part(y, a, b, site, part),
+            GammaInc | GammaIncLower | GammaIncLowerRegularized | GammaIncRegularized => {
+                self.gamma_inc_part(y, a, b, f, site, part)
+            }
             HurwitzZeta => self.hurwitz_zeta_part(y, a, b, site, part),
             Jacobi(p, q) => self.jacobi_part(y, a, b, [p, q], site, part),
             PolyLog => self.polylog_part(y, a, b, site, part),
         }
     }
 
-    /// Evaluates `part` of f(n + i ν, x + i y, m + i μ), where `xs` is (n, ν, x, y, m, μ).
+    /// Evaluates `part` of f(x + i y, a + i b, c + i d), where `xs` is (x, y, a, b, c, d).
     pub fn part6(
         xs: [&Self; 6],
         part: ComplexPart,
         f: SenaryComplexOp,
         site: Option<Site>,
     ) -> Self {
-        let [n, xs @ ..] = xs;
+        use SenaryComplexOp::*;
+        let [x, xs @ ..] = xs;
         match f {
-            SenaryComplexOp::EllipticPiInc => n.elliptic_pi_inc_part(xs, site, part),
+            BetaInc | BetaIncRegularized => x.beta_inc_part(xs, f, site, part),
+            EllipticPiInc => x.elliptic_pi_inc_part(xs, site, part),
         }
     }
 
@@ -1394,9 +1401,58 @@ mod tests {
 
     pub(super) use {abs, im, re};
 
+    /// A generator of pseudorandom numbers.
+    pub(super) struct Random(u64);
+
+    impl Random {
+        pub(super) fn new() -> Self {
+            Self(0x9e37_79b9_7f4a_7c15)
+        }
+
+        /// Returns a number in \[min, max).
+        pub(super) fn number(&mut self, min: f64, max: f64) -> f64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            min + (max - min) * (self.0 >> 12) as f64 / (1u64 << 52) as f64
+        }
+
+        /// Returns a point of z, which is often on its edges or the real axis.
+        pub(super) fn point(&mut self, z: arithmetic::Complex) -> arithmetic::Complex {
+            let [x, y] = [z.re, z.im].map(|x| {
+                if x.contains(0.0) && self.number(0.0, 1.0) < 0.2 {
+                    return I_ZERO;
+                }
+                let t = self.number(-0.5, 1.5).clamp(0.0, 1.0);
+                i((x.inf() + t * x.wid()).clamp(x.inf(), x.sup()))
+            });
+            arithmetic::Complex::new(x, y)
+        }
+
+        /// Returns a rectangle whose center is in the square with the center x and the side
+        /// length 2 r. It is often on the real axis or has an edge on it.
+        pub(super) fn rect(&mut self, x: f64, r: f64) -> arithmetic::Complex {
+            let [x, y] = [x, 0.0].map(|x| self.number(x - r, x + r));
+            let [rx, ry] = [(); 2].map(|_| 10.0f64.powf(self.number(-3.0, 0.5)));
+            let half_integer = (2.0 * x).round() / 2.0;
+            match self.number(0.0, 6.0) as u32 {
+                0 => rect([x, 0.0], [rx, 0.0]),
+                1 => rect([half_integer, 0.0], [rx, 0.0]),
+                2 => rect([half_integer, 0.0], [0.0; 2]),
+                3 => rect([x, ry], [rx, ry]),
+                4 => rect([x, y], [0.0; 2]),
+                _ => rect([x, y], [rx, ry]),
+            }
+        }
+    }
+
     /// Returns equally spaced numbers from `x` - `r` to `x` + `r`.
     pub(super) fn grid(x: f64, r: f64) -> impl Iterator<Item = f64> + Clone {
         (-8..=8).map(move |k| x + r * f64::from(k) / 8.0)
+    }
+
+    pub(super) fn hull(x: &TupperIntervalSet) -> Interval {
+        x.iter().fold(Interval::EMPTY, |x, y| x.convex_hull(y.x))
     }
 
     pub(super) fn number(re: f64, im: f64) -> arithmetic::Complex {

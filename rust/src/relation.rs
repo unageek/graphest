@@ -1203,16 +1203,6 @@ mod tests {
             rel.parse::<Relation>().is_ok()
         }
 
-        for name in ["Γ", "γ", "P", "Q", "P⁻¹", "Q⁻¹"] {
-            assert!(f(&format!("y = {}(1.5, x)", name)));
-            assert!(f(&format!("y = {}(1/3, x)", name)));
-            assert!(f(&format!("y = {}(log(e^2), x)", name)));
-            assert!(!f(&format!("y = {}(1/0, x)", name)));
-            assert!(!f(&format!("y = {}(x, 1)", name)));
-        }
-        assert!(f("y = I⁻¹(x, 1/3, 2)"));
-        assert!(!f("y = I⁻¹(x, y, 2)"));
-        assert!(!f("y = I⁻¹(x, 2, y)"));
         assert!(f("y = ψ(0, x)"));
         assert!(f("y = ψ(2^32 - 1, x)"));
         assert!(!f("y = ψ(-1, x)"));

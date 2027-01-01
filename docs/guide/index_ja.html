@@ -2846,81 +2846,113 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>複素関数<sup><a href="#real-note-incomplete">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Gamma(a, x)</code> または <code>Γ(a, x)</code><sup><a href="#key-Gamma-incomplete">1</a></sup><br>
-<code>gamma(a, x)</code> または <code>γ(a, x)</code><sup><a href="#key-gamma-incomplete">2</a>,<a href="#gamma-note">3</a></sup></p>
+<p><code>Gamma(a, z)</code> または <code>Γ(a, z)</code><sup><a href="#key-Gamma-incomplete">2</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(a, x)\)<br>
-\(γ(a, x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">上側不完全ガンマ関数と下側不完全ガンマ関数</a>。<br>
-\(a\) は実数の定数でなければなりません。<br>
-\(a ∈ ℤ_{≤ 0}\) の場合、\(γ(a, x)\) は定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Γ(a, z)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">上側不完全ガンマ関数</a>。<br>
+\(z = 0 ∧ \Re a ≤ 0\) の場合は定義されません。<br>
+実関数としては、\(a\) が正の整数の定数でない場合は、\(z &lt; 0\) では定義されません。<br>
+分岐切断: \(a ∉ ℤ_{&gt; 0}\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/Gamma2/">MFS</a><br>
-<a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/Gamma2/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>gamma(a, z)</code> または <code>γ(a, z)</code><sup><a href="#key-gamma-incomplete">3</a>,<a href="#gamma-note">4</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(γ(a, z)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function">下側不完全ガンマ関数</a>。<br>
+\(a ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0)\) の場合は定義されません。<br>
+実関数としては、\(a\) が正の整数の定数でない場合は、\(z &lt; 0\) では定義されません。<br>
+分岐切断: \(a ∉ ℤ_{&gt; 0}\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Gamma3/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Q(a, x)</code><br>
-<code>P(a, x)</code></p>
+<p><code>Q(a, z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q(a, x) = \dfrac{Γ(a, x)}{Γ(a)}\)<br>
-\(P(a, x) = \dfrac{γ(a, x)}{Γ(a)}\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables">正則化された上側不完全ガンマ関数と下側不完全ガンマ関数</a>。<br>
-\(a\) は実数の定数でなければなりません。<br>
-\(Γ(a)\) が定義されていないところでは、\(x ≠ 0\) に対して \(Q(a, x) = 0\)、\(P(a, x) = 1\) です。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q(a, z) = \dfrac{Γ(a, z)}{Γ(a)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables">正則化された上側不完全ガンマ関数</a>。<br>
+\(Γ(a)\) が定義されていないところでは、\(z ≠ 0\) に対して \(Q(a, z) = 0\) です。<br>
+\(z = 0 ∧ \Re a ≤ 0\) の場合は定義されません。<br>
+実関数としては、\(a\) が整数の定数でない場合は、\(z &lt; 0\) では定義されません。<br>
+分岐切断: \(a ∉ ℤ\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
-<a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized/">MFS</a><br>
-<a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
+<a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>P(a, z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(P(a, z) = \dfrac{γ(a, z)}{Γ(a)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables">正則化された下側不完全ガンマ関数</a>。<br>
+\(Γ(a)\) が定義されていないところでは、\(z ≠ 0\) に対して \(P(a, z) = 1\) です。<br>
+\(z = 0 ∧ \Re a ≤ 0\) の場合は定義されません。<br>
+実関数としては、\(a\) が整数の定数でない場合は、\(z &lt; 0\) では定義されません。<br>
+分岐切断: \(a ∉ ℤ\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedGammaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Q⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">4</a></sup><br>
-<code>P⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">4</a></sup></p>
+<p><code>Beta(z, a, b)</code> または <code>Β(z, a, b)</code><sup><a href="#key-Beta-incomplete">5</a></sup></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q^{-1}(a, y)\)<br>
-\(P^{-1}(a, y)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(x ≥ 0\) における \(Q(a, x)\) と \(P(a, x)\) の逆関数。<br>
-\(a\) は実数の定数でなければなりません。<br>
-\(a ≤ 0\) の場合は定義されません。</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/">MFS</a><br>
-<a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/">MFS</a></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Beta(x, a, b)</code> または <code>Β(x, a, b)</code><sup><a href="#key-Beta-incomplete">5</a></sup></p>
-</div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_x(a, b)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\mathrm{B}_z(a, b)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">不完全ベータ関数</a>。<br>
-\(a\) と \(b\) は実数の定数でなければなりません。<br>
-\(a ∈ ℤ_{≤ 0}\) の場合は定義されません。</p></td>
+\(a ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0) ∨ (z = 1 ∧ \Re b ≤ 0)\) の場合は定義されません。<br>
+実関数としては、\(a\) が正の整数の定数でない場合は、\(z &lt; 0\) では定義されません。また、\(b\) が正の整数の定数でない場合は、\(z &gt; 1\) では定義されません。<br>
+分岐切断: \(a ∉ ℤ_{&gt; 0}\) を固定したとき \((−∞, 0)\) で上側から連続。\(b ∉ ℤ_{&gt; 0}\) を固定したとき \((1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/IncompleteBetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/Beta3/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>I(x, a, b)</code></p>
+<p><code>I(z, a, b)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_x(a, b) = \dfrac{\mathrm{B}_x(a, b)}{\mathrm{B}(a, b)}\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_z(a, b) = \dfrac{\mathrm{B}_z(a, b)}{\mathrm{B}(a, b)}\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function">正則化された不完全ベータ関数</a>。<br>
-\(a\) と \(b\) は実数の定数でなければなりません。<br>
-\(Γ(a + b)\) が定義されていて \(Γ(a)\) が定義されていないところでは、\(x ≠ 0\) に対して \(I_x(a, b) = 1\) です。<br>
-\(Γ(a + b)\) が定義されていて \(Γ(b)\) が定義されていないところでは、\(x ≠ 1\) に対して \(I_x(a, b) = 0\) です。</p></td>
+\(a + b ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0) ∨ (z = 1 ∧ \Re b ≤ 0)\) の場合は定義されません。<br>
+それ以外では、\(a ∈ ℤ_{≤ 0}\) の場合は \(I_z(a, b) = 1\)、\(b ∈ ℤ_{≤ 0}\) の場合は \(I_z(a, b) = 0\) です。<br>
+実関数としては、\(a\) が整数の定数でなく、\(b\) が 0 以下の整数の定数でもない場合は、\(z &lt; 0\) では定義されません。また、\(b\) が整数の定数でなく、\(a\) が 0 以下の整数の定数でもない場合は、\(z &gt; 1\) では定義されません。<br>
+分岐切断: \(a ∉ ℤ\) を固定したとき \((−∞, 0)\) で上側から連続。\(b ∉ ℤ\) を固定したとき \((1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/RegularizedBetaFunction.html">MW</a>
 <a href="https://functions.wolfram.com/GammaBetaErf/BetaRegularized/">MFS</a></p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>I⁻¹(y, a, b)</code><sup><a href="#key-inverse-incomplete">4</a></sup></p>
+<p><code>Q⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">6</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Q^{-1}(a, y)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">正則化された上側不完全ガンマ関数の逆関数。<br>
+値域は \([0, ∞)\) です。<br>
+\(a ≤ 0\) の場合は定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>P⁻¹(a, y)</code><sup><a href="#key-inverse-incomplete">6</a></sup></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(P^{-1}(a, y)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">正則化された下側不完全ガンマ関数の逆関数。<br>
+値域は \([0, ∞)\) です。<br>
+\(a ≤ 0\) の場合は定義されません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>I⁻¹(y, a, b)</code><sup><a href="#key-inverse-incomplete">6</a></sup></p>
 </div></div></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">\(I_y^{-1}(a, b)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(0 ≤ x ≤ 1\) における \(I_x(a, b)\) の逆関数。<br>
-\(a\) と \(b\) は実数の定数でなければなりません。<br>
+<td class="tableblock halign-left valign-top"><p class="tableblock">正則化された不完全ベータ関数の逆関数。<br>
+値域は \([0, 1]\) です。<br>
 \(a ≤ 0 ∨ b ≤ 0\) の場合は定義されません。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/">MFS</a></p></td>
 </tr>
@@ -2929,19 +2961,22 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div class="openblock footnotes">
 <div class="content">
 <div class="paragraph">
-<p><a id="key-Gamma-incomplete"></a><sup>1</sup> <code>Γ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> で入力します。</p>
+<p><a id="real-note-incomplete"></a><sup>1</sup> 複素関数は、すべての引数が実数のとき、実関数として解釈されます。</p>
 </div>
 <div class="paragraph">
-<p><a id="key-gamma-incomplete"></a><sup>2</sup> <code>γ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>G</kbd></span> で入力します。</p>
+<p><a id="key-Gamma-incomplete"></a><sup>2</sup> <code>Γ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>G</kbd></span> で入力します。</p>
 </div>
 <div class="paragraph">
-<p><a id="gamma-note"></a><sup>3</sup> <code>gamma</code> と <code>γ</code> はオイラー＝マスケローニ定数も表すため、<code>γ(x)</code> は \(γ\) と \(x\) の積と解釈されます。</p>
+<p><a id="key-gamma-incomplete"></a><sup>3</sup> <code>γ</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>G</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>G</kbd></span> で入力します。</p>
 </div>
 <div class="paragraph">
-<p><a id="key-inverse-incomplete"></a><sup>4</sup> <code>⁻¹</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> で入力します。</p>
+<p><a id="gamma-note"></a><sup>4</sup> <code>gamma</code> と <code>γ</code> はオイラー＝マスケローニ定数も表すため、<code>γ(x)</code> は \(γ\) と \(x\) の積と解釈されます。</p>
 </div>
 <div class="paragraph">
 <p><a id="key-Beta-incomplete"></a><sup>5</sup> <code>Β</code> (ベータ) は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>&#160;Shift&#160;</kbd>+<kbd>B</kbd></span> で入力します。</p>
+</div>
+<div class="paragraph">
+<p><a id="key-inverse-incomplete"></a><sup>6</sup> <code>⁻¹</code> は、macOS では <span class="keyseq"><kbd>⌥</kbd>+<kbd>−</kbd></span>、Windows では <span class="keyseq"><kbd>&#160;Alt&#160;</kbd>+<kbd>−</kbd></span> で入力します。</p>
 </div>
 </div>
 </div>
@@ -3640,7 +3675,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div id="footer">
 <div id="footer-text">
-最終更新 2027-01-01 20:37:48 +0900
+最終更新 2027-01-02 22:06:00 +0900
 </div>
 </div>
 

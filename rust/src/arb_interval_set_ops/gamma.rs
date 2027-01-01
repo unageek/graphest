@@ -603,7 +603,7 @@ pub(crate) fn is_pole_free(x: Interval) -> bool {
 }
 
 /// Returns `true` if `x` ≥ 0, or if Γ is positive on (⌊x⌋, ⌊x⌋ + 1).
-fn gamma_is_positive(x: f64) -> bool {
+pub(super) fn gamma_is_positive(x: f64) -> bool {
     // Γ has the sign of (-1)^k on (k, k + 1) for k < 0.
     x > 0.0 || x.floor() % 2.0 == 0.0
 }

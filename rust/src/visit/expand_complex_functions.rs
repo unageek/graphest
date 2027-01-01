@@ -332,6 +332,10 @@ fn can_have_poles(e: &Expr) -> bool {
                     | BesselY
                     | Beta
                     | ExpIntegralE
+                    | GammaInc
+                    | GammaIncLower
+                    | GammaIncLowerRegularized
+                    | GammaIncRegularized
                     | HurwitzZeta
                     | Jacobi(_, _)
                     | PolyGamma
@@ -342,6 +346,7 @@ fn can_have_poles(e: &Expr) -> bool {
             binary!(Intersect, z, w) => can_have_poles(z) || can_have_poles(w),
             binary!(Log, b, _) => !b.constant,
             binary!(Pow, z, w) => can_have_poles(z) || !z.constant && !w.is_certainly_positive(),
+            ternary!(BetaInc | BetaIncRegularized, _, _, _) => true,
             ternary!(IfThenElse, _, z, w) => can_have_poles(z) || can_have_poles(w),
             nary!(Plus | Times, zs) => zs.iter().any(can_have_poles),
             _ => false,
@@ -390,7 +395,7 @@ fn have_same_domain(x: &Expr, y: &Expr) -> bool {
 }
 
 /// Returns `part` of `op`(z, w), where z and w have been expanded.
-fn quaternary_from_complex(part: ComplexPart, op: BinaryOp, z: &Expr, w: &Expr) -> Expr {
+pub(super) fn quaternary_from_complex(part: ComplexPart, op: BinaryOp, z: &Expr, w: &Expr) -> Expr {
     use BinaryOp::*;
     let f = match op {
         BesselI => QuaternaryComplexOp::BesselI,
@@ -402,6 +407,10 @@ fn quaternary_from_complex(part: ComplexPart, op: BinaryOp, z: &Expr, w: &Expr) 
         EllipticFInc => QuaternaryComplexOp::EllipticFInc,
         EllipticPi => QuaternaryComplexOp::EllipticPi,
         ExpIntegralE => QuaternaryComplexOp::ExpIntegralE,
+        GammaInc => QuaternaryComplexOp::GammaInc,
+        GammaIncLower => QuaternaryComplexOp::GammaIncLower,
+        GammaIncLowerRegularized => QuaternaryComplexOp::GammaIncLowerRegularized,
+        GammaIncRegularized => QuaternaryComplexOp::GammaIncRegularized,
         HurwitzZeta => QuaternaryComplexOp::HurwitzZeta,
         Jacobi(p, q) => QuaternaryComplexOp::Jacobi(p, q),
         PolyLog => QuaternaryComplexOp::PolyLog,
@@ -430,16 +439,20 @@ fn reciprocal_of_complex(e: &Expr) -> Option<Expr> {
     }
 }
 
-/// Returns `part` of Π(n; φ | m), where `args` is (n, φ, m), which have been expanded.
-fn senary_from_complex(part: ComplexPart, args: [&Expr; 3]) -> Expr {
+/// Returns `part` of `op`(x, y, z), where `args` is (x, y, z), which have been expanded.
+fn senary_from_complex(part: ComplexPart, op: TernaryOp, args: [&Expr; 3]) -> Expr {
+    use TernaryOp::*;
+    let f = match op {
+        BetaInc => SenaryComplexOp::BetaInc,
+        BetaIncRegularized => SenaryComplexOp::BetaIncRegularized,
+        EllipticPiInc => SenaryComplexOp::EllipticPiInc,
+        _ => unreachable!(),
+    };
     let xs = args.into_iter().flat_map(|z| {
         let (x, y) = complex_parts(z);
         [x, y]
     });
-    Expr::nary(
-        NaryOp::Part6(part, SenaryComplexOp::EllipticPiInc),
-        xs.collect(),
-    )
+    Expr::nary(NaryOp::Part6(part, f), xs.collect())
 }
 
 /// Returns `part` of `op`(k, z), where k is real, and k and z have been expanded.
@@ -552,7 +565,7 @@ impl ExpandComplexFunctions {
                 // |intersect(z, w)| → intersect(|z|, |w|)
                 Expr::binary(Intersect, self.abs(z.clone()), self.abs(w.clone()))
             }
-            binary!(op @ (BesselI | BesselJ | BesselK | BesselY | Beta | EllipticEInc | EllipticFInc | EllipticPi | ExpIntegralE | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m) =>
+            binary!(op @ (BesselI | BesselJ | BesselK | BesselY | Beta | EllipticEInc | EllipticFInc | EllipticPi | ExpIntegralE | GammaInc | GammaIncLower | GammaIncLowerRegularized | GammaIncRegularized | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m) =>
             {
                 // |f(z | m)| → Part4(Abs, f)(Re(z), Im(z), Re(m), Im(m))
                 let mut z = z.clone();
@@ -581,13 +594,13 @@ impl ExpandComplexFunctions {
                 // |a^z| /; a > 0 → a^Re(z)
                 Expr::binary(Pow, a.clone(), self.re(z.clone()))
             }
-            ternary!(EllipticPiInc, n, z, m) => {
-                // |Π(n; z | m)| → Part6(Abs, Π)(Re(n), Im(n), Re(z), Im(z), Re(m), Im(m))
-                let mut args = [n.clone(), z.clone(), m.clone()];
+            ternary!(op @ (BetaInc | BetaIncRegularized | EllipticPiInc), x, y, z) => {
+                // |f(x, y, z)| → Part6(Abs, f)(Re(x), Im(x), Re(y), Im(y), Re(z), Im(z))
+                let mut args = [x.clone(), y.clone(), z.clone()];
                 for arg in &mut args {
                     self.visit_expr_mut(arg);
                 }
-                senary_from_complex(ComplexPart::Abs, args.each_ref())
+                senary_from_complex(ComplexPart::Abs, *op, args.each_ref())
             }
             ternary!(IfThenElse, c, z, w) => {
                 // |if(c, z, w)| → if(c, |z|, |w|)
@@ -790,7 +803,7 @@ impl ExpandComplexFunctions {
                     Expr::binary(Intersect, y, v),
                 );
             }
-            binary!(op @ (BesselI | BesselJ | BesselK | BesselY | Beta | EllipticEInc | EllipticFInc | EllipticPi | ExpIntegralE | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m)
+            binary!(op @ (BesselI | BesselJ | BesselK | BesselY | Beta | EllipticEInc | EllipticFInc | EllipticPi | ExpIntegralE | GammaInc | GammaIncLower | GammaIncLowerRegularized | GammaIncRegularized | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m)
                 if e.ty == ComplexT =>
             {
                 *e = Expr::binary(
@@ -831,11 +844,13 @@ impl ExpandComplexFunctions {
             binary!(Pow, z, u) if e.ty == ComplexT && u.ty == Real => {
                 *e = self.real_power_via_log(z.clone(), u.clone());
             }
-            ternary!(EllipticPiInc, n, z, m) if e.ty == ComplexT => {
+            ternary!(op @ (BetaInc | BetaIncRegularized | EllipticPiInc), x, y, z)
+                if e.ty == ComplexT =>
+            {
                 *e = Expr::binary(
                     Complex,
-                    senary_from_complex(ComplexPart::Re, [n, z, m]),
-                    senary_from_complex(ComplexPart::Im, [n, z, m]),
+                    senary_from_complex(ComplexPart::Re, *op, [x, y, z]),
+                    senary_from_complex(ComplexPart::Im, *op, [x, y, z]),
                 );
             }
             ternary!(IfThenElse, cond, t, f) if e.ty == ComplexT => {
@@ -1539,6 +1554,10 @@ mod tests {
         test("|Β(x + i y, i x)|", "(AbsBeta x y 0 x)");
         test("|F(x + i y, i x)|", "(AbsEllipticFInc x y 0 x)");
         test("|I(x, i y)|", "(AbsBesselI x 0 0 y)");
+        test(
+            "|I(x + i y, i x, 2)|",
+            "(AbsBetaIncRegularized x y 0 x 2 0)",
+        );
         test("|K(x, i y)|", "(AbsBesselK x 0 0 y)");
         test("|Li(x + i y, i x)|", "(AbsPolyLog x y 0 x)");
         test("|sn(x + i y, i x)|", "(AbsJacobi(S, N) x y 0 x)");
@@ -1549,6 +1568,7 @@ mod tests {
             "(AbsTanh (Sinh (Times -1 y)) (Cos x) (Sin x))",
         );
         test("|Γ(x + i y)|", "(AbsGamma x y)");
+        test("|Γ(x + i y, i x)|", "(AbsGammaInc x y 0 x)");
         test("|ψ(x + i y)|", "(AbsPolyGamma 0 x y)");
         test("|ψ(2, x + i y)|", "(AbsPolyGamma 2 x y)");
         test("|ζ(x + i y)|", "(AbsHurwitzZeta x y 1 0)");

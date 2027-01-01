@@ -16,6 +16,7 @@ use crate::{
             disk::Disk,
             ln_hypot,
             polygamma::{hurwitz_zeta_bound, ln_gamma, polygamma},
+            taylor_model::TaylorModel,
             I_ONE_HALF, NEGATIVE, POSITIVE,
         },
         hypot, i, I_ONE, I_TWO, I_ZERO,
@@ -259,7 +260,7 @@ fn abs_gamma(z: Complex) -> Interval {
 
 /// Returns enclosures of B(a, b) and |B(a, b)|, where each of `args` = \[a, b\] must contain
 /// a point at which Γ is defined.
-fn beta(args: [Complex; 2]) -> (Complex, Interval) {
+pub(super) fn beta(args: [Complex; 2]) -> (Complex, Interval) {
     thread_local! {
         static CACHE: Cache<[Complex; 2], (Complex, Interval)> = const { RefCell::new(Vec::new()) };
     }
@@ -406,7 +407,7 @@ fn expand<const N: usize>(
 }
 
 /// Returns enclosures of Γ(`z`) and |Γ(`z`)|, where `z` must contain a point at which Γ is defined.
-fn gamma(z: Complex) -> (Complex, Interval) {
+pub(super) fn gamma(z: Complex) -> (Complex, Interval) {
     thread_local! {
         static CACHE: Cache<Complex, (Complex, Interval)> = const { RefCell::new(Vec::new()) };
     }
@@ -417,8 +418,13 @@ fn gamma(z: Complex) -> (Complex, Interval) {
         if is_loose {
             abs = abs.intersection(abs_gamma(z));
         }
-        let w = w.intersection(gamma_near_pole(z));
-        (w.intersection(Complex::square(abs)), abs)
+        let mut w = w
+            .intersection(gamma_near_pole(z))
+            .intersection(Complex::square(abs));
+        if z.im == I_ZERO {
+            w.im = I_ZERO;
+        }
+        (w, abs)
     })
 }
 
@@ -435,10 +441,14 @@ fn gamma_near_pole(z: Complex) -> Complex {
     })
 }
 
+/// Returns `true` if z is a pole of Γ.
+pub(super) fn is_gamma_pole(z: Complex) -> bool {
+    z.is_real_integer() && z.re.inf() <= 0.0
+}
+
 /// Returns `true` if `z` is {n} for a positive integer n.
 fn is_positive_integer(z: Complex) -> bool {
-    let x = z.re.inf();
-    z.im == I_ZERO && z.re.is_singleton() && x > 0.0 && x % 1.0 == 0.0
+    z.is_real_integer() && z.re.inf() > 0.0
 }
 
 /// Returns an enclosure of r exp(s ζ + e) / ζ for r, s, and ζ in `r`, `s`, and `zeta`, where
@@ -540,7 +550,7 @@ fn pi_csc_sqr_bound(z: Complex) -> Interval {
 
 /// Returns enclosures of 1/Γ(`z`) and |1/Γ(`z`)|, where `z` must contain a point
 /// at which Γ is defined.
-fn recip_gamma(z: Complex) -> (Complex, Interval) {
+pub(super) fn recip_gamma(z: Complex) -> (Complex, Interval) {
     thread_local! {
         static CACHE: Cache<Complex, (Complex, Interval)> = const { RefCell::new(Vec::new()) };
     }
@@ -551,8 +561,43 @@ fn recip_gamma(z: Complex) -> (Complex, Interval) {
         if is_loose {
             abs = abs.intersection(abs_gamma(z).recip());
         }
-        (w.intersection(Complex::square(abs)), abs)
+        let mut w = w.intersection(Complex::square(abs));
+        if z.im == I_ZERO {
+            w.im = I_ZERO;
+        }
+        (w, abs)
     })
+}
+
+/// Returns the models of f and g for which Γ(1 - s) = f eᵍ, or [`None`] if the box is too wide.
+pub(super) fn reflected_gamma<const N: usize>(
+    s: TaylorModel<N>,
+) -> Option<(TaylorModel<N>, TaylorModel<N>)> {
+    let (p, q, g) = reflected_gamma_factors(s)?;
+    Some((p * q.recip()?, g))
+}
+
+/// Returns the models of p, q, and g for which Γ(1 - s) = p eᵍ / q, where p is not 0,
+/// or [`None`] if the box is too wide.
+pub(super) fn reflected_gamma_factors<const N: usize>(
+    s: TaylorModel<N>,
+) -> Option<(TaylorModel<N>, TaylorModel<N>, TaylorModel<N>)> {
+    let [sigma, t] = s.center();
+    if sigma <= 0.5 {
+        // Γ(w) = Γ(w + 1) / w.
+        let w = -s + 1.0;
+        let (gamma, ln_gamma) = (w + 1.0).ln_gamma()?;
+        return Some((gamma.into(), w, ln_gamma));
+    }
+    // Γ(1 - s) = π s / (sin(π s) Γ(s + 1)) (DLMF 5.5.3). Let s = n + ε for an integer n,
+    // and let c = ±πi. Then π / sin(π s) = (-1)ⁿ e^(c ε) / (ε φ(2 c ε)), where φ(x) = (eˣ - 1) / x.
+    // The sign of c is that for which |e^(c ε)| ≤ 1.
+    let n = sigma.round();
+    let e = s - n;
+    let c = Disk::from(Complex::I * Interval::PI) * if t <= 0.0 { -1.0 } else { 1.0 };
+    let (gamma, ln_gamma) = (s + 1.0).ln_gamma()?;
+    let q = e * (e * c * 2.0).exprel()? * (1.0 - 2.0 * (n % 2.0));
+    Some((s * gamma.recip()?, q, e * c - ln_gamma))
 }
 
 /// Returns an upper bound of |ψ'(`z`)|, which is +∞ if `z` contains a pole of Γ.

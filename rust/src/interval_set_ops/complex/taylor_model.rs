@@ -9,6 +9,7 @@ use crate::interval_set_ops::{
     },
     i,
 };
+use inari::Interval;
 use std::{
     array::from_fn,
     ops::{Add, Mul, Neg, Sub},
@@ -253,9 +254,20 @@ impl<const N: usize> Sub<f64> for TaylorModel<N> {
     }
 }
 
+/// Returns e such that f(z + t) - f(z) - f'(z) t ∈ f'(z) e for |t| ≤ r, where f is an analytic
+/// function such that |f''| ≤ q |f'| on the line segment from z to z + t, or [`None`] if e is
+/// unbounded.
+pub(super) fn linearization_error(q: Interval, r: Interval) -> Option<Disk> {
+    // |f'(z + t)| ≤ |f'(z)| e^(q r).
+    let growth = exp_sup((q * r).sup());
+    growth
+        .is_finite()
+        .then(|| Disk::disk(i(growth) * q * r.sqr() * I_ONE_HALF))
+}
+
 /// Returns the truncation error of a sum to aim for over the box of `x` and `y`,
 /// relative to its terms.
-pub(super) fn target_error(x: TaylorModel<2>, y: TaylorModel<2>) -> f64 {
+pub(super) fn target_error<const N: usize>(x: TaylorModel<N>, y: TaylorModel<N>) -> f64 {
     let rad = (x.linear() + y.linear()).rad();
     // The error need not be much smaller than that of the models, which is proportional to `rad`²,
     // or the linear terms, which are proportional to `rad`.

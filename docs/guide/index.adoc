@@ -1136,77 +1136,100 @@ https://functions.wolfram.com/GammaBetaErf/Beta/[MFS]
 |===
 |Input |Interpreted as |Notes |Links
 
-4+s|Real Functions
-|`Gamma(a, x)` or ``Γ(a, x)``^<<key-Gamma-incomplete,1>>^ +
-`gamma(a, x)` or ``γ(a, x)``^<<key-gamma-incomplete,2>>,<<gamma-note,3>>^
-|stem:[Γ(a, x)] +
-stem:[γ(a, x)]
-|The https://en.wikipedia.org/wiki/Incomplete_gamma_function[upper and lower incomplete gamma functions]. +
-stem:[a] must be a real constant. +
-stem:[γ(a, x)] is undefined if stem:[a ∈ ℤ_{≤ 0}].
+4+s|Complex Functions^<<real-note-incomplete,1>>^
+|`Gamma(a, z)` or ``Γ(a, z)``^<<key-Gamma-incomplete,2>>^
+|stem:[Γ(a, z)]
+|The https://en.wikipedia.org/wiki/Incomplete_gamma_function[upper incomplete gamma function]. +
+Undefined if stem:[z = 0 ∧ \Re a ≤ 0]. +
+As a real function, undefined for stem:[z < 0] unless stem:[a] is a positive integer constant. +
+Branch cuts: for a fixed stem:[a ∉ ℤ_{> 0}], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
-https://functions.wolfram.com/GammaBetaErf/Gamma2/[MFS] +
-https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/Gamma2/[MFS]
+
+|`gamma(a, z)` or ``γ(a, z)``^<<key-gamma-incomplete,3>>,<<gamma-note,4>>^
+|stem:[γ(a, z)]
+|The https://en.wikipedia.org/wiki/Incomplete_gamma_function[lower incomplete gamma function]. +
+Undefined if stem:[a ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0)]. +
+As a real function, undefined for stem:[z < 0] unless stem:[a] is a positive integer constant. +
+Branch cuts: for a fixed stem:[a ∉ ℤ_{> 0}], stem:[(−∞, 0)], continuous from above.
+|https://mathworld.wolfram.com/IncompleteGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Gamma3/[MFS]
 
-|`Q(a, x)` +
-`P(a, x)`
-|stem:[Q(a, x) = \dfrac{Γ(a, x)}{Γ(a)}] +
-stem:[P(a, x) = \dfrac{γ(a, x)}{Γ(a)}]
-|The https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[regularized upper and lower incomplete gamma functions]. +
-stem:[a] must be a real constant. +
-stem:[Q(a, x) = 0] and stem:[P(a, x) = 1] for stem:[x ≠ 0] where stem:[Γ(a)] is not defined.
+|`Q(a, z)`
+|stem:[Q(a, z) = \dfrac{Γ(a, z)}{Γ(a)}]
+|The https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[regularized upper incomplete gamma function]. +
+stem:[Q(a, z) = 0] for stem:[z ≠ 0] where stem:[Γ(a)] is not defined. +
+Undefined if stem:[z = 0 ∧ \Re a ≤ 0]. +
+As a real function, undefined for stem:[z < 0] unless stem:[a] is an integer constant. +
+Branch cuts: for a fixed stem:[a ∉ ℤ], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
-https://functions.wolfram.com/GammaBetaErf/GammaRegularized/[MFS] +
-https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
+https://functions.wolfram.com/GammaBetaErf/GammaRegularized/[MFS]
+
+|`P(a, z)`
+|stem:[P(a, z) = \dfrac{γ(a, z)}{Γ(a)}]
+|The https://en.wikipedia.org/wiki/Incomplete_gamma_function#Regularized_gamma_functions_and_Poisson_random_variables[regularized lower incomplete gamma function]. +
+stem:[P(a, z) = 1] for stem:[z ≠ 0] where stem:[Γ(a)] is not defined. +
+Undefined if stem:[z = 0 ∧ \Re a ≤ 0]. +
+As a real function, undefined for stem:[z < 0] unless stem:[a] is an integer constant. +
+Branch cuts: for a fixed stem:[a ∉ ℤ], stem:[(−∞, 0)], continuous from above.
+|https://mathworld.wolfram.com/RegularizedGammaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/GammaRegularized3/[MFS]
 
-|``Q⁻¹(a, y)``^<<key-inverse-incomplete,4>>^ +
-``P⁻¹(a, y)``^<<key-inverse-incomplete,4>>^
-|stem:[Q^{-1}(a, y)] +
-stem:[P^{-1}(a, y)]
-|The inverses of stem:[Q(a, x)] and stem:[P(a, x)] in stem:[x ≥ 0]. +
-stem:[a] must be a real constant. +
-Undefined if stem:[a ≤ 0].
-|https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/[MFS] +
-https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/[MFS]
-
-|`Beta(x, a, b)` or ``Β(x, a, b)``^<<key-Beta-incomplete,5>>^
-|stem:[\mathrm{B}_x(a, b)]
+|`Beta(z, a, b)` or ``Β(z, a, b)``^<<key-Beta-incomplete,5>>^
+|stem:[\mathrm{B}_z(a, b)]
 |The https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[incomplete beta function]. +
-stem:[a] and stem:[b] must be real constants. +
-Undefined if stem:[a ∈ ℤ_{≤ 0}].
+Undefined if stem:[a ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0) ∨ (z = 1 ∧ \Re b ≤ 0)]. +
+As a real function, undefined for stem:[z < 0] unless stem:[a] is a positive integer constant, and for stem:[z > 1] unless stem:[b] is a positive integer constant. +
+Branch cuts: for a fixed stem:[a ∉ ℤ_{> 0}], stem:[(−∞, 0)], continuous from above; for a fixed stem:[b ∉ ℤ_{> 0}], stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/IncompleteBetaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/Beta3/[MFS]
 
-|`I(x, a, b)`
-|stem:[I_x(a, b) = \dfrac{\mathrm{B}_x(a, b)}{\mathrm{B}(a, b)}]
+|`I(z, a, b)`
+|stem:[I_z(a, b) = \dfrac{\mathrm{B}_z(a, b)}{\mathrm{B}(a, b)}]
 |The https://en.wikipedia.org/wiki/Beta_function#Incomplete_beta_function[regularized incomplete beta function]. +
-stem:[a] and stem:[b] must be real constants. +
-stem:[I_x(a, b) = 1] for stem:[x ≠ 0] where stem:[Γ(a + b)] is defined but stem:[Γ(a)] is not. +
-stem:[I_x(a, b) = 0] for stem:[x ≠ 1] where stem:[Γ(a + b)] is defined but stem:[Γ(b)] is not.
+Undefined if stem:[a + b ∈ ℤ_{≤ 0} ∨ (z = 0 ∧ \Re a ≤ 0) ∨ (z = 1 ∧ \Re b ≤ 0)]. +
+Otherwise, stem:[I_z(a, b) = 1] if stem:[a ∈ ℤ_{≤ 0}], and stem:[I_z(a, b) = 0] if stem:[b ∈ ℤ_{≤ 0}]. +
+As a real function, undefined for stem:[z < 0] unless stem:[a] is an integer constant or stem:[b] is a nonpositive integer constant, and for stem:[z > 1] unless stem:[b] is an integer constant or stem:[a] is a nonpositive integer constant. +
+Branch cuts: for a fixed stem:[a ∉ ℤ], stem:[(−∞, 0)], continuous from above; for a fixed stem:[b ∉ ℤ], stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/RegularizedBetaFunction.html[MW]
 https://functions.wolfram.com/GammaBetaErf/BetaRegularized/[MFS]
 
-|``I⁻¹(y, a, b)``^<<key-inverse-incomplete,4>>^
+4+s|Real Functions
+|``Q⁻¹(a, y)``^<<key-inverse-incomplete,6>>^
+|stem:[Q^{-1}(a, y)]
+|The inverse regularized upper incomplete gamma function. +
+The range is stem:[[0, ∞)]. +
+Undefined if stem:[a ≤ 0].
+|https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized/[MFS]
+
+|``P⁻¹(a, y)``^<<key-inverse-incomplete,6>>^
+|stem:[P^{-1}(a, y)]
+|The inverse regularized lower incomplete gamma function. +
+The range is stem:[[0, ∞)]. +
+Undefined if stem:[a ≤ 0].
+|https://functions.wolfram.com/GammaBetaErf/InverseGammaRegularized3/[MFS]
+
+|``I⁻¹(y, a, b)``^<<key-inverse-incomplete,6>>^
 |stem:[I_y^{-1}(a, b)]
-|The inverse of stem:[I_x(a, b)] in stem:[0 ≤ x ≤ 1]. +
-stem:[a] and stem:[b] must be real constants. +
+|The inverse regularized incomplete beta function. +
+The range is stem:[[0, 1\]]. +
 Undefined if stem:[a ≤ 0 ∨ b ≤ 0].
 |https://functions.wolfram.com/GammaBetaErf/InverseBetaRegularized/[MFS]
 |===
 
 [.footnotes]
 --
-[[key-Gamma-incomplete]]^1^ Type `Γ` with kbd:[⌥ + ⇧ + G] on macOS or kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + G] on Windows.
+[[real-note-incomplete]]^1^ Complex functions are interpreted as real functions when all arguments are real.
 
-[[key-gamma-incomplete]]^2^ Type `γ` with kbd:[⌥ + G] on macOS or kbd:[{nbsp}Alt{nbsp} + G] on Windows.
+[[key-Gamma-incomplete]]^2^ Type `Γ` with kbd:[⌥ + ⇧ + G] on macOS or kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + G] on Windows.
 
-[[gamma-note]]^3^ `gamma` or `γ` also denotes the Euler–Mascheroni constant, so `γ(x)` is interpreted as stem:[γ] times stem:[x].
+[[key-gamma-incomplete]]^3^ Type `γ` with kbd:[⌥ + G] on macOS or kbd:[{nbsp}Alt{nbsp} + G] on Windows.
 
-[[key-inverse-incomplete]]^4^ Type `⁻¹` with kbd:[⌥ + −] on macOS or kbd:[{nbsp}Alt{nbsp} + −] on Windows.
+[[gamma-note]]^4^ `gamma` or `γ` also denotes the Euler–Mascheroni constant, so `γ(x)` is interpreted as stem:[γ] times stem:[x].
 
 [[key-Beta-incomplete]]^5^ Type `Β` (Beta) with kbd:[⌥ + ⇧ + B] on macOS or kbd:[{nbsp}Alt{nbsp} + {nbsp}Shift{nbsp} + B] on Windows.
+
+[[key-inverse-incomplete]]^6^ Type `⁻¹` with kbd:[⌥ + −] on macOS or kbd:[{nbsp}Alt{nbsp} + −] on Windows.
 --
 
 ==== Error Functions and Fresnel Integrals

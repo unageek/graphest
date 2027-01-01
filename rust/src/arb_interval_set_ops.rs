@@ -4,7 +4,8 @@ use crate::{
 };
 use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::Itertools;
-use std::{cell::RefCell, thread::LocalKey};
+use kevy_hash::FxHashMap;
+use std::{cell::RefCell, hash::Hash, thread::LocalKey};
 
 macro_rules! ge {
     ($x:expr, $y:expr) => {{
@@ -216,6 +217,7 @@ const ZERO_TO_ONE: Interval = const_interval!(0.0, 1.0);
 
 mod airy;
 mod bessel;
+mod beta_inc;
 mod elliptic;
 mod erf_fresnel;
 mod exp_log;
@@ -234,11 +236,18 @@ pub(crate) use {
         bessel_envelope_elementary, bessel_i, bessel_j, bessel_k, bessel_y, complex_bessel_at,
         roots_of_unity,
     },
+    beta_inc::{
+        beta_inc, beta_inc_domain, beta_inc_regularized, beta_inc_regularized_domain,
+        is_beta_inc_monotone,
+    },
     elliptic::complex_elliptic_upper_half,
     erf_fresnel::complex_erf_fresnel,
     exp_log::{complex_exp_at, complex_ln_at, exp, ln},
     gamma::{beta_over, is_pole_free, rgamma_over, split_at_gamma_pole},
-    gamma_inc::{complex_exp_integral_e_at, exp_integral_e},
+    gamma_inc::{
+        complex_exp_integral_e_at, exp_integral_e, gamma_inc, gamma_inc_lower,
+        gamma_inc_lower_regularized, gamma_inc_regularized,
+    },
     hyperbolic::{asinh, cosh, sinh, tanh},
     integrals::complex_integral_upper_half,
     trig::{atan2, complex_sinc, cos, sin},
@@ -507,6 +516,30 @@ pub(crate) fn cached<K: Copy + PartialEq, T: Clone>(
     f: impl FnOnce() -> T,
 ) -> T {
     cached_with_capacity(cache, 16, x, f)
+}
+
+/// A cache that holds many more results than [`Cache`].
+type CacheMap<K> = RefCell<FxHashMap<K, Interval>>;
+
+/// Does the same as [`cached`] for functions that are slow and are evaluated at the corners
+/// of boxes, which adjacent boxes share.
+fn cached_in_map<K: Copy + Eq + Hash>(
+    cache: &'static LocalKey<CacheMap<K>>,
+    x: K,
+    f: impl FnOnce() -> Interval,
+) -> Interval {
+    const CAPACITY: usize = 65536;
+    if let Some(y) = cache.with_borrow(|c| c.get(&x).copied()) {
+        return y;
+    }
+    let y = f();
+    cache.with_borrow_mut(|c| {
+        if c.len() == CAPACITY {
+            c.clear();
+        }
+        c.insert(x, y);
+    });
+    y
 }
 
 /// Does the same as [`cached`], but keeps the last `capacity` results.

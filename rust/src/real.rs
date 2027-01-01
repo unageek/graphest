@@ -429,10 +429,39 @@ impl Real {
     impl_op!(fresnel_c(x));
     impl_op!(fresnel_s(x));
     impl_op!(gamma(x), x.gamma(None));
-    impl_op!(gamma_inc(a, x));
-    impl_op!(gamma_inc_lower(a, x));
-    impl_op!(gamma_inc_lower_regularized(a, x));
-    impl_op!(gamma_inc_regularized(a, x));
+
+    pub fn gamma_inc(self, x: Self) -> Self {
+        self.gamma_inc_impl(
+            x,
+            QuaternaryComplexOp::GammaInc,
+            TupperIntervalSet::gamma_inc,
+        )
+    }
+
+    pub fn gamma_inc_lower(self, x: Self) -> Self {
+        self.gamma_inc_impl(
+            x,
+            QuaternaryComplexOp::GammaIncLower,
+            TupperIntervalSet::gamma_inc_lower,
+        )
+    }
+
+    pub fn gamma_inc_lower_regularized(self, x: Self) -> Self {
+        self.gamma_inc_impl(
+            x,
+            QuaternaryComplexOp::GammaIncLowerRegularized,
+            TupperIntervalSet::gamma_inc_lower_regularized,
+        )
+    }
+
+    pub fn gamma_inc_regularized(self, x: Self) -> Self {
+        self.gamma_inc_impl(
+            x,
+            QuaternaryComplexOp::GammaIncRegularized,
+            TupperIntervalSet::gamma_inc_regularized,
+        )
+    }
+
     impl_op!(gcd(x, y), x.gcd(&y, None), rational_ops::gcd(x, y), None);
 
     pub fn hurwitz_zeta(self, a: Self) -> Self {
@@ -607,6 +636,34 @@ impl Real {
         let is_nonnegative = x.x.iter().all(|x| x.x.inf() >= 0.0);
         let is_nonzero = x.x.iter().all(|x| !x.x.contains(0.0));
         if is_integer.certainly_false() || is_nonnegative && (is_positive || is_nonzero) {
+            return f_real(&self.x, &x.x).into();
+        }
+        let [y, b] = [Self::zero(), Self::zero()];
+        let z = self.part4(y, x, b, ComplexPart::Re, f);
+        if is_integer.certainly_true() {
+            z
+        } else {
+            z.or_undefined()
+        }
+    }
+
+    /// Evaluates f(a, x), where a is `self`, f is one of the incomplete gamma functions,
+    /// and `f_real` is the function for real operands.
+    fn gamma_inc_impl(
+        self,
+        x: Self,
+        f: QuaternaryComplexOp,
+        f_real: fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet,
+    ) -> Self {
+        use QuaternaryComplexOp::*;
+        // P(a, x) and Q(a, x) are defined for x < 0 only if a is an integer,
+        // and Γ(a, x) and γ(a, x) only if a is a positive integer.
+        let is_integer = self.is_integer();
+        let is_nonpositive = self.x.iter().all(|a| a.x.sup() <= 0.0);
+        if is_integer.certainly_false()
+            || matches!(f, GammaInc | GammaIncLower) && is_nonpositive
+            || x.x.iter().all(|x| x.x.inf() >= 0.0)
+        {
             return f_real(&self.x, &x.x).into();
         }
         let [y, b] = [Self::zero(), Self::zero()];
@@ -832,12 +889,32 @@ mod tests {
         test(real(1, 1).bessel_i(real(-2, 1)), i, Decoration::Dac);
         test(real(-2, 1).polylog(real(3, 1)), -1.5, Decoration::Dac);
         test(inexact(-2).polylog(real(3, 1)), -1.5, Decoration::Trv);
-        // E₋₁(1), J₂(0), ζ(2, 1/2), and Li₋₂(1/2) are defined even if the orders are not integers.
+        // Γ(2, -2) = -e², γ(2, -2) = 1 + e², P(-1, -2) = 1, and Q(3, -2) = e².
+        let e2 = 7.38905609893065;
+        test(real(2, 1).gamma_inc(real(-2, 1)), -e2, Decoration::Dac);
+        test(inexact(2).gamma_inc(real(-2, 1)), -e2, Decoration::Trv);
+        let x = real(-2, 1);
+        test(
+            real(2, 1).gamma_inc_lower(x),
+            8.38905609893065,
+            Decoration::Dac,
+        );
+        let x = real(-2, 1);
+        test(
+            real(-1, 1).gamma_inc_lower_regularized(x),
+            1.0,
+            Decoration::Dac,
+        );
+        let x = real(-2, 1);
+        test(real(3, 1).gamma_inc_regularized(x), e2, Decoration::Dac);
+        // E₋₁(1), Γ(2, 0), J₂(0), ζ(2, 1/2), and Li₋₂(1/2) are defined even if the orders are not
+        // integers.
         test(
             inexact(-1).exp_integral_e(Real::one()),
             0.7357588823428847,
             Decoration::Dac,
         );
+        test(inexact(2).gamma_inc(Real::zero()), 1.0, Decoration::Dac);
         test(inexact(2).bessel_j(Real::zero()), 0.0, Decoration::Dac);
         test(
             inexact(2).hurwitz_zeta(real(1, 2)),
@@ -848,6 +925,10 @@ mod tests {
         for y in [
             real(-1, 2).exp_integral_e(real(-1, 2)),
             real(1, 1).exp_integral_e(real(-1, 2)),
+            real(1, 2).gamma_inc(real(-1, 2)),
+            real(-1, 1).gamma_inc(real(-1, 2)),
+            real(-1, 1).gamma_inc_lower(real(-1, 2)),
+            real(-1, 2).gamma_inc_regularized(real(-1, 2)),
             real(1, 2).bessel_j(real(-1, 2)),
             real(1, 2).hurwitz_zeta(real(-1, 2)),
             real(-1, 2).polylog(real(3, 1)),

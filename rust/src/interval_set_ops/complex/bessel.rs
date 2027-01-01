@@ -517,7 +517,7 @@ fn vanishing_part(f: QuaternaryComplexOp, n: Complex, z: Complex) -> Option<Comp
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{number, rect, samples, set};
+    use crate::interval_set_ops::complex::tests::{hull, number, rect, samples, set};
     use itertools::Itertools;
     use std::{
         array::from_fn,
@@ -536,10 +536,6 @@ mod tests {
 
     fn eval_real(f: QuaternaryComplexOp, n: Interval, x: Interval) -> TupperIntervalSet {
         set(n).bessel_real(&set(x), f)
-    }
-
-    fn hull(x: &TupperIntervalSet) -> Interval {
-        x.iter().fold(Interval::EMPTY, |x, y| x.convex_hull(y.x))
     }
 
     #[test]

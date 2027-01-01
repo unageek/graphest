@@ -20,7 +20,8 @@ use crate::{
         complex::{
             arithmetic::Complex,
             disk::Disk,
-            polylog::{gamma_power, is_nearly_point, reflected_gamma},
+            gamma::reflected_gamma,
+            polylog::{gamma_power, is_nearly_point},
             taylor_model::{target_error, TaylorModel},
             zeta::{bernoulli::bernoulli, fourier::fourier, right_half},
         },
@@ -212,7 +213,7 @@ fn coefficients(s: Complex, j: usize) -> Option<Coefficients> {
 }
 
 /// Returns `true` if |s - n| ≤ `max_distance`, or if |s - n| is small compared with the width of s.
-fn is_near(s: Complex, n: f64, max_distance: f64) -> bool {
+pub(in crate::interval_set_ops::complex) fn is_near(s: Complex, n: f64, max_distance: f64) -> bool {
     let d = (s - Complex::ONE * i(n)).abs();
     d.sup() <= max_distance || d.sup() < 0.75 && d.inf() < 0.5 * d.sup()
 }

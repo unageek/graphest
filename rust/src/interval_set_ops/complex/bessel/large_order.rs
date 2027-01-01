@@ -5,8 +5,8 @@ use crate::{
     ast::QuaternaryComplexOp,
     interval_set_ops::{
         complex::{
-            arithmetic::{infimum, split_interval, supremum, Complex},
-            polygamma::ln_gamma,
+            arithmetic::{split_interval, Complex},
+            polygamma::ln_gamma_over_power,
             I_ONE_HALF,
         },
         i, I_ONE, I_ZERO,
@@ -34,25 +34,6 @@ fn around_one(error: Interval) -> Interval {
     (I_ONE + Complex::square(error).re).max(I_ZERO)
 }
 
-/// Returns the range of |Γ(n + a) w⁻ⁿ| e^(l π |Im(n)|) for a, l ∈ {0, 1}, where Re(n) ≥ 0,
-/// |n| ≥ 3/2, and |w| ≤ |n| / 2.
-fn gamma_over_power(a: f64, l: f64, n: Complex, ln_w: Complex) -> Interval {
-    // Let n = ν + i τ. By DLMF 5.7.6 and 5.11.2, Im(ψ(ν + i |τ|)) ≥ 0, and
-    // |ψ(n) - log(n)| ≤ 1 / (2 |n|) + 0.24 / |n|² < log(2). Hence, apart from the factor
-    // e^(τ arg(w)), it increases with ν, and it decreases with |τ| if l = 0, or increases if l = 1.
-    let ln_g = |nu: Interval, abs_tau: Interval| {
-        ln_gamma(nu + i(a), abs_tau).re - nu * ln_w.re + i(l) * Interval::PI * abs_tau
-    };
-    let abs_tau = n.im.abs();
-    let mut taus = [infimum(abs_tau), supremum(abs_tau)];
-    if l == 0.0 {
-        taus.reverse();
-    }
-    let inf = ln_g(infimum(n.re), taus[0]).inf();
-    let sup = ln_g(supremum(n.re), taus[1]).sup();
-    exp(interval!(inf, sup).unwrap() + n.im * ln_w.im)
-}
-
 /// Returns an enclosure of |fₙ(z)|, which is narrow if |z|² is small compared with |n|,
 /// or [`None`] if |n| is less than 2 or |z|, or if no bound is found for the power series.
 pub(super) fn large_order(f: QuaternaryComplexOp, n: Complex, z: Complex) -> Option<Interval> {
@@ -70,8 +51,9 @@ pub(super) fn large_order(f: QuaternaryComplexOp, n: Complex, z: Complex) -> Opt
     let is_negative = n.re.sup() <= 0.0;
     let n = if is_negative { -n } else { n };
     let w = z * I_ONE_HALF;
-    let ln_w = w.ln();
-    let g = |a: f64, l: f64| gamma_over_power(a, l, n, ln_w);
+    let ln_w_over_i = w.ln_over_i();
+    // |Γ(n + k) w⁻ⁿ| e^(l π |Im(n)|).
+    let g = |k: f64, l: f64| exp(ln_gamma_over_power(k, l, n, ln_w_over_i));
 
     // |sin(n π)| e^(-π |Im(n)|) and |cos(n π)| e^(-π |Im(n)|).
     let u = (Complex::new(n.re, n.im.abs()) * (Complex::I * Interval::TAU)).exp();
@@ -129,7 +111,8 @@ fn ratio_to_leading_term(nu: f64, w: Complex) -> Option<Interval> {
         interval!(m, f64::INFINITY).unwrap(),
         const_interval!(-0.5, 0.5),
     );
-    let g = |a: f64| gamma_over_power(a, 0.0, n, w.ln());
+    let ln_w_over_i = w.ln_over_i();
+    let g = |k: f64| exp(ln_gamma_over_power(k, 0.0, n, ln_w_over_i));
     let error = s_minus_error + i(4.0) * abs_series(n, r)? / (g(0.0) * g(1.0));
     Some(around_one(error))
 }
@@ -195,6 +178,10 @@ mod tests {
             // `n` is near an integer.
             (BesselJ, [-20.0, 0.25], [0.0, 0.0], [1.0, 0.0], 0.1),
             (BesselY, [-20.0, 0.25], [0.0, 0.0], [1.0, 0.0], 0.1),
+            // Γ(n) and e^(Im(n) arg(z)) nearly cancel.
+            (BesselI, [0.5, 50.0], [0.0, 20.0], [0.0, 1.0], 0.1),
+            (BesselJ, [-0.5, -50.0], [0.0, 20.0], [0.0, 1.0], 0.1),
+            (BesselK, [0.25, 50.0], [0.25, 20.0], [0.0, 1.0], 0.1),
             // Re(n) can be of either sign.
             (BesselJ, [0.0, 20.0], [1.0, 1.0], [1.0, 0.0], 0.1),
             // The errors of the series are not small.
@@ -231,5 +218,14 @@ mod tests {
         assert!(at(BesselY, -X, y).inf() > 1e100);
         assert!(at(BesselY, y, X).inf() > 1e100);
         assert!(at(BesselY, -y, X).inf() > 1e100);
+
+        let n = Complex::new(I_ONE_HALF, X);
+        for f in [BesselI, BesselJ] {
+            assert!(large_order(f, n, number(3.0, 4.0)).unwrap().inf() > 1e50);
+            assert!(large_order(f, n, number(0.0, 5.0)).unwrap().sup() < 4e-3);
+        }
+        // |Kₙ(5 i)| converges to √(π/5) as Im(n) → ∞.
+        let y = large_order(BesselK, n, number(0.0, 5.0)).unwrap();
+        assert!(y.subset(const_interval!(0.76, 0.83)), "{y:?}");
     }
 }

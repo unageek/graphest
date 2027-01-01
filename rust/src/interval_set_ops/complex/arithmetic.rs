@@ -93,6 +93,15 @@ impl Complex {
         Self::new(ln_hypot(self.re, self.im), atan2(self.im, self.re))
     }
 
+    /// Returns log(`self`) - i π/2. Its imaginary part is exact for the argument π/2.
+    pub(super) fn ln_over_i(self) -> Self {
+        if self.im.inf() >= 0.0 {
+            (-Self::I * self).ln()
+        } else {
+            self.ln() - Self::I * Interval::FRAC_PI_2
+        }
+    }
+
     pub(super) fn mid(self) -> Self {
         Self::new(i(self.re.mid()), i(self.im.mid()))
     }
@@ -232,6 +241,11 @@ pub(super) fn mul_power(
     intersection(product, (v, v.abs()))
 }
 
+/// Returns enclosures of -z and |-z| from those of (z, |z|).
+pub(super) fn neg((z, abs): (Complex, Interval)) -> (Complex, Interval) {
+    (-z, abs)
+}
+
 /// Returns an enclosure of `part` of z from those of z and |z|.
 pub(super) fn part_of((z, abs): (Complex, Interval), part: ComplexPart) -> Interval {
     match part {
@@ -274,6 +288,22 @@ fn quarter_turns(z: Complex) -> Option<f64> {
     } else {
         None
     }
+}
+
+/// Returns an enclosure of Re(f(`z`)), where f is an analytic function. For every w ⊆ `z`,
+/// `re(w)` and `derivative(w)` must return enclosures of Re(f(w)) and f'(w).
+pub(super) fn re_by_mean_value(
+    z: Complex,
+    re: impl Fn(Complex) -> Interval,
+    derivative: impl FnOnce(Complex) -> Complex,
+) -> Interval {
+    let [x, y] = [z.re, z.im].map(|x| i(0.0f64.clamp(x.inf(), x.sup())));
+    let z0 = Complex::new(x, y);
+    if z == z0 {
+        return re(z);
+    }
+    // The mean value theorem for Re(f) on the segment between z₀ and a point of `z`.
+    re(z).intersection(re(z0) + ((z - z0) * derivative(z)).re)
 }
 
 /// Returns [0, 1 / inf(`x`)] for nonnegative `x`.

@@ -10,7 +10,6 @@ use crate::{
     rootn, ternary, unary, uninit, var,
     vars::VarSet,
 };
-use inari::Decoration;
 use rug::Rational;
 use std::{collections::HashMap, mem::take, ops::Mul, slice};
 
@@ -656,53 +655,19 @@ pub fn find_unknown_type_expr(e: &Expr) -> Option<&Expr> {
 ///
 /// Precondition: [`find_unknown_type_expr`] has found no expression in the expression.
 pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
-    use {BinaryOp::*, TernaryOp::*};
-    let eval = |x: &Expr| {
+    use BinaryOp::*;
+    let value = |x: &Expr| {
         let mut x = x.clone();
         pre_transform(&mut x);
         simplify(&mut x);
-        x.eval().cloned()
-    };
-    let value = |x: &Expr| eval(x).and_then(|x| x.to_f64());
-    let is_real_constant = |x: &Expr| {
-        eval(x).is_some_and(|x| {
-            let x = x.interval_set();
-            x.len() == 1
-                && x.decoration() >= Decoration::Def
-                && x.iter().all(|x| x.x.is_common_interval())
-        })
+        x.eval().and_then(|x| x.to_f64())
     };
     e.subexprs().find_map(|e| match e {
-        binary!(
-            GammaInc
-                | GammaIncLower
-                | GammaIncLowerRegularized
-                | GammaIncRegularized
-                | InverseGammaIncLowerRegularized
-                | InverseGammaIncRegularized,
-            a,
-            _
-        ) => {
-            if is_real_constant(a) {
-                None
-            } else {
-                Some((a, "the parameter must be a real constant"))
-            }
-        }
         binary!(PolyGamma, n, _) => match value(n) {
             // Arb's cost grows with n, e.g., to about 0.1 s per evaluation for n = 2^52.
             Some(n) if n >= 0.0 && n < (1u64 << 32) as f64 && n % 1.0 == 0.0 => None,
             _ => Some((n, "the order must be a nonnegative integer")),
         },
-        ternary!(
-            BetaInc | BetaIncRegularized | InverseBetaIncRegularized,
-            _,
-            a,
-            b
-        ) => [a, b]
-            .into_iter()
-            .find(|x| !is_real_constant(x))
-            .map(|x| (x, "the parameter must be a real constant")),
         _ => None,
     })
 }

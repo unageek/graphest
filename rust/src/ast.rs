@@ -114,6 +114,10 @@ pub enum QuaternaryComplexOp {
     EllipticFInc,
     EllipticPi,
     ExpIntegralE,
+    GammaInc,
+    GammaIncLower,
+    GammaIncLowerRegularized,
+    GammaIncRegularized,
     HurwitzZeta,
     Jacobi(JacobiLetter, JacobiLetter),
     PolyLog,
@@ -122,6 +126,8 @@ pub enum QuaternaryComplexOp {
 /// A complex function of six real variables, counting a complex variable as two.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum SenaryComplexOp {
+    BetaInc,
+    BetaIncRegularized,
     EllipticPiInc,
 }
 
@@ -1291,6 +1297,10 @@ impl Expr {
                     | EllipticFInc
                     | EllipticPi
                     | ExpIntegralE
+                    | GammaInc
+                    | GammaIncLower
+                    | GammaIncLowerRegularized
+                    | GammaIncRegularized
                     | HurwitzZeta
                     | Intersect
                     | Jacobi(_, _)
@@ -1302,7 +1312,7 @@ impl Expr {
                 x,
                 y
             ) if real_or_complex(x) && real_or_complex(y) && (complex(x) || complex(y)) => ComplexT,
-            ternary!(EllipticPiInc, x, y, z)
+            ternary!(BetaInc | BetaIncRegularized | EllipticPiInc, x, y, z)
                 if [x, y, z].into_iter().all(real_or_complex)
                     && [x, y, z].into_iter().any(complex) =>
             {

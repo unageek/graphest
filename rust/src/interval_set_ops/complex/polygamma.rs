@@ -10,7 +10,7 @@ use crate::{
     interval_set::{Site, TupperIntervalSet},
     interval_set_ops::{
         complex::{
-            arithmetic::{recip_min, Complex},
+            arithmetic::{recip_min, split_interval, Complex},
             disk::Disk,
             gamma::{outside_poles, Expansion, HALF_LN_TAU},
             im_tanh, ln_hypot, re_tanh, I_ONE_HALF, MAX_TO_INF, POSITIVE,
@@ -125,7 +125,7 @@ fn between(g0: Interval, g1: Interval, slope: Interval, len: f64) -> Interval {
     if slope.inf() >= 0.0 || slope.sup() <= 0.0 {
         return g0.convex_hull(g1);
     }
-    if !slope.is_common_interval() {
+    if !slope.is_common_interval() || len == f64::INFINITY {
         return Interval::ENTIRE;
     }
     // Let -p ≤ g' ≤ q. The lower bound is the value at which the line through (a, g(a))
@@ -137,6 +137,21 @@ fn between(g0: Interval, g1: Interval, slope: Interval, len: f64) -> Interval {
     let inf = t * g0 + (I_ONE - t) * g1 - e;
     let sup = (I_ONE - t) * g0 + t * g1 + e;
     interval!(inf.inf(), sup.sup()).unwrap()
+}
+
+/// Returns an enclosure of a convex function f over [t₀, t₁], where `f0` and `f1` are enclosures
+/// of f and f' at t₀ and t₁, and `len` is an upper bound of t₁ - t₀.
+fn convex(f0: [Interval; 2], f1: [Interval; 2], len: f64) -> Interval {
+    let [[f0, df0], [f1, df1]] = [f0, f1];
+    let slope = interval!(df0.inf(), df1.sup()).unwrap();
+    let inf = if slope.inf() >= 0.0 {
+        f0.inf()
+    } else if slope.sup() <= 0.0 {
+        f1.inf()
+    } else {
+        between(f0, f1, slope, len).inf()
+    };
+    interval!(inf, f0.sup().max(f1.sup())).unwrap()
 }
 
 /// Returns f(xᵢ, yⱼ), where \[x₀, x₁\] and \[y₀, y₁\] are the [`endpoints`] of `x` and `y`.
@@ -151,8 +166,8 @@ fn corners<T: Copy>(x: Interval, y: Interval, f: impl Fn(Interval, Interval) -> 
     [left, if x1 == x0 { left } else { at(x1) }]
 }
 
-/// Returns an enclosure of ψ(`x` + i `y`), where y ≥ 0.
-fn digamma(x: Interval, y: Interval) -> Complex {
+/// Returns an enclosure of ψ(x + i y), where y ≥ 0.
+pub(super) fn digamma(x: Interval, y: Interval) -> Complex {
     let mut w = Complex::EMPTY;
     if x.sup() >= 0.5 {
         w = digamma_right(x.intersection(FROM_HALF), y);
@@ -305,6 +320,13 @@ pub(super) fn ln_gamma(x: Interval, y: Interval) -> Complex {
 /// Returns enclosures of log Γ(`z`) and ψ(`z`), where Re(z) ≥ 1/2 and Im(z) ≥ 0.
 /// The parts of `z` must be those returned by [`endpoints`] or almost as narrow as them.
 fn ln_gamma_and_digamma(z: Complex) -> [Complex; 2] {
+    thread_local! {
+        static CACHE: Cache<Complex, [Complex; 2]> = const { RefCell::new(Vec::new()) };
+    }
+    cached(&CACHE, z, || ln_gamma_and_digamma_impl(z))
+}
+
+fn ln_gamma_and_digamma_impl(z: Complex) -> [Complex; 2] {
     let abs = z.abs();
     let [ln_gamma, psi] = if abs.sup() > 1e100 {
         // log Γ(z) = (z - 1/2) (log(z) - 1) + (log(2π) - 1)/2 + e₁ and ψ(z) = log(z) + e₂,
@@ -386,12 +408,87 @@ fn ln_gamma_left(x: Interval, y: Interval) -> Complex {
 /// for `w1` must not be less than those at the end for `w0`.
 fn ln_gamma_on_edge(w0: [Complex; 2], w1: [Complex; 2], len: f64, part: ComplexPart) -> Interval {
     // The derivative of `part` along the edge is Re(ψ), which is increasing; see `digamma_right`.
-    // Therefore, `part` is convex.
-    let [[g0, psi0], [g1, psi1]] = [w0, w1];
-    let [g0, g1] = [g0, g1].map(|g| g.part(part));
-    let slope = interval!(psi0.re.inf(), psi1.re.sup()).unwrap();
-    let inf = between(g0, g1, slope, len).inf();
-    interval!(inf, g0.sup().max(g1.sup())).unwrap()
+    let [f0, f1] = [w0, w1].map(|[g, psi]| [g.part(part), psi.re]);
+    convex(f0, f1, len)
+}
+
+/// Returns an enclosure of log|Γ(z + k) w⁻ᶻ| + l π |Im(z)| for k, l ∈ {0, 1}, where
+/// `ln_w_over_i` is an enclosure of log(w) - i π/2. It is narrow even if the terms nearly cancel.
+pub(super) fn ln_gamma_over_power(k: f64, l: f64, z: Complex, ln_w_over_i: Complex) -> Interval {
+    // log|w⁻ᶻ| = -Re(z) log|w| + Im(z) arg(w). Hence, for ±Im(z) ≥ 0, the result is
+    //   log|Γ(z + k)| + π |Im(z)| / 2 - Re(z) log|w| + (±arg(w) - π/2 + l π) |Im(z)|.
+    let [a, b] = [-ln_w_over_i.re, ln_w_over_i.im];
+    let [y0, y1] = split_interval(z.im, 0.0);
+    let lower = || ln_gamma_plus_linear(k, z.re, -y0, a, -b + i(l - 1.0) * Interval::PI);
+    let upper = || ln_gamma_plus_linear(k, z.re, y1, a, b + i(l) * Interval::PI);
+    match (y0.is_empty(), y1.is_empty()) {
+        (true, _) => upper(),
+        (_, true) => lower(),
+        _ => lower().convex_hull(upper()),
+    }
+}
+
+/// Returns an enclosure of log|Γ(z + k)| + π y / 2 + a x + b y for z = x + i y, where
+/// k ∈ {0, 1} and y ≥ 0.
+fn ln_gamma_plus_linear(k: f64, x: Interval, y: Interval, a: Interval, b: Interval) -> Interval {
+    let [left, right] = split_interval(x, 0.5 - k);
+    let right = if right.is_empty() {
+        right
+    } else {
+        ln_gamma_plus_linear_right(k, right, y, a, b)
+    };
+    let left = if left.is_empty() {
+        left
+    } else {
+        // By DLMF 5.5.3, |Γ(z + k)| = 2 π e^(-π y) / (|1 - u| |Γ(-z + 1 - k)|), where
+        // u = e^(2 i π z).
+        let u = (Complex::new(left, y) * (Complex::I * Interval::TAU)).exp();
+        ln(Interval::TAU / (Complex::ONE - u).abs())
+            - ln_gamma_plus_linear_right(1.0 - k, -left, y, a, -b)
+    };
+    if x == i(0.5 - k) {
+        left.intersection(right)
+    } else {
+        left.convex_hull(right)
+    }
+}
+
+/// Does the same as [`ln_gamma_plus_linear`] for x + k ≥ 1/2.
+fn ln_gamma_plus_linear_right(
+    k: f64,
+    x: Interval,
+    y: Interval,
+    a: Interval,
+    b: Interval,
+) -> Interval {
+    // Let f be the function. ∂²f/∂x² = -∂²f/∂y² = Re(ψ'(z + k)) ≥ 0 (see `digamma_right`), so
+    // f is convex in x and concave in y. ∂f/∂y = π/2 - Im(ψ(z + k)) + b decreases to b as
+    // y → ∞.
+    let f = corners(x, y, |x, y| {
+        if x.sup() == f64::INFINITY || y.sup() == f64::INFINITY {
+            return [Interval::ENTIRE, MAX_TO_INF, b];
+        }
+        let [g, psi] = ln_gamma_and_digamma(Complex::new(x + i(k), y));
+        [
+            g.re + Interval::FRAC_PI_2 * y + a * x + b * y,
+            psi.re + a,
+            Interval::FRAC_PI_2 - psi.im + b,
+        ]
+    });
+    let inf_on_horizontal_edge = |j: usize| {
+        let [f0, f1] = [0, 1].map(|i| [f[i][j][0], f[i][j][1]]);
+        convex(f0, f1, x.wid()).inf()
+    };
+    let sup_on_vertical_edge = |i: usize| {
+        let [f0, f1] = [0, 1].map(|j| [-f[i][j][0], -f[i][j][2]]);
+        -convex(f0, f1, y.wid()).inf()
+    };
+    let mut inf = inf_on_horizontal_edge(0);
+    if b.inf() < 0.0 {
+        inf = inf.min(inf_on_horizontal_edge(1));
+    }
+    let sup = sup_on_vertical_edge(0).max(sup_on_vertical_edge(1));
+    interval!(inf, sup).unwrap()
 }
 
 /// Does the same as [`ln_gamma`] for x ≥ 1/2.
@@ -598,7 +695,7 @@ fn sin_cos_pi(x: Interval) -> (f64, [Interval; 2]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{abs, im, number, re, rect, samples, set};
+    use crate::interval_set_ops::complex::tests::{abs, grid, im, number, re, rect, samples, set};
     use itertools::Itertools;
     use Decoration::*;
 
@@ -615,6 +712,43 @@ mod tests {
 
     fn intervals(x: &TupperIntervalSet) -> Vec<Interval> {
         x.iter().map(|x| x.x).filter(|x| !x.is_empty()).collect()
+    }
+
+    #[test]
+    fn ln_gamma_over_power_bounds() {
+        for (k, l, z, [r_x, r_y], w) in [
+            (1.0, 0.0, [2.0, 10.0], [1.0, 2.0], [1.0, 1.0]),
+            (1.0, 1.0, [2.0, -10.0], [1.0, 2.0], [-1.0, 0.5]),
+            (1.0, 0.0, [2.0, 10.0], [1.0, 2.0], [-1.0, -1.0]),
+            // The terms nearly cancel.
+            (1.0, 0.0, [0.5, 100.0], [0.5, 20.0], [0.0, 2.0]),
+            (0.0, 1.0, [2.0, -100.0], [0.5, 20.0], [0.0, 2.0]),
+            // The derivative in Re(z) or Im(z) changes its sign.
+            (1.0, 0.0, [5.0, 1.0], [0.5, 0.0], [6.0, 0.0]),
+            (0.0, 0.0, [3.5, 3.0], [0.0, 1.0], [2.0, 2.0]),
+            // The rectangles intersect both sides of Re(z + k) = 1/2 or Im(z) = 0.
+            (0.0, 0.0, [0.0, 10.0], [1.0, 1.0], [0.0, 1.0]),
+            (1.0, 0.0, [1.0, 0.0], [0.5, 1.0], [0.0, 1.0]),
+        ] {
+            let w = number(w[0], w[1]);
+            let f = ln_gamma_over_power(k, l, rect(z, [r_x, r_y]), w.ln_over_i());
+            let range = grid(z[0], r_x)
+                .cartesian_product(grid(z[1], r_y))
+                .map(|(x, y)| {
+                    let power = (-number(x, y) * w.ln()).re + i(l) * Interval::PI * i(y.abs());
+                    i((ln_gamma(i(x + k), i(y.abs())).re + power).mid())
+                })
+                .reduce(Interval::convex_hull)
+                .unwrap();
+            assert!(range.subset(f), "{z:?}, {w:?}: {f:?}, {range:?}");
+            let ratio = f.wid() / range.wid();
+            assert!(ratio < 2.0, "{z:?}, {w:?}: {ratio}");
+        }
+
+        // |Γ(1/2 + i y)|² = π / cosh(π y).
+        let z = Complex::new(I_ONE_HALF, const_interval!(10.0, f64::INFINITY));
+        let f = ln_gamma_over_power(0.0, 0.0, z, Complex::I.ln_over_i());
+        assert!(f.subset(HALF_LN_TAU + const_interval!(-1e-12, 1e-12)));
     }
 
     #[test]

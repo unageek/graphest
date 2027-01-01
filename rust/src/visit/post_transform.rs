@@ -1,15 +1,19 @@
 use crate::{
     ast::{
-        BinaryOp, ComplexPart, Expr, NaryOp, QuaternaryComplexOp, QuaternaryOp, TernaryOp, UnaryOp,
-        UndefinedDomain,
+        BinaryOp, ComplexPart, Expr, NaryOp, QuaternaryComplexOp, QuaternaryOp, SenaryComplexOp,
+        TernaryOp, UnaryOp, UndefinedDomain,
     },
     binary, constant, nary, quaternary,
     real::Real,
-    unary, var, vars,
+    ternary, unary, var, vars,
     vars::VarSet,
-    visit::{strip_undefined_for, traverse_expr_mut, VisitCache, VisitMut},
+    visit::{
+        expand_complex_functions::quaternary_from_complex, strip_undefined_for, traverse_expr_mut,
+        VisitCache, VisitMut,
+    },
     Ternary,
 };
+use inari::Interval;
 use rug::{Integer, Rational};
 use std::mem::take;
 
@@ -17,11 +21,17 @@ use std::mem::take;
 ///
 /// - Replace arithmetic expressions with more optimal ones suitable for evaluation.
 ///   It completely removes [`NaryOp::Plus`] and [`NaryOp::Times`].
-/// - Replace Eₙ(x), Iₙ(x), Jₙ(x), ζ(n, x), and Liₙ(x), where n is a constant that can be
-///   an integer, with expressions that are defined on larger domains. The constants in n must have
-///   been folded by [`fold_symbolic_constants`], so that as many integers as possible are known
-///   to be ones.
-/// - Replace n with |n| in Iₙ(z), Jₙ(z), and Yₙ(z) if n is an integer but not a constant.
+/// - Replace Eₐ(x), Γ(a, x), γ(a, x), Iₐ(x), Jₐ(x), Liₐ(x), P(a, x), Q(a, x), and ζ(a, x), where a
+///   is a constant that can be an integer, with expressions that are defined on larger domains.
+///   The constants in a must have been folded by [`fold_symbolic_constants`], so that as many
+///   integers as possible are known to be ones.
+/// - Restrict the domains of Bₓ(a, b) and Iₓ(a, b), where a or b is not a constant, to those
+///   for non-integer a and b, unless the other one is a constant that can extend them; see
+///   [`restrict_to_noninteger_domain`].
+/// - Replace n with |n| in Iₙ(z), Jₙ(z), and Yₙ(z), and with max(n, 0) in γ(n, z), P(n, z),
+///   and Q(n, z), if n is an integer but not a constant. Replace a and b with max(a, 0) and
+///   max(b, 0) in B_z(a, b) and I_z(a, b) in similar cases; see
+///   [`make_beta_inc_orders_nonnegative`].
 /// - Replace [`NaryOp::AndN`], [`NaryOp::MaxN`], [`NaryOp::MinN`], and [`NaryOp::OrN`]
 ///   with their binary counterparts.
 ///
@@ -41,18 +51,35 @@ impl VisitMut for PostTransform {
     }
 
     fn visit(&mut self, e: &mut Expr) {
-        use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+        use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
         match &*e {
-            // This precedes the transformation of n, since `Expr::eval` does not support
+            // This precedes the transformation of a, since `Expr::eval` does not support
             // all of the operations that can result from it.
             binary!(
-                BesselI | BesselJ | ExpIntegralE | HurwitzZeta | PolyLog,
-                n,
+                BesselI
+                    | BesselJ
+                    | ExpIntegralE
+                    | GammaInc
+                    | GammaIncLower
+                    | GammaIncLowerRegularized
+                    | GammaIncRegularized
+                    | HurwitzZeta
+                    | PolyLog,
+                a,
                 _
-            ) if n.constant => {
+            ) if a.constant => {
                 extend_to_integer_order(e);
             }
-            binary!(BesselI | BesselJ | BesselY, n, _) if !n.constant && is_integer_expr(n) => {
+            binary!(
+                BesselI
+                    | BesselJ
+                    | BesselY
+                    | GammaIncLower
+                    | GammaIncLowerRegularized
+                    | GammaIncRegularized,
+                n,
+                _
+            ) if !n.constant && is_integer_expr(n) => {
                 make_order_nonnegative(e);
             }
             quaternary!(
@@ -61,6 +88,9 @@ impl VisitMut for PostTransform {
                     QuaternaryComplexOp::BesselI
                         | QuaternaryComplexOp::BesselJ
                         | QuaternaryComplexOp::BesselY
+                        | QuaternaryComplexOp::GammaIncLower
+                        | QuaternaryComplexOp::GammaIncLowerRegularized
+                        | QuaternaryComplexOp::GammaIncRegularized
                 ),
                 n,
                 constant!(y),
@@ -69,6 +99,17 @@ impl VisitMut for PostTransform {
             ) if !n.constant && is_integer_expr(n) && y.to_f64() == Some(0.0) => {
                 make_order_nonnegative(e);
             }
+            ternary!(BetaInc | BetaIncRegularized, _, a, b) if !(a.constant && b.constant) => {
+                restrict_to_noninteger_domain(e);
+                make_beta_inc_orders_nonnegative(e);
+            }
+            nary!(
+                Part6(
+                    _,
+                    SenaryComplexOp::BetaInc | SenaryComplexOp::BetaIncRegularized
+                ),
+                _
+            ) => make_beta_inc_orders_nonnegative(e),
             _ => (),
         }
         traverse_expr_mut(self, e);
@@ -170,68 +211,47 @@ impl VisitMut for PostTransform {
     }
 }
 
-/// Transforms `e`, which is Eₙ(x), Iₙ(x), Jₙ(x), ζ(n, x), or Liₙ(x) for a constant n
-/// and real x, such that
+/// Transforms `e`, which is f(a, x) for a constant a and real x, such that it is also defined for
 ///
-/// - Eₙ(x) is also defined for x < 0 if n ∈ ℤ_{≤ 0},
-/// - Iₙ(x) and Jₙ(x) are also defined for x ≤ 0 if n ∈ ℤ,
-/// - ζ(n, x) is also defined for x < 0 if n ∈ ℤ, and
-/// - Liₙ(x) is also defined for x > 1 if n ∈ ℤ_{≤ 0}.
+/// - x < 0 if f is E and a ∈ ℤ_{≤ 0}, f is Γ or γ and a ∈ ℤ_{> 0}, or f is P, Q, or ζ and a ∈ ℤ,
+/// - x ≤ 0 if f is I or J and a ∈ ℤ, and
+/// - x > 1 if f is Li and a ∈ ℤ_{≤ 0}.
 fn extend_to_integer_order(e: &mut Expr) {
     use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
-    let binary!(op, n, x) = &*e else {
+    let binary!(op, a, x) = &*e else {
         unreachable!()
     };
-    let value = n.eval();
+    let value = a.eval();
     let is_integer = value.map_or(Ternary::Uncertain, Real::is_integer);
-    let is_positive = value.is_some_and(|n| n.interval_set().iter().all(|n| n.x.inf() > 0.0));
-    if is_integer.certainly_false() || matches!(op, ExpIntegralE | PolyLog) && is_positive {
+    let all =
+        |f: fn(Interval) -> bool| value.is_some_and(|a| a.interval_set().iter().all(|a| f(a.x)));
+    let is_positive = all(|a| a.inf() > 0.0);
+    let is_excluded = match op {
+        ExpIntegralE | PolyLog => is_positive,
+        GammaInc | GammaIncLower => all(|a| a.sup() <= 0.0),
+        _ => false,
+    };
+    if is_integer.certainly_false() || is_excluded {
         return;
     }
-    // `is_in_domain` is the condition under which f(n, x) is defined even if n is not an integer.
-    let (f, is_in_domain) = match op {
-        BesselI | BesselJ => (
-            if *op == BesselI {
-                QuaternaryComplexOp::BesselI
-            } else {
-                QuaternaryComplexOp::BesselJ
-            },
-            // Iₙ(0) and Jₙ(0) are defined for n > 0.
-            Expr::unary(
-                if is_positive {
-                    BooleLeZero
-                } else {
-                    BooleLtZero
-                },
-                -x.clone(),
-            ),
-        ),
-        ExpIntegralE => (
-            QuaternaryComplexOp::ExpIntegralE,
-            Expr::unary(BooleLtZero, -x.clone()),
-        ),
-        HurwitzZeta => (
-            QuaternaryComplexOp::HurwitzZeta,
-            Expr::unary(BooleLtZero, -x.clone()),
-        ),
-        PolyLog => (
-            QuaternaryComplexOp::PolyLog,
-            Expr::unary(BooleLeZero, x.clone() + Expr::minus_one()),
-        ),
-        _ => unreachable!(),
+    // The condition under which f(a, x) is defined even if a is not an integer.
+    let is_in_domain = match op {
+        PolyLog => Expr::unary(BooleLeZero, x.clone() + Expr::minus_one()),
+        // f(a, 0) is defined for a > 0.
+        BesselI
+        | BesselJ
+        | GammaInc
+        | GammaIncLower
+        | GammaIncLowerRegularized
+        | GammaIncRegularized
+            if is_positive =>
+        {
+            Expr::unary(BooleLeZero, -x.clone())
+        }
+        _ => Expr::unary(BooleLtZero, -x.clone()),
     };
-    // Eₙ(x) /; n ∈ ℤ_{≤ 0} → Re(Eₙ(x + 0 i))
-    // Iₙ(x) /; n ∈ ℤ → Re(Iₙ(x + 0 i))
-    // Jₙ(x) /; n ∈ ℤ → Re(Jₙ(x + 0 i))
-    // ζ(n, x) /; n ∈ ℤ → Re(ζ(n, x + 0 i))
-    // Liₙ(x) /; n ∈ ℤ_{≤ 0} → Re(Liₙ(x + 0 i))
-    let y = Expr::quaternary(
-        QuaternaryOp::Part4(ComplexPart::Re, f),
-        n.clone(),
-        Expr::zero(),
-        x.clone(),
-        Expr::zero(),
-    );
+    // f(a, x) → Re(f(a, x + 0 i))
+    let y = quaternary_from_complex(ComplexPart::Re, *op, a, x);
     *e = if is_integer.certainly_true() {
         y
     } else {
@@ -241,6 +261,18 @@ fn extend_to_integer_order(e: &mut Expr) {
     };
 }
 
+/// Returns q if `e` - q is known to be an integer wherever `e` is defined.
+fn integer_offset(e: &Expr) -> Option<Rational> {
+    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+    match e {
+        constant!(a) => a.rational().cloned(),
+        unary!(Neg, x) => Some(-integer_offset(x)?),
+        binary!(Sub, x, y) => Some(integer_offset(x)? - integer_offset(y)?),
+        nary!(Plus, xs) => xs.iter().map(integer_offset).sum(),
+        _ => is_integer_expr(e).then(Rational::new),
+    }
+}
+
 /// Returns `true` if `e` is known to be an integer wherever it is defined.
 fn is_integer_expr(e: &Expr) -> bool {
     use {BinaryOp::*, NaryOp::*, UnaryOp::*};
@@ -248,35 +280,110 @@ fn is_integer_expr(e: &Expr) -> bool {
         constant!(a) => a.is_integer().certainly_true(),
         var!(_) => vars!(VarSet::M | VarSet::N).contains(e.vars),
         unary!(Ceil | Floor, _) => true,
-        unary!(Neg, x) => is_integer_expr(x),
+        unary!(Abs | Neg, x) => is_integer_expr(x),
+        binary!(Gcd | Lcm | Max | Min | Mod | Sub, x, y) => {
+            is_integer_expr(x) && is_integer_expr(y)
+        }
         binary!(Pow, x, constant!(a)) => {
             is_integer_expr(x)
                 && a.is_integer().certainly_true()
                 && a.to_f64().is_some_and(|a| a >= 0.0)
         }
-        binary!(Sub, x, y) => is_integer_expr(x) && is_integer_expr(y),
-        nary!(Plus | Times, xs) => xs.iter().all(is_integer_expr),
+        nary!(MaxN | MinN | Plus | Times, xs) => xs.iter().all(is_integer_expr),
         _ => false,
     }
 }
 
-/// Replaces n with |n| in `e`, which is Iₙ(z), Jₙ(z), Yₙ(z), or a part of them for n ∈ ℤ.
+/// Replaces a and b with max(a, 0) and max(b, 0) in `e`, which is Bₓ(a, b), Iₓ(a, b), or a part
+/// of B_z(a, b) or I_z(a, b), if they are integers but not constants, and if this preserves
+/// the value. See [`make_order_nonnegative`] for the purpose.
+fn make_beta_inc_orders_nonnegative(e: &mut Expr) {
+    use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
+    let (x, a, b, [a_im, b_im], is_regularized) = match e {
+        ternary!(op, x, a, b) => {
+            let zeros = [Expr::zero(), Expr::zero()];
+            (x, a, b, zeros, *op == BetaIncRegularized)
+        }
+        nary!(NaryOp::Part6(_, f), xs) => {
+            let [x, _, a, a_im, b, b_im] = &mut xs[..] else {
+                unreachable!()
+            };
+            let ims = [a_im.clone(), b_im.clone()];
+            (x, a, b, ims, *f == SenaryComplexOp::BetaIncRegularized)
+        }
+        _ => unreachable!(),
+    };
+    let is_integer = |re: &Expr, im: &Expr| *im == Expr::zero() && is_integer_expr(re);
+    let is_noninteger = |re: &Expr, im: &Expr| {
+        let is_nonzero = |y: &Real| y.interval_set().iter().all(|y| !y.x.contains(0.0));
+        re.eval().is_some_and(|x| x.is_integer().certainly_false())
+            || im.eval().is_some_and(is_nonzero)
+    };
+    let make_nonnegative = |re: &mut Expr, im: &Expr| {
+        if !re.constant && is_integer(re, im) {
+            *re = Expr::binary(Max, take(re), Expr::zero());
+        }
+    };
+    if !is_regularized {
+        // B_z(a, b) is undefined for a ∈ ℤ_{≤ 0}.
+        make_nonnegative(a, &a_im);
+        return;
+    }
+    // If a + b ∈ ℤ_{≤ 0}, I_z(a, b) is undefined. Otherwise, it is 1 for a ∈ ℤ_{≤ 0},
+    // and 0 for b ∈ ℤ_{≤ 0}.
+    let are_real = [&a_im, &b_im].into_iter().all(|im| *im == Expr::zero());
+    let offsets = [&*a, &*b].into_iter().map(integer_offset);
+    if let Some(q) = offsets.sum::<Option<Rational>>().filter(|_| are_real) {
+        if q.is_integer() && !(a.constant && b.constant) {
+            // I_z(a, b) /; a + b ∈ ℤ → I_w(a, b), where w = if(a + b > 1/2, z, ¿), unless a and b are
+            // constants. a + b is compared with 1/2, not 0, since it can have a rounding error.
+            let half = Expr::constant(Rational::from((1, 2)).into());
+            let cond = Expr::unary(BooleLtZero, half + -(a.clone() + b.clone()));
+            *x = Expr::ternary(IfThenElse, cond, take(x), Expr::undefined());
+        }
+    } else if !is_noninteger(a, &a_im) && !is_noninteger(b, &b_im) {
+        return;
+    }
+    make_nonnegative(a, &a_im);
+    make_nonnegative(b, &b_im);
+}
+
+/// Replaces n with |n| in `e` if it is Iₙ(z), Jₙ(z), Yₙ(z), or a part of them for n ∈ ℤ,
+/// and with max(n, 0) if it is γ(n, z), P(n, z), Q(n, z), or a part of them.
 ///
 /// This makes it possible to rule out solutions for large |n|. As n → ∞, Iₙ(z) and Jₙ(z) tend
 /// to 0, and |Yₙ(z)| tends to ∞. As n → -∞, this holds only for integers. An interval of n also
 /// contains non-integers, for which the functions oscillate with increasing amplitudes.
+/// The same applies to γ(n, z), P(n, z), and Q(n, z), which are undefined, 1, and 0, respectively,
+/// for n ∈ ℤ_{≤ 0}.
 fn make_order_nonnegative(e: &mut Expr) {
     use {BinaryOp::*, UnaryOp::*};
-    let (n, changes_sign) = match e {
-        binary!(op, n, _) => (n, *op != BesselI),
-        quaternary!(QuaternaryOp::Part4(part, f), n, _, _, _) => (
+    let (n, is_gamma_inc, changes_sign) = match e {
+        binary!(op, n, _) => (
             n,
-            *f != QuaternaryComplexOp::BesselI && *part != ComplexPart::Abs,
+            !matches!(op, BesselI | BesselJ | BesselY),
+            matches!(op, BesselJ | BesselY),
         ),
+        quaternary!(QuaternaryOp::Part4(part, f), n, _, _, _) => {
+            use QuaternaryComplexOp::*;
+            (
+                n,
+                !matches!(f, BesselI | BesselJ | BesselY),
+                matches!(f, BesselJ | BesselY) && *part != ComplexPart::Abs,
+            )
+        }
         _ => unreachable!(),
     };
+    if matches!(n, unary!(Abs, _)) {
+        // n is already nonnegative. For J and Y, the result contains `e`, which is visited again.
+        return;
+    }
     let order = take(n);
-    *n = Expr::unary(Abs, order.clone());
+    *n = if is_gamma_inc {
+        Expr::binary(Max, order.clone(), Expr::zero())
+    } else {
+        Expr::unary(Abs, order.clone())
+    };
     if changes_sign {
         // J₋ₙ(z) = (-1)ⁿ Jₙ(z), and the same holds for Y (DLMF 10.4.1).
         let sign = Expr::binary(
@@ -286,6 +393,38 @@ fn make_order_nonnegative(e: &mut Expr) {
         );
         *e = Expr::binary(BinaryOp::Mul, sign, take(e));
     }
+}
+
+/// Makes `e`, which is Bₓ(a, b) or Iₓ(a, b) for real x, undefined for x < 0 unless a can be
+/// an integer constant, and for x > 1 unless b can be one. Iₓ(a, b) is left as is if a or b
+/// can be a constant in ℤ_{≤ 0}, for which it does not depend on x.
+fn restrict_to_noninteger_domain(e: &mut Expr) {
+    let ternary!(op, x, a, b) = e else {
+        unreachable!()
+    };
+    let can_be_integer =
+        |a: &Expr| a.constant && !a.eval().is_some_and(|a| a.is_integer().certainly_false());
+    let can_be_pole = |a: &Expr| {
+        let is_positive = |a: &Real| a.interval_set().iter().all(|a| a.x.inf() > 0.0);
+        can_be_integer(a) && !a.eval().is_some_and(is_positive)
+    };
+    if *op == TernaryOp::BetaIncRegularized && (can_be_pole(a) || can_be_pole(b)) {
+        return;
+    }
+    if !can_be_integer(a) {
+        *x = undefined_below_0(take(x));
+    }
+    if !can_be_integer(b) {
+        *x = undefined_above_1(take(x));
+    }
+}
+
+/// Returns an expression whose value is x for x ≤ 1 and that is undefined for x > 1.
+fn undefined_above_1(x: Expr) -> Expr {
+    let cond = Expr::unary(UnaryOp::BooleLeZero, x.clone() + Expr::minus_one());
+    // The minimum excludes the numbers greater than 1 from an interval of x.
+    let x = Expr::binary(BinaryOp::Min, x, Expr::one());
+    Expr::ternary(TernaryOp::IfThenElse, cond, x, Expr::undefined())
 }
 
 /// Returns UndefinedFor(u ∪ Below0)(y) if `x` is UndefinedFor(u)(y),
@@ -366,6 +505,11 @@ mod tests {
 
         test("En(-2, x)", "(ReExpIntegralE -2 0 x 0)");
         test("En(2, x)", "(ExpIntegralE 2 x)");
+        test("Γ(-2, x)", "(GammaInc -2 x)");
+        test("Γ(2, x)", "(ReGammaInc 2 0 x 0)");
+        test("γ(0, x)", "(GammaIncLower 0 x)");
+        test("P(-2, x)", "(ReGammaIncLowerRegularized -2 0 x 0)");
+        test("Q(1/2, x)", "(GammaIncRegularized 0.5 x)");
         test("I(2, x)", "(ReBesselI 2 0 x 0)");
         test("J(-2, x)", "(ReBesselJ -2 0 x 0)");
         test("J(1/2, x)", "(BesselJ 0.5 x)");
@@ -384,11 +528,63 @@ mod tests {
         test("|J(n, x + i y)|", "(AbsBesselJ (Abs n) 0 x y)");
         test("Y(n, x)", "(Mul (Pow -1 (Min n 0)) (BesselY (Abs n) x))");
         test("|Y(n, x + i y)|", "(AbsBesselY (Abs n) 0 x y)");
+        test("γ(n, x)", "(GammaIncLower (Max n 0) x)");
+        test(
+            "|P(n, x + i y)|",
+            "(AbsGammaIncLowerRegularized (Max n 0) 0 x y)",
+        );
+        test("Β(x, 2, 1/2)", "(BetaInc x 2 0.5)");
+        test(
+            "Β(x, n, 2)",
+            "(BetaInc (UndefinedFor(Below0) x) (Max n 0) 2)",
+        );
+        test(
+            "Β(x, 2, n)",
+            "(BetaInc (IfThenElse (BooleLeZero (Add x -1)) (Min x 1) ¿) 2 n)",
+        );
+        test(
+            "I(x, n, 2)",
+            "(BetaIncRegularized (IfThenElse (BooleLtZero (Add 0.5 (Neg (Add n 2)))) (UndefinedFor(Below0) x) ¿) (Max n 0) 2)",
+        );
+        test(
+            "|I(x + i y, n, 1/2)|",
+            "(AbsBetaIncRegularized x y (Max n 0) 0 0.5 0)",
+        );
+        test(
+            "|I(x + i y, 2 + i, n)|",
+            "(AbsBetaIncRegularized x y 2 1 (Max n 0) 0)",
+        );
+        test(
+            "|I(x + i y, n + i, 2)|",
+            "(AbsBetaIncRegularized x y n 1 2 0)",
+        );
+        test(
+            "|I(x + i y, n, m + 1/2)|",
+            "(AbsBetaIncRegularized x y (Max n 0) 0 (Add 0.5 m) 0)",
+        );
+        test(
+            "|I(x + i y, n + 1/2, m - 1/2)|",
+            "(AbsBetaIncRegularized (IfThenElse (BooleLtZero (Add 0.5 (Neg (Add (Add 0.5 n) (Add -0.5 m))))) x ¿) y (Add 0.5 n) 0 (Add -0.5 m) 0)",
+        );
+        // Iₓ(-2, y) is 1 for all x ≠ 0.
+        test("I(x, -2, y)", "(BetaIncRegularized x -2 y)");
+        test("I(x, y, -2)", "(BetaIncRegularized x y -2)");
+        // I_z(n, a) for n ∈ ℤ_{≤ 0} depends on whether a + n is an integer.
+        test("|I(x + i y, n, x)|", "(AbsBetaIncRegularized x y n 0 x 0)");
+        test(
+            "|I(x + i y, m, n)|",
+            "(AbsBetaIncRegularized (IfThenElse (BooleLtZero (Add 0.5 (Neg (Add m n)))) x ¿) y (Max m 0) 0 (Max n 0) 0)",
+        );
         test("I(2 m - n, x)", "(BesselI (Abs (Sub (Mul 2 m) n)) x)");
         test("I(3 - n^2, x)", "(BesselI (Abs (Sub 3 (Sqr n))) x)");
         test("I(⌊n/2⌋, x)", "(BesselI (Abs (Floor (Mul 0.5 n))) x)");
         test("J(n/2, x)", "(BesselJ (Mul 0.5 n) x)");
         test("J(n^-1, x)", "(BesselJ (Recip n) x)");
+        test(
+            "J(gcd(m, n) - 3, x)",
+            "(Mul (Pow -1 (Min (Add -3 (Gcd m n)) 0)) (BesselJ (Abs (Add -3 (Gcd m n))) x))",
+        );
+        test("J(|n|, x)", "(BesselJ (Abs n) x)");
         test("Y(-3, x)", "(BesselY -3 x)");
 
         // The orders are not known to be integers.
@@ -403,6 +599,15 @@ mod tests {
         test(
             "ζ(log(10, 100), x)",
             "(Mul (ReHurwitzZeta @ 0 x 0) (IfThenElse (BooleLtZero (Neg x)) 1 @))",
+        );
+        test(
+            "Γ(log(10, 100), x)",
+            "(Mul (ReGammaInc @ 0 x 0) (IfThenElse (BooleLeZero (Neg x)) 1 @))",
+        );
+        test("Γ(-log(10, 100), x)", "(GammaInc @ x)");
+        test(
+            "Q(-log(10, 100), x)",
+            "(Mul (ReGammaIncRegularized @ 0 x 0) (IfThenElse (BooleLtZero (Neg x)) 1 @))",
         );
         test(
             "Li(-log(10, 100), x)",

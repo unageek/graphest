@@ -22,6 +22,7 @@ use crate::{
         complex::{
             arithmetic::{add, intersection, mul, mul_power, part_of, split_interval, Complex},
             disk::Disk,
+            gamma::reflected_gamma,
             taylor_model::{target_error, TaylorModel},
             zeta::{
                 bernoulli::bernoulli,
@@ -190,7 +191,7 @@ fn is_left(z: Complex) -> bool {
 }
 
 /// Returns `true` if `z` is as narrow as a tight enclosure of a number.
-fn is_nearly_point(z: Complex) -> bool {
+pub(super) fn is_nearly_point(z: Complex) -> bool {
     z.wid() <= 1e-14 * z.abs().inf()
 }
 
@@ -492,27 +493,6 @@ fn polylog_on_wide_box(s: Complex, z: Complex) -> (Complex, Interval) {
     .unwrap_or((Complex::ENTIRE, Interval::ENTIRE))
 }
 
-/// Returns the models of f and g for which Γ(1 - s) = f eᵍ, or [`None`] if the box is too wide.
-pub(super) fn reflected_gamma(s: TaylorModel<2>) -> Option<(TaylorModel<2>, TaylorModel<2>)> {
-    let [sigma, t] = s.center();
-    if sigma <= 0.5 {
-        // Γ(w) = Γ(w + 1) / w.
-        let w = -s + 1.0;
-        let (gamma, ln_gamma) = (w + 1.0).ln_gamma()?;
-        return Some((w.recip()? * gamma, ln_gamma));
-    }
-    // Γ(1 - s) = π s / (sin(π s) Γ(s + 1)) (DLMF 5.5.3). Let s = n + ε for an integer n,
-    // and let c = ±πi. Then π / sin(π s) = (-1)ⁿ e^(c ε) / (ε φ(2 c ε)), where φ(x) = (eˣ - 1) / x.
-    // The sign of c is that for which |e^(c ε)| ≤ 1.
-    let n = sigma.round();
-    let e = s - n;
-    let c = Disk::from(Complex::I * Interval::PI) * if t <= 0.0 { -1.0 } else { 1.0 };
-    let (gamma, ln_gamma) = (s + 1.0).ln_gamma()?;
-    let denominator = e * (e * c * 2.0).exprel()? * (1.0 - 2.0 * (n % 2.0));
-    let f = s * gamma.recip()? * denominator.recip()?;
-    Some((f, e * c - ln_gamma))
-}
-
 /// Divides `z` into two boxes at the branch cut or at 1. One of them can be empty.
 fn split(z: Complex) -> [Complex; 2] {
     // On the real axis, the parts of Liₛ(z) can approach -∞ on one side of 1 and +∞ on the other.
@@ -528,7 +508,7 @@ fn split(z: Complex) -> [Complex; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interval_set_ops::complex::tests::{number, rect, samples, set};
+    use crate::interval_set_ops::complex::tests::{hull, number, rect, samples, set};
     use itertools::Itertools;
     use std::array::from_fn;
 
@@ -539,10 +519,6 @@ mod tests {
         let [x, y, a, b] = [s.re, s.im, z.re, z.im].map(set);
         [ComplexPart::Re, ComplexPart::Im, ComplexPart::Abs]
             .map(|part| x.polylog_part(&y, &a, &b, None, part))
-    }
-
-    fn hull(x: &TupperIntervalSet) -> Interval {
-        x.iter().fold(Interval::EMPTY, |x, y| x.convex_hull(y.x))
     }
 
     #[test]
