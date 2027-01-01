@@ -1231,18 +1231,6 @@ mod tests {
         assert!(!f("y = ψ(1/2, x)"));
         assert!(!f("y = ψ(2^32, x)"));
         assert!(!f("y = ψ(x, 1)"));
-        assert!(f("y = Li(1/2, x)"));
-        assert!(f("y = Li(3, x)"));
-        assert!(f("y = Li(2^63 - 1024, x)"));
-        assert!(f("y = Li(0, x)"));
-        assert!(f("y = Li(-1/2, x)"));
-        assert!(f("y = Li(-2^63 + 1024, x)"));
-        assert!(f("y = Li(1/3, x)"));
-        assert!(f("y = Li(-sqrt(2), x)"));
-        assert!(!f("y = Li(2^63, x)"));
-        assert!(!f("y = Li(-2^63, x)"));
-        assert!(!f("y = Li(10^19, 1/4)"));
-        assert!(!f("y = Li(x, 1)"));
     }
 
     #[test]

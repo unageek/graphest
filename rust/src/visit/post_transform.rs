@@ -1,7 +1,13 @@
 use crate::{
-    ast::{BinaryOp, Expr, NaryOp, UnaryOp, UndefinedDomain},
-    binary, constant, nary, unary,
+    ast::{
+        BinaryOp, ComplexPart, Expr, NaryOp, QuaternaryComplexOp, QuaternaryOp, TernaryOp, UnaryOp,
+        UndefinedDomain,
+    },
+    binary, constant, nary,
+    real::Real,
+    unary,
     visit::{strip_undefined_for, traverse_expr_mut, VisitCache, VisitMut},
+    Ternary,
 };
 use rug::{Integer, Rational};
 use std::mem::take;
@@ -10,8 +16,13 @@ use std::mem::take;
 ///
 /// - Replace arithmetic expressions with more optimal ones suitable for evaluation.
 ///   It completely removes [`NaryOp::Plus`] and [`NaryOp::Times`].
+/// - Replace ζ(n, x) and Li(n, x), where n is a constant that can be an integer, with expressions
+///   that are defined on larger domains. The constants in n must have been folded
+///   by [`fold_symbolic_constants`], so that as many integers as possible are known to be ones.
 /// - Replace [`NaryOp::AndN`], [`NaryOp::MaxN`], [`NaryOp::MinN`], and [`NaryOp::OrN`]
 ///   with their binary counterparts.
+///
+/// [`fold_symbolic_constants`]: crate::visit::fold_symbolic_constants()
 pub fn post_transform(e: &mut Expr) {
     PostTransform::default().visit_expr_mut(e);
 }
@@ -28,6 +39,11 @@ impl VisitMut for PostTransform {
 
     fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+        // This precedes the transformation of n, since `Expr::eval` does not support
+        // all of the operations that can result from it.
+        if matches!(&*e, binary!(HurwitzZeta | PolyLog, n, _) if n.constant) {
+            extend_to_integer_order(e);
+        }
         traverse_expr_mut(self, e);
 
         match e {
@@ -127,6 +143,49 @@ impl VisitMut for PostTransform {
     }
 }
 
+/// Transforms `e`, which is ζ(n, x) or Li(n, x) for a constant n and real x, such that ζ(n, x) is
+/// also defined for x < 0 if n ∈ ℤ, and Li(n, x) is also defined for x > 1 if n ∈ ℤ_{≤ 0}.
+fn extend_to_integer_order(e: &mut Expr) {
+    use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
+    let binary!(op, n, x) = &*e else {
+        unreachable!()
+    };
+    let value = n.eval();
+    let is_integer = value.map_or(Ternary::Uncertain, Real::is_integer);
+    let is_positive = value.is_some_and(|n| n.interval_set().iter().all(|n| n.x.inf() > 0.0));
+    if is_integer.certainly_false() || *op == PolyLog && is_positive {
+        return;
+    }
+    // `is_in_domain` is the condition under which f(n, x) is defined even if n is not an integer.
+    let (f, is_in_domain) = match op {
+        HurwitzZeta => (
+            QuaternaryComplexOp::HurwitzZeta,
+            Expr::unary(BooleLtZero, -x.clone()),
+        ),
+        PolyLog => (
+            QuaternaryComplexOp::PolyLog,
+            Expr::unary(BooleLeZero, x.clone() + Expr::minus_one()),
+        ),
+        _ => unreachable!(),
+    };
+    // ζ(n, x) /; n ∈ ℤ → Re(ζ(n, x + 0 i))
+    // Li(n, x) /; n ∈ ℤ_{≤ 0} → Re(Li(n, x + 0 i))
+    let y = Expr::quaternary(
+        QuaternaryOp::Part4(ComplexPart::Re, f),
+        n.clone(),
+        Expr::zero(),
+        x.clone(),
+        Expr::zero(),
+    );
+    *e = if is_integer.certainly_true() {
+        y
+    } else {
+        // y can be undefined outside the domain.
+        let unit = Expr::constant(Real::one().or_undefined());
+        y * Expr::ternary(IfThenElse, is_in_domain, Expr::one(), unit)
+    };
+}
+
 /// Returns UndefinedFor(u ∪ Below0)(y) if `x` is UndefinedFor(u)(y),
 /// and UndefinedFor(Below0)(x) otherwise.
 fn undefined_below_0(mut x: Expr) -> Expr {
@@ -144,7 +203,10 @@ mod tests {
     use crate::{
         context::{Context, Def, VarProps},
         parse::parse_expr,
-        visit::{flatten, fold_constant, fold_symbolic_constants, pre_transform, simplify},
+        visit::{
+            flatten, fold_constant, fold_symbolic_constants, pre_transform, simplify,
+            sub_div_transform,
+        },
     };
 
     #[test]
@@ -185,6 +247,47 @@ mod tests {
 
         test("x y", "(Mul x y)");
         test("x y z", "(Mul (Mul x y) z)");
+    }
+
+    #[test]
+    fn post_transform_integer_order() {
+        fn test(input: &str, expected: &str) {
+            let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
+            pre_transform(&mut e);
+            simplify(&mut e);
+            fold_symbolic_constants(&mut e);
+            sub_div_transform(&mut e);
+            super::post_transform(&mut e);
+            assert_eq!(format!("{}", e.dump_short()), expected);
+        }
+
+        test("ζ(-2, x)", "(ReHurwitzZeta -2 0 x 0)");
+        test("ζ(1/2, x)", "(HurwitzZeta 0.5 x)");
+        test("Li(-2, x)", "(RePolyLog -2 0 x 0)");
+        test("Li(-sqrt(2)^2, x)", "(RePolyLog -2 0 x 0)");
+        test("Li(-1/2, x)", "(PolyLog -0.5 x)");
+        test("Li(2, x)", "(PolyLog 2 x)");
+
+        // The orders are not known to be integers.
+        test(
+            "ζ(log(10, 100), x)",
+            "(Mul (ReHurwitzZeta @ 0 x 0) (IfThenElse (BooleLtZero (Neg x)) 1 @))",
+        );
+        test(
+            "Li(-log(10, 100), x)",
+            "(Mul (RePolyLog @ 0 x 0) (IfThenElse (BooleLeZero (Add x -1)) 1 @))",
+        );
+        test("Li(log(10, 100), x)", "(PolyLog @ x)");
+        // The enclosure of ⌊log(10, 100)⌋ consists of two intervals.
+        test(
+            "Li(-floor(log(10, 100)), x)",
+            "(Mul (RePolyLog (Neg (Floor @)) 0 x 0) (IfThenElse (BooleLeZero (Add x -1)) 1 @))",
+        );
+        // `Expr::eval` does not support `BinaryOp::Div`.
+        test(
+            "Li(-2/floor(log(10, 100)), x)",
+            "(Mul (RePolyLog (Div -2 (Floor @)) 0 x 0) (IfThenElse (BooleLeZero (Add x -1)) 1 @))",
+        );
     }
 
     #[test]

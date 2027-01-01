@@ -24,6 +24,7 @@ mod elliptic_pi;
 mod gamma;
 mod jacobi;
 mod polygamma;
+mod polylog;
 mod taylor_model;
 mod zeta;
 
@@ -122,6 +123,7 @@ impl TupperIntervalSet {
             EllipticPi => self.elliptic_pi_part(y, a, b, site, part),
             HurwitzZeta => self.hurwitz_zeta_part(y, a, b, site, part),
             Jacobi(p, q) => self.jacobi_part(y, a, b, [p, q], site, part),
+            PolyLog => self.polylog_part(y, a, b, site, part),
         }
     }
 

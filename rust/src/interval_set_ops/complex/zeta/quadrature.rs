@@ -69,7 +69,7 @@ pub(super) fn quadrature(
     let ln_bound = ln_shifted_integrals_bound(s1.range().into(), z.range().into())?;
     let n = sampling_rate(s1, z, ln_bound.sup(), target)?;
     let e = trapezoidal_error_bound(ln_bound, n);
-    let integral = trapezoidal_sum(s1, z, n, target)? + Disk::error(e);
+    let integral = trapezoidal_sum(s1, z, n, target)? + Disk::disk(e);
     Some(power_sum(s, a, shift)? + integral * s1.recip()?)
 }
 
@@ -163,7 +163,7 @@ fn trapezoidal_sum(
             if let Some(tail) = tail {
                 let rest = i(size) * tail;
                 if rest.sup() <= target * abs_sum {
-                    sum = sum + Disk::error(rest);
+                    sum = sum + Disk::disk(rest);
                     break;
                 }
             }

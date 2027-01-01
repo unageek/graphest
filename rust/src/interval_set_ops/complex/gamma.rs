@@ -113,7 +113,7 @@ impl Expansion {
         if z0.re.mid() >= 0.5 {
             let g = Self::stirling(z0.into());
             return Self {
-                l: g.l + Disk::error(half_r2 * trigamma_bound(z)),
+                l: g.l + Disk::disk(half_r2 * trigamma_bound(z)),
                 ..g
             };
         }
@@ -132,7 +132,7 @@ impl Expansion {
                 f: g.recip_f,
                 recip_f: g.f,
                 l: Disk::from(l + pi_i * odd) - g.l
-                    + Disk::error(half_r2 * trigamma_bound(one - z) + e),
+                    + Disk::disk(half_r2 * trigamma_bound(one - z) + e),
                 s: Disk::from(s) + g.s,
                 h,
             }

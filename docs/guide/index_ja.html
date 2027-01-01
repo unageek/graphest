@@ -3523,15 +3523,14 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/">MFS</a><sup><a href="#mfs-note-zeta">3</a></sup></p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Li(n, x)</code></p>
+<p><code>Li(s, z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Li}_n(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Li}_s(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Polylogarithm">多重対数関数</a>。<br>
-\(n\) は実数の定数でなければなりません。</p></td>
+\(\Re s ≤ 1 ∧ z = 1\) の場合は定義されません。<br>
+実数の \(s\) と \(z\) に対しては、\(s\) が 0 以下の整数の定数でなければ、\(z &gt; 1\) の場合は定義されません。<br>
+分岐切断: \(s ∉ ℤ_{≤ 0}\) を固定したとき \((1, ∞)\) で下側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/Polylogarithm.html">MW</a>
 <a href="https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/">MFS</a></p></td>
 </tr>
@@ -3616,7 +3615,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div id="footer">
 <div id="footer-text">
-最終更新 2026-12-31 22:55:27 +0900
+最終更新 2027-01-01 07:21:50 +0900
 </div>
 </div>
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env wolframscript
 
 (* Generates the f64 constants in rust/src/arb_interval_set_ops/*.rs, rust/src/interval_set_ops.rs,
-   and rust/src/interval_set_ops/complex/{gamma,polygamma,zeta/euler_maclaurin}.rs. *)
+   and rust/src/interval_set_ops/complex/{gamma,polygamma,polylog/log_series,
+   zeta/euler_maclaurin}.rs. *)
 
 prec = 100;
 maxF64 = SetPrecision[$MaxMachineNumber, Infinity];
@@ -157,6 +158,11 @@ range[rd[Log[2 Pi] / 2], ru[Log[2 Pi] / 2]];
 
 section["LN_PI: ln(pi)"];
 range[rd[Log[Pi]], ru[Log[Pi]]];
+
+(* interval_set_ops/complex/polylog/log_series.rs *)
+
+section["LN_GAMMA_COEFFICIENTS: gamma, zeta(k) / k for k = 2, ..., 24"];
+Scan[Print[f64Expression[rn[#]]] &, Join[{EulerGamma}, Table[Zeta[k] / k, {k, 2, 24}]]];
 
 (* interval_set_ops/complex/zeta/euler_maclaurin.rs *)
 

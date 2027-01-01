@@ -131,9 +131,8 @@ arb_fn!(
 /// Returns an enclosure of atan2(`y`, `x`), which is cheaper than [`Interval::atan2`].
 pub(crate) fn atan2(y: Interval, x: Interval) -> Interval {
     if atan2_is_continuous(y, x) {
-        arb_atan2(y, x)
+        atan2_corners(y, x)
     } else {
-        // Arb's ball for `y` can extend across the branch cut even if `y` does not.
         y.atan2(x)
     }
 }

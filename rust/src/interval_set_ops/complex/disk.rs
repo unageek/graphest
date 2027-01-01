@@ -20,7 +20,7 @@ use std::ops::{Add, Div, Mul, Neg, Sub};
 ///
 /// The operations are faster than those of [`Complex`] and commute with rotations,
 /// but a disk is a wider enclosure of a rectangle.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Disk {
     re: f64,
     im: f64,
@@ -35,6 +35,12 @@ impl Disk {
 
     pub(super) const fn new(re: f64, im: f64, rad: f64) -> Self {
         Self { re, im, rad }
+    }
+
+    /// Returns the disk centered at 0 with the radius sup(`r`).
+    #[allow(clippy::self_named_constructors)]
+    pub(super) fn disk(r: Interval) -> Self {
+        Self::new(0.0, 0.0, r.sup())
     }
 
     /// Returns an enclosure of |z| over the disk.
@@ -83,11 +89,6 @@ impl Disk {
     /// Returns the dot product of c and the center of `rhs` as vectors.
     pub(super) fn dot(self, rhs: Self) -> f64 {
         self.re * rhs.re + self.im * rhs.im
-    }
-
-    /// Returns the disk centered at 0 with the radius sup(`r`).
-    pub(super) fn error(r: Interval) -> Self {
-        Self::new(0.0, 0.0, r.sup())
     }
 
     pub(super) fn exp(self) -> Self {

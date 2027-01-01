@@ -15,10 +15,10 @@ use crate::{
     arb_interval_set_ops::exp,
     interval_set_ops::{
         complex::{
-            arithmetic::Complex,
+            arithmetic::{power, Complex},
             disk::Disk,
             taylor_model::TaylorModel,
-            zeta::{power, power_sum},
+            zeta::power_sum,
         },
         i, I_ONE, I_TWO, I_ZERO,
     },
@@ -77,23 +77,10 @@ pub(super) fn asymptotic(s: Complex, a: Complex) -> Option<(Complex, Interval)> 
     Some((a_pow * (w.recip()? * g), a_pow_abs * g.abs() / w.abs()))
 }
 
-/// Returns the model of (w¹⁻ˢ - 1) / (s - 1), or [`None`] if |(s - 1) log(w)| is too large.
+/// Returns the model of (w¹⁻ˢ - 1) / (s - 1), or [`None`] if the box is too wide.
 fn deflated_integral(s: TaylorModel<2>, w: TaylorModel<2>) -> Option<TaylorModel<2>> {
-    const N: i32 = 24;
-    // It equals -log(w) ∑ᵢ zⁱ / (i + 1)! for i = 0, 1, …, where z = (1 - s) log(w).
     let ln_w = w.ln()?;
-    let z = -(s - 1.0) * ln_w;
-    let mut sum = TaylorModel::from(1.0);
-    for i in (1..N).rev() {
-        sum = sum * z * Disk::rounded(1.0 / f64::from(i + 1), 0.0, 0.0) + 1.0;
-    }
-    // The sum of the terms for i ≥ N is at most twice the first one of them if |z| ≤ N / 2.
-    let z = z.range();
-    if z.mag() > f64::from(N) / 2.0 {
-        return None;
-    }
-    let rest = (1..=N).fold(Disk::from(2.0), |t, i| t * z / f64::from(i + 1));
-    Some(-ln_w * (sum + rest.centered()))
+    Some(-ln_w * (-(s - 1.0) * ln_w).exprel()?)
 }
 
 /// Returns the model of ζ(s, a), or that of ζ(s, a) - 1/(s - 1) if `deflate` is `true`.
@@ -146,7 +133,7 @@ fn last_factor(s: TaylorModel<2>, u: TaylorModel<2>, w_range: Complex) -> Option
     }
     // (s)₂ₘ / w²ᵐ⁻¹.
     let r = r.range() * (s + (2.0 * M - 1.0)).range();
-    Some(factor + c[C.len() - 1] * r * Disk::error(remainder_bound))
+    Some(factor + c[C.len() - 1] * r * Disk::disk(remainder_bound))
 }
 
 /// Returns log|(a + n)⁻ˢ| at the center of the box.
@@ -246,13 +233,16 @@ mod tests {
     use crate::interval_set_ops::complex::tests::number;
 
     #[test]
-    fn deflated_integral_truncation() {
-        let (s, w) = (0.0625, 1e5_f64);
-        let [s_model, w_model] = [s, w].map(TaylorModel::from);
-        let y = Complex::from(deflated_integral(s_model, w_model).unwrap().range()).re;
-        assert!(y.contains((w.powf(1.0 - s) - 1.0) / (s - 1.0)));
-        // |(s - 1) log(w)| is too large.
-        assert!(deflated_integral(s_model, TaylorModel::from(1e20)).is_none());
+    fn deflated_integral_values() {
+        let s = 0.0625;
+        for w in [1e5_f64, 1e20] {
+            let y = deflated_integral(s.into(), w.into()).unwrap().range();
+            let expected = (w.powf(1.0 - s) - 1.0) / (s - 1.0);
+            assert!(y.rad() < -1e-10 * expected);
+            assert!(Complex::from(y + Disk::disk(i(-1e-14 * expected)))
+                .re
+                .contains(expected));
+        }
     }
 
     #[test]

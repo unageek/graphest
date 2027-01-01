@@ -26,9 +26,9 @@ use crate::{
     interval_set::{Site, TupperIntervalSet},
     interval_set_ops::{
         complex::{
-            arithmetic::{part_of, Complex},
+            arithmetic::{add, intersection, part_of, power, split_interval, Complex},
             disk::Disk,
-            taylor_model::TaylorModel,
+            taylor_model::{target_error, TaylorModel},
             POSITIVE,
         },
         i, I_ONE, I_TWO, I_ZERO,
@@ -42,9 +42,9 @@ use quadrature::quadrature;
 use riemann_siegel::riemann_siegel;
 use std::cell::RefCell;
 
-mod bernoulli;
+pub(super) mod bernoulli;
 mod euler_maclaurin;
-mod fourier;
+pub(super) mod fourier;
 mod quadrature;
 mod riemann_siegel;
 
@@ -101,20 +101,13 @@ impl TupperIntervalSet {
 /// two evaluations of ζ take less time than the sum.
 const MAX_POWER_SUM_TERMS: f64 = 32.0;
 
-/// Returns enclosures of z + w and |z + w| from those of (z, |z|) and (w, |w|).
-fn add((z, z_abs): (Complex, Interval), (w, w_abs): (Complex, Interval)) -> (Complex, Interval) {
-    // ||z| - |w|| ≤ |z + w| ≤ |z| + |w|.
-    let abs = (z_abs - w_abs).abs().convex_hull(z_abs + w_abs);
-    (z + w, abs)
-}
-
 /// Returns `true` if `s` × `a` contains a singular point with a = 0, -1, -2, ….
 fn contains_singular_a(s: Complex, a: Complex) -> bool {
     a.im.contains(0.0) && !is_pole_free(a.re) && s.re.sup() >= 0.0
 }
 
 fn decoration(s: Complex, a: Complex) -> Decoration {
-    let is_on_cut = a.im.contains(0.0) && a.re.inf() < 0.0 && !is_real_integer(s);
+    let is_on_cut = a.im.contains(0.0) && a.re.inf() < 0.0 && !s.is_real_integer();
     if s.contains(1.0) || contains_singular_a(s, a) {
         Decoration::Trv
     } else if !is_on_cut {
@@ -155,7 +148,7 @@ fn fourier_converges(s: TaylorModel<2>, a: TaylorModel<2>) -> bool {
 
 /// Returns enclosures of ζ(s, a) and |ζ(s, a)|. ζ must be defined at some point in `s` × `a`.
 /// Either Re(a) or Im(a) must be nonnegative on it.
-fn hurwitz_zeta(s: Complex, a: Complex) -> (Complex, Interval) {
+pub(super) fn hurwitz_zeta(s: Complex, a: Complex) -> (Complex, Interval) {
     thread_local! {
         static CACHE: Cache<[Complex; 2], (Complex, Interval)> = const { RefCell::new(Vec::new()) };
     }
@@ -228,7 +221,7 @@ fn hurwitz_zeta_impl(s: Complex, a: Complex) -> (Complex, Interval) {
             let w = f.eval([s, a]);
             bounds = intersection(bounds, (w, w.abs()));
             // `regular_part` is rarely much tighter if n > 0.
-            if n > 0.0 || is_tight(f) {
+            if n > 0.0 || f.is_tight() {
                 let (w, abs) = bounds;
                 return (w, abs.intersection(w.abs()));
             }
@@ -294,7 +287,7 @@ fn hurwitz_zeta_on_tiny_box(s: TaylorModel<2>, a: TaylorModel<2>) -> Option<Tayl
         .range()
         .abs();
     let (re, im) = complex_hurwitz_zeta_at(x, y, u, v);
-    let w = Disk::from(Complex::new(re, im)) + Disk::error(I_TWO * m * i(r) / i(R));
+    let w = Disk::from(Complex::new(re, im)) + Disk::disk(I_TWO * m * i(r) / i(R));
     Some(w.into())
 }
 
@@ -313,29 +306,11 @@ fn hurwitz_zeta_on_wide_box(s: Complex, a: Complex) -> (Complex, Interval) {
         .unwrap_or((Complex::ENTIRE, Interval::ENTIRE))
 }
 
-/// Returns the intersections of the enclosures of z and of those of |z|.
-fn intersection(
-    (z, z_abs): (Complex, Interval),
-    (w, w_abs): (Complex, Interval),
-) -> (Complex, Interval) {
-    (z.intersection(w), z_abs.intersection(w_abs))
-}
-
-fn is_real_integer(z: Complex) -> bool {
-    z.im == I_ZERO && z.re.is_singleton() && z.re.inf() % 1.0 == 0.0
-}
-
-/// Returns `true` if the error of the model is small compared with its first-order terms
-/// or with the function.
-fn is_tight(f: TaylorModel<2>) -> bool {
-    f.c.rad() < (0.5 * f.linear().rad()).max(1e-12 * f.c.mag())
-}
-
 /// Returns `true` if ζ is not defined at any point in `s` × `a`.
 fn is_undefined(s: Complex, a: Complex) -> bool {
     [s.re, s.im, a.re, a.im].iter().any(|x| x.is_empty())
         || s == Complex::ONE
-        || is_real_integer(a) && a.re.inf() <= 0.0 && s.re.inf() >= 0.0
+        || a.is_real_integer() && a.re.inf() <= 0.0 && s.re.inf() >= 0.0
 }
 
 /// Returns `true` if the box is so wide that a truncation error of about 1e-6 does not matter.
@@ -359,7 +334,7 @@ fn pieces(s: Complex, a: Complex, part: ComplexPart) -> ([Interval; 3], Decorati
         } else {
             hurwitz_zeta(s, a)
         };
-        if s.im == I_ZERO && a.im == I_ZERO && (a.re.inf() >= 0.0 || is_real_integer(s)) {
+        if s.im == I_ZERO && a.im == I_ZERO && (a.re.inf() >= 0.0 || s.is_real_integer()) {
             w.im = I_ZERO;
             abs = abs.intersection(w.re.abs());
         }
@@ -369,15 +344,6 @@ fn pieces(s: Complex, a: Complex, part: ComplexPart) -> ([Interval; 3], Decorati
         part_of((w, abs), part)
     });
     ([y0, y1, Interval::EMPTY], decoration(s, a))
-}
-
-/// Returns enclosures of z⁻ˢ and |z⁻ˢ|, where 0⁻ˢ = 0.
-fn power(z: Complex, s: Complex) -> (Complex, Interval) {
-    if z == Complex::ZERO {
-        return (Complex::ZERO, I_ZERO);
-    }
-    let t = -(s * z.ln());
-    (t.exp(), exp(t.re))
 }
 
 /// Returns the model of ∑ₖ (a + k)⁻ˢ for k = 0, …, `n` - 1.
@@ -425,7 +391,7 @@ pub(crate) fn riemann_zeta(x: Interval) -> Interval {
 /// Returns the model of ζ(s, a), or that of ζ(s, a) - 1/(s - 1) if `deflate` is `true`.
 /// Returns [`None`] if the box is too wide or |s| is too large. `a_range` is the range of a,
 /// whose real part must be at least 1/2 at the center of the box.
-fn right_half(
+pub(super) fn right_half(
     s: TaylorModel<2>,
     a: TaylorModel<2>,
     a_range: Complex,
@@ -439,7 +405,7 @@ fn right_half(
     }
 
     // If Re(s) is negative, the cancellation in the Euler–Maclaurin formula can be severe.
-    if w.is_some_and(is_tight) {
+    if w.is_some_and(|w| w.is_tight()) {
         return w;
     }
     let tighter = |v: Option<TaylorModel<2>>, w: Option<TaylorModel<2>>| {
@@ -458,7 +424,7 @@ fn right_half(
     // The integral takes the most time. It is rarely tighter than the Fourier series for wide boxes
     // or than the Euler–Maclaurin formula if its terms do not cancel.
     if is_wide(s, a) && v.is_some()
-        || w.is_some_and(|w| is_tight(w) || !terms_cancel(w, s, a, target))
+        || w.is_some_and(|w| w.is_tight() || !terms_cancel(w, s, a, target))
     {
         return w;
     }
@@ -468,33 +434,20 @@ fn right_half(
 /// Divides `s` × `a` into two boxes at the branch cut in a or at a singular point.
 /// One of them can be empty.
 fn split(s: Complex, a: Complex) -> [(Complex, Complex); 2] {
-    let split = |x: Interval, p: f64| {
-        [(f64::NEG_INFINITY, p), (p, f64::INFINITY)]
-            .map(|(a, b)| x.intersection(interval!(a, b).unwrap()))
-    };
     // On the lines through s = 1 and on the real axis in a, the parts of ζ(s, a) can approach -∞
     // on one side of a singular point and +∞ on the other.
     if a.re.inf() < 0.0 && a.im.inf() < 0.0 {
-        split(a.im, 0.0).map(|y| (s, Complex::new(a.re, y)))
+        split_interval(a.im, 0.0).map(|y| (s, Complex::new(a.re, y)))
     } else if s.contains(1.0) && s.im == I_ZERO {
-        split(s.re, 1.0).map(|x| (Complex::new(x, s.im), a))
+        split_interval(s.re, 1.0).map(|x| (Complex::new(x, s.im), a))
     } else if s.contains(1.0) && s.re == I_ONE {
-        split(s.im, 0.0).map(|y| (Complex::new(s.re, y), a))
+        split_interval(s.im, 0.0).map(|y| (Complex::new(s.re, y), a))
     } else if a.im == I_ZERO && a.re.inf() < 0.0 && contains_singular_a(s, a) {
         let pole = a.re.sup().min(0.0).floor();
-        split(a.re, pole).map(|x| (s, Complex::new(x, a.im)))
+        split_interval(a.re, pole).map(|x| (s, Complex::new(x, a.im)))
     } else {
         [(s, a), (Complex::EMPTY, Complex::EMPTY)]
     }
-}
-
-/// Returns the truncation error of a sum to aim for over the box of `s` and `a`,
-/// relative to its terms.
-fn target_error(s: TaylorModel<2>, a: TaylorModel<2>) -> f64 {
-    let rad = (s.linear() + a.linear()).rad();
-    // The error need not be much smaller than that of the models, which is proportional to `rad`²,
-    // or the linear terms, which are proportional to `rad`.
-    (rad * rad.max(1e-3)).clamp(1e-17, 1e-2)
 }
 
 #[cfg(test)]

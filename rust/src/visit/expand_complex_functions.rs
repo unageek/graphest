@@ -339,7 +339,11 @@ fn can_have_poles(e: &Expr) -> bool {
         && match e {
             unary!(Conj, z) => can_have_poles(z),
             unary!(Cot | Coth | Digamma | Gamma | Tan | Tanh, _) => true,
-            binary!(Beta | HurwitzZeta | Jacobi(_, _) | PolyGamma, _, _) => true,
+            binary!(
+                Beta | HurwitzZeta | Jacobi(_, _) | PolyGamma | PolyLog,
+                _,
+                _
+            ) => true,
             binary!(Intersect, z, w) => can_have_poles(z) || can_have_poles(w),
             binary!(Log, b, _) => !b.constant,
             binary!(Pow, z, w) => can_have_poles(z) || !z.constant && !w.is_certainly_positive(),
@@ -400,6 +404,7 @@ fn quaternary_from_complex(part: ComplexPart, op: BinaryOp, z: &Expr, w: &Expr) 
         EllipticPi => QuaternaryComplexOp::EllipticPi,
         HurwitzZeta => QuaternaryComplexOp::HurwitzZeta,
         Jacobi(p, q) => QuaternaryComplexOp::Jacobi(p, q),
+        PolyLog => QuaternaryComplexOp::PolyLog,
         _ => unreachable!(),
     };
     let (x, y) = complex_parts(z);
@@ -547,7 +552,7 @@ impl ExpandComplexFunctions {
                 // |intersect(z, w)| → intersect(|z|, |w|)
                 Expr::binary(Intersect, self.abs(z.clone()), self.abs(w.clone()))
             }
-            binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _)), z, m) =>
+            binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m) =>
             {
                 // |f(z | m)| → Part4(Abs, f)(Re(z), Im(z), Re(m), Im(m))
                 let mut z = z.clone();
@@ -785,7 +790,7 @@ impl ExpandComplexFunctions {
                     Expr::binary(Intersect, y, v),
                 );
             }
-            binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _)), z, m)
+            binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m)
                 if e.ty == ComplexT =>
             {
                 *e = Expr::binary(
@@ -1533,6 +1538,7 @@ mod tests {
         test_same("|(x + i y)^3|", "|x + i y|^3");
         test("|Β(x + i y, i x)|", "(AbsBeta x y 0 x)");
         test("|F(x + i y, i x)|", "(AbsEllipticFInc x y 0 x)");
+        test("|Li(x + i y, i x)|", "(AbsPolyLog x y 0 x)");
         test("|sn(x + i y, i x)|", "(AbsJacobi(S, N) x y 0 x)");
         test("||sn(x + i y, i x)||", "(AbsJacobi(S, N) x y 0 x)");
         test("|sn(x + i y, sqrt(-1))|", "¿");

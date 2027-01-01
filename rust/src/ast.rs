@@ -107,6 +107,7 @@ pub enum QuaternaryComplexOp {
     EllipticPi,
     HurwitzZeta,
     Jacobi(JacobiLetter, JacobiLetter),
+    PolyLog,
 }
 
 /// A complex function of six real variables, counting a complex variable as two.
@@ -1273,6 +1274,7 @@ impl Expr {
                     | Jacobi(_, _)
                     | Log
                     | Mul
+                    | PolyLog
                     | Pow
                     | Sub,
                 x,

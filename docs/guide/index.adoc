@@ -1578,11 +1578,12 @@ Branch cuts: for a fixed stem:[s ∉ ℤ], stem:[(−∞, 0)], continuous from a
 |https://mathworld.wolfram.com/HurwitzZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/[MFS]{empty}^<<mfs-note-zeta,3>>^
 
-4+s|Real Functions
-|`Li(n, x)`
-|stem:[\operatorname{Li}_n(x)]
+|`Li(s, z)`
+|stem:[\operatorname{Li}_s(z)]
 |The https://en.wikipedia.org/wiki/Polylogarithm[polylogarithm]. +
-stem:[n] must be a real constant.
+Undefined if stem:[\Re s ≤ 1 ∧ z = 1]. +
+For real stem:[s] and stem:[z], undefined if stem:[z > 1] unless stem:[s] is a nonpositive integer constant. +
+Branch cuts: for a fixed stem:[s ∉ ℤ_{≤ 0}], stem:[(1, ∞)], continuous from below.
 |https://mathworld.wolfram.com/Polylogarithm.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]
 |===

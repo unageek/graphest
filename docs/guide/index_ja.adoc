@@ -1581,11 +1581,12 @@ stem:[\Re s ≥ 0 ∧ a ∈ ℤ_{≤ 0}] の場合は定義されません。 +
 |https://mathworld.wolfram.com/HurwitzZetaFunction.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/Zeta2/[MFS]{empty}^<<mfs-note-zeta,3>>^
 
-4+s|実関数
-|`Li(n, x)`
-|stem:[\operatorname{Li}_n(x)]
+|`Li(s, z)`
+|stem:[\operatorname{Li}_s(z)]
 |link:https://en.wikipedia.org/wiki/Polylogarithm[多重対数関数]。 +
-stem:[n] は実数の定数でなければなりません。
+stem:[\Re s ≤ 1 ∧ z = 1] の場合は定義されません。 +
+実数の stem:[s] と stem:[z] に対しては、stem:[s] が 0 以下の整数の定数でなければ、stem:[z > 1] の場合は定義されません。 +
+分岐切断: stem:[s ∉ ℤ_{≤ 0}] を固定したとき stem:[(1, ∞)] で下側から連続。
 |https://mathworld.wolfram.com/Polylogarithm.html[MW]
 https://functions.wolfram.com/ZetaFunctionsandPolylogarithms/PolyLog/[MFS]
 |===

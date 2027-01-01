@@ -1,28 +1,30 @@
 //! The evaluation of ζ(s, a) by Fourier series in a.
 //!
 //! Let F(x, w) = ∑ₖ e^(2πi k x) k⁻ʷ for k = 1, 2, … (the periodic zeta function, DLMF 25.13.1),
-//! and let w = 1 - s. For real a with 0 ≤ a ≤ 1 and Re(s) < 0,
+//! which is the power series of the polylogarithm of order w, and let w = 1 - s.
+//! For real a with 0 ≤ a ≤ 1 and Re(s) < 0,
 //!
 //!   ζ(s, a) = Γ(w) ((2πi)⁻ʷ F(a, w) + (-2πi)⁻ʷ F(-a, w))
 //!
 //! (Hurwitz's formula, DLMF 25.13.3). For complex a with 0 ≤ Re(a) ≤ 1, it holds if F(±a, w) is
 //! replaced with Fₙ(±a, w) + e±, where Fₙ is the sum of the first n terms of F; for the errors e±,
-//! see [`ln_error_bound`]. For Im(a) > 0,
+//! see [`fn@ln_error_bound`]. For Im(a) > 0,
 //!
 //!   ζ(s, a) = (-2πi)ˢ / Γ(s) F(a, w) - e^(-πi s) ζ(s, 1 - a)
 //!
 //! (Lipschitz's formula), which is the analytic continuation of DLMF 25.13.2 in a.
 
 use crate::{
-    arb_interval_set_ops::{atan2, exp, ln},
+    arb_interval_set_ops::exp,
     interval_set_ops::{
         complex::{
-            arithmetic::Complex,
+            arithmetic::{add, mul, Complex},
             disk::Disk,
-            taylor_model::TaylorModel,
-            zeta::{add, euler_maclaurin::asymptotic, power_sum, right_half, target_error},
+            polylog::power_series::{self, ln_error_bound, tail_bound},
+            taylor_model::{target_error, TaylorModel},
+            zeta::{euler_maclaurin::asymptotic, power_sum, right_half},
         },
-        i, I_ONE, I_ZERO,
+        i, I_ZERO,
     },
 };
 use inari::{const_interval, interval, Interval};
@@ -41,7 +43,7 @@ const MAX_SHIFT: f64 = 50.0;
 /// terms, unless too many terms are required. If a is not real, the result is also [`None`]
 /// if the error cannot be that small, if Re(s) can be greater than -1, or if Re(a) can be on both
 /// sides of an integer.
-pub(super) fn fourier(
+pub(in crate::interval_set_ops::complex) fn fourier(
     s: TaylorModel<2>,
     a: TaylorModel<2>,
     a_range: Complex,
@@ -113,28 +115,39 @@ pub(super) fn lipschitz(
     let f = periodic_zeta(b, -s + 1.0, n)?;
     let z = right_half(s, -b + 1.0, Complex::ONE - b_range, false)?;
     let i_pi = Disk::from(Complex::I * Interval::PI);
-    let w = lipschitz_coefficient(s)? * f - (s * -i_pi).exp() * z - power_sum(s, b, m)?;
+    let neg_i_tau = -Complex::I * Interval::TAU;
+    let w = lipschitz_coefficient(s, neg_i_tau)? * f - (s * -i_pi).exp() * z - power_sum(s, b, m)?;
     // The terms can overflow even if ζ(s, a) does not.
     w.is_bounded().then_some(w)
 }
 
-/// Returns the model of (-2πi)ˢ / Γ(s), or [`None`] if the box is too wide.
-fn lipschitz_coefficient(s: TaylorModel<2>) -> Option<TaylorModel<2>> {
-    let [ln_i_tau, ln_neg_i_tau] =
-        [Complex::I, -Complex::I].map(|i| Disk::from((i * Interval::TAU).ln()));
+/// Returns the model of cˢ / Γ(s), or [`None`] if the box is too wide. `c` must be ±2πi.
+pub(in crate::interval_set_ops::complex) fn lipschitz_coefficient(
+    s: TaylorModel<2>,
+    c: Complex,
+) -> Option<TaylorModel<2>> {
     if s.center()[0] >= 0.0 {
         // 1 / Γ(s) = s / Γ(s + 1).
-        let (gamma, ln_gamma) = (s + 1.0).ln_gamma()?;
-        return Some((s * ln_neg_i_tau - ln_gamma).exp() * s * gamma.recip()?);
+        return Some(s * lipschitz_coefficient_over_s(s, c)?);
     }
     // 1 / Γ(s) = Γ(w) sin(π s) / π, where w = 1 - s (DLMF 5.5.3). Therefore, the coefficient is
-    // Γ(w) ((2πi)⁻ʷ + e^(-πi s) (-2πi)⁻ʷ).
+    // Γ(w) ((-c)⁻ʷ + e^(c s / 2) c⁻ʷ).
     let w = -s + 1.0;
-    let i_pi = Disk::from(Complex::I * Interval::PI);
+    let [ln_c, ln_neg_c] = [c, -c].map(|c| Disk::from(c.ln()));
     let (gamma, ln_gamma) = w.ln_gamma()?;
-    let e0 = (ln_gamma - w * ln_i_tau).exp();
-    let e1 = (ln_gamma - w * ln_neg_i_tau - s * i_pi).exp();
+    let e0 = (ln_gamma - w * ln_neg_c).exp();
+    let e1 = (ln_gamma - w * ln_c + s * Disk::from(c) * 0.5).exp();
     Some((e0 + e1) * gamma)
+}
+
+/// Returns the model of cˢ / (s Γ(s)), or [`None`] if the box is too wide or Re(s) can be less than
+/// -1/2.
+pub(in crate::interval_set_ops::complex) fn lipschitz_coefficient_over_s(
+    s: TaylorModel<2>,
+    c: Complex,
+) -> Option<TaylorModel<2>> {
+    let (gamma, ln_gamma) = (s + 1.0).ln_gamma()?;
+    Some((s * Disk::from(c.ln()) - ln_gamma).exp() * gamma.recip()?)
 }
 
 /// Returns enclosures of ζ(s, a) and |ζ(s, a)|, or [`None`] unless Im(`a`) ≥ 0
@@ -145,44 +158,16 @@ pub(super) fn lipschitz_on_wide_box(s: Complex, a: Complex) -> Option<(Complex, 
     if a.im.inf() < 0.0 {
         return None;
     }
-    let (z, z_abs) = asymptotic(s, Complex::ONE - a)?;
+    let z = asymptotic(s, Complex::ONE - a)?;
     let [s_model, _] = TaylorModel::variables([s, a]);
-    let c = lipschitz_coefficient(s_model)?.range().abs();
+    let c = lipschitz_coefficient(s_model, -Complex::I * Interval::TAU)?
+        .range()
+        .abs();
     let f = periodic_zeta_tail_bound(a, Complex::ONE - s, 0)?;
     let abs = interval!(0.0, (c * f).sup()).unwrap();
     let t = -(Complex::I * Interval::PI * s);
-    Some(add(
-        (-(t.exp() * z), exp(t.re) * z_abs),
-        (Complex::square(abs), abs),
-    ))
-}
-
-/// Returns an upper bound of log|e₊| for `n` terms, where Re(`s`) ≤ -1 and 0 ≤ Re(`a`) ≤ 1.
-/// The bound of log|e₋| is that of log|e₊| for conj(s) and conj(a).
-fn ln_error_bound(s: Complex, a: Complex, n: u32) -> Interval {
-    // By DLMF 25.11.30, ζ(s, a) = Γ(w) / (2πi) ∫ e^(a z) zˢ⁻¹ / (1 - eᶻ) dz for Re(a) > 0, where
-    // the contour is a loop around (-∞, 0]. Since Re(s) < 0, it also holds for Re(a) = 0
-    // by continuity. If the contour is moved to the lines Im(z) = ±h, where h = (2n + 1) π,
-    // the residues at z = ±2πi k for k = 1, …, n give Fₙ(±a, w), and the integral over the line
-    // z = x + i h gives e₊. Let s = σ + i t and θ = tan⁻¹(x / h). Since ph(z) = π/2 - θ
-    // and eᶻ = -eˣ on the line,
-    //   |e₊| ≤ (2π)^(-σ) e^(-h Im(a)) ∫ |z|^(σ-1) e^(t θ + Re(a) x) / (1 + eˣ) dx,
-    // where the integral of |z|^(σ-1) is at most π h^σ.
-    let h = Interval::PI * i(f64::from(2 * n + 1));
-    // It remains to bound e^(t θ + Re(a) x) / (1 + eˣ). It is at most 1 if t x ≤ 0. Otherwise, it is
-    // at most e^(|t| tan⁻¹(u) - β h u), where u = |x| / h, β = 1 - Re(a) for t > 0, and β = Re(a)
-    // for t < 0. Since tan⁻¹(u) ≤ tan⁻¹(c) + (u - c) / (1 + c²) for any c ≥ 0, the exponent is
-    // at most |t| (tan⁻¹(c) - c / (1 + c²)) if |t| / (1 + c²) ≤ β h.
-    let growth = |t: Interval, beta: Interval| {
-        let [t, beta] = [t.sup().max(0.0), beta.inf()].map(i);
-        if beta.inf() <= 0.0 {
-            return t * Interval::FRAC_PI_2;
-        }
-        let c = (t / (beta * h) - I_ONE).max(I_ZERO).sqrt();
-        t * (atan2(c, I_ONE) - c / (I_ONE + c.sqr()))
-    };
-    let growth = growth(s.im, I_ONE - a.re).max(growth(-s.im, a.re));
-    ln(Interval::PI) + s.re * ln(i(f64::from(n) + 0.5)) - h * a.im + growth
+    let w = mul((-t.exp(), exp(t.re)), z);
+    Some(add(w, (Complex::square(abs), abs)))
 }
 
 /// Returns the maximum n for which the models of e^(2πi n x) are useful.
@@ -215,11 +200,11 @@ fn number_of_terms_of_partial_sums(
     if max == 0 {
         return None;
     }
-    let [s_mid, a_mid] = [[sigma, t], [x, y]].map(|[x, y]| Complex::new(i(x), i(y)));
+    let [w_mid, a_mid] = [[1.0 - sigma, -t], [x, y]].map(|[x, y]| Complex::new(i(x), i(y)));
     // The logarithm of the larger error, where the common factor |Γ(w) (2π)⁻ʷ| is left out.
     let ln_error = |n: u32| {
-        let [e0, e1] = [(s_mid, a_mid), (s_mid.conj(), a_mid.conj())]
-            .map(|(s, a)| (ln_error_bound(s, a, n) - s.im * Interval::FRAC_PI_2).sup());
+        let [e0, e1] = [(w_mid, a_mid), (w_mid.conj(), a_mid.conj())]
+            .map(|(w, a)| (ln_error_bound(w, a, n) + w.im * Interval::FRAC_PI_2).sup());
         e0.max(e1)
     };
     // If |Im(a)| is large, the first terms are much larger than ζ(s, a), which is at most
@@ -234,17 +219,8 @@ fn number_of_terms_of_partial_sums(
 
 /// Returns the model of Fₙ(`x`, `w`).
 fn partial_sum(x: TaylorModel<2>, w: TaylorModel<2>, n: u32) -> Option<TaylorModel<2>> {
-    if n == 0 {
-        return Some(0.0.into());
-    }
     let q = (x * Disk::from(Complex::I * Interval::TAU)).exp();
-    let mut q_pow = q;
-    let mut sum = q;
-    for k in 2..=n {
-        q_pow = q_pow * q;
-        sum = sum + q_pow * TaylorModel::from(f64::from(k)).power(w)?;
-    }
-    Some(sum)
+    power_series::partial_sum(w, q, n)
 }
 
 /// Returns the models of Fₙ(a, w) + e₊ and Fₙ(-a, w) + e₋ for some n, or [`None`] if the errors
@@ -256,16 +232,20 @@ fn partial_sums(
     a_range: Complex,
     target: f64,
 ) -> Option<[TaylorModel<2>; 2]> {
-    let s_range = Complex::from(s.range());
-    if s_range.re.sup() > -1.0 || !a_range.re.subset(const_interval!(0.0, 1.0)) {
+    let w = -s + 1.0;
+    let w_range = Complex::from(w.range());
+    if w_range.re.inf() < 2.0 || !a_range.re.subset(const_interval!(0.0, 1.0)) {
         return None;
     }
     let n = number_of_terms_of_partial_sums(s, a, target)?;
-    let w = -s + 1.0;
-    let f = |x, s, a| Some(partial_sum(x, w, n)? + Disk::error(exp(ln_error_bound(s, a, n))));
+    // The error for (-a, w) has the same absolute value as that for (conj(a), conj(w)).
+    let f = |x, w_range, a| {
+        let rest = exp(ln_error_bound(w_range, a, n));
+        Some(partial_sum(x, w, n)? + Disk::disk(rest))
+    };
     Some([
-        f(a, s_range, a_range)?,
-        f(-a, s_range.conj(), a_range.conj())?,
+        f(a, w_range, a_range)?,
+        f(-a, w_range.conj(), a_range.conj())?,
     ])
 }
 
@@ -274,27 +254,13 @@ fn partial_sums(
 fn periodic_zeta(x: TaylorModel<2>, w: TaylorModel<2>, n: u32) -> Option<TaylorModel<2>> {
     let n = n.min(max_number_of_terms(x));
     let rest = periodic_zeta_tail_bound(x.range().into(), w.range().into(), n)?;
-    Some(partial_sum(x, w, n)? + Disk::error(rest))
+    Some(partial_sum(x, w, n)? + Disk::disk(rest))
 }
 
 /// Returns an upper bound of ∑ₖ |e^(2πi k x) k⁻ʷ| for k > `n` over the points with Im(x) ≥ 0,
 /// or [`None`] if it is not found.
 fn periodic_zeta_tail_bound(x: Complex, w: Complex, n: u32) -> Option<Interval> {
-    // Let q = |e^(2πi x)| ≤ 1, σ = Re(w), and m = n + 1. The first term is qᵐ m^(-σ).
-    let m = i(f64::from(n) + 1.0);
-    let ln_q = -Interval::TAU * x.im.max(I_ZERO);
-    let first = exp(m * ln_q - w.re * ln(m));
-    // If c = σ - 1 > 0, the sum is at most qᵐ (m^(-σ) + ∫ₘ^∞ t^(-σ) dt) = qᵐ m^(-σ) (1 + m / c).
-    let c = w.re - I_ONE;
-    let by_integral = (c.inf() > 0.0).then(|| first * (I_ONE + m / c));
-    // The ratios of the successive terms are at most r = q (1 + 1/m)^max(-σ, 0). If r < 1,
-    // the sum is at most qᵐ m^(-σ) / (1 - r).
-    let r = exp(ln_q + (-w.re).max(I_ZERO) * ln(I_ONE + m.recip()));
-    let by_ratio = (r.sup() < 1.0).then(|| first / (I_ONE - r));
-    by_integral
-        .into_iter()
-        .chain(by_ratio)
-        .min_by(|x, y| x.sup().total_cmp(&y.sup()))
+    tail_bound(-Interval::TAU * x.im, w, n)
 }
 
 #[cfg(test)]
@@ -305,7 +271,6 @@ mod tests {
         zeta::hurwitz_zeta,
     };
     use itertools::Itertools;
-    use std::f64::consts::PI;
 
     #[test]
     fn fourier_bounds() {
@@ -360,50 +325,6 @@ mod tests {
         let w = Complex::from((f * l.exp()).range());
         let (re, im) = (16.45450247956571, 7.330582155040021);
         assert!(w.re.contains(re) && w.im.contains(im), "{w:?}");
-    }
-
-    #[test]
-    fn ln_error_bounds() {
-        for ([sigma, t], [x0, y0], n) in [
-            ([-1.5, 0.0], [0.5, 0.25], 1),
-            ([-1.5, 0.0], [0.5, -0.25], 1),
-            ([-1.5, 0.0], [1.0, 0.0], 0),
-            // e^(t θ) is large for x > 0.
-            ([-2.5, 30.0], [0.9, 0.125], 1),
-            ([-2.5, 30.0], [1.0, 0.0], 2),
-            // e^(t θ) is large for x < 0.
-            ([-2.5, -30.0], [0.1, -0.125], 1),
-        ] {
-            let h = PI * f64::from(2 * n + 1);
-            // The logarithm of the integrand with respect to u = x / h.
-            let ln_f = |u: f64| {
-                let ln_abs_z = h.hypot(h * u).ln();
-                (sigma - 1.0) * ln_abs_z + t * u.atan() + x0 * h * u - (h * u).exp().ln_1p()
-                    + h.ln()
-            };
-            let du = 0.001;
-            let integral = (-40000..=40000)
-                .map(|i| du * ln_f(du * f64::from(i)).exp())
-                .sum::<f64>();
-            let expected = integral.ln() - sigma * TAU.ln() - h * y0;
-            let bound = ln_error_bound(number(sigma, t), number(x0, y0), n).sup();
-            assert!(bound > expected, "{bound}, {expected}");
-        }
-
-        let [s, a] = [
-            rect([-2.5, 0.0], [0.5, 30.0]),
-            rect([0.5, 0.0], [0.4, 0.125]),
-        ];
-        let bound = ln_error_bound(s, a, 1).sup();
-        let corners = |z: Complex| {
-            let [x, y] = [z.re, z.im].map(|x| [x.inf(), x.sup()]);
-            x.into_iter()
-                .cartesian_product(y)
-                .map(|(x, y)| number(x, y))
-        };
-        for (s, a) in corners(s).cartesian_product(corners(a).collect_vec()) {
-            assert!(ln_error_bound(s, a, 1).inf() <= bound, "{s:?}, {a:?}");
-        }
     }
 
     #[test]

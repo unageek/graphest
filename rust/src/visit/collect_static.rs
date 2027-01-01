@@ -158,9 +158,6 @@ impl<'a> AssignSite<'a> {
                 _
             ) => true,
             binary!(PolyGamma, constant!(n), _) => n.to_f64().is_some_and(|n| n % 2.0 == 0.0),
-            binary!(PolyLog, constant!(n), _) => {
-                n.to_f64().is_some_and(|n| n <= 0.0 && n % 2.0 == 0.0)
-            }
             ternary!(Part3(ComplexPart::Im | ComplexPart::Re, _), _, _, _) => true,
             quaternary!(
                 Part4(
@@ -170,6 +167,7 @@ impl<'a> AssignSite<'a> {
                         | QuaternaryComplexOp::EllipticFInc
                         | QuaternaryComplexOp::EllipticPi
                         | QuaternaryComplexOp::HurwitzZeta
+                        | QuaternaryComplexOp::PolyLog
                 ) | Part4(ComplexPart::Im | ComplexPart::Re, _),
                 _,
                 _,
@@ -603,6 +601,10 @@ mod tests {
         test(
             "|ζ(x, i y)| + Re(ζ(x, i y))",
             &[&["(AbsHurwitzZeta x 0 0 y)", "(ReHurwitzZeta x 0 0 y)"]],
+        );
+        test(
+            "|Li(x, i y)| + Re(Li(x, i y))",
+            &[&["(AbsPolyLog x 0 0 y)", "(RePolyLog x 0 0 y)"]],
         );
         // Im(sech⁻¹(x + i y)) is continuous at y = 0 from y < 0.
         test("sech⁻¹(x + i y) + sqrt(x + i y)", &[]);

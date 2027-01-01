@@ -3,8 +3,8 @@ use crate::{
         BinaryComplexOp, ComplexPart, JacobiLetter, QuaternaryComplexOp, SenaryComplexOp,
         TernaryComplexOp, UndefinedDomain,
     },
-    interval_set::TupperIntervalSet,
-    rational_ops,
+    interval_set::{TupperInterval, TupperIntervalSet},
+    rational_ops, Ternary,
 };
 use inari::{const_interval, DecInterval, Decoration, Interval};
 use rug::Rational;
@@ -106,6 +106,18 @@ impl Real {
     /// Of any other value, only an enclosure is known, which distinct values can share.
     pub fn is_exact(&self) -> bool {
         self.q.is_some() || self.x.is_empty()
+    }
+
+    /// Returns whether the value is an integer.
+    pub fn is_integer(&self) -> Ternary {
+        match &self.q {
+            Some((q, RealUnit::One)) => q.is_integer().into(),
+            Some((q, RealUnit::Pi)) => q.is_zero().into(),
+            None => {
+                let can_be_integer = self.x.iter().any(|x| x.x.inf() <= x.x.sup().floor());
+                (false, can_be_integer).into()
+            }
+        }
     }
 
     /// Returns the value as [`f64`] if the representation is exact.
@@ -399,12 +411,17 @@ impl Real {
     impl_op!(gcd(x, y), x.gcd(&y, None), rational_ops::gcd(x, y), None);
 
     pub fn hurwitz_zeta(self, a: Self) -> Self {
-        if self.rational().is_some_and(|s| s.is_integer()) {
-            // ζ(s, a) is defined for a < 0 as well.
-            let [y, b] = [Self::zero(), Self::zero()];
-            self.part4(y, a, b, ComplexPart::Re, QuaternaryComplexOp::HurwitzZeta)
+        // If s is an integer, ζ(s, a) is defined for a < 0 as well.
+        let is_integer = self.is_integer();
+        if is_integer.certainly_false() || a.x.iter().all(|a| a.x.inf() > 0.0) {
+            return self.x.hurwitz_zeta(&a.x, None).into();
+        }
+        let [y, b] = [Self::zero(), Self::zero()];
+        let z = self.part4(y, a, b, ComplexPart::Re, QuaternaryComplexOp::HurwitzZeta);
+        if is_integer.certainly_true() {
+            z
         } else {
-            self.x.hurwitz_zeta(&a.x, None).into()
+            z.or_undefined()
         }
     }
 
@@ -487,6 +504,18 @@ impl Real {
 
     impl_op!(neg(x), -&x, Some(-x), Some(-x));
 
+    /// Returns the value marked as possibly undefined.
+    pub fn or_undefined(self) -> Self {
+        self.x
+            .iter()
+            .map(|&x| TupperInterval {
+                d: Decoration::Trv,
+                ..x
+            })
+            .collect::<TupperIntervalSet>()
+            .into()
+    }
+
     pub fn part2(self, y: Self, part: ComplexPart, f: BinaryComplexOp) -> Self {
         self.x.part2(&y.x, part, f, None).into()
     }
@@ -511,7 +540,24 @@ impl Real {
     }
 
     impl_op!(polygamma(n, x), n.polygamma(&x, None));
-    impl_op!(polylog(n, x), n.polylog(&x, None));
+
+    pub fn polylog(self, x: Self) -> Self {
+        // If n = 0, -1, -2, …, Li(n, x) is defined for x > 1 as well.
+        let is_integer = self.is_integer();
+        if is_integer.certainly_false()
+            || self.x.iter().all(|n| n.x.inf() > 0.0)
+            || x.x.iter().all(|x| x.x.sup() <= 1.0)
+        {
+            return self.x.polylog(&x.x).into();
+        }
+        let [y, b] = [Self::zero(), Self::zero()];
+        let z = self.part4(y, x, b, ComplexPart::Re, QuaternaryComplexOp::PolyLog);
+        if is_integer.certainly_true() {
+            z
+        } else {
+            z.or_undefined()
+        }
+    }
 
     pub fn pow(self, rhs: Self) -> Self {
         self.pow_impl(rhs, false)
@@ -711,18 +757,34 @@ mod tests {
     use inari::{const_dec_interval, const_interval};
 
     #[test]
-    fn hurwitz_zeta() {
-        let zeta = |s: (i32, i32), a: (i32, i32)| {
-            let [s, a] = [s, a].map(|x| Real::from(Rational::from(x)));
-            s.hurwitz_zeta(a)
+    fn integer_orders() {
+        let real = |p: i32, q: u32| Real::from(Rational::from((p, q)));
+        let inexact = |n: i32| real(n, 1).exp().ln();
+        let test = |y: Real, expected: f64, dec: Decoration| {
+            let y = y.interval_set();
+            assert!(y.iter().any(|y| y.x.contains(expected)), "{y:?}");
+            assert_eq!(y.decoration(), dec);
         };
         // ζ(2, -1/2) = π²/2 + 4.
-        let x = zeta((2, 1), (-1, 2));
-        assert!(x
-            .interval_set()
-            .iter()
-            .any(|x| x.x.contains(8.934802200544679)));
-        assert!(zeta((1, 2), (-1, 2)).interval_set().is_empty());
+        let zeta = 8.934802200544679;
+        test(real(2, 1).hurwitz_zeta(real(-1, 2)), zeta, Decoration::Dac);
+        test(inexact(2).hurwitz_zeta(real(-1, 2)), zeta, Decoration::Trv);
+        test(real(-2, 1).polylog(real(3, 1)), -1.5, Decoration::Dac);
+        test(inexact(-2).polylog(real(3, 1)), -1.5, Decoration::Trv);
+        // ζ(2, 1/2) and Li₋₂(1/2) are defined for any order.
+        test(
+            inexact(2).hurwitz_zeta(real(1, 2)),
+            4.934802200544679,
+            Decoration::Dac,
+        );
+        test(inexact(-2).polylog(real(1, 2)), 6.0, Decoration::Dac);
+        for y in [
+            real(1, 2).hurwitz_zeta(real(-1, 2)),
+            real(-1, 2).polylog(real(3, 1)),
+            real(2, 1).polylog(real(3, 1)),
+        ] {
+            assert!(y.interval_set().is_empty());
+        }
     }
 
     #[test]
@@ -733,6 +795,17 @@ mod tests {
         assert!(!Real::from(Rational::from(2)).ln().is_exact());
         // A rational value represented only by an enclosure.
         assert!(!Real::from(Rational::from(2)).ln().exp().is_exact());
+    }
+
+    #[test]
+    fn is_integer() {
+        use Ternary::*;
+        assert_eq!(Real::one().is_integer(), True);
+        assert_eq!(Real::from(Rational::from((1, 3))).is_integer(), False);
+        assert_eq!(Real::pi().is_integer(), False);
+        let ln_2 = Real::from(Rational::from(2)).ln();
+        assert_eq!(ln_2.is_integer(), False);
+        assert_eq!(ln_2.exp().is_integer(), Uncertain);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use crate::{
     ast::{
-        BinaryComplexOp, BinaryOp, ComplexPart, Expr, NaryOp, NullaryOp, QuaternaryComplexOp,
-        QuaternaryOp, TernaryOp, UnaryOp, UndefinedDomain, ValueType,
+        BinaryComplexOp, BinaryOp, ComplexPart, Expr, NaryOp, NullaryOp, TernaryOp, UnaryOp,
+        UndefinedDomain, ValueType,
     },
     binary, bool_constant, constant, nary,
     real::Real,
@@ -38,7 +38,7 @@ impl VisitMut for Transform {
     }
 
     fn visit(&mut self, e: &mut Expr) {
-        use {BinaryOp::*, NaryOp::*, QuaternaryOp::*, TernaryOp::*, UnaryOp::*};
+        use {BinaryOp::*, NaryOp::*, TernaryOp::*, UnaryOp::*};
         traverse_expr_mut(self, e);
 
         self.modified |= match &*e {
@@ -74,20 +74,6 @@ impl VisitMut for Transform {
                 _,
                 _
             ) => simplify_sqrt_part(e),
-            binary!(HurwitzZeta, constant!(n), a)
-                if a.ty == ValueType::Real && n.rational().is_some_and(|n| n.is_integer()) =>
-            {
-                // ζ(n, a) /; n ∈ ℤ ∧ a ∈ ℝ → Re(ζ(n, a + 0 i))
-                // The latter is defined for a < 0 as well.
-                *e = Expr::quaternary(
-                    Part4(ComplexPart::Re, QuaternaryComplexOp::HurwitzZeta),
-                    Expr::constant(n.clone()),
-                    Expr::zero(),
-                    a.clone(),
-                    Expr::zero(),
-                );
-                true
-            }
             binary!(Intersect, x, y) if x == y => {
                 // intersect(x, x) → x
                 *e = x.clone();
@@ -740,10 +726,6 @@ mod tests {
             "if(x < 0, 1, 0) y",
             "(IfThenElse (BooleLtZero x) (Times y 1) 0)",
         );
-
-        test("ζ(-2, x)", "(ReHurwitzZeta -2 0 x 0)");
-        test("ζ(1/2, x)", "(HurwitzZeta 0.5 x)");
-        test("ζ(-2, i)", "(HurwitzZeta -2 (Complex 0 1))");
 
         test("cd(x, 0)", "(Cos x)");
         test("cn(x, 0)", "(Cos x)");

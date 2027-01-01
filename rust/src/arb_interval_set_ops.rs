@@ -659,16 +659,6 @@ mod tests {
             }
         }
 
-        let ns = vec![-10.5, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 10.0]
-            .into_iter()
-            .map(|n| TupperIntervalSet::from(dec_interval!(n, n).unwrap()))
-            .collect::<Vec<_>>();
-        for n in &ns {
-            for x in &xs {
-                TupperIntervalSet::polylog(n, x, None);
-            }
-        }
-
         // Parameters that are inexact real constants, such as 1/3 and sin(1)^2 + cos(1)^2 - 1,
         // whose enclosures can contain integers, or more than one.
         let cs = [
@@ -716,8 +706,6 @@ mod tests {
                 for y in &xs {
                     n.elliptic_pi_inc(x, y);
                 }
-                n.polylog(x, None);
-                n.polylog(x, Some(Site::new(0)));
             }
         }
     }

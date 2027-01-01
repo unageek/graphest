@@ -9,18 +9,18 @@
 //! is less severe than that in the sum of powers of a.
 
 use crate::interval_set_ops::complex::{
-    arithmetic::Complex,
-    disk::Disk,
-    taylor_model::TaylorModel,
-    zeta::{euler_maclaurin::C, is_real_integer},
+    arithmetic::Complex, disk::Disk, taylor_model::TaylorModel, zeta::euler_maclaurin::C,
 };
 
 /// Returns the model of ζ(s, a), or [`None`] if s is not 0, -1, -2, … or |s| is too large.
 /// `s_range` is the range of s.
-pub(super) fn bernoulli(s_range: Complex, a: TaylorModel<2>) -> Option<TaylorModel<2>> {
+pub(in crate::interval_set_ops::complex) fn bernoulli(
+    s_range: Complex,
+    a: TaylorModel<2>,
+) -> Option<TaylorModel<2>> {
     const MAX_N: f64 = 2.0 * C.len() as f64;
     let n = -s_range.re.inf();
-    if !is_real_integer(s_range) || !(0.0..=MAX_N).contains(&n) {
+    if !s_range.is_real_integer() || !(0.0..=MAX_N).contains(&n) {
         return None;
     }
     let x = a - 0.5;

@@ -17,7 +17,7 @@ use std::{
 /// A Taylor model of order 1 of a function f(x₁, …, xₙ) over a box, where n = `N`. For each point
 /// of the box, f(x₁, …, xₙ) = c + ∑ᵢ pᵢ tᵢ for some numbers c, p₁, …, and pₙ in the disks, where
 /// tᵢ is xᵢ minus its value at the center of the box, divided by the radius of the box in xᵢ.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct TaylorModel<const N: usize> {
     pub(super) c: Disk,
     p: [Disk; N],
@@ -57,9 +57,31 @@ impl<const N: usize> TaylorModel<N> {
         self.compose(w, w, w * t.sqr() * (exp_sup(t.rad()) / 2.0))
     }
 
+    /// Returns the model of (eᶠ - 1) / f, which is 1 at f = 0, or [`None`] if the box is too wide.
+    pub(super) fn exprel(self) -> Option<Self> {
+        const N: i32 = 24;
+        let f = self.range();
+        if f.mig() >= 1.0 || f.mag() > f64::from(N) / 2.0 {
+            return Some((self.exp() - 1.0) * self.recip()?);
+        }
+        // The function is ∑ₖ fᵏ / (k + 1)! for k = 0, 1, ….
+        let sum = (1..N).rev().fold(Self::from(1.0), |sum, k| {
+            sum * self * Disk::rounded(1.0 / f64::from(k + 1), 0.0, 0.0) + 1.0
+        });
+        // Since |f| ≤ N / 2, the sum of the terms for k ≥ N is at most twice the first one of them.
+        let rest = (1..=N).fold(Disk::from(2.0), |t, k| t * f / f64::from(k + 1));
+        Some(sum + rest.centered())
+    }
+
     /// Returns `true` if [`Self::range`] is bounded.
     pub(super) fn is_bounded(&self) -> bool {
         self.range().rad().is_finite()
+    }
+
+    /// Returns `true` if the error of the model is small compared with its first-order terms
+    /// or with f.
+    pub(super) fn is_tight(&self) -> bool {
+        self.c.rad() < (0.5 * self.linear().rad()).max(1e-12 * self.c.mag())
     }
 
     /// Returns a disk centered at 0 that contains the values of ∑ᵢ pᵢ tᵢ.
@@ -88,7 +110,7 @@ impl<const N: usize> TaylorModel<N> {
         }
         let g = Expansion::stirling(self.c);
         let e = self.linear().abs().sqr() * trigamma_bound(z) * I_ONE_HALF;
-        Some((g.f, self.compose(g.l, g.s, Disk::error(e))))
+        Some((g.f, self.compose(g.l, g.s, Disk::disk(e))))
     }
 
     /// Returns the model of f⁻ˢ.
@@ -223,6 +245,15 @@ impl<const N: usize> Sub<f64> for TaylorModel<N> {
     }
 }
 
+/// Returns the truncation error of a sum to aim for over the box of `x` and `y`,
+/// relative to its terms.
+pub(super) fn target_error(x: TaylorModel<2>, y: TaylorModel<2>) -> f64 {
+    let rad = (x.linear() + y.linear()).rad();
+    // The error need not be much smaller than that of the models, which is proportional to `rad`²,
+    // or the linear terms, which are proportional to `rad`.
+    (rad * rad.max(1e-3)).clamp(1e-17, 1e-2)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -237,6 +268,7 @@ mod tests {
             [
                 s * s,
                 s.exp(),
+                s.exprel().unwrap(),
                 a.ln().unwrap(),
                 l + g.ln().unwrap(),
                 a.recip().unwrap(),

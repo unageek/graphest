@@ -255,10 +255,9 @@ fn arb_inverse_gamma_inc_regularized(a: f64, y: f64) -> Interval {
     })
 }
 
-/// The kind of the order n of Eₙ(x) and Liₙ(x), on which their domains and the monotonicity
-/// of Eₙ depend.
+/// The kind of the order n of Eₙ(x), on which its domain and monotonicity depend.
 #[derive(Clone, Copy)]
-pub(super) enum ExpIntegralEParamKind {
+enum ExpIntegralEParamKind {
     /// n = 0, -2, -4, …
     NonPositiveEven,
     /// n = -1, -3, -5, …
@@ -274,7 +273,7 @@ impl ExpIntegralEParamKind {
     ///
     /// Each kind is paired with an enclosure of the values of n of that kind.
     /// Returns `None` if `n` contains more than one nonpositive integer.
-    pub(super) fn possible_kinds(n: Interval) -> Option<impl Iterator<Item = (Self, Interval)>> {
+    fn possible_kinds(n: Interval) -> Option<impl Iterator<Item = (Self, Interval)>> {
         let a = n.inf();
         let b = n.sup();
         let m = a.ceil();
@@ -826,7 +825,7 @@ fn arb_gamma_upper(a: Interval, x: Interval, regularized: bool) -> Interval {
 /// Returns the hull of the enclosures given by `value` over the possible kinds of the parameters,
 /// each paired with enclosures of their values, for which the function may be defined
 /// at some point of `x`, according to `domain`.
-pub(super) fn eval_over_kinds<K: Copy, P>(
+fn eval_over_kinds<K: Copy, P>(
     kinds: Option<impl Iterator<Item = (K, P)>>,
     x: Interval,
     value: fn(K, P, Interval) -> Interval,
@@ -844,7 +843,7 @@ pub(super) fn eval_over_kinds<K: Copy, P>(
 
 /// Returns [`Ternary::True`] or [`Ternary::False`] if `domain` gives it for all possible kinds
 /// of the parameters, and [`Ternary::Uncertain`] otherwise.
-pub(super) fn domain_over_kinds<K: Copy, P>(
+fn domain_over_kinds<K: Copy, P>(
     kinds: Option<impl Iterator<Item = (K, P)>>,
     x: Interval,
     domain: fn(K, Interval) -> Ternary,

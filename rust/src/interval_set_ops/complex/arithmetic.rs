@@ -29,6 +29,12 @@ impl Complex {
         Self { re, im }
     }
 
+    /// Returns a square that contains the disk of radius `r` centered at 0.
+    pub(super) fn square(r: Interval) -> Self {
+        let x = interval!(-r.sup(), r.sup()).unwrap();
+        Self::new(x, x)
+    }
+
     pub(super) fn abs(self) -> Interval {
         hypot(self.re, self.im)
     }
@@ -77,6 +83,11 @@ impl Complex {
         self.re.is_empty()
     }
 
+    /// Returns `true` if `self` is a real integer.
+    pub(super) fn is_real_integer(self) -> bool {
+        self.im == I_ZERO && self.re.is_singleton() && self.re.inf() % 1.0 == 0.0
+    }
+
     /// Returns the principal value of log(`self`).
     pub(super) fn ln(self) -> Self {
         Self::new(ln_hypot(self.re, self.im), atan2(self.im, self.re))
@@ -121,12 +132,6 @@ impl Complex {
         // Im(√z) = Re(√(-conj(z))) for Im(z) ≥ 0.
         let [im0, im1] = extend(im, 0, |y, _| re_sqrt(-re, y));
         Some(Self::new(re_sqrt(re, im.abs()), im0.convex_hull(im1)))
-    }
-
-    /// Returns a square that contains the disk of radius `r` centered at 0.
-    pub(super) fn square(r: Interval) -> Self {
-        let x = interval!(-r.sup(), r.sup()).unwrap();
-        Self::new(x, x)
     }
 
     /// Returns the length of the longer side of `self`, or NaN if it is empty.
@@ -178,6 +183,33 @@ impl Sub for Complex {
     }
 }
 
+/// Returns enclosures of z + w and |z + w| from those of (z, |z|) and (w, |w|).
+pub(super) fn add(
+    (z, z_abs): (Complex, Interval),
+    (w, w_abs): (Complex, Interval),
+) -> (Complex, Interval) {
+    // ||z| - |w|| ≤ |z + w| ≤ |z| + |w|.
+    let abs = (z_abs - w_abs).abs().convex_hull(z_abs + w_abs);
+    (z + w, abs)
+}
+
+/// Returns the intersections of the enclosures of z and of those of |z|.
+pub(super) fn intersection(
+    (z, z_abs): (Complex, Interval),
+    (w, w_abs): (Complex, Interval),
+) -> (Complex, Interval) {
+    (z.intersection(w), z_abs.intersection(w_abs))
+}
+
+/// Returns enclosures of z w and |z w| from those of (z, |z|) and (w, |w|).
+pub(super) fn mul(
+    (z, z_abs): (Complex, Interval),
+    (w, w_abs): (Complex, Interval),
+) -> (Complex, Interval) {
+    let abs = z_abs * w_abs;
+    ((z * w).intersection(Complex::square(abs)), abs)
+}
+
 /// Returns an enclosure of `part` of z from those of z and |z|.
 pub(super) fn part_of((z, abs): (Complex, Interval), part: ComplexPart) -> Interval {
     match part {
@@ -186,9 +218,24 @@ pub(super) fn part_of((z, abs): (Complex, Interval), part: ComplexPart) -> Inter
     }
 }
 
+/// Returns enclosures of z⁻ˢ and |z⁻ˢ|, where 0⁻ˢ = 0.
+pub(super) fn power(z: Complex, s: Complex) -> (Complex, Interval) {
+    if z == Complex::ZERO {
+        return (Complex::ZERO, I_ZERO);
+    }
+    let t = -(s * z.ln());
+    (t.exp(), exp(t.re))
+}
+
 /// Returns [0, 1 / inf(`x`)] for nonnegative `x`.
 pub(super) fn recip_min(x: Interval) -> Interval {
     interval!(x.inf(), f64::INFINITY).unwrap().recip()
+}
+
+/// Divides `x` into two intervals at `p`. One of them can be empty.
+pub(super) fn split_interval(x: Interval, p: f64) -> [Interval; 2] {
+    [(f64::NEG_INFINITY, p), (p, f64::INFINITY)]
+        .map(|(a, b)| x.intersection(interval!(a, b).unwrap()))
 }
 
 /// Returns an enclosure of f(`x`, |`y`|), or [`None`] if `x` × `y` contains (0, 0);

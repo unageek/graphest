@@ -497,7 +497,7 @@ fn polygamma_by_expansion(n: f64, z: Complex) -> Complex {
     let expand = |z: Complex, z0: Complex| {
         let [s0, s1] = hurwitz_zeta(p, z0.into(), c);
         let e = e_scale * hurwitz_zeta_bound(p + 2.0, z, c);
-        [s0, s1 * p / c, Disk::error(e)]
+        [s0, s1 * p / c, Disk::disk(e)]
     };
     // Returns the expansion of ±(-1)ᵖ S(p, 1 - z).
     let expand_reflected = |z: Complex, z0: Complex, is_positive: bool| {
@@ -516,7 +516,7 @@ fn polygamma_by_expansion(n: f64, z: Complex) -> Complex {
     if m > 0.0 {
         reflected = expand_reflected(z, z0, false);
         if let Some(b) = periodic_bound {
-            w = w.intersection(range(add(reflected, [zero, zero, Disk::error(b)])));
+            w = w.intersection(range(add(reflected, [zero, zero, Disk::disk(b)])));
             if b.sup() <= 1e-16 * reflected[0].mag() {
                 return w * scale;
             }
@@ -535,7 +535,7 @@ fn polygamma_by_expansion(n: f64, z: Complex) -> Complex {
         let t = recip * c;
         let t0 = power(t, p, Disk::sqr);
         let e = e_scale * power(i(c) * recip_min(zeta_abs), p + 2.0, Interval::sqr);
-        let [s0, s1, e] = add(rest, [t0, t0 * t * p / c, Disk::error(e)]);
+        let [s0, s1, e] = add(rest, [t0, t0 * t * p / c, Disk::disk(e)]);
         let e = Disk::new(0.0, 0.0, e.rad().min(e_periodic));
         w = w.intersection(range(add([s0, s1, e], reflected)));
     }
