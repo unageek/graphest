@@ -3,6 +3,11 @@ t!(t_3424e84276854880bfbaf722a55f4083, "y = cos⁻¹(x)");
 t!(t_37f5ce66894a4b94a578df440066cf19, "y = cosh⁻¹(x)");
 t!(t_38eec1c4b37442ce82c57cca99f36e81, "y = Ai(x)");
 t!(t_df6c0b5de0cb45beb1dfe37e25b5c3ba, "y = Ai'(x)");
+t!(t_4a7327bae15f487e92618570bf23a35c, "Re(Ai(x + i y)) = 0");
+t!(
+    t_c4f707c77e8745958f663eb333891a27,
+    "|Ai(x + i y)| + Re(Ai'(x + i y)) = Im(Bi(x + i y))",
+);
 t!(t_e46074d3fb3d4876aa7cde273ded0a34, "y = sin⁻¹(x)");
 t!(t_9301c82b5f894f16b9b5122c09221aee, "y = sinh⁻¹(x)");
 t!(t_0444c061f4974171a76c9726967ecdd4, "y = tan⁻¹(x)");
@@ -23,6 +28,7 @@ t!(
 );
 t!(t_0dd58ad0988349c3bf70719d5db1b195, "y = Bi(x)");
 t!(t_99d818f7f192402a9c7579b1e3bda62b, "y = Bi'(x)");
+t!(t_e488523bd8644587926822d6bd4a6129, "|Bi'(x + i y)| = 1");
 t!(t_a5daa83f3ba6452694b8dc31989e49a5, "y = C(x)");
 t!(
     t_e7e7a216e5994bc49ee3baa807596fb8,
@@ -423,3 +429,24 @@ t!(t_52c7fee2d49a4cc7ab8500dc20bc917d, "y = K(0, x)",);
 t!(t_d90cfe5768e045d2b2f06f6a17de8f45, "y = K(1/2, x)",);
 t!(t_2a7837af7fa54a4ca9da271ac72f339b, "y = K(1, x)",);
 t!(t_b81dbc5c9ffa4286922c2989ef730638, "y = K(3/2, x)",);
+
+t!(
+    t_4a93b69227d741dbbb0cc7d62d27ac04,
+    "J(y, x) = 0",
+    @bounds(-10.013, 9.987, -10.021, 9.979),
+);
+t!(
+    t_627e04dd2be0433abad4196c9a865d75,
+    "y = n + Re(J(n, x + 0 i))",
+    @bounds(-10.013, 9.987, -10.021, 9.979),
+);
+t!(
+    t_c5e43b430208419db2d6b8a31d75a400,
+    "|J(x + i y, 5)| = 1",
+    @bounds(-10.013, 9.987, -10.021, 9.979),
+);
+t!(
+    t_ea7fb0d50c564e34b12f47d524608594,
+    "Re(Y(1/3, x + i y)) = 0",
+    @bounds(-10.013, 9.987, -10.021, 9.979),
+);

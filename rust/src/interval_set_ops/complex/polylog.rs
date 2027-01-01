@@ -105,7 +105,11 @@ fn exp_product(f: TaylorModel<2>, g: TaylorModel<2>) -> (Complex, Interval) {
 fn gamma_power(s: Complex, mu: Complex) -> Option<(Complex, Interval)> {
     let [s_model, _] = TaylorModel::variables([s, mu]);
     let (f, g) = reflected_gamma(s_model)?;
-    Some(mul(exp_product(f, g), power(-mu, Complex::ONE - s)))
+    let (mut c, abs) = exp_product(f, g);
+    if s.im == I_ZERO {
+        c.im = I_ZERO;
+    }
+    Some(mul((c, abs), power(-mu, Complex::ONE - s)))
 }
 
 /// Returns the models of Liₛ(z) - Γ(1 - s) (-μ)ˢ⁻¹ and Liₛ(z), or [`None`] if the box is too wide.
@@ -806,6 +810,12 @@ mod tests {
         let [re, im, _] = eval(number(-2.0, 0.0), Complex::new(around(1.0), i(0.0)));
         assert!(re.len() == 2 && re.iter().all(|y| y.x.mig() > 1e9));
         assert!(im.iter().all(|y| y.x == I_ZERO));
+        // As x → 1 from the right, Re(Li₁⸝₂(x)) → ζ(1/2), whereas Im(Li₁⸝₂(x)) → -∞.
+        let [re, _, _] = eval(
+            number(0.5, 0.0),
+            Complex::new(const_interval!(1.0, 1.001), i(0.0)),
+        );
+        assert!(hull(&re).contains(-1.4603545088095868) && hull(&re).wid() < 0.01);
     }
 
     #[test]

@@ -46,7 +46,7 @@ pub(in crate::interval_set_ops::complex) fn ln_error_bound(
     // by continuity. If the contour is moved to the lines Im(w) = ±h, where h = (2n + 1) π,
     // the residues at w = ±2πi k for k = 1, …, n give the first terms of Liₛ(e^(±2πi a))
     // in Hurwitz's formula (DLMF 25.13.3), and the integral over the line w = x + i h gives
-    // the error e of Liₛ(z). Let s = σ + i t and θ = tan⁻¹(x / h). Since ph(w) = π/2 - θ
+    // the error e of Liₛ(z). Let s = σ + i t and θ = tan⁻¹(x / h). Since arg(w) = π/2 - θ
     // and eʷ = -eˣ on the line,
     //   |e| ≤ (2π)^(σ-1) e^(-h Im(a)) ∫ |w|^(-σ) e^(-t θ + Re(a) x) / (1 + eˣ) dx,
     // where the integral of |w|^(-σ) is at most π h^(1-σ).

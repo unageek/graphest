@@ -184,8 +184,8 @@ fn number_of_terms(s: TaylorModel<2>, a: TaylorModel<2>, target: f64) -> Option<
 /// can be 0 or less, or Re(w) can be negative.
 fn remainder_bound(s: Complex, w: Complex) -> Option<Interval> {
     // Let s = σ + i t, K = σ + 2m - 2, and u = |w| / |w + x|. The integrand is
-    // |w|⁻²ᵐ u² uᴷ e^(t (ph(w + x) - ph(w))), and the integral of u² is at most π/2 |w|.
-    // It remains to bound uᴷ e^(t (ph(w + x) - ph(w))), where ph(w + x) is between 0 and ph(w).
+    // |w|⁻²ᵐ u² uᴷ e^(t (arg(w + x) - arg(w))), and the integral of u² is at most π/2 |w|.
+    // It remains to bound uᴷ e^(t (arg(w + x) - arg(w))), where arg(w + x) is between 0 and arg(w).
     let k = s.re + i(2.0 * M - 2.0);
     if k.inf() <= 0.0 || w.re.inf() < 0.0 {
         return None;
@@ -193,7 +193,7 @@ fn remainder_bound(s: Complex, w: Complex) -> Option<Interval> {
     let max = if (s.im * w.im).inf() >= 0.0 {
         I_ONE
     } else {
-        // Let φ = |ph(w)| and δ = φ - |ph(w + x)|. Since u = sin(φ - δ) / sin(φ) and
+        // Let φ = |arg(w)| and δ = φ - |arg(w + x)|. Since u = sin(φ - δ) / sin(φ) and
         // (log sin)″ ≤ -1, uᴷ is at most exp(K (-δ cot(φ) - δ²/2)), where cot(φ) = Re(w) / |Im(w)|.
         // Therefore, the maximum is at most that of exp((|t| - K cot(φ)) δ - K δ²/2) for δ ≥ 0.
         let d = s.im.abs() - k * w.re / w.im.abs();

@@ -1,7 +1,7 @@
 #!/usr/bin/env wolframscript
 
 (* Generates the f64 constants in rust/src/arb_interval_set_ops/*.rs, rust/src/interval_set_ops.rs,
-   and rust/src/interval_set_ops/complex/{gamma,polygamma,polylog/log_series,
+   and rust/src/interval_set_ops/complex/{bessel,gamma,polygamma,polylog/log_series,
    zeta/euler_maclaurin}.rs. *)
 
 prec = 100;
@@ -150,6 +150,11 @@ def["SINC_ARGMIN_RD", rd[sincArgmin]];
 def["SINC_MIN_RD", rd[Sin[sincArgmin]/sincArgmin]];
 def["SINC_ARGMAX2_RD", rd[sincArgmax2]];
 def["SINC_MAX2_RU", ru[Sin[sincArgmax2]/sincArgmax2]];
+
+(* interval_set_ops/complex/bessel.rs *)
+
+section["real_range"];
+def["Y_PRIME_0_1_RD", rd[BesselYZero[1, 1]]];
 
 (* interval_set_ops/complex/{gamma,polygamma}.rs *)
 

@@ -229,6 +229,11 @@ mod trig;
 mod zeta;
 
 pub(crate) use {
+    airy::complex_airy_at,
+    bessel::{
+        bessel_envelope_elementary, bessel_i, bessel_j, bessel_k, bessel_y, complex_bessel_at,
+        roots_of_unity,
+    },
     elliptic::complex_elliptic_upper_half,
     erf_fresnel::complex_erf_fresnel,
     exp_log::{complex_exp_at, complex_ln_at, exp, ln},

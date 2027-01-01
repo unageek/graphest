@@ -1,9 +1,10 @@
 use graphest_flint_sys::{
-    acb_clear, acb_get_imag, acb_get_real, acb_init, acb_poly_clear, acb_poly_init,
-    acb_poly_struct, acb_ptr, acb_set_arb, acb_set_arb_arb, acb_set_d_d, acb_srcptr, acb_struct,
-    arb_clear, arb_get_interval_arf, arb_init, arb_ptr, arb_set_d, arb_set_interval_arf,
-    arb_srcptr, arb_struct, arb_zero_pm_inf, arf_clear, arf_get_d, arf_init, arf_ptr, arf_rnd_t,
-    arf_set_d, arf_srcptr, arf_struct, mag_get_d, mag_ptr,
+    acb_add, acb_clear, acb_get_imag, acb_get_mag, acb_get_real, acb_init, acb_mul_2exp_si,
+    acb_mul_arb, acb_poly_clear, acb_poly_init, acb_poly_struct, acb_ptr, acb_set_arb,
+    acb_set_arb_arb, acb_set_d_d, acb_srcptr, acb_struct, arb_clear, arb_get_interval_arf,
+    arb_init, arb_ptr, arb_set_d, arb_set_interval_arf, arb_srcptr, arb_struct, arb_zero_pm_inf,
+    arf_clear, arf_get_d, arf_init, arf_ptr, arf_rnd_t, arf_set_d, arf_srcptr, arf_struct,
+    mag_clear, mag_get_d, mag_get_d_log2_approx, mag_init, mag_ptr, slong,
 };
 use inari::{interval, Interval};
 use std::mem::MaybeUninit;
@@ -193,20 +194,55 @@ impl Acb {
         &self.0
     }
 
-    /// Returns the real part of `self`.
-    pub fn real(&self) -> Arb {
-        let mut x = Arb::new();
-        unsafe {
-            acb_get_real(x.as_mut_ptr(), self.as_ptr() as acb_ptr);
-        }
-        x
-    }
-
     /// Returns the imaginary part of `self`.
     pub fn imag(&self) -> Arb {
         let mut x = Arb::new();
         unsafe {
             acb_get_imag(x.as_mut_ptr(), self.as_ptr() as acb_ptr);
+        }
+        x
+    }
+
+    /// Returns an approximate value of log₂(x), where x is the maximum absolute value of `self`.
+    pub fn log2_mag(&self) -> f64 {
+        unsafe {
+            let mut x = MaybeUninit::uninit();
+            mag_init(x.as_mut_ptr());
+            acb_get_mag(x.as_mut_ptr(), self.as_ptr());
+            let y = mag_get_d_log2_approx(x.as_ptr());
+            mag_clear(x.as_mut_ptr());
+            y
+        }
+    }
+
+    /// Returns `a` `self` + `b`, where `b` consists of the real and imaginary parts.
+    pub fn mul_add(&self, a: f64, b: [f64; 2]) -> Self {
+        // The result is tight enough for the functions evaluated at it to be accurate to 64 bits.
+        const PREC: slong = 128;
+        let a = Arb::from_interval(interval!(a, a).unwrap());
+        let b = Self::from_f64s(b[0], b[1]);
+        let mut z = Self::new();
+        unsafe {
+            acb_mul_arb(z.as_mut_ptr(), self.as_ptr(), a.as_ptr(), PREC);
+            acb_add(z.as_mut_ptr(), z.as_ptr(), b.as_ptr(), PREC);
+        }
+        z
+    }
+
+    /// Returns 2^`k` `self`.
+    pub fn mul_pow2(&self, k: i32) -> Self {
+        let mut z = Self::new();
+        unsafe {
+            acb_mul_2exp_si(z.as_mut_ptr(), self.as_ptr(), k.into());
+        }
+        z
+    }
+
+    /// Returns the real part of `self`.
+    pub fn real(&self) -> Arb {
+        let mut x = Arb::new();
+        unsafe {
+            acb_get_real(x.as_mut_ptr(), self.as_ptr() as acb_ptr);
         }
         x
     }

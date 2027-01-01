@@ -3,9 +3,10 @@ use crate::{
         BinaryOp, ComplexPart, Expr, NaryOp, QuaternaryComplexOp, QuaternaryOp, TernaryOp, UnaryOp,
         UndefinedDomain,
     },
-    binary, constant, nary,
+    binary, constant, nary, quaternary,
     real::Real,
-    unary,
+    unary, var, vars,
+    vars::VarSet,
     visit::{strip_undefined_for, traverse_expr_mut, VisitCache, VisitMut},
     Ternary,
 };
@@ -16,9 +17,10 @@ use std::mem::take;
 ///
 /// - Replace arithmetic expressions with more optimal ones suitable for evaluation.
 ///   It completely removes [`NaryOp::Plus`] and [`NaryOp::Times`].
-/// - Replace ζ(n, x) and Li(n, x), where n is a constant that can be an integer, with expressions
-///   that are defined on larger domains. The constants in n must have been folded
+/// - Replace Iₙ(x), Jₙ(x), ζ(n, x), and Liₙ(x), where n is a constant that can be an integer,
+///   with expressions that are defined on larger domains. The constants in n must have been folded
 ///   by [`fold_symbolic_constants`], so that as many integers as possible are known to be ones.
+/// - Replace n with |n| in Iₙ(z), Jₙ(z), and Yₙ(z) if n is an integer but not a constant.
 /// - Replace [`NaryOp::AndN`], [`NaryOp::MaxN`], [`NaryOp::MinN`], and [`NaryOp::OrN`]
 ///   with their binary counterparts.
 ///
@@ -39,10 +41,30 @@ impl VisitMut for PostTransform {
 
     fn visit(&mut self, e: &mut Expr) {
         use {BinaryOp::*, NaryOp::*, UnaryOp::*};
-        // This precedes the transformation of n, since `Expr::eval` does not support
-        // all of the operations that can result from it.
-        if matches!(&*e, binary!(HurwitzZeta | PolyLog, n, _) if n.constant) {
-            extend_to_integer_order(e);
+        match &*e {
+            // This precedes the transformation of n, since `Expr::eval` does not support
+            // all of the operations that can result from it.
+            binary!(BesselI | BesselJ | HurwitzZeta | PolyLog, n, _) if n.constant => {
+                extend_to_integer_order(e);
+            }
+            binary!(BesselI | BesselJ | BesselY, n, _) if !n.constant && is_integer_expr(n) => {
+                make_order_nonnegative(e);
+            }
+            quaternary!(
+                QuaternaryOp::Part4(
+                    _,
+                    QuaternaryComplexOp::BesselI
+                        | QuaternaryComplexOp::BesselJ
+                        | QuaternaryComplexOp::BesselY
+                ),
+                n,
+                constant!(y),
+                _,
+                _
+            ) if !n.constant && is_integer_expr(n) && y.to_f64() == Some(0.0) => {
+                make_order_nonnegative(e);
+            }
+            _ => (),
         }
         traverse_expr_mut(self, e);
 
@@ -143,8 +165,12 @@ impl VisitMut for PostTransform {
     }
 }
 
-/// Transforms `e`, which is ζ(n, x) or Li(n, x) for a constant n and real x, such that ζ(n, x) is
-/// also defined for x < 0 if n ∈ ℤ, and Li(n, x) is also defined for x > 1 if n ∈ ℤ_{≤ 0}.
+/// Transforms `e`, which is Iₙ(x), Jₙ(x), ζ(n, x), or Liₙ(x) for a constant n and real x,
+/// such that
+///
+/// - Iₙ(x) and Jₙ(x) are also defined for x ≤ 0 if n ∈ ℤ,
+/// - ζ(n, x) is also defined for x < 0 if n ∈ ℤ, and
+/// - Liₙ(x) is also defined for x > 1 if n ∈ ℤ_{≤ 0}.
 fn extend_to_integer_order(e: &mut Expr) {
     use {BinaryOp::*, TernaryOp::*, UnaryOp::*};
     let binary!(op, n, x) = &*e else {
@@ -158,6 +184,22 @@ fn extend_to_integer_order(e: &mut Expr) {
     }
     // `is_in_domain` is the condition under which f(n, x) is defined even if n is not an integer.
     let (f, is_in_domain) = match op {
+        BesselI | BesselJ => (
+            if *op == BesselI {
+                QuaternaryComplexOp::BesselI
+            } else {
+                QuaternaryComplexOp::BesselJ
+            },
+            // Iₙ(0) and Jₙ(0) are defined for n > 0.
+            Expr::unary(
+                if is_positive {
+                    BooleLeZero
+                } else {
+                    BooleLtZero
+                },
+                -x.clone(),
+            ),
+        ),
         HurwitzZeta => (
             QuaternaryComplexOp::HurwitzZeta,
             Expr::unary(BooleLtZero, -x.clone()),
@@ -168,8 +210,10 @@ fn extend_to_integer_order(e: &mut Expr) {
         ),
         _ => unreachable!(),
     };
+    // Iₙ(x) /; n ∈ ℤ → Re(Iₙ(x + 0 i))
+    // Jₙ(x) /; n ∈ ℤ → Re(Jₙ(x + 0 i))
     // ζ(n, x) /; n ∈ ℤ → Re(ζ(n, x + 0 i))
-    // Li(n, x) /; n ∈ ℤ_{≤ 0} → Re(Li(n, x + 0 i))
+    // Liₙ(x) /; n ∈ ℤ_{≤ 0} → Re(Liₙ(x + 0 i))
     let y = Expr::quaternary(
         QuaternaryOp::Part4(ComplexPart::Re, f),
         n.clone(),
@@ -184,6 +228,53 @@ fn extend_to_integer_order(e: &mut Expr) {
         let unit = Expr::constant(Real::one().or_undefined());
         y * Expr::ternary(IfThenElse, is_in_domain, Expr::one(), unit)
     };
+}
+
+/// Returns `true` if `e` is known to be an integer wherever it is defined.
+fn is_integer_expr(e: &Expr) -> bool {
+    use {BinaryOp::*, NaryOp::*, UnaryOp::*};
+    match e {
+        constant!(a) => a.is_integer().certainly_true(),
+        var!(_) => vars!(VarSet::M | VarSet::N).contains(e.vars),
+        unary!(Ceil | Floor, _) => true,
+        unary!(Neg, x) => is_integer_expr(x),
+        binary!(Pow, x, constant!(a)) => {
+            is_integer_expr(x)
+                && a.is_integer().certainly_true()
+                && a.to_f64().is_some_and(|a| a >= 0.0)
+        }
+        binary!(Sub, x, y) => is_integer_expr(x) && is_integer_expr(y),
+        nary!(Plus | Times, xs) => xs.iter().all(is_integer_expr),
+        _ => false,
+    }
+}
+
+/// Replaces n with |n| in `e`, which is Iₙ(z), Jₙ(z), Yₙ(z), or a part of them for n ∈ ℤ.
+///
+/// This makes it possible to rule out solutions for large |n|. As n → ∞, Iₙ(z) and Jₙ(z) tend
+/// to 0, and |Yₙ(z)| tends to ∞. As n → -∞, this holds only for integers. An interval of n also
+/// contains non-integers, for which the functions oscillate with increasing amplitudes.
+fn make_order_nonnegative(e: &mut Expr) {
+    use {BinaryOp::*, UnaryOp::*};
+    let (n, changes_sign) = match e {
+        binary!(op, n, _) => (n, *op != BesselI),
+        quaternary!(QuaternaryOp::Part4(part, f), n, _, _, _) => (
+            n,
+            *f != QuaternaryComplexOp::BesselI && *part != ComplexPart::Abs,
+        ),
+        _ => unreachable!(),
+    };
+    let order = take(n);
+    *n = Expr::unary(Abs, order.clone());
+    if changes_sign {
+        // J₋ₙ(z) = (-1)ⁿ Jₙ(z), and the same holds for Y (DLMF 10.4.1).
+        let sign = Expr::binary(
+            Pow,
+            Expr::minus_one(),
+            Expr::binary(Min, order, Expr::zero()),
+        );
+        *e = Expr::binary(BinaryOp::Mul, sign, take(e));
+    }
 }
 
 /// Returns UndefinedFor(u ∪ Below0)(y) if `x` is UndefinedFor(u)(y),
@@ -204,8 +295,8 @@ mod tests {
         context::{Context, Def, VarProps},
         parse::parse_expr,
         visit::{
-            flatten, fold_constant, fold_symbolic_constants, pre_transform, simplify,
-            sub_div_transform,
+            expand_complex_functions, flatten, fold_constant, fold_symbolic_constants,
+            pre_transform, simplify, sub_div_transform,
         },
     };
 
@@ -254,6 +345,7 @@ mod tests {
         fn test(input: &str, expected: &str) {
             let mut e = parse_expr(input, &[Context::builtin()]).unwrap();
             pre_transform(&mut e);
+            expand_complex_functions(&mut e);
             simplify(&mut e);
             fold_symbolic_constants(&mut e);
             sub_div_transform(&mut e);
@@ -261,6 +353,9 @@ mod tests {
             assert_eq!(format!("{}", e.dump_short()), expected);
         }
 
+        test("I(2, x)", "(ReBesselI 2 0 x 0)");
+        test("J(-2, x)", "(ReBesselJ -2 0 x 0)");
+        test("J(1/2, x)", "(BesselJ 0.5 x)");
         test("ζ(-2, x)", "(ReHurwitzZeta -2 0 x 0)");
         test("ζ(1/2, x)", "(HurwitzZeta 0.5 x)");
         test("Li(-2, x)", "(RePolyLog -2 0 x 0)");
@@ -268,7 +363,30 @@ mod tests {
         test("Li(-1/2, x)", "(PolyLog -0.5 x)");
         test("Li(2, x)", "(PolyLog 2 x)");
 
+        test("J(n, x)", "(Mul (Pow -1 (Min n 0)) (BesselJ (Abs n) x))");
+        test(
+            "Im(J(n, x + i y))",
+            "(Mul (Pow -1 (Min n 0)) (ImBesselJ (Abs n) 0 x y))",
+        );
+        test("|J(n, x + i y)|", "(AbsBesselJ (Abs n) 0 x y)");
+        test("Y(n, x)", "(Mul (Pow -1 (Min n 0)) (BesselY (Abs n) x))");
+        test("|Y(n, x + i y)|", "(AbsBesselY (Abs n) 0 x y)");
+        test("I(2 m - n, x)", "(BesselI (Abs (Sub (Mul 2 m) n)) x)");
+        test("I(3 - n^2, x)", "(BesselI (Abs (Sub 3 (Sqr n))) x)");
+        test("I(⌊n/2⌋, x)", "(BesselI (Abs (Floor (Mul 0.5 n))) x)");
+        test("J(n/2, x)", "(BesselJ (Mul 0.5 n) x)");
+        test("J(n^-1, x)", "(BesselJ (Recip n) x)");
+        test("Y(-3, x)", "(BesselY -3 x)");
+
         // The orders are not known to be integers.
+        test(
+            "J(log(10, 100), x)",
+            "(Mul (ReBesselJ @ 0 x 0) (IfThenElse (BooleLeZero (Neg x)) 1 @))",
+        );
+        test(
+            "J(-log(10, 100), x)",
+            "(Mul (ReBesselJ @ 0 x 0) (IfThenElse (BooleLtZero (Neg x)) 1 @))",
+        );
         test(
             "ζ(log(10, 100), x)",
             "(Mul (ReHurwitzZeta @ 0 x 0) (IfThenElse (BooleLtZero (Neg x)) 1 @))",

@@ -121,7 +121,7 @@ impl Expansion {
         // Γ(z) = π (-1)ⁿ / (sin(π ζ) Γ(1 - z)), where n is an integer and ζ = z - n (DLMF 5.5.3).
         // Three forms of 1 / sin(π ζ) are used below.
         let one = Complex::ONE;
-        let pi_i = Complex::I * Interval::PI;
+        let i_pi = Complex::I * Interval::PI;
         let n = z0.re.mid().round();
         let [zeta, zeta0] = [z, z0].map(|z| Complex::new(z.re - i(n), z.im));
         let g = Self::stirling((one - z0).into());
@@ -131,7 +131,7 @@ impl Expansion {
             Self {
                 f: g.recip_f,
                 recip_f: g.f,
-                l: Disk::from(l + pi_i * odd) - g.l
+                l: Disk::from(l + i_pi * odd) - g.l
                     + Disk::disk(half_r2 * trigamma_bound(one - z) + e),
                 s: Disk::from(s) + g.s,
                 h,
@@ -139,9 +139,9 @@ impl Expansion {
         };
 
         // π / sin(π ζ) = 2π exp(πi (ζ - 1/2)) / h(ζ), where h(ζ) = 1 - e^(2πi ζ).
-        let l = Complex::new(I_TWO * HALF_LN_TAU, -Interval::FRAC_PI_2) + pi_i * zeta0;
+        let l = Complex::new(I_TWO * HALF_LN_TAU, -Interval::FRAC_PI_2) + i_pi * zeta0;
         if omit_h {
-            return expansion(l, pi_i, I_ZERO, one);
+            return expansion(l, i_pi, I_ZERO, one);
         }
         // By Taylor's theorem, the error of the linear approximation of log h about ζ₀ is at most
         // r²/2 max |(log h)''|, where r = |ζ - ζ₀| and |(log h)''| = |π / sin(π ζ)|².
@@ -150,11 +150,11 @@ impl Expansion {
             let h0 = Disk::from(one_minus_exp(zeta0));
             if let Some(recip_h0) = h0.recip() {
                 // (-log h)' = 2πi (1/h - 1).
-                let g = expansion(l, pi_i, e, one);
+                let g = expansion(l, i_pi, e, one);
                 return Self {
                     f: g.f * recip_h0,
                     recip_f: g.recip_f * h0,
-                    s: g.s + (recip_h0 - Disk::from(one)) * Disk::from(pi_i * I_TWO),
+                    s: g.s + (recip_h0 - Disk::from(one)) * Disk::from(i_pi * I_TWO),
                     ..g
                 };
             }
@@ -167,7 +167,7 @@ impl Expansion {
             let e = c * (I_TWO * half_r2) + const_interval!(0.9, 0.9) * zeta_abs.sqr().sqr();
             return expansion(zeta0.sqr() * c, zeta0 * (I_TWO * c), e, zeta);
         }
-        expansion(l, pi_i, I_ZERO, one_minus_exp(zeta))
+        expansion(l, i_pi, I_ZERO, one_minus_exp(zeta))
     }
 
     /// Expands Γ over {z} about z for a number z in the disk `z`, where Re(z) ≥ 1/2.
@@ -202,9 +202,9 @@ impl Expansion {
 
         // log Γ(w) = (w - 1/2) log(w) - w + log(2π)/2 + ∑ₖ Cₖ / w^(2k-1) + e₁ and
         // ψ(w) = log(w) - 1/(2w) - ∑ₖ (2k - 1) Cₖ / w^(2k) - e₂ (DLMF 5.11.1, 5.11.2), where
-        // |e₁| ≤ sec²⁰(ph(w)/2) |B₂₀| / (380 |w|¹⁹) < 1.8 × 10⁻¹⁶ and
-        // |e₂| ≤ sec²¹(ph(w)/2) |B₂₀| / (20 |w|²⁰) < 4.7 × 10⁻¹⁶ (DLMF §5.11(ii)),
-        // since |ph(w)| ≤ π/2 and |w| ≥ 9.9. The errors of `C` and 2k - 1 times it are
+        // |e₁| ≤ sec²⁰(arg(w)/2) |B₂₀| / (380 |w|¹⁹) < 1.8 × 10⁻¹⁶ and
+        // |e₂| ≤ sec²¹(arg(w)/2) |B₂₀| / (20 |w|²⁰) < 4.7 × 10⁻¹⁶ (DLMF §5.11(ii)),
+        // since |arg(w)| ≤ π/2 and |w| ≥ 9.9. The errors of `C` and 2k - 1 times it are
         // below 10⁻¹⁷ after the division by w or w².
         let e1 = Disk::new(0.0, 0.0, 2e-16);
         let e2 = Disk::new(0.0, 0.0, 5e-16);
@@ -238,7 +238,7 @@ fn abs_beta_by_integral(a: Complex, b: Complex) -> Interval {
     let sup = beta_over(i(a.re.inf()), i(b.re.inf()));
     // Let Im(a) ≥ m and Im(b) ≤ -m for m ≥ 0, exchanging a and b if necessary. On the ray
     // t = r exp(2 i θ), 0 ≤ θ < π/2, |t^(a-1)| = r^(Re(a)-1) exp(-2 θ Im(a)),
-    // |1 + t| ≥ (1 + r) cos(θ), and 0 ≤ ph(1 + t) ≤ 2 θ. Therefore, rotating the path
+    // |1 + t| ≥ (1 + r) cos(θ), and 0 ≤ arg(1 + t) ≤ 2 θ. Therefore, rotating the path
     // of the integral B(a, b) = ∫₀^∞ t^(a-1) (1 + t)^(-a-b) dt (DLMF 5.12.3) onto the ray gives
     // |B(a, b)| ≤ B(Re(a), Re(b)) exp(-2 θ m) / cos(θ)^s, where s = Re(a + b).
     // This bound is smallest at tan(θ) = 2 m / s.
@@ -464,8 +464,8 @@ fn ln_gamma_quotient(a: Complex, b: Complex) -> Complex {
     if z.re.inf() < 0.0 {
         return Complex::ENTIRE;
     }
-    // |ψ(z) - log(z)| ≤ 1 / (2 |z|) + sec³(ph(z)/2) / (12 |z|²) (DLMF 5.11.2, §5.11(ii)),
-    // where sec³(ph(z)/2) / 12 ≤ √8 / 12 < 0.24 since |ph(z)| ≤ π/2.
+    // |ψ(z) - log(z)| ≤ 1 / (2 |z|) + sec³(arg(z)/2) / (12 |z|²) (DLMF 5.11.2, §5.11(ii)),
+    // where sec³(arg(z)/2) / 12 ≤ √8 / 12 < 0.24 since |arg(z)| ≤ π/2.
     let t = recip_min(z.abs());
     let e = t * (I_ONE_HALF + const_interval!(0.24, 0.24) * t);
     -(b * (z.ln() + Complex::square(e)))

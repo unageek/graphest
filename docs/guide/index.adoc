@@ -1336,38 +1336,51 @@ https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 |===
 |Input |Interpreted as |Notes |Links
 
-4+s|Real Functions
-|`J(n, x)` +
-`Y(n, x)`
-|stem:[J_n(x)] +
-stem:[Y_n(x)]
-|The https://en.wikipedia.org/wiki/Bessel_function[Bessel functions]. +
-stem:[n] must be an integer or a half-integer. +
-For stem:[n = −1/2, −3/2, …], stem:[Y_n(0)] is defined as its limit 0.
+4+s|Complex Functions^<<real-note-bessel,1>>^
+|`J(ν, z)`
+|stem:[J_ν(z)]
+|The https://en.wikipedia.org/wiki/Bessel_function[Bessel function] of the first kind. +
+Undefined if stem:[z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ]. +
+For real stem:[ν] and stem:[z], undefined if stem:[z < 0] unless stem:[ν] is an integer constant. +
+Branch cuts: for a fixed stem:[ν ∉ ℤ], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/BesselFunctionoftheFirstKind.html[MW]
-https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/[MFS] +
-https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/[MFS]
+
+|`Y(ν, z)`
+|stem:[Y_ν(z)]
+|The Bessel function of the second kind. +
+Undefined if stem:[z = 0], except for stem:[ν = −1/2, −3/2, …], where stem:[Y_ν(0) = 0]. +
+For real stem:[ν] and stem:[z], undefined if stem:[z < 0]. +
+Branch cuts: stem:[(−∞, 0)], continuous from above.
+|https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselY/[MFS]
 
-|`I(n, x)` +
-`K(n, x)`
-|stem:[I_n(x)] +
-stem:[K_n(x)]
-|The modified Bessel functions. +
-stem:[n] must be an integer or a half-integer.
+|`I(ν, z)`
+|stem:[I_ν(z)]
+|The modified Bessel function of the first kind. +
+Undefined if stem:[z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ]. +
+For real stem:[ν] and stem:[z], undefined if stem:[z < 0] unless stem:[ν] is an integer constant. +
+Branch cuts: for a fixed stem:[ν ∉ ℤ], stem:[(−∞, 0)], continuous from above.
 |https://mathworld.wolfram.com/ModifiedBesselFunctionoftheFirstKind.html[MW]
-https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/[MFS] +
-https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/[MFS]
+
+|`K(ν, z)`
+|stem:[K_ν(z)]
+|The modified Bessel function of the second kind. +
+Undefined if stem:[z = 0]. +
+For real stem:[ν] and stem:[z], undefined if stem:[z < 0]. +
+Branch cuts: stem:[(−∞, 0)], continuous from above.
+|https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselK/[MFS]
 
-|`Ai(x)` +
-`Bi(x)` +
-`Ai'(x)` +
-`Bi'(x)`
-|stem:[\operatorname{Ai}(x)] +
-stem:[\operatorname{Bi}(x)] +
-stem:[\operatorname{Ai'}(x)] +
-stem:[\operatorname{Bi'}(x)]
+|`Ai(z)` +
+`Bi(z)` +
+`Ai'(z)` +
+`Bi'(z)`
+|stem:[\operatorname{Ai}(z)] +
+stem:[\operatorname{Bi}(z)] +
+stem:[\operatorname{Ai'}(z)] +
+stem:[\operatorname{Bi'}(z)]
 |The https://en.wikipedia.org/wiki/Airy_function[Airy functions] and their derivatives.
 |https://mathworld.wolfram.com/AiryFunctions.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/AiryAi/[MFS] +
@@ -1378,6 +1391,11 @@ https://functions.wolfram.com/Bessel-TypeFunctions/AiryAiPrime/[MFS] +
 https://mathworld.wolfram.com/AiryFunctions.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/AiryBiPrime/[MFS]
 |===
+
+[.footnotes]
+--
+[[real-note-bessel]]^1^ Complex functions are interpreted as real functions when all arguments are real.
+--
 
 ==== Elliptic Integrals
 

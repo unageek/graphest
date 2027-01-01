@@ -162,7 +162,11 @@ impl<'a> AssignSite<'a> {
             quaternary!(
                 Part4(
                     ComplexPart::Abs,
-                    QuaternaryComplexOp::Beta
+                    QuaternaryComplexOp::BesselI
+                        | QuaternaryComplexOp::BesselJ
+                        | QuaternaryComplexOp::BesselK
+                        | QuaternaryComplexOp::BesselY
+                        | QuaternaryComplexOp::Beta
                         | QuaternaryComplexOp::EllipticEInc
                         | QuaternaryComplexOp::EllipticFInc
                         | QuaternaryComplexOp::EllipticPi
@@ -597,6 +601,10 @@ mod tests {
                     "(ReEllipticPiInc 2 0 x y 3 0)",
                 ],
             ],
+        );
+        test(
+            "|J(x, i y)| + Re(J(x, i y))",
+            &[&["(AbsBesselJ x 0 0 y)", "(ReBesselJ x 0 0 y)"]],
         );
         test(
             "|ζ(x, i y)| + Re(ζ(x, i y))",

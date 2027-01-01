@@ -25,7 +25,7 @@ const D: f64 = 0.4;
 /// Returns an upper bound of log(∫ |(z + i x)⁻ˢ| π/2 sech²(π x) dx), where the integral is over
 /// x ∈ ℝ. Re(s) must be negative, and Re(z) must be positive.
 fn ln_integral_bound(s: Complex, z: Complex) -> Interval {
-    // Let s = -ν + i t. Then log|(z + i x)⁻ˢ| = ν log|z + i x| + t ph(z + i x). Each of the two
+    // Let s = -ν + i t. Then log|(z + i x)⁻ˢ| = ν log|z + i x| + t arg(z + i x). Each of the two
     // terms is bounded by a linear function of |x| whose slope is at most 5/2. The integral that
     // remains is ∫ e^(5 |x|) π/2 sech²(π x) dx ≤ 4π / (2π - 5) < e^2.3.
     let max_slope = i(2.5);
@@ -36,7 +36,7 @@ fn ln_integral_bound(s: Complex, z: Complex) -> Interval {
     // The slope is ν / r.
     let r = abs.max(i(nu.sup()) / max_slope);
     let ln_abs = ln(r) - I_ONE + abs / r;
-    // |ph(z + i x) - ph(z)| ≤ 2 tan⁻¹(|x| / (2 Re(z)))
+    // |arg(z + i x) - arg(z)| ≤ 2 tan⁻¹(|x| / (2 Re(z)))
     // ≤ 2 (tan⁻¹(c) - c / (1 + c²)) + |x| / (Re(z) (1 + c²)) for any c ≥ 0.
     // The slope is |t| / (Re(z) (1 + c²)).
     let c = (t / (max_slope * x) - I_ONE).max(I_ZERO).sqrt();

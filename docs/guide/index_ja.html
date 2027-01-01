@@ -3166,48 +3166,67 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>実関数</strong></p></td>
+<td class="tableblock halign-left valign-top" colspan="4"><p class="tableblock"><strong>複素関数<sup><a href="#real-note-bessel">1</a></sup></strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>J(n, x)</code><br>
-<code>Y(n, x)</code></p>
+<p><code>J(ν, z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(J_n(x)\)<br>
-\(Y_n(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Bessel_function">ベッセル関数</a>。<br>
-\(n\) は整数または半整数でなければなりません。<br>
-\(n = −1/2, −3/2, …\) では、\(Y_n(0)\) はその極限値 0 と定義されます。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(J_ν(z)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Bessel_function">第 1 種ベッセル関数</a>。<br>
+\(z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ\) の場合は定義されません。<br>
+実数の \(ν\) と \(z\) に対しては、\(ν\) が整数の定数でなければ、\(z &lt; 0\) の場合は定義されません。<br>
+分岐切断: \(ν ∉ ℤ\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/BesselFunctionoftheFirstKind.html">MW</a>
-<a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/">MFS</a><br>
-<a href="https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html">MW</a>
+<a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>Y(ν, z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(Y_ν(z)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">第 2 種ベッセル関数。<br>
+\(z = 0\) の場合は定義されません。ただし、\(ν = −1/2, −3/2, …\) では、\(Y_ν(0) = 0\) です。<br>
+実数の \(ν\) と \(z\) に対しては、\(z &lt; 0\) の場合は定義されません。<br>
+分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html">MW</a>
 <a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselY/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>I(n, x)</code><br>
-<code>K(n, x)</code></p>
+<p><code>I(ν, z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_n(x)\)<br>
-\(K_n(x)\)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">変形ベッセル関数。<br>
-\(n\) は整数または半整数でなければなりません。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(I_ν(z)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">第 1 種変形ベッセル関数。<br>
+\(z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ\) の場合は定義されません。<br>
+実数の \(ν\) と \(z\) に対しては、\(ν\) が整数の定数でなければ、\(z &lt; 0\) の場合は定義されません。<br>
+分岐切断: \(ν ∉ ℤ\) を固定したとき \((−∞, 0)\) で上側から連続。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ModifiedBesselFunctionoftheFirstKind.html">MW</a>
-<a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/">MFS</a><br>
-<a href="https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html">MW</a>
+<a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/">MFS</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p><code>K(ν, z)</code></p>
+</div></div></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(K_ν(z)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">第 2 種変形ベッセル関数。<br>
+\(z = 0\) の場合は定義されません。<br>
+実数の \(ν\) と \(z\) に対しては、\(z &lt; 0\) の場合は定義されません。<br>
+分岐切断: \((−∞, 0)\) で上側から連続。</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html">MW</a>
 <a href="https://functions.wolfram.com/Bessel-TypeFunctions/BesselK/">MFS</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p><code>Ai(x)</code><br>
-<code>Bi(x)</code><br>
-<code>Ai'(x)</code><br>
-<code>Bi'(x)</code></p>
+<p><code>Ai(z)</code><br>
+<code>Bi(z)</code><br>
+<code>Ai'(z)</code><br>
+<code>Bi'(z)</code></p>
 </div></div></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ai}(x)\)<br>
-\(\operatorname{Bi}(x)\)<br>
-\(\operatorname{Ai'}(x)\)<br>
-\(\operatorname{Bi'}(x)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(\operatorname{Ai}(z)\)<br>
+\(\operatorname{Bi}(z)\)<br>
+\(\operatorname{Ai'}(z)\)<br>
+\(\operatorname{Bi'}(z)\)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://en.wikipedia.org/wiki/Airy_function">エアリー関数</a>とその導関数。</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://mathworld.wolfram.com/AiryFunctions.html">MW</a>
 <a href="https://functions.wolfram.com/Bessel-TypeFunctions/AiryAi/">MFS</a><br>
@@ -3220,6 +3239,13 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </tr>
 </tbody>
 </table>
+<div class="openblock footnotes">
+<div class="content">
+<div class="paragraph">
+<p><a id="real-note-bessel"></a><sup>1</sup> 複素関数は、すべての引数が実数のとき、実関数として解釈されます。</p>
+</div>
+</div>
+</div>
 </div>
 <div class="sect3">
 <h4 id="_楕円積分"><a class="anchor" href="#_楕円積分"></a><a class="link" href="#_楕円積分">楕円積分</a></h4>
@@ -3615,7 +3641,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 <div id="footer">
 <div id="footer-text">
-最終更新 2027-01-01 07:21:50 +0900
+最終更新 2027-01-01 15:12:44 +0900
 </div>
 </div>
 

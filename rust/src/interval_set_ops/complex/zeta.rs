@@ -127,9 +127,9 @@ fn dirichlet_series(s: Complex, a: Complex) -> Option<(Complex, Interval)> {
     if s.re.inf() <= 1.0 || b.re.inf() < 0.0 {
         return None;
     }
-    // Let s = σ + i t, and let g(x) = max(|b|, x)^(-σ) max(1, e^(t ph(b))) for x ≥ 0.
+    // Let s = σ + i t, and let g(x) = max(|b|, x)^(-σ) max(1, e^(t arg(b))) for x ≥ 0.
     // Since |(b + x)⁻ˢ| ≤ g(x) and g is nonincreasing, |ζ(s, b)| ≤ |b⁻ˢ| + ∫₀^∞ g(x) dx
-    //   ≤ (|b|^(-σ) + |b|^(1-σ) (1 + 1 / (σ - 1))) max(1, e^(t ph(b))).
+    //   ≤ (|b|^(-σ) + |b|^(1-σ) (1 + 1 / (σ - 1))) max(1, e^(t arg(b))).
     let ln_b = b.ln();
     let c = s.re - I_ONE;
     let bound = (exp(-s.re * ln_b.re) + exp(-c * ln_b.re) * (I_ONE + c.recip()))
@@ -434,9 +434,9 @@ pub(super) fn right_half(
 /// Divides `s` × `a` into two boxes at the branch cut in a or at a singular point.
 /// One of them can be empty.
 fn split(s: Complex, a: Complex) -> [(Complex, Complex); 2] {
-    // On the lines through s = 1 and on the real axis in a, the parts of ζ(s, a) can approach -∞
-    // on one side of a singular point and +∞ on the other.
-    if a.re.inf() < 0.0 && a.im.inf() < 0.0 {
+    // On the lines through s = 1 and on the real and imaginary axes in a, the parts of ζ(s, a)
+    // can approach -∞ on one side of a singular point and +∞ on the other.
+    if a.re.inf() < 0.0 && a.im.inf() < 0.0 || a.re == I_ZERO && I_ZERO.interior(a.im) {
         split_interval(a.im, 0.0).map(|y| (s, Complex::new(a.re, y)))
     } else if s.contains(1.0) && s.im == I_ZERO {
         split_interval(s.re, 1.0).map(|x| (Complex::new(x, s.im), a))
@@ -660,10 +660,22 @@ mod tests {
         let [x, zero] = [around(-1.0), I_ZERO].map(set);
         let y = re!(hurwitz_zeta(set(i(3.0)), &zero, &x, &zero, None));
         assert!(y.len() == 2 && y.iter().all(|y| y.x.mig() > 1e8));
-        // 1 / (s - 1) approaches ∓i ∞ on the line Re(s) = 1.
-        let [y, a, one] = [around(0.0), half, one].map(set);
-        let y = im!(hurwitz_zeta(one, &y, &a, &zero, None));
-        assert!(y.len() == 2 && y.iter().all(|y| y.x.mig() > 900.0));
+        // The imaginary part of 1 / (s - 1) approaches ∓∞ on the line Re(s) = 1, and so does
+        // that of 1 / √a on the line Re(a) = 0.
+        let [y, half, one] = [around(0.0), half, one].map(set);
+        for (y, min) in [
+            (im!(hurwitz_zeta(one, &y, &half, &zero, None)), 900.0),
+            (im!(hurwitz_zeta(half, &zero, &zero, &y, None)), 20.0),
+        ] {
+            assert!(y.len() == 2 && y.iter().all(|y| y.x.mig() > min));
+        }
+        // As a → -1 from the left, Re(ζ(1/2, a)) → ζ(1/2), whereas Im(ζ(1/2, a)) → -∞.
+        let x = set(const_interval!(-1.001, -1.0));
+        let y = re!(hurwitz_zeta(half, &zero, &x, &zero, None));
+        assert!(!y.is_empty());
+        assert!(y
+            .iter()
+            .all(|y| y.x.contains(-1.4603545088095868) && y.x.wid() < 0.01));
     }
 
     #[test]

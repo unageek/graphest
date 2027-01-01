@@ -140,6 +140,10 @@ impl ExpandComplexFunctions {
         };
         v.unary_ops.extend([
             (Acosh, parts(BinaryComplexOp::Acosh)),
+            (AiryAi, parts(BinaryComplexOp::AiryAi)),
+            (AiryAiPrime, parts(BinaryComplexOp::AiryAiPrime)),
+            (AiryBi, parts(BinaryComplexOp::AiryBi)),
+            (AiryBiPrime, parts(BinaryComplexOp::AiryBiPrime)),
             (Asinh, parts(BinaryComplexOp::Asinh)),
             (Atanh, parts(BinaryComplexOp::Atanh)),
             (Chi, parts(BinaryComplexOp::Chi)),
@@ -202,11 +206,15 @@ impl ExpandComplexFunctions {
 
         // Over a region containing a pole, the ranges of both parts of f contain 0,
         // thus |f| computed from them would be enclosed by [0, ∞].
-        let abs_gamma = Part2(ComplexPart::Abs, BinaryComplexOp::Gamma);
+        let abs = |f| Expr::binary(Part2(ComplexPart::Abs, f), x.clone(), y.clone());
         let abs_hyperbolic = |f| hyperbolic_part(ComplexPart::Abs, f);
         v.abs_unary_ops.extend([
+            (AiryAi, abs(BinaryComplexOp::AiryAi)),
+            (AiryAiPrime, abs(BinaryComplexOp::AiryAiPrime)),
+            (AiryBi, abs(BinaryComplexOp::AiryBi)),
+            (AiryBiPrime, abs(BinaryComplexOp::AiryBiPrime)),
             (Coth, abs_hyperbolic(TernaryComplexOp::Coth)),
-            (Gamma, Expr::binary(abs_gamma, x.clone(), y.clone())),
+            (Gamma, abs(BinaryComplexOp::Gamma)),
             (Tanh, abs_hyperbolic(TernaryComplexOp::Tanh)),
         ]);
         v.def_abs_unary(Cot, "|coth(i (x + i y))|");
@@ -318,7 +326,15 @@ fn can_have_poles(e: &Expr) -> bool {
             unary!(Conj, z) => can_have_poles(z),
             unary!(Cot | Coth | Digamma | Gamma | Tan | Tanh, _) => true,
             binary!(
-                Beta | HurwitzZeta | Jacobi(_, _) | PolyGamma | PolyLog,
+                BesselI
+                    | BesselJ
+                    | BesselK
+                    | BesselY
+                    | Beta
+                    | HurwitzZeta
+                    | Jacobi(_, _)
+                    | PolyGamma
+                    | PolyLog,
                 _,
                 _
             ) => true,
@@ -376,6 +392,10 @@ fn have_same_domain(x: &Expr, y: &Expr) -> bool {
 fn quaternary_from_complex(part: ComplexPart, op: BinaryOp, z: &Expr, w: &Expr) -> Expr {
     use BinaryOp::*;
     let f = match op {
+        BesselI => QuaternaryComplexOp::BesselI,
+        BesselJ => QuaternaryComplexOp::BesselJ,
+        BesselK => QuaternaryComplexOp::BesselK,
+        BesselY => QuaternaryComplexOp::BesselY,
         Beta => QuaternaryComplexOp::Beta,
         EllipticEInc => QuaternaryComplexOp::EllipticEInc,
         EllipticFInc => QuaternaryComplexOp::EllipticFInc,
@@ -530,7 +550,7 @@ impl ExpandComplexFunctions {
                 // |intersect(z, w)| → intersect(|z|, |w|)
                 Expr::binary(Intersect, self.abs(z.clone()), self.abs(w.clone()))
             }
-            binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m) =>
+            binary!(op @ (BesselI | BesselJ | BesselK | BesselY | Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m) =>
             {
                 // |f(z | m)| → Part4(Abs, f)(Re(z), Im(z), Re(m), Im(m))
                 let mut z = z.clone();
@@ -768,7 +788,7 @@ impl ExpandComplexFunctions {
                     Expr::binary(Intersect, y, v),
                 );
             }
-            binary!(op @ (Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m)
+            binary!(op @ (BesselI | BesselJ | BesselK | BesselY | Beta | EllipticEInc | EllipticFInc | EllipticPi | HurwitzZeta | Jacobi(_, _) | PolyLog), z, m)
                 if e.ty == ComplexT =>
             {
                 *e = Expr::binary(
@@ -1516,6 +1536,8 @@ mod tests {
         test_same("|(x + i y)^3|", "|x + i y|^3");
         test("|Β(x + i y, i x)|", "(AbsBeta x y 0 x)");
         test("|F(x + i y, i x)|", "(AbsEllipticFInc x y 0 x)");
+        test("|I(x, i y)|", "(AbsBesselI x 0 0 y)");
+        test("|K(x, i y)|", "(AbsBesselK x 0 0 y)");
         test("|Li(x + i y, i x)|", "(AbsPolyLog x y 0 x)");
         test("|sn(x + i y, i x)|", "(AbsJacobi(S, N) x y 0 x)");
         test("||sn(x + i y, i x)||", "(AbsJacobi(S, N) x y 0 x)");

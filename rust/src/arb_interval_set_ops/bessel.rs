@@ -1,11 +1,11 @@
 use crate::{
+    arb::{Acb, Arb},
     arb_interval_set_ops::{
         eval_until, eval_until_accurate, monotone_over, odd_from_nonneg, range_by_derivatives,
         ARB_PREC, MAX_TO_INF, M_ONE_TO_ONE, N_INF_TO_MIN, ONE, ZERO, ZERO_TO_INF,
     },
-    interval_set::TupperIntervalSet,
+    ast::QuaternaryComplexOp,
     interval_set_ops::{self, i},
-    Ternary,
 };
 use inari::{const_interval, interval, Interval};
 
@@ -15,238 +15,191 @@ const BESSEL_I_MAX_ARB_X: f64 = 1e20;
 
 const M_1_1_RU: f64 = 0.8966258919852895; // M₁(1) = √[J₁(1)^2 + Y₁(1)^2], rounded up.
 
-impl TupperIntervalSet {
-    impl_arb_op!(
-        bessel_i(n, x),
-        {
-            let nu = n.inf();
-            // Iₙ is increasing on [BESSEL_I_MAX_ARB_X, +∞), and on (-∞, -BESSEL_I_MAX_ARB_X]
-            // if n is odd, and tends to ±∞ as x → ±∞.
-            let at = |t: f64| {
-                if t >= BESSEL_I_MAX_ARB_X {
-                    let inf = arb_bessel_i(n, i(BESSEL_I_MAX_ARB_X)).inf();
-                    let sup = if t == f64::INFINITY {
-                        t
-                    } else {
-                        arb_bessel_i(n, i(t)).sup()
-                    };
-                    interval!(inf, sup).unwrap()
-                } else if t <= -BESSEL_I_MAX_ARB_X {
-                    let inf = if t == f64::NEG_INFINITY {
-                        t
-                    } else {
-                        arb_bessel_i(n, i(t)).inf()
-                    };
-                    let sup = arb_bessel_i(n, i(-BESSEL_I_MAX_ARB_X)).sup();
-                    interval!(inf, sup).unwrap()
-                } else {
-                    arb_bessel_i(n, i(t))
-                }
+/// Returns an enclosure of Iₙ over `x`, where `n` is an integer, a half-integer, or a positive
+/// number. Iₙ must be defined at some point in `x`, which can contain negative numbers only if `n`
+/// is an integer.
+pub(crate) fn bessel_i(n: Interval, x: Interval) -> Interval {
+    let nu = n.inf();
+    // Iₙ is increasing on [BESSEL_I_MAX_ARB_X, +∞), and on (-∞, -BESSEL_I_MAX_ARB_X]
+    // if n is odd, and tends to ±∞ as x → ±∞.
+    let at = |t: f64| {
+        if t >= BESSEL_I_MAX_ARB_X {
+            let inf = arb_bessel_i(n, i(BESSEL_I_MAX_ARB_X)).inf();
+            let sup = if t == f64::INFINITY {
+                t
+            } else {
+                arb_bessel_i(n, i(t)).sup()
             };
-            if nu % 2.0 == 0.0 {
-                // n ∈ 2ℤ: Iₙ is even and increasing on [0, +∞), where Iₙ ≥ 0.
-                monotone_over(x.abs(), true, at).intersection(ZERO_TO_INF)
-            } else if nu % 1.0 == 0.0 {
-                // n ∈ 2ℤ + 1: Iₙ is increasing.
-                monotone_over(x, true, at)
-            } else if nu > 0.0 {
-                // n = 1/2, 3/2, …: Iₙ is increasing on [0, +∞), where Iₙ(0) = 0 and Iₙ ≥ 0.
-                let at = |t: f64| if t == 0.0 { ZERO } else { at(t) };
-                monotone_over(x.intersection(ZERO_TO_INF), true, at).intersection(ZERO_TO_INF)
-            } else if nu % 2.0 == -0.5 {
-                // n = -1/2, -5/2, …: Iₙ is convex on (0, +∞), since Iₙ' = (Iₙ₋₁ + Iₙ₊₁)/2
-                // is increasing, and tends to +∞ as x → 0⁺. Its minimum point is greater than 1/2,
-                // e.g., 0.7717… for n = -1/2, and it grows with |n|.
-                let at = |t: f64| if t == 0.0 { MAX_TO_INF } else { at(t) };
-                let y0 = monotone_over(x.intersection(const_interval!(0.0, 0.5)), false, at);
-                let y1 = {
-                    let x = x.intersection(const_interval!(0.5, f64::INFINITY));
-                    if x.is_empty() {
-                        Interval::EMPTY
-                    } else if let Some(y) = (x.sup() < BESSEL_I_MAX_ARB_X)
-                        .then(|| range_by_derivatives(x, |t, k| bessel_i_jet(n, t, k)))
-                        .flatten()
-                    {
-                        y.intersection(ZERO_TO_INF)
-                    } else {
-                        let y = arb_bessel_i(n, x);
-                        // Arb's enclosure gets loose on wide intervals.
-                        if y.wid() <= y.mig() {
-                            y
-                        } else {
-                            let a = x.inf();
-                            let b = x.sup();
-                            let nu = -n;
-                            // Iₙ = I₋ₙ + (2/π) K₋ₙ, where I₋ₙ is increasing and K₋ₙ is decreasing.
-                            let i_a = arb_bessel_i(nu, i(a.min(BESSEL_I_MAX_ARB_X))).inf();
-                            let k_b = if b == f64::INFINITY {
-                                0.0
-                            } else {
-                                arb_bessel_k(nu, i(b)).inf()
-                            };
-                            let inf = (interval!(i_a, f64::INFINITY).unwrap()
-                                + Interval::FRAC_2_PI * interval!(k_b, f64::INFINITY).unwrap())
-                            .inf()
-                            .max(0.0);
-                            // Iₙ is convex.
-                            let sup = at(a).sup().max(at(b).sup());
-                            interval!(inf, sup).unwrap().intersection(y)
-                        }
-                    }
-                };
-                y0.convex_hull(y1)
+            interval!(inf, sup).unwrap()
+        } else if t <= -BESSEL_I_MAX_ARB_X {
+            let inf = if t == f64::NEG_INFINITY {
+                t
             } else {
-                // n = -3/2, -7/2, …: Iₙ is increasing on (0, +∞), and tends to -∞ as x → 0⁺.
-                let at = |t: f64| if t == 0.0 { N_INF_TO_MIN } else { at(t) };
-                monotone_over(x.intersection(ZERO_TO_INF), true, at)
-            }
-        },
-        {
-            assert!(
-                n.is_singleton() && n.inf() % 0.5 == 0.0,
-                "`n` must be an integer or a half-integer in `I(n, x)`"
-            );
-            if n.inf() % 1.0 == 0.0 {
-                Ternary::True
-            } else if n.inf() > 0.0 {
-                ge!(x, 0.0)
-            } else {
-                gt!(x, 0.0)
-            }
-        }
-    );
-
-    impl_arb_op!(
-        bessel_j(n, x),
-        if n.inf() % 1.0 != 0.0 {
-            // n ∈ ℤ + 1/2
-            let x = x.intersection(ZERO_TO_INF);
-            if x == ZERO {
-                // Jₙ(0) = 0 for n > 0. For n < 0, 0 is outside the domain.
-                ZERO
-            } else {
-                bessel_j_nonneg(n, x)
-            }
-        } else if n.inf() % 2.0 == 0.0 {
-            // n ∈ 2ℤ: Jₙ(-x) = Jₙ(x).
-            bessel_j_nonneg(n, x.abs())
+                arb_bessel_i(n, i(t)).inf()
+            };
+            let sup = arb_bessel_i(n, i(-BESSEL_I_MAX_ARB_X)).sup();
+            interval!(inf, sup).unwrap()
         } else {
-            // n ∈ 2ℤ + 1: Jₙ(-x) = -Jₙ(x).
-            odd_from_nonneg(x, |x| bessel_j_nonneg(n, x))
-        },
-        {
-            assert!(
-                n.is_singleton() && n.inf() % 0.5 == 0.0,
-                "`n` must be an integer or a half-integer in `J(n, x)`"
-            );
-            if n.inf() % 1.0 == 0.0 {
-                Ternary::True
-            } else if n.inf() > 0.0 {
-                ge!(x, 0.0)
-            } else {
-                gt!(x, 0.0)
-            }
+            arb_bessel_i(n, i(t))
         }
-    );
-
-    impl_arb_op!(
-        bessel_k(n, x),
-        {
-            // Kₙ is decreasing on (0, ∞), and tends to +∞ as x → 0⁺ and to 0 as x → +∞.
-            monotone_over(x.intersection(ZERO_TO_INF), false, |t| {
-                if t == 0.0 {
-                    MAX_TO_INF
-                } else if t == f64::INFINITY {
-                    ZERO
-                } else {
-                    arb_bessel_k(n, i(t))
-                }
-            })
-        },
-        {
-            assert!(
-                n.is_singleton() && n.inf() % 0.5 == 0.0,
-                "`n` must be an integer or a half-integer in `K(n, x)`"
-            );
-            gt!(x, 0.0)
-        }
-    );
-
-    impl_arb_op!(
-        bessel_y(n, x),
-        {
-            let n = n.inf();
-            let y = |x: f64| arb_bessel_y_point(n, x, 0.0);
-            let x = x.intersection(ZERO_TO_INF);
-            if x == ZERO {
-                // Yₙ(0) = 0 for n = -1/2, -3/2, …, as Yₙ = ±J₋ₙ.
-                // For other n, 0 is outside the domain.
-                ZERO
-            } else if x.is_singleton() {
-                y(x.inf())
+    };
+    if nu % 2.0 == 0.0 {
+        // n ∈ 2ℤ: Iₙ is even and increasing on [0, +∞), where Iₙ ≥ 0.
+        monotone_over(x.abs(), true, at).intersection(ZERO_TO_INF)
+    } else if nu % 1.0 == 0.0 {
+        // n ∈ 2ℤ + 1: Iₙ is increasing.
+        monotone_over(x, true, at)
+    } else if nu > 0.0 {
+        // n ∈ (0, +∞) \ ℤ: Iₙ is increasing on [0, +∞), where Iₙ(0) = 0 and Iₙ ≥ 0.
+        let at = |t: f64| if t == 0.0 { ZERO } else { at(t) };
+        monotone_over(x.intersection(ZERO_TO_INF), true, at).intersection(ZERO_TO_INF)
+    } else if nu % 2.0 == -0.5 {
+        // n = -1/2, -5/2, …: Iₙ is convex on (0, +∞), since Iₙ' = (Iₙ₋₁ + Iₙ₊₁)/2
+        // is increasing, and tends to +∞ as x → 0⁺. Its minimum point is greater than 1/2,
+        // e.g., 0.7717… for n = -1/2, and it grows with |n|.
+        let at = |t: f64| if t == 0.0 { MAX_TO_INF } else { at(t) };
+        let y0 = monotone_over(x.intersection(const_interval!(0.0, 0.5)), false, at);
+        let y1 = {
+            let x = x.intersection(const_interval!(0.5, f64::INFINITY));
+            if x.is_empty() {
+                Interval::EMPTY
+            } else if let Some(y) = (x.sup() < BESSEL_I_MAX_ARB_X)
+                .then(|| range_by_derivatives(x, |t, k| bessel_i_jet(n, t, k)))
+                .flatten()
+            {
+                y.intersection(ZERO_TO_INF)
             } else {
-                // Yₙ is monotone on (0, s]: Y_ν (ν ≥ 0) increases up to y'_{ν,1} > max(2, ν)
-                // and J_ν (ν ≥ 1/2) up to j'_{ν,1} > max(1, ν) (DLMF §10.21(i)),
-                // and Y_{-ν} is ±Y_ν for ν ∈ ℤ and ±J_ν for ν ∈ ℤ + 1/2.
-                let s = n.abs().max(1.0);
-                let a = x.inf();
-                let b = x.sup();
-                let y0 = if a < s {
-                    let n_rem_2 = n % 2.0;
-                    // Yₙ(+0), and whether Yₙ is increasing on (0, s].
-                    let (y_0, increasing) = if n_rem_2 == -0.5 {
-                        // n = -1/2, -5/2, …
-                        (ZERO, true)
-                    } else if n_rem_2 == -1.5 {
-                        // n = -3/2, -7/2, …
-                        (ZERO, false)
-                    } else if n_rem_2 > -1.5 && n_rem_2 < -0.5 {
-                        // n ∈ (-3/2, -1/2) ∪ (-7/2, -5/2) ∪ …
-                        (MAX_TO_INF, false)
-                    } else {
-                        // n ∈ (-1/2, +∞) ∪ (-5/2, -3/2) ∪ (-9/2, -7/2) ∪ …
-                        (N_INF_TO_MIN, true)
-                    };
-                    let at = |t: f64| if t == 0.0 { y_0 } else { y(t) };
-                    monotone_over(interval!(a, b.min(s)).unwrap(), increasing, at)
+                let y = arb_bessel_i(n, x);
+                // Arb's enclosure gets loose on wide intervals.
+                if y.wid() <= y.mig() {
+                    y
                 } else {
-                    Interval::EMPTY
-                };
-                let y1 = if b > s {
-                    let a = a.max(s);
-                    let x = interval!(a, b).unwrap();
-                    // Errors in Yₙ(a) and Yₙ(b) far below the typical variation
-                    // of Yₙ on [a, b], which is about (b - a)/√a, do not matter.
-                    let tol = if b == f64::INFINITY {
+                    let a = x.inf();
+                    let b = x.sup();
+                    let nu = -n;
+                    // Iₙ = I₋ₙ + (2/π) K₋ₙ, where I₋ₙ is increasing and K₋ₙ is decreasing.
+                    let i_a = arb_bessel_i(nu, i(a.min(BESSEL_I_MAX_ARB_X))).inf();
+                    let k_b = if b == f64::INFINITY {
                         0.0
                     } else {
-                        (b - a) / (64.0 * a.sqrt())
+                        arb_bessel_k(nu, i(b)).inf()
                     };
-                    bessel_jy_ge_one(
-                        n,
-                        x,
-                        |x| arb_bessel_y_point(n, x, tol),
-                        |x| arb_bessel_j_point(i(n), x),
-                        || arb_bessel_y(i(n), x),
-                    )
-                } else {
-                    Interval::EMPTY
-                };
-                y0.convex_hull(y1)
+                    let inf = (interval!(i_a, f64::INFINITY).unwrap()
+                        + Interval::FRAC_2_PI * interval!(k_b, f64::INFINITY).unwrap())
+                    .inf()
+                    .max(0.0);
+                    // Iₙ is convex.
+                    let sup = at(a).sup().max(at(b).sup());
+                    interval!(inf, sup).unwrap().intersection(y)
+                }
             }
-        },
-        {
-            assert!(
-                n.is_singleton() && n.inf() % 0.5 == 0.0,
-                "`n` must be an integer or a half-integer in `Y(n, x)`"
-            );
-            if n.inf() < 0.0 && n.inf() % 1.0 != 0.0 {
-                ge!(x, 0.0)
-            } else {
-                gt!(x, 0.0)
-            }
+        };
+        y0.convex_hull(y1)
+    } else {
+        // n = -3/2, -7/2, …: Iₙ is increasing on (0, +∞), and tends to -∞ as x → 0⁺.
+        let at = |t: f64| if t == 0.0 { N_INF_TO_MIN } else { at(t) };
+        monotone_over(x.intersection(ZERO_TO_INF), true, at)
+    }
+}
+
+/// Returns an enclosure of Jₙ over `x`, where `n` is an integer or a half-integer;
+/// see [`bessel_i`] for `x`.
+pub(crate) fn bessel_j(n: Interval, x: Interval) -> Interval {
+    if n.inf() % 1.0 != 0.0 {
+        // n ∈ ℤ + 1/2
+        let x = x.intersection(ZERO_TO_INF);
+        if x == ZERO {
+            // Jₙ(0) = 0 for n > 0. For n < 0, 0 is outside the domain.
+            ZERO
+        } else {
+            bessel_j_nonneg(n, x)
         }
-    );
+    } else if n.inf() % 2.0 == 0.0 {
+        // n ∈ 2ℤ: Jₙ(-x) = Jₙ(x).
+        bessel_j_nonneg(n, x.abs())
+    } else {
+        // n ∈ 2ℤ + 1: Jₙ(-x) = -Jₙ(x).
+        odd_from_nonneg(x, |x| bessel_j_nonneg(n, x))
+    }
+}
+
+/// Returns an enclosure of Kₙ over `x` ⊆ [0, +∞], where `n` is a real number.
+/// Kₙ must be defined at some point in `x`.
+pub(crate) fn bessel_k(n: Interval, x: Interval) -> Interval {
+    // Kₙ is decreasing on (0, ∞), and tends to +∞ as x → 0⁺ and to 0 as x → +∞.
+    monotone_over(x.intersection(ZERO_TO_INF), false, |t| {
+        if t == 0.0 {
+            MAX_TO_INF
+        } else if t == f64::INFINITY {
+            ZERO
+        } else {
+            arb_bessel_k(n, i(t))
+        }
+    })
+}
+
+/// Returns an enclosure of Yₙ over `x`, where `n` is an integer or a half-integer;
+/// see [`bessel_k`] for `x`.
+pub(crate) fn bessel_y(n: Interval, x: Interval) -> Interval {
+    let n = n.inf();
+    let y = |x: f64| arb_bessel_y_point(n, x, 0.0);
+    let x = x.intersection(ZERO_TO_INF);
+    if x == ZERO {
+        // Yₙ(0) = 0 for n = -1/2, -3/2, …, as Yₙ = ±J₋ₙ.
+        // For other n, 0 is outside the domain.
+        ZERO
+    } else if x.is_singleton() {
+        y(x.inf())
+    } else {
+        // Yₙ is monotone on (0, s]: Y_ν (ν ≥ 0) increases up to y'_{ν,1} > max(2, ν)
+        // and J_ν (ν ≥ 1/2) up to j'_{ν,1} > max(1, ν) (DLMF §10.21(i)),
+        // and Y_{-ν} is ±Y_ν for ν ∈ ℤ and ±J_ν for ν ∈ ℤ + 1/2.
+        let s = n.abs().max(1.0);
+        let a = x.inf();
+        let b = x.sup();
+        let y0 = if a < s {
+            let n_rem_2 = n % 2.0;
+            // Yₙ(+0), and whether Yₙ is increasing on (0, s].
+            let (y_0, increasing) = if n_rem_2 == -0.5 {
+                // n = -1/2, -5/2, …
+                (ZERO, true)
+            } else if n_rem_2 == -1.5 {
+                // n = -3/2, -7/2, …
+                (ZERO, false)
+            } else if n_rem_2 > -1.5 && n_rem_2 < -0.5 {
+                // n ∈ (-3/2, -1/2) ∪ (-7/2, -5/2) ∪ …
+                (MAX_TO_INF, false)
+            } else {
+                // n ∈ (-1/2, +∞) ∪ (-5/2, -3/2) ∪ (-9/2, -7/2) ∪ …
+                (N_INF_TO_MIN, true)
+            };
+            let at = |t: f64| if t == 0.0 { y_0 } else { y(t) };
+            monotone_over(interval!(a, b.min(s)).unwrap(), increasing, at)
+        } else {
+            Interval::EMPTY
+        };
+        let y1 = if b > s {
+            let a = a.max(s);
+            let x = interval!(a, b).unwrap();
+            // Errors in Yₙ(a) and Yₙ(b) far below the typical variation
+            // of Yₙ on [a, b], which is about (b - a)/√a, do not matter.
+            let tol = if b == f64::INFINITY {
+                0.0
+            } else {
+                (b - a) / (64.0 * a.sqrt())
+            };
+            bessel_jy_ge_one(
+                n,
+                x,
+                |x| arb_bessel_y_point(n, x, tol),
+                |x| arb_bessel_j_point(i(n), x),
+                || arb_bessel_y(i(n), x),
+            )
+        } else {
+            Interval::EMPTY
+        };
+        y0.convex_hull(y1)
+    }
 }
 
 arb_fn!(
@@ -279,7 +232,7 @@ arb_fn!(
 fn bessel_j_nonneg(n: Interval, x: Interval) -> Interval {
     // Bisection at `s` is only valid for integer/half-integer orders.
     // The first extremum point can get arbitrarily close to the origin in a general order.
-    // The same note applies to `bessel_y` and `bessel_i`.
+    // The same note applies to `bessel_y`.
     //
     // J₀′ = -J₁ < 0 on (0, j_{1,1}), where j_{1,1} = 3.8317….
     // For ν > 0, J_ν and Y_ν are monotonic on (0, ν] (DLMF §10.21(i): ν ≤ j′_{ν,1} < y′_{ν,1})
@@ -406,7 +359,7 @@ fn bessel_jy_ge_one(
 }
 
 /// Returns an upper bound of √[J_ν(x)^2 + Y_ν(x)^2] for all x ≥ a, or +∞ if it is not available.
-fn bessel_envelope_elementary(nu: f64, a: f64) -> f64 {
+pub(crate) fn bessel_envelope_elementary(nu: f64, a: f64) -> f64 {
     let nu = nu.abs();
     if nu <= 0.5 && a > 0.0 {
         // x (J_ν(x)^2 + Y_ν(x)^2) is nondecreasing for 0 ≤ ν ≤ 1/2 and tends to 2/π (Watson §13.74).
@@ -429,7 +382,6 @@ arb_fn!(
 
 /// Returns an enclosure of Jₙ(x) at a point.
 fn arb_bessel_j_point(n: Interval, x: f64) -> Interval {
-    use crate::arb::Arb;
     // Arb gives no bits for x ≳ 10^293 and loses many of them near the zeros for large |n|
     // (e.g., it gives 28 bits of J₁₀₀₀(1018.6608809679079)).
     let n = Arb::from_interval(n);
@@ -444,7 +396,6 @@ fn arb_bessel_j_point(n: Interval, x: f64) -> Interval {
 }
 
 fn arb_bessel_k(n: Interval, x: Interval) -> Interval {
-    use crate::arb::Arb;
     // At double precision, Arb fails to enclose Kₙ(x), e.g., for n = 1000 and x < 10^-300.
     // For larger |n|, retrying is slow and rarely helps.
     let max_prec = if n.mag() > 1000.0 {
@@ -470,7 +421,6 @@ fn arb_bessel_k(n: Interval, x: Interval) -> Interval {
 /// So the working precision is raised until Yₙ(x) gets 40 accurate bits or its enclosure
 /// gets narrower than `tol`.
 fn arb_bessel_y_point(n: f64, x: f64, tol: f64) -> Interval {
-    use crate::arb::Arb;
     use graphest_flint_sys::{arb_hypgeom_bessel_y, arb_rel_accuracy_bits};
     // For larger |n|, Arb gives full accuracy at 64-bit precision or none at any precision.
     let max_prec = if n.abs() > 1e100 {
@@ -496,31 +446,62 @@ fn arb_bessel_y_point(n: f64, x: f64, tol: f64) -> Interval {
     .0
 }
 
+/// Returns an enclosure of fₙ(z), where f is the function given by `op`.
+pub(crate) fn complex_bessel_at(op: QuaternaryComplexOp, n: &Acb, z: [f64; 2]) -> Acb {
+    use graphest_flint_sys::{
+        acb_hypgeom_bessel_i, acb_hypgeom_bessel_j, acb_hypgeom_bessel_k, acb_hypgeom_bessel_y,
+        acb_rel_accuracy_bits,
+    };
+    use QuaternaryComplexOp::*;
+    let f = match op {
+        BesselI => acb_hypgeom_bessel_i,
+        BesselJ => acb_hypgeom_bessel_j,
+        BesselK => acb_hypgeom_bessel_k,
+        BesselY => acb_hypgeom_bessel_y,
+        _ => unreachable!(),
+    };
+    let z = Acb::from_f64s(z[0], z[1]);
+    let mut w = Acb::new();
+    eval_until(
+        ARB_PREC,
+        16 * ARB_PREC,
+        |prec| unsafe {
+            f(w.as_mut_ptr(), n.as_ptr(), z.as_ptr(), prec);
+            acb_rel_accuracy_bits(w.as_ptr())
+        },
+        |&bits| bits >= 50,
+    );
+    w
+}
+
+/// Returns enclosures of e^(2πi m/n) for m = 0, …, n - 1, which are tight enough for the functions
+/// evaluated at them to be accurate to [`ARB_PREC`] bits.
+pub(crate) fn roots_of_unity(n: usize) -> Vec<Acb> {
+    use graphest_flint_sys::{acb_pow_ui, acb_unit_root};
+    const PREC: graphest_flint_sys::slong = 2 * ARB_PREC;
+    let mut root = Acb::new();
+    unsafe {
+        acb_unit_root(root.as_mut_ptr(), n as u64, PREC);
+    }
+    (0..n as u64)
+        .map(|m| {
+            let mut u = Acb::new();
+            unsafe {
+                acb_pow_ui(u.as_mut_ptr(), root.as_ptr(), m, PREC);
+            }
+            u
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::arb_interval_set_ops::tests::assert_tight;
-    use inari::*;
-    use itertools::Itertools;
-
-    fn bessel_k_single(n: f64, x: Interval) -> DecInterval {
-        let n = TupperIntervalSet::from(dec_interval!(n, n).unwrap());
-        let x = TupperIntervalSet::from(DecInterval::new(x));
-        let ys = n.bessel_k(&x);
-        assert_eq!(ys.iter().count(), 1);
-        let y = ys.iter().next().unwrap();
-        DecInterval::set_dec(y.x, y.d)
-    }
 
     #[test]
     fn bessel_i() {
-        fn f(n: f64, a: f64, b: f64) -> Interval {
-            let n = TupperIntervalSet::from(dec_interval!(n, n).unwrap());
-            let x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
-            let y = n.bessel_i(&x);
-            assert_eq!(y.len(), 1);
-            y.iter().next().unwrap().x
-        }
+        let f = |n: f64, a: f64, b: f64| super::bessel_i(i(n), interval!(a, b).unwrap());
 
         // The true values are computed with mpmath and rounded outward.
         let contains = |y: Interval, a: f64, b: f64| y.inf() <= a && b <= y.sup();
@@ -550,66 +531,20 @@ mod tests {
     }
 
     #[test]
-    fn bessel_at_zero() {
-        type Op = fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet;
-        let f = |op: Op, n: f64, a: f64, b: f64| {
-            let n = TupperIntervalSet::from(dec_interval!(n, n).unwrap());
-            let x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
-            op(&n, &x)
-        };
-
-        // Defined at 0, where the value is 0.
-        for (op, n) in [
-            (TupperIntervalSet::bessel_i as Op, 0.5),
-            (TupperIntervalSet::bessel_j, 1.5),
-            (TupperIntervalSet::bessel_y, -0.5),
-            (TupperIntervalSet::bessel_y, -1.5),
-        ] {
-            for (a, d) in [(0.0, Decoration::Dac), (-1.0, Decoration::Trv)] {
-                let y = f(op, n, a, 0.0);
-                assert_eq!(y.len(), 1);
-                assert_eq!(y.iter().next().unwrap().x, const_interval!(0.0, 0.0));
-                assert_eq!(y.decoration(), d);
-            }
-            assert_eq!(f(op, n, 0.0, 1.0).decoration(), Decoration::Dac);
-        }
-
-        // Undefined at 0.
-        for (op, n) in [
-            (TupperIntervalSet::bessel_i as Op, -0.5),
-            (TupperIntervalSet::bessel_j, -0.5),
-            (TupperIntervalSet::bessel_k, 0.5),
-            (TupperIntervalSet::bessel_y, 0.0),
-            (TupperIntervalSet::bessel_y, 0.5),
-        ] {
-            assert!(f(op, n, 0.0, 0.0).is_empty());
-        }
-    }
-
-    #[test]
     fn bessel_i_around_minimum() {
         // I_{-1/2} has the minimum I_{-1/2}(0.7717023192091…) = 1.1924098634457724…, around which
         // Arb's enclosure over a ball is much wider than the range.
-        let n = TupperIntervalSet::from(dec_interval!(-0.5, -0.5).unwrap());
-        let x = TupperIntervalSet::from(dec_interval!(0.7707, 0.7727).unwrap());
-        let y = n.bessel_i(&x).into_iter().exactly_one().unwrap().x;
+        let y = super::bessel_i(i(-0.5), const_interval!(0.7707, 0.7727));
         let inner = const_interval!(1.1924098634457723, 1.1924107144539497);
         assert!(inner.subset(y) && y.wid() <= 2.0 * inner.wid(), "{y:?}");
         // Iₙ is increasing on [2, 3], where the values at the endpoints are exact.
-        let x = TupperIntervalSet::from(dec_interval!(2.0, 3.0).unwrap());
-        let y = n.bessel_i(&x).into_iter().exactly_one().unwrap().x;
+        let y = super::bessel_i(i(-0.5), const_interval!(2.0, 3.0));
         assert_tight(y, 2.122591620177637, 4.637757757861503);
     }
 
     #[test]
     fn bessel_j() {
-        fn j(n: f64, a: f64, b: f64) -> Interval {
-            let n = TupperIntervalSet::from(dec_interval!(n, n).unwrap());
-            let x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
-            let y = n.bessel_j(&x);
-            assert_eq!(y.len(), 1);
-            y.iter().next().unwrap().x
-        }
+        let j = |n: f64, a: f64, b: f64| super::bessel_j(i(n), interval!(a, b).unwrap());
 
         // Near the turning point x = n, where |Jₙ''| is much smaller than |Jₙ|.
         let y = j(1000.0, 1001.0, 1003.0);
@@ -658,39 +593,23 @@ mod tests {
     #[test]
     fn bessel_k_tight() {
         // [K₀(21), K₀(20)].
-        let y = bessel_k_single(0.0, const_interval!(20.0, 21.0));
-        assert_eq!(y.decoration(), Decoration::Dac);
-        let y = y.interval().unwrap();
+        let y = bessel_k(ZERO, const_interval!(20.0, 21.0));
         let lo = 2.0617679699853177e-10;
         let hi = 5.741237815336525e-10;
         assert!(lo * (1.0 - 1e-12) <= y.inf() && y.inf() <= lo);
         assert!(hi <= y.sup() && y.sup() <= hi * (1.0 + 1e-12));
 
         // [K₀(1), +∞].
-        let y = bessel_k_single(0.0, const_interval!(0.0, 1.0));
-        assert_eq!(y.decoration(), Decoration::Trv);
-        let y = y.interval().unwrap();
+        let y = bessel_k(ZERO, const_interval!(0.0, 1.0));
         assert!(y.inf() <= 0.4210244382407083 && y.sup() == f64::INFINITY);
 
         // K₁₀₀₀(10^-301) ≈ 2.16 × 10^303865.
-        let y = bessel_k_single(1000.0, const_interval!(1e-301, 1e-301));
-        assert_eq!(
-            y.interval().unwrap(),
-            const_interval!(f64::MAX, f64::INFINITY)
-        );
+        assert_eq!(bessel_k(i(1000.0), i(1e-301)), MAX_TO_INF);
     }
 
     #[test]
     fn bessel_y() {
-        fn y(n: f64, a: f64, b: f64) -> Interval {
-            let n = TupperIntervalSet::from(dec_interval!(n, n).unwrap());
-            let x = TupperIntervalSet::from(dec_interval!(a, b).unwrap());
-            let ys = n.bessel_y(&x);
-            assert_eq!(ys.len(), 1);
-            let y = ys.iter().next().unwrap();
-            assert_eq!(y.d, Decoration::Dac);
-            y.x
-        }
+        let y = |n: f64, a: f64, b: f64| super::bessel_y(i(n), interval!(a, b).unwrap());
 
         // The extreme values are computed with mpmath.
 

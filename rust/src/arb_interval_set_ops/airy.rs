@@ -1,4 +1,5 @@
 use crate::{
+    arb::Acb,
     arb_interval_set_ops::{
         eval_until, eval_until_accurate, is_accurate, monotone_over, unimodal_over, ARB_PREC,
         MAX_TO_INF, ZERO, ZERO_TO_INF,
@@ -205,6 +206,25 @@ fn arb_airy_ai_prime_bi_prime(x: Interval) -> (Interval, Interval) {
         );
     }
     (ai_prime.to_interval(), bi_prime.to_interval())
+}
+
+/// Returns enclosures of Ai(z), Ai'(z), Bi(z), and Bi'(z), where `z` consists of the real
+/// and imaginary parts of z.
+pub(crate) fn complex_airy_at(z: [f64; 2]) -> [Acb; 4] {
+    use graphest_flint_sys::{acb_hypgeom_airy, acb_rel_accuracy_bits};
+    let z = Acb::from_f64s(z[0], z[1]);
+    let mut ws = [Acb::new(), Acb::new(), Acb::new(), Acb::new()];
+    eval_until(
+        ARB_PREC,
+        16 * ARB_PREC,
+        |prec| unsafe {
+            let [ai, d_ai, bi, d_bi] = ws.each_mut().map(Acb::as_mut_ptr);
+            acb_hypgeom_airy(ai, d_ai, bi, d_bi, z.as_ptr(), prec);
+            ws.iter().map(|w| acb_rel_accuracy_bits(w.as_ptr())).min()
+        },
+        |&bits| bits >= Some(50),
+    );
+    ws
 }
 
 /// Evaluates a function on `x` using `osc` on the part in [-∞, t] and `mono` on the part in [t, +∞].

@@ -16,7 +16,9 @@ use inari::{const_interval, interval, DecInterval, Decoration, Interval};
 use itertools::iproduct;
 use smallvec::{smallvec, SmallVec};
 
+mod airy;
 mod arithmetic;
+mod bessel;
 mod carlson;
 mod disk;
 mod elliptic;
@@ -25,6 +27,7 @@ mod gamma;
 mod jacobi;
 mod polygamma;
 mod polylog;
+mod scaled;
 mod taylor_model;
 mod zeta;
 
@@ -48,7 +51,7 @@ impl TupperIntervalSet {
     }
 
     /// Evaluates `part` of f(x + i y), where x is `self`.
-    /// `part` can be `Abs` only if f is Γ or 1/Γ.
+    /// `part` can be `Abs` only if f is Γ, 1/Γ, or one of the Airy functions and their derivatives.
     pub fn part2(
         &self,
         y: &Self,
@@ -58,6 +61,7 @@ impl TupperIntervalSet {
     ) -> Self {
         use BinaryComplexOp::*;
         match f {
+            AiryAi | AiryAiPrime | AiryBi | AiryBiPrime => self.airy_part(y, f, part),
             Acosh => self.acosh_part(y, site, part),
             Acoth => self.acoth_part(y, site, part),
             Acsch => self.acsch_part(y, site, part),
@@ -117,6 +121,7 @@ impl TupperIntervalSet {
     ) -> Self {
         use QuaternaryComplexOp::*;
         match f {
+            BesselI | BesselJ | BesselK | BesselY => self.bessel_part(y, a, b, f, site, part),
             Beta => self.beta_part(y, a, b, site, part),
             EllipticEInc => self.elliptic_e_inc_part(y, a, b, site, part),
             EllipticFInc => self.elliptic_f_inc_part(y, a, b, site, part),
@@ -1385,6 +1390,11 @@ mod tests {
     }
 
     pub(super) use {abs, im, re};
+
+    /// Returns equally spaced numbers from `x` - `r` to `x` + `r`.
+    pub(super) fn grid(x: f64, r: f64) -> impl Iterator<Item = f64> + Clone {
+        (-8..=8).map(move |k| x + r * f64::from(k) / 8.0)
+    }
 
     pub(super) fn number(re: f64, im: f64) -> arithmetic::Complex {
         arithmetic::Complex::new(i(re), i(im))

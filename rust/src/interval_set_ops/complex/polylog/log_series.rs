@@ -165,8 +165,9 @@ pub(super) fn singular_part_on_wide_box(s: Complex, mu: Complex) -> Option<(Comp
         let w = (Complex::ONE - (e * h).exp()) * e.recip()?;
         return Some((w, w.abs()));
     }
-    // Let x = |μ| and δ = Re(ε). Since |φ(ε h)| ≤ max(1, |exp(ε h)|) and |ph(-μ)| ≤ π, the absolute
-    // value is at most xⁿ⁻¹ max(1, x^δ) exp(|ε g| + π |Im(ε)|) (|log(x)| + c) / (n - 1)!,
+    // Let x = |μ| and δ = Re(ε). Since |φ(ε h)| ≤ max(1, |exp(ε h)|) and |arg(-μ)| ≤ π,
+    // the absolute value is at most
+    //   xⁿ⁻¹ max(1, x^δ) exp(|ε g| + π |Im(ε)|) (|log(x)| + c) / (n - 1)!,
     // where g = log(Γ(1 - ε)) / ε and c = π + |g| + |q|. For x ≤ 1, max(1, x^δ) = x^min(δ, 0).
     // Since xᵖ (c - log(x)) increases with x ≤ 1 if p c ≥ 1, where p = n - 1 + min(δ, 0),
     // the upper bound of x gives that of the absolute value.

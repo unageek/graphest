@@ -673,13 +673,6 @@ pub fn find_invalid_argument(e: &Expr) -> Option<(&Expr, &'static str)> {
         })
     };
     e.subexprs().find_map(|e| match e {
-        binary!(BesselI | BesselJ | BesselK | BesselY, n, _) => match value(n) {
-            Some(n) if n % 0.5 == 0.0 => None,
-            _ => Some((
-                n,
-                "the order must evaluate exactly to an integer or a half-integer",
-            )),
-        },
         binary!(ExpIntegralE, n, _) => {
             if is_real_constant(n) {
                 None

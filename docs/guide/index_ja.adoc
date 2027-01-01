@@ -1339,38 +1339,51 @@ https://functions.wolfram.com/GammaBetaErf/ExpIntegralE/[MFS]
 |===
 |入力 |解釈 |備考 |リンク
 
-4+s|実関数
-|`J(n, x)` +
-`Y(n, x)`
-|stem:[J_n(x)] +
-stem:[Y_n(x)]
-|link:https://en.wikipedia.org/wiki/Bessel_function[ベッセル関数]。 +
-stem:[n] は整数または半整数でなければなりません。 +
-stem:[n = −1/2, −3/2, …] では、stem:[Y_n(0)] はその極限値 0 と定義されます。
+4+s|複素関数^<<real-note-bessel,1>>^
+|`J(ν, z)`
+|stem:[J_ν(z)]
+|link:https://en.wikipedia.org/wiki/Bessel_function[第 1 種ベッセル関数]。 +
+stem:[z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ] の場合は定義されません。 +
+実数の stem:[ν] と stem:[z] に対しては、stem:[ν] が整数の定数でなければ、stem:[z < 0] の場合は定義されません。 +
+分岐切断: stem:[ν ∉ ℤ] を固定したとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/BesselFunctionoftheFirstKind.html[MW]
-https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/[MFS] +
-https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/BesselJ/[MFS]
+
+|`Y(ν, z)`
+|stem:[Y_ν(z)]
+|第 2 種ベッセル関数。 +
+stem:[z = 0] の場合は定義されません。ただし、stem:[ν = −1/2, −3/2, …] では、stem:[Y_ν(0) = 0] です。 +
+実数の stem:[ν] と stem:[z] に対しては、stem:[z < 0] の場合は定義されません。 +
+分岐切断: stem:[(−∞, 0)] で上側から連続。
+|https://mathworld.wolfram.com/BesselFunctionoftheSecondKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselY/[MFS]
 
-|`I(n, x)` +
-`K(n, x)`
-|stem:[I_n(x)] +
-stem:[K_n(x)]
-|変形ベッセル関数。 +
-stem:[n] は整数または半整数でなければなりません。
+|`I(ν, z)`
+|stem:[I_ν(z)]
+|第 1 種変形ベッセル関数。 +
+stem:[z = 0 ∧ \Re ν ≤ 0 ∧ ν ∉ ℤ] の場合は定義されません。 +
+実数の stem:[ν] と stem:[z] に対しては、stem:[ν] が整数の定数でなければ、stem:[z < 0] の場合は定義されません。 +
+分岐切断: stem:[ν ∉ ℤ] を固定したとき stem:[(−∞, 0)] で上側から連続。
 |https://mathworld.wolfram.com/ModifiedBesselFunctionoftheFirstKind.html[MW]
-https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/[MFS] +
-https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html[MW]
+https://functions.wolfram.com/Bessel-TypeFunctions/BesselI/[MFS]
+
+|`K(ν, z)`
+|stem:[K_ν(z)]
+|第 2 種変形ベッセル関数。 +
+stem:[z = 0] の場合は定義されません。 +
+実数の stem:[ν] と stem:[z] に対しては、stem:[z < 0] の場合は定義されません。 +
+分岐切断: stem:[(−∞, 0)] で上側から連続。
+|https://mathworld.wolfram.com/ModifiedBesselFunctionoftheSecondKind.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/BesselK/[MFS]
 
-|`Ai(x)` +
-`Bi(x)` +
-`Ai'(x)` +
-`Bi'(x)`
-|stem:[\operatorname{Ai}(x)] +
-stem:[\operatorname{Bi}(x)] +
-stem:[\operatorname{Ai'}(x)] +
-stem:[\operatorname{Bi'}(x)]
+|`Ai(z)` +
+`Bi(z)` +
+`Ai'(z)` +
+`Bi'(z)`
+|stem:[\operatorname{Ai}(z)] +
+stem:[\operatorname{Bi}(z)] +
+stem:[\operatorname{Ai'}(z)] +
+stem:[\operatorname{Bi'}(z)]
 |link:https://en.wikipedia.org/wiki/Airy_function[エアリー関数]とその導関数。
 |https://mathworld.wolfram.com/AiryFunctions.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/AiryAi/[MFS] +
@@ -1381,6 +1394,11 @@ https://functions.wolfram.com/Bessel-TypeFunctions/AiryAiPrime/[MFS] +
 https://mathworld.wolfram.com/AiryFunctions.html[MW]
 https://functions.wolfram.com/Bessel-TypeFunctions/AiryBiPrime/[MFS]
 |===
+
+[.footnotes]
+--
+[[real-note-bessel]]^1^ 複素関数は、すべての引数が実数のとき、実関数として解釈されます。
+--
 
 ==== 楕円積分
 

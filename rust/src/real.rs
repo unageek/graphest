@@ -318,8 +318,15 @@ impl Real {
 
     impl_op!(atanh(x));
     impl_op!(atan2(y, x), y.atan2(&x, None));
-    impl_op!(bessel_i(n, x));
-    impl_op!(bessel_j(n, x));
+
+    pub fn bessel_i(self, x: Self) -> Self {
+        self.bessel_ij(x, QuaternaryComplexOp::BesselI, TupperIntervalSet::bessel_i)
+    }
+
+    pub fn bessel_j(self, x: Self) -> Self {
+        self.bessel_ij(x, QuaternaryComplexOp::BesselJ, TupperIntervalSet::bessel_j)
+    }
+
     impl_op!(bessel_k(n, x));
     impl_op!(bessel_y(n, x));
     impl_op!(beta(a, b), a.beta(&b, None));
@@ -542,7 +549,7 @@ impl Real {
     impl_op!(polygamma(n, x), n.polygamma(&x, None));
 
     pub fn polylog(self, x: Self) -> Self {
-        // If n = 0, -1, -2, …, Li(n, x) is defined for x > 1 as well.
+        // If n = 0, -1, -2, …, Liₙ(x) is defined for x > 1 as well.
         let is_integer = self.is_integer();
         if is_integer.certainly_false()
             || self.x.iter().all(|n| n.x.inf() > 0.0)
@@ -565,6 +572,32 @@ impl Real {
 
     pub fn pow_rational(self, rhs: Self) -> Self {
         self.pow_impl(rhs, true)
+    }
+
+    /// Evaluates Iₙ(x) or Jₙ(x), where n is `self`, and `f_real` is the function for real
+    /// operands.
+    fn bessel_ij(
+        self,
+        x: Self,
+        f: QuaternaryComplexOp,
+        f_real: fn(&TupperIntervalSet, &TupperIntervalSet) -> TupperIntervalSet,
+    ) -> Self {
+        // They are defined for x < 0 only if n is an integer, and for x = 0 if n is an integer
+        // or n > 0.
+        let is_integer = self.is_integer();
+        let is_positive = self.x.iter().all(|n| n.x.inf() > 0.0);
+        let is_nonnegative = x.x.iter().all(|x| x.x.inf() >= 0.0);
+        let is_nonzero = x.x.iter().all(|x| !x.x.contains(0.0));
+        if is_integer.certainly_false() || is_nonnegative && (is_positive || is_nonzero) {
+            return f_real(&self.x, &x.x).into();
+        }
+        let [y, b] = [Self::zero(), Self::zero()];
+        let z = self.part4(y, x, b, ComplexPart::Re, f);
+        if is_integer.certainly_true() {
+            z
+        } else {
+            z.or_undefined()
+        }
     }
 
     /// Returns x^^y if `rational` is `true`; otherwise, x^y.
@@ -769,9 +802,16 @@ mod tests {
         let zeta = 8.934802200544679;
         test(real(2, 1).hurwitz_zeta(real(-1, 2)), zeta, Decoration::Dac);
         test(inexact(2).hurwitz_zeta(real(-1, 2)), zeta, Decoration::Trv);
+        // J₁(-2) = -J₁(2).
+        let j = -0.5767248077568734;
+        test(real(1, 1).bessel_j(real(-2, 1)), j, Decoration::Dac);
+        test(inexact(1).bessel_j(real(-2, 1)), j, Decoration::Trv);
+        let i = -1.590636854637329;
+        test(real(1, 1).bessel_i(real(-2, 1)), i, Decoration::Dac);
         test(real(-2, 1).polylog(real(3, 1)), -1.5, Decoration::Dac);
         test(inexact(-2).polylog(real(3, 1)), -1.5, Decoration::Trv);
-        // ζ(2, 1/2) and Li₋₂(1/2) are defined for any order.
+        // J₂(0), ζ(2, 1/2), and Li₋₂(1/2) are defined even if the orders are not integers.
+        test(inexact(2).bessel_j(Real::zero()), 0.0, Decoration::Dac);
         test(
             inexact(2).hurwitz_zeta(real(1, 2)),
             4.934802200544679,
@@ -779,6 +819,7 @@ mod tests {
         );
         test(inexact(-2).polylog(real(1, 2)), 6.0, Decoration::Dac);
         for y in [
+            real(1, 2).bessel_j(real(-1, 2)),
             real(1, 2).hurwitz_zeta(real(-1, 2)),
             real(-1, 2).polylog(real(3, 1)),
             real(2, 1).polylog(real(3, 1)),

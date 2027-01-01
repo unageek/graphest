@@ -193,6 +193,11 @@ pub(super) fn add(
     (z + w, abs)
 }
 
+/// Returns the infimum of `x` as an interval, which is [-∞, `f64::MIN`] if it is -∞.
+pub(super) fn infimum(x: Interval) -> Interval {
+    -supremum(-x)
+}
+
 /// Returns the intersections of the enclosures of z and of those of |z|.
 pub(super) fn intersection(
     (z, z_abs): (Complex, Interval),
@@ -224,7 +229,34 @@ pub(super) fn power(z: Complex, s: Complex) -> (Complex, Interval) {
         return (Complex::ZERO, I_ZERO);
     }
     let t = -(s * z.ln());
-    (t.exp(), exp(t.re))
+    let mut w = t.exp();
+    if let Some(turns) = quarter_turns(z) {
+        if s.im == I_ZERO && s.re.is_singleton() {
+            // z⁻ˢ = |z|⁻ˢ i⁻ᵏ.
+            let k = s.re.inf() * turns;
+            if k % 2.0 == 0.0 {
+                w.im = I_ZERO;
+            } else if k % 1.0 == 0.0 {
+                w.re = I_ZERO;
+            }
+        }
+    }
+    (w, exp(t.re))
+}
+
+/// Returns arg(z) / (π/2) if it is the same integer for all nonzero points in `z`.
+fn quarter_turns(z: Complex) -> Option<f64> {
+    if z.im == I_ZERO && z.re.inf() >= 0.0 {
+        Some(0.0)
+    } else if z.im == I_ZERO && z.re.sup() <= 0.0 {
+        Some(2.0)
+    } else if z.re == I_ZERO && z.im.inf() >= 0.0 {
+        Some(1.0)
+    } else if z.re == I_ZERO && z.im.sup() <= 0.0 {
+        Some(-1.0)
+    } else {
+        None
+    }
 }
 
 /// Returns [0, 1 / inf(`x`)] for nonnegative `x`.
@@ -236,6 +268,11 @@ pub(super) fn recip_min(x: Interval) -> Interval {
 pub(super) fn split_interval(x: Interval, p: f64) -> [Interval; 2] {
     [(f64::NEG_INFINITY, p), (p, f64::INFINITY)]
         .map(|(a, b)| x.intersection(interval!(a, b).unwrap()))
+}
+
+/// Returns the supremum of `x` as an interval, which is [`f64::MAX`, +∞] if it is +∞.
+pub(super) fn supremum(x: Interval) -> Interval {
+    interval!(x.sup().min(f64::MAX), x.sup()).unwrap()
 }
 
 /// Returns an enclosure of f(`x`, |`y`|), or [`None`] if `x` × `y` contains (0, 0);

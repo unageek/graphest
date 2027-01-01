@@ -57,6 +57,10 @@ pub enum BinaryComplexOp {
     Acosh,
     Acoth,
     Acsch,
+    AiryAi,
+    AiryAiPrime,
+    AiryBi,
+    AiryBiPrime,
     Asech,
     Asinh,
     Atanh,
@@ -101,6 +105,10 @@ pub enum TernaryComplexOp {
 /// A complex function of four real variables, counting a complex variable as two.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum QuaternaryComplexOp {
+    BesselI,
+    BesselJ,
+    BesselK,
+    BesselY,
     Beta,
     EllipticEInc,
     EllipticFInc,
@@ -1119,6 +1127,10 @@ impl Expr {
                     | Part2(
                         _,
                         BinaryComplexOp::Acosh
+                            | BinaryComplexOp::AiryAi
+                            | BinaryComplexOp::AiryAiPrime
+                            | BinaryComplexOp::AiryBi
+                            | BinaryComplexOp::AiryBiPrime
                             | BinaryComplexOp::Asinh
                             | BinaryComplexOp::EllipticE
                             | BinaryComplexOp::Erf
@@ -1222,6 +1234,10 @@ impl Expr {
             // Complex
             unary!(
                 Acos | Acosh
+                    | AiryAi
+                    | AiryAiPrime
+                    | AiryBi
+                    | AiryBiPrime
                     | Asin
                     | Asinh
                     | Atan
@@ -1264,7 +1280,11 @@ impl Expr {
             binary!(Complex, x, y) if real(x) && real(y) => ComplexT,
             binary!(LambertW | PolyGamma, k, z) if real(k) && complex(z) => ComplexT,
             binary!(
-                Add | Beta
+                Add | BesselI
+                    | BesselJ
+                    | BesselK
+                    | BesselY
+                    | Beta
                     | Div
                     | EllipticEInc
                     | EllipticFInc

@@ -113,6 +113,14 @@ impl<const N: usize> TaylorModel<N> {
         Some((g.f, self.compose(g.l, g.s, Disk::disk(e))))
     }
 
+    /// Returns the model of i f.
+    pub(super) fn mul_i(self) -> Self {
+        Self {
+            c: self.c.mul_i(),
+            p: self.p.map(Disk::mul_i),
+        }
+    }
+
     /// Returns the model of f⁻ˢ.
     pub(super) fn power(self, s: Self) -> Option<Self> {
         Some((-s * self.ln()?).exp())
